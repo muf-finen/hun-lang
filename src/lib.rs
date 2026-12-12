@@ -10,6 +10,7 @@
 
 pub mod checker;
 pub mod ffi;
+pub mod hir;
 pub mod lexer;
 pub mod parser;
 
@@ -194,6 +195,20 @@ mod tests {
         let small = big.replace("200000000", "1000");
         let ok = run_source(&small, 0, &HashMap::new(), &HashMap::new());
         assert_eq!(ok.outcome, "ok", "{ok:?}");
+    }
+
+    // HIR coverage: lowering examples/pick_phases.hun must produce typed
+    // nodes for every statement/expression (stage-1 contract, M3).
+    #[test]
+    fn hir_lowering_covers_program() {
+        let src = std::fs::read_to_string("examples/pick_phases.hun").expect("pick_phases.hun");
+        let prog = crate::parser::parse(&src).expect("parse");
+        crate::checker::check_program(&prog).expect("check");
+        let hir = crate::hir::lower(&prog.robot);
+        assert!(crate::hir::count_nodes(&hir) > 20, "{hir:?}");
+        assert_eq!(hir.think.as_ref().map(|f| f.effect), Some(crate::hir::Effect::Think));
+        assert!(hir.reflexes.iter().all(|f| f.effect == crate::hir::Effect::Reflex));
+        assert!(hir.main_body.iter().all(|s| s.effect == crate::hir::Effect::Main));
     }
 
     // H-HUN-05 regression (found by M2 PoC): a flat chain of 5000 `1+`

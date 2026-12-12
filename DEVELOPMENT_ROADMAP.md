@@ -21,7 +21,8 @@
 - [ ] Fuzz smoke: lexer/parser ไม่ panic บนอินพุตมั่ว (seeded corpus ใน repo)
 
 ## M3 — Typed HIR + Effect/Capability (เฉพาะเมื่อ M1/M2 ผ่าน)
-- [ ] แยก AST → HIR พร้อมชนิดที่ตรวจแล้ว; ย้าย checker บางส่วนไป HIR โดยไม่เปลี่ยนพฤติกรรม (diff ผลลัพธ์ suites)
+- [x] ขั้น 1: แยก AST → HIR พร้อมชนิดที่ตรวจแล้วแบบไม่เปลี่ยนพฤติกรรม (suites diff เท่าเดิม)
+- [ ] ขั้น 2: ย้าย checker บางส่วนไป HIR โดยไม่เปลี่ยนพฤติกรรม (diff ผลลัพธ์ suites)
 
 ## M4 — AI Integration จริง
 - [ ] LLM provider ผ่าน proposal path เท่านั้น (Untrusted → guard) + timeout/ไม่มีเงินโดยไม่ได้รับอนุญาต

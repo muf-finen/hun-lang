@@ -1,5 +1,14 @@
 # DEVELOPMENT_LOG — HUN
 
+## 2026-12-12 — Milestone 3 (ขั้นแรก: Typed HIR แบบอนุรักษ์นิยม)
+- เพิ่ม `src/hir.rs`: แปลง AST ที่ตรวจแล้วเป็นโหนดมีชนิด (`HProgram/HFunc/HStmt/HExpr`)
+  พร้อม effect tag (Reflex/Think/Main/Fn) ที่สะท้อนกฎ Mode เดิมของ checker
+- Stage-1 โดยตั้งใจ: interpreter ยังรัน AST เดิม — HIR เป็นเพียงชั้น contract
+  สำหรับ codegen ในอนาคต จึงไม่มีการเปลี่ยนพฤติกรรม; พิสูจน์ด้วย safety suites
+  20/20+10/10×2 และ fuzz 120 เคสซ้ำหลังเพิ่ม (ต้องเท่าเดิม)
+- เพิ่ม regression `hir_lowering_covers_program` (nodes>20, effect ถูกทุกฟังก์ชัน)
+- ยังไม่ทำในขั้นนี้: ย้ายการรันไป HIR โดยตรง, Effect/Capability แบบเต็ม — ต้องผ่าน diff stage นี้ก่อน
+
 ## 2026-12-12 — Milestone 2 (ปิด H-HUN-02/03/05 ด้วย PoC)
 - H-HUN-03: อ่านโค้ดทั้ง 3 จุดอยู่หลัง guard `is_joint/is_sensor` + PoC ใกล้เคียง 4 เคส
   จบ COMPILE_ERROR หมด → ปิดเป็นไม่ใช่ช่องโหว่
