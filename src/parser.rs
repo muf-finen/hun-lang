@@ -54,7 +54,16 @@ pub struct Func {
 
 pub struct Program { pub robot: Robot }
 
-pub struct P<'a> { toks: &'a [Token], pos: usize }
+pub struct P<'a> {
+    toks: &'a [Token],
+    pos: usize,
+    /// Nesting depth guard (C-HUN-02): recursive-descent parse calls are
+    /// bounded so a deeply nested file is a compile error, never a stack
+    /// overflow of the host process.
+    depth: usize,
+}
+
+const MAX_PARSE_DEPTH: usize = 128;
 
 impl<'a> P<'a> {
     fn cur(&self) -> &Tok { &self.toks[self.pos.min(self.toks.len() - 1)].tok }
@@ -95,6 +104,17 @@ impl<'a> P<'a> {
     }
 
     fn parse_block(&mut self) -> Result<Vec<Stmt>, String> {
+        self.depth += 1;
+        if self.depth > MAX_PARSE_DEPTH {
+            self.depth -= 1;
+            return Err(format!("line {}: nesting too deep (limit {MAX_PARSE_DEPTH})", self.line()));
+        }
+        let r = self.parse_block_inner();
+        self.depth -= 1;
+        r
+    }
+
+    fn parse_block_inner(&mut self) -> Result<Vec<Stmt>, String> {
         self.expect_sym("{")?;
         let mut v = Vec::new();
         loop {
@@ -273,6 +293,17 @@ impl<'a> P<'a> {
         self.parse_atom()
     }
     fn parse_atom(&mut self) -> Result<Expr, String> {
+        self.depth += 1;
+        if self.depth > MAX_PARSE_DEPTH {
+            self.depth -= 1;
+            return Err(format!("line {}: expression nesting too deep (limit {MAX_PARSE_DEPTH})", self.line()));
+        }
+        let r = self.parse_atom_inner();
+        self.depth -= 1;
+        r
+    }
+
+    fn parse_atom_inner(&mut self) -> Result<Expr, String> {
         let ln = self.line();
         match self.cur().clone() {
             Tok::Num(v, u, isint) => { self.bump(); Ok(Expr::Num(v, u, isint, ln)) }
@@ -342,7 +373,7 @@ impl<'a> P<'a> {
 
 pub fn parse(src: &str) -> Result<Program, String> {
     let toks = lex(src)?;
-    let mut p = P { toks: &toks, pos: 0 };
+    let mut p = P { toks: &toks, pos: 0, depth: 0 };
     // line 1: `hun 0`
     if !p.eat_id("hun") { return Err(format!("line {}: first line must be `hun 0`", p.line())); }
     match p.cur().clone() {

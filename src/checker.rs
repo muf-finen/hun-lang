@@ -442,7 +442,12 @@ pub struct Interp<'a> {
     pub trap_msg: Option<String>,
     pub hold_log: Vec<String>, // observable HOLD evidence: motor state kept on trap/reject (SPEC §11)
     rounds: u64,
+    /// User-function call depth guard (C-HUN-01): recursion past this limit
+    /// is a controlled trap+HOLD, never a host stack overflow.
+    call_depth: usize,
 }
+
+const MAX_CALL_DEPTH: usize = 64;
 
 #[derive(Debug)]
 pub enum Flow { Normal, Return, Break }
@@ -450,7 +455,7 @@ pub enum Flow { Normal, Return, Break }
 impl<'a> Interp<'a> {
     pub fn new(robot: &'a Robot) -> Self {
         Interp { robot, out: Vec::new(), rejects: 0, overruns: 0, proposals: HashMap::new(),
-                 motors: HashMap::new(), sensors: HashMap::new(), alive: true, trap_msg: None, hold_log: Vec::new(), rounds: 0 }
+                 motors: HashMap::new(), sensors: HashMap::new(), alive: true, trap_msg: None, hold_log: Vec::new(), rounds: 0, call_depth: 0 }
     }
 
     fn trap(&mut self, msg: String) {
@@ -712,6 +717,11 @@ impl<'a> Interp<'a> {
             other => {
                 // user fn: find and run with params bound
                 if let Some(f) = self.robot.fns.iter().find(|f| f.name == other).cloned() {
+                    if self.call_depth >= MAX_CALL_DEPTH {
+                        self.trap(format!("line {ln}: call depth limit ({MAX_CALL_DEPTH}) exceeded in '{other}' (C-HUN-01)"));
+                        return Ok(Val::Missing);
+                    }
+                    self.call_depth += 1;
                     let mut fenv: HashMap<String, Val> = HashMap::new();
                     for (pn, a) in f.params.iter().zip(args.iter()) {
                         let v = self.eval(a, env, mode)?;
@@ -719,10 +729,17 @@ impl<'a> Interp<'a> {
                     }
                     // fn body: deadline stmt is a no-op in fn context
                     let mut last = Val::Missing;
+                    let mut body_err: Option<String> = None;
                     for s in &f.body {
                         if let Stmt::Return(re) = s { last = self.eval(re, &mut fenv, Mode::Fn)?; break; }
-                        let _ = self.exec_stmt(s, &mut fenv, Mode::Fn)?;
+                        match self.exec_stmt(s, &mut fenv, Mode::Fn) {
+                            Ok(_) => {}
+                            Err(e) => { body_err = Some(e); break; }
+                        }
+                        if !self.alive { break; }
                     }
+                    self.call_depth -= 1;
+                    if let Some(e) = body_err { return Err(e); }
                     return Ok(last);
                 }
                 Err(format!("line {ln}: runtime unknown call '{other}'"))

@@ -155,4 +155,28 @@ mod tests {
         assert_eq!(bad.outcome, "reject");
         assert_eq!(bad.exit_code(), 3);
     }
+
+    // C-HUN-01 regression: unbounded user recursion must end in a controlled
+    // trap+HOLD (exit 4), never a host stack overflow.
+    #[test]
+    fn recursion_is_bounded_trap_not_crash() {
+        let src = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  fn f(x: i32) -> i32 { return f(x) }\n  reflex c() -> rad { deadline 0.002s\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    return 0.0 }\n  main { print(f(1)) }\n}\n";
+        let out = run_source(src, 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "trap", "{out:?}");
+        assert_eq!(out.exit_code(), 4);
+        assert!(out.hold.iter().any(|h| h.contains("HOLD")), "{out:?}");
+    }
+
+    // C-HUN-02 regression: deeply nested expressions are a compile error,
+    // never a parser stack overflow.
+    #[test]
+    fn deep_nesting_is_compile_error_not_crash() {
+        let deep = "(".repeat(2000) + "1" + &")".repeat(2000);
+        let src = format!(
+            "hun 0\nrobot r {{\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad {{ deadline 0.002s\n    return 0.0rad }}\n  think p() -> dimensionless {{ deadline 0.1s\n    return 0.0 }}\n  main {{ print({deep}) }}\n}}\n"
+        );
+        let out = run_source(&src, 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "compile_error", "{out:?}");
+        assert_eq!(out.exit_code(), 2);
+    }
 }
