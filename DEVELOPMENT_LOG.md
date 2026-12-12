@@ -433,3 +433,12 @@
 - วัดจริง: 5 seeds x 300 = **1,500 เคส, 0 failures** (I1-I8)
 - ข้อจำกัดคงเดิม: cycle ที่ยาวกว่า 3 ฟังก์ชัน, deep nesting เกิน 5 ชั้น, และ self-recursion แบบมีเงื่อนไข base-case (ซึ่งเป็นโปรแกรมถูกกฎได้ถ้า effect ปลอดภัย) ยังไม่ครอบ; ไม่ใช่การพิสูจน์เชิงรูปแบบ
 - Gate ประกอบ: cargo test --release 35/35, danger 66/66, fuzz 300 controlled, demo RESULT PASS +0.066m (ไม่มีการแตะโค้ดภาษา)
+
+## 2026-12-13 — B40: property generator ครอบ cycle-4/self-recursion-set/base-case/deep-6 (I9)
+
+- เพิ่ม attack สองแบบต่อจาก B39: `think-fn-cycle4-set` (a->b->c->d->a มี set ใน d — ทั้ง SCC 4 ฟังก์ชันต้องสืบทอด set) และ `think-fn-selfset` ที่แยกเป็นกรณี self-recursion มี set ชัดเจนอยู่แล้วใน B39; เพิ่ม legal control แบบใหม่ `think-selfbase-ok` (self-recursive มี base-case จบได้ ไม่มี set — ต้องรัน ok และไม่มีมอเตอร์จาก fn เอง, recursion shape อย่างเดียวไม่ใช่เหตุห้าม)
+- เพิ่ม statement deep nesting 6 ชั้น (for > for > for > if(sense) > if(proposal) > if(cond) > set) และแก้ `randrange(14)` เป็น `randrange(15)` ให้ pick 14 เกิดจริง
+- ปรับช่วง atk ใหม่ทั้งหมด (เดิม legal หายหมดอีกรอบเพราะ attack ครอบเกือบเต็ม + selfbase tag ถูก `_legal_control = None` ทับ): แก้ลำดับให้ selfbase tag ไม่ถูกทับ และตรวจ coverage จริง — attacks ครบ 16 แบบอย่างละ 39-99 เคส/1,000, legal ครบ 6 แบบ (รวม selfbase 79), deep-6 เกิด 200/1,000
+- วัดจริง: 5 seeds x 300 = **1,500 เคส, 0 failures** (I1-I9)
+- ข้อจำกัดคงเดิม: cycle >4 ฟังก์ชัน, deep nesting เกิน 6 ชั้น (parser จำกัดที่ 128 อยู่แล้ว), ไม่ใช่การพิสูจน์เชิงรูปแบบ
+- Gate ประกอบ: cargo test --release 35/35, danger 66/66, fuzz 300 controlled, demo RESULT PASS +0.066m (ไม่มีการแตะโค้ดภาษา)

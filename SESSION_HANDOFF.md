@@ -24,7 +24,7 @@
 
 ## งานถัดไป (ทำตามลำดับใน ROADMAP.md)
 
-1. think-overrun trap รอเจ้าของตัดสิน (SPEC §9 ไม่ระบุ); 2. demo/mujoco_pick3.py: ลอง ramp (B27) + Cartesian via-point (B28) แล้วยังไม่ PASS — dynamics ของ base joint ทำให้ arm lag/เหวี่ยงต่างจาก pick2 โดยสิ้นเชิง ต้องรื้อ dynamics/trajectory ใหม่ทั้งระบบ ไม่ใช่จูน path; pick2 ยังเป็น demo หลักที่ PASS; M4 property (B39 ครอบ cycle-3/self-set/deep-5 ใต้ I4/I5/I7/I8 แล้ว 1,500 เคส)
+1. think-overrun trap รอเจ้าของตัดสิน (SPEC §9 ไม่ระบุ); 2. demo/mujoco_pick3.py: ลอง ramp (B27) + Cartesian via-point (B28) แล้วยังไม่ PASS — dynamics ของ base joint ทำให้ arm lag/เหวี่ยงต่างจาก pick2 โดยสิ้นเชิง ต้องรื้อ dynamics/trajectory ใหม่ทั้งระบบ ไม่ใช่จูน path; pick2 ยังเป็น demo หลักที่ PASS; M4 property (B40 ครอบ cycle-4/selfbase/deep-6 ใต้ I4/I5/I7/I8/I9 แล้ว 1,500 เคส)
 2. รอเจ้าของตัดสิน think-overrun trap (R-ORI-1)
 3. ~~เติม `__pycache__/` ใน `.gitignore` + push~~ — เสร็จแล้วที่ B24/B31 (push ไป origin/hermes/long-term แล้ว, CI เขียว)
 

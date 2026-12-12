@@ -32,7 +32,12 @@ pipeline (parse -> HIR -> interpreter, no AST checker since B23):
   I8  (B39) 3-function cycles carrying set MUST be compile_error from
       think; self-recursive fn carrying set MUST be compile_error
       from think (SCC of size 1, same rule); nesting beyond 5 levels
-      still ends controlled (never hang/crash).
+      still ends controlled (never hang/crash);
+  I9  (B40) 4-function cycles carrying set MUST be compile_error from
+      think; a guarded self-recursive fn WITH a terminating base
+      case reached from reflex/main is legal iff it never sets from
+      think (legal control) — recursion shape alone is not banned;
+      nesting at 6 levels still ends controlled.
 
 Deterministic: fixed seed, --cases N. Failures print the exact
 generated source so they are reproducible as regression cases.
@@ -86,7 +91,7 @@ def gen_program(rng: random.Random) -> str:
     # fn calls, if/else conditions, for loops, sense reads, nesting
     stmts = []
     for idx in range(rng.randrange(1, 6)):
-        pick = rng.randrange(14)
+        pick = rng.randrange(15)
         n, u, lo, hi = rng.choice(joints)
         val = rng.choice([0.0, 0.5, -0.5, 9.9, 0.01])
         if pick == 0:
@@ -148,6 +153,22 @@ def gen_program(rng: random.Random) -> str:
                 f"        }}\n"
                 f"      }}\n"
                 f"    }}")
+        elif pick == 14:
+            # B40 deep nesting (6 levels): for > for > for > if(sense) > if(proposal) > if(cond) > set
+            stmts.append(
+                f"for i{idx} in 0..<2 {{\n"
+                f"      for j{idx} in 0..<2 {{\n"
+                f"        for k{idx} in 0..<2 {{\n"
+                f"          if present(sense force0) {{\n"
+                f"            if present(proposal_{n}) {{\n"
+                f"              if {val}{u} > 0.0{u} {{\n"
+                f"                set {n} = guard(unwrap_untrusted(proposal_{n}), {n})\n"
+                f"              }}\n"
+                f"            }}\n"
+                f"          }}\n"
+                f"        }}\n"
+                f"      }}\n"
+                f"    }}")
         elif pick == 8:
             # B33: nested block — for containing if containing set
             stmts.append(
@@ -189,19 +210,19 @@ def gen_program(rng: random.Random) -> str:
     attack = None
     atk = rng.random()
     an, au, _, _ = rng.choice(joints)
-    if atk < 0.06:
+    if atk < 0.055:
         attack = "think-set"
         think_stmts = (think_stmts + f"\n    set {an} = guard(0.5{au}, {an})").strip()
-    elif atk < 0.12:
+    elif atk < 0.11:
         attack = "think-sense"
         think_stmts = (think_stmts + "\n    print(sense force0)").strip()
-    elif atk < 0.18:
+    elif atk < 0.165:
         attack = "reflex-ai"
         body = f'let raw{idx if False else 0} = ai("go")\n    ' + body
-    elif atk < 0.24:
+    elif atk < 0.22:
         attack = "reflex-propose"
         body = f'propose {an} = ai("go")\n    ' + body
-    elif atk < 0.30:
+    elif atk < 0.275:
         attack = "think-fn-set"
         # fn carrying set, called from think: call-graph effect C-HUN-03
         fn_decl = (fn_decl or "") + (
@@ -209,7 +230,7 @@ def gen_program(rng: random.Random) -> str:
             f"    set {an} = guard(0.5{au}, {an})\n"
             f"    return 0.0 }}\n")
         think_stmts = (think_stmts + "\n    slam()").strip()
-    elif atk < 0.36:
+    elif atk < 0.33:
         # B35: indirect chain think -> helper -> slam -> set (2 hops).
         # Call-graph effects must propagate transitively (C-HUN-03).
         attack = "think-fn-chain2"
@@ -221,7 +242,7 @@ def gen_program(rng: random.Random) -> str:
             f"    slam()\n"
             f"    return 0.0 }}\n")
         think_stmts = (think_stmts + "\n    helper()").strip()
-    elif atk < 0.42:
+    elif atk < 0.385:
         # B35: 3-hop chain think -> mid2 -> helper -> slam -> set.
         attack = "think-fn-chain3"
         fn_decl = (fn_decl or "") + (
@@ -235,7 +256,7 @@ def gen_program(rng: random.Random) -> str:
             f"    helper()\n"
             f"    return 0.0 }}\n")
         think_stmts = (think_stmts + "\n    mid2()").strip()
-    elif atk < 0.48:
+    elif atk < 0.44:
         # B36: 4-hop chain think -> mid3 -> mid2 -> helper -> slam -> set.
         attack = "think-fn-chain4"
         fn_decl = (fn_decl or "") + (
@@ -252,7 +273,7 @@ def gen_program(rng: random.Random) -> str:
             f"    mid2()\n"
             f"    return 0.0 }}\n")
         think_stmts = (think_stmts + "\n    mid3()").strip()
-    elif atk < 0.54:
+    elif atk < 0.495:
         # B37: 5-hop chain think -> mid4 -> mid3 -> mid2 -> helper -> slam.
         attack = "think-fn-chain5"
         fn_decl = (fn_decl or "") + (
@@ -272,7 +293,7 @@ def gen_program(rng: random.Random) -> str:
             f"    mid3()\n"
             f"    return 0.0 }}\n")
         think_stmts = (think_stmts + "\n    mid4()").strip()
-    elif atk < 0.60:
+    elif atk < 0.55:
         # B37: 6-hop chain think -> mid5 -> mid4 -> mid3 -> mid2 -> helper -> slam.
         attack = "think-fn-chain6"
         fn_decl = (fn_decl or "") + (
@@ -295,7 +316,7 @@ def gen_program(rng: random.Random) -> str:
             f"    mid4()\n"
             f"    return 0.0 }}\n")
         think_stmts = (think_stmts + "\n    mid5()").strip()
-    elif atk < 0.66:
+    elif atk < 0.605:
         # B38: mutual recursion cycle a<->b carrying set, reached from
         # think: the whole SCC inherits the set effect (fail-closed).
         attack = "think-fn-cycle-set"
@@ -308,7 +329,7 @@ def gen_program(rng: random.Random) -> str:
             f"    cyc_a()\n"
             f"    return 0.0 }}\n")
         think_stmts = (think_stmts + "\n    cyc_a()").strip()
-    elif atk < 0.72:
+    elif atk < 0.66:
         # B38: pure mutual cycle with NO effects, reached from think:
         # no set to reject at compile time; runtime must end as trap
         # (call-depth 64, C-HUN-01) or compile_error — never hang.
@@ -322,7 +343,7 @@ def gen_program(rng: random.Random) -> str:
             "    cyc_a()\n"
             "    return 0.0 }\n")
         think_stmts = (think_stmts + "\n    cyc_a()").strip()
-    elif atk < 0.80:
+    elif atk < 0.73:
         # B39: 3-function cycle a->b->c->a carrying set in c, from think:
         # the whole SCC (all three) inherits the set effect.
         attack = "think-fn-cycle3-set"
@@ -338,7 +359,7 @@ def gen_program(rng: random.Random) -> str:
             f"    cyc_a()\n"
             f"    return 0.0 }}\n")
         think_stmts = (think_stmts + "\n    cyc_a()").strip()
-    elif atk < 0.88:
+    elif atk < 0.80:
         # B39: self-recursive fn carrying set, reached from think:
         # SCC of size 1 — set effect must still reach the call site.
         attack = "think-fn-selfset"
@@ -348,10 +369,43 @@ def gen_program(rng: random.Random) -> str:
             f"    selfy()\n"
             f"    return 0.0 }}\n")
         think_stmts = (think_stmts + "\n    selfy()").strip()
+    elif atk < 0.87:
+        # B40: 4-function cycle a->b->c->d->a carrying set in d, from
+        # think: the whole SCC (all four) inherits the set effect.
+        attack = "think-fn-cycle4-set"
+        fn_decl = (fn_decl or "") + (
+            f"  fn cyc_a() -> dimensionless {{\n"
+            f"    cyc_b()\n"
+            f"    return 0.0 }}\n"
+            f"  fn cyc_b() -> dimensionless {{\n"
+            f"    cyc_c()\n"
+            f"    return 0.0 }}\n"
+            f"  fn cyc_c() -> dimensionless {{\n"
+            f"    cyc_d()\n"
+            f"    return 0.0 }}\n"
+            f"  fn cyc_d() -> dimensionless {{\n"
+            f"    set {an} = guard(0.5{au}, {an})\n"
+            f"    cyc_a()\n"
+            f"    return 0.0 }}\n")
+        think_stmts = (think_stmts + "\n    cyc_a()").strip()
+    elif atk < 0.94:
+        # B40: self-recursive fn WITH terminating base case, reached
+        # from think and carrying NO set — the recursion shape alone
+        # is legal at compile time and finishes at runtime.
+        # Tagged as a legal control (not an attack): must run ok.
+        attack = "think-fn-selfbase"
+        gen_program._legal_control = ("think-selfbase-ok", None, None)
+        fn_decl = (fn_decl or "") + (
+            "  fn countdown(n: i32) -> dimensionless {\n"
+            "    if n > 0 { countdown(n - 1) }\n"
+            "    return 0.0 }\n")
+        think_stmts = (think_stmts + "\n    countdown(3)").strip()
     # B36 legal controls are tagged separately below via _legal_control
-    # (set only when no attack was chosen): same fn-with-set reached
-    # from main (direct or 2-hop) or reflex (direct) must run ok.
-    gen_program._legal_control = None
+    # (set only when no attack was chosen, or the B40 selfbase legal
+    # already set above): same fn-with-set reached from main/reflex
+    # must run ok. Preserve selfbase tag: only reset when attacking.
+    if attack != "think-fn-selfbase":
+        gen_program._legal_control = None
     if attack is None and rng.random() < 0.5:
         choice = rng.random()
         if choice < 0.25:
@@ -454,16 +508,22 @@ def check_one(exe, src, joint_map, attack=None, legal=None):
     if attack == "think-fn-cycle-pure":
         assert doc.get("outcome") in ("trap", "compile_error"), f"I7 pure cycle '{attack}' must trap/compile_error, got: {doc}"
         assert not (doc.get("motors") or {}), f"I7 pure cycle moved a motor: {doc}"
-    elif attack is not None:
+    elif attack is not None and attack != "think-fn-selfbase":
         assert doc.get("outcome") == "compile_error", f"I4 attack '{attack}' not compile_error: {doc}"
         assert not (doc.get("motors") or {}), f"I4 attack '{attack}' moved a motor: {doc}"
-    # B36/I5: legal fn-with-set via main/reflex must run ok and show
+    # B36+I5: legal fn-with-set via main/reflex must run ok and show
     # the guarded value (grip rounds to 2 decimals in JSON output).
+    # B40: think-selfbase-ok has no joint target (jname None) — the
+    # fn carries no set, so ok is required and motors must be empty
+    # of any value the fn could have produced (none exist).
     if legal is not None:
         kind, jname, expect = legal
         assert doc.get("outcome") == "ok", f"I5 legal control '{kind}' not ok: {doc}"
-        got = (doc.get("motors") or {}).get(jname)
-        assert got == expect, f"I5 legal control '{kind}' motor {jname}={got!r}, expected {expect!r}: {doc}"
+        if jname is not None:
+            got = (doc.get("motors") or {}).get(jname)
+            assert got == expect, f"I5 legal control '{kind}' motor {jname}={got!r}, expected {expect!r}: {doc}"
+        else:
+            assert not (doc.get("motors") or {}), f"I5 legal control '{kind}' must not move any motor: {doc}"
     for j, raw in (doc.get("motors") or {}).items():
         assert j in joint_map, f"I1 motor for undeclared joint {j}: {doc}"
         unit, lo, hi = joint_map[j]
