@@ -1,16 +1,13 @@
 # HERMES_NEXT_GOAL — จุดเริ่มต้นงานถัดไป (อัปเดตล่าสุด 2026-12-13)
 
 ## งานปัจจุบัน
-1. ปิดงานค้างจากคำสั่งล่าสุดให้ครบลำดับ: Orientation ใน `docs/LONG_TERM_PLAN.md`
-   (ตรวจข้อ a–f เทียบ SPEC/โค้ดจริง เขียนลง `BUGS_AND_RISKS.md` ก่อนแก้โค้ดเพิ่ม)
-2. งานโค้ดถัดไปตาม roadmap: ขยาย HIR ครอบ type/unit ของนิพจน์ (ทำแล้วถึง M3/2c-B8:
-   present()/unwrap_untrusted narrowing ที่ set-site รวม alias sequential ใน block) เหลือ B9:
-   type environment เต็มใน HIR สำหรับ binop/call/guard typing — `Unknown` จาก user-fn
-   param/return ยัง fail-open แคบ ๆ ที่ AST checker คุมอยู่ —
-   ก่อนถอด AST checker — เริ่มด้วย failing test + differential เสมอ ห้ามแก้ expected/tests
-3. Red-team แยกอิสระตาม `docs/agents/ROLES.md` (ไม่เห็น `src/`/safety tests เดิม) ก่อนเคลมเฟสใดเสร็จ
+1. ปิดงานค้างจากคำสั่งล่าสุดให้ครบลำดับ: Orientation ใน `docs/LONG_TERM_PLAN.md` — orientation a–f เสร็จแล้ว (BUGS_AND_RISKS) เหลือ consolidating SPEC เป็นฉบับเดียว (Phase E) ซึ่งกระทบ v0 โปรแกรม ห้ามทำโดยไม่มี DECISIONS + อนุมัติเจ้าของ
+2. **Blocker รอเจ้าของตัดสิน (R-ORI-1 ครึ่งหลัง):** think overrun — จะ trap+HOLD หลัง streak กี่รอบ หรือคงนับอย่างเดียวตาม SPEC §9 ปัจจุบัน? SPEC ไม่ระบุ trap สำหรับ think ไว้ ห้ามแก้โค้ดหรือ SPEC เองจนกว่าจะได้คำตัดสิน (ดู BUGS_AND_RISKS หัวข้อ b/R-ORI-1)
+3. Red-team แยกอิสระตาม `docs/agents/ROLES.md` (ไม่เห็น `src/`/safety tests เดิม) ก่อนเคลมเฟสใดเสร็จ — ชุดสดถัดไปควรเน้น alias-through-fn-return ของ proposal provenance และ think AST-vs-HIR หลัง B23
 
 ## สถานะล่าสุด (MEASURED)
+- **อัปเดต 2026-12-13 รอบซิงก์เอกสาร (HEAD `cf8f440` B41):** `cargo test` + `--release` 35/35 (ไม่มี `RUST_MIN_STACK`), danger v1+v2 40/40, safe 20/20+stack3 7/7, guard-probes 16/16, fuzz 300 controlled `{2:141,66:159}`, property 1,500 เคส 0 failures (I1–I10), C ABI OK, demo pick2 PASS +0.066m — รายละเอียดแยกชุดใน SESSION_HANDOFF/ROADMAP (เลิกอ้าง "66/66" รวมโดยไม่แยก)
+- HIR เป็น gate เดียวตั้งแต่ B23 (D15) — B9–B22 (type env/binop/call/builtins/bind-Missing/assign-type + mutation + no-AST experiment) ปิดแล้วในประวัติ ไม่ใช่ pending ตามข้อความเก่า
 - Stack-safety ปิดแล้ว (D14): `cargo test` 12/12 และ `--release` 12/12 โดยไม่มี `RUST_MIN_STACK`;
   ตารางโปรบอยู่ใน RESULTS.md หัวข้อ "Stack-safety probe (2026-12-13)"
 - M3/2c-B8 ปิดแล้ว (commit นี้): `cargo test` + `--release` 20/20 (ไม่มี `RUST_MIN_STACK`),

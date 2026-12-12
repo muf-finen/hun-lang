@@ -452,3 +452,11 @@
 - วัดจริง: 5 seeds x 300 = **1,500 เคส, 0 failures** (I1-I10)
 - ข้อจำกัดคงเดิม: cycle >5 ฟังก์ชัน, deep nesting เกิน 7 ชั้น (parser จำกัด 128 อยู่แล้ว), ไม่ใช่การพิสูจน์เชิงรูปแบบ
 - Gate ประกอบ: cargo test --release 35/35, danger 66/66, fuzz 300 controlled, demo RESULT PASS +0.066m (ไม่มีการแตะโค้ดภาษา)
+
+## 2026-12-13 — B42: ซิงก์เอกสารสถานะให้ตรง HEAD cf8f440 + รัน gate สด (ไม่มีการแตะโค้ด/expected)
+
+- สาเหตุ: SESSION_HANDOFF ค้างที่ B38 (`4f60271`), ROADMAP ค้างที่ B31 (`734c591`), HERMES_NEXT_GOAL ยังอธิบาย B9 เป็น pending ทั้งที่ B9–B23 ปิดแล้ว (HIR เป็น gate เดียว, D15)
+- รัน gate สดก่อนแก้เอกสาร (MEASURED): `cargo test` 35/35, `cargo test --release` 35/35 (ไม่มี RUST_MIN_STACK); danger v1+v2 40/40 exit≠0, safe 20/20; stack3 safe 7/7, danger 21 ตรง expected เมื่อ `--sensor force0=6.0` (11-div-runtime-zero → trap rc=4, HOLD keep shoulder=0.50rad); guard-probes 16/16 ตรงพยากรณ์ (p11/p15 compile_error แล้ว, p14 legal ok); fuzz-smoke 300 controlled {2:141, 66:159}; property 1,500 เคส 0 failures (I1–I10); C ABI consumer OK; demo mujoco_pick2 RESULT PASS cube_lift=+0.066m
+- แก้เฉพาะ SESSION_HANDOFF.md, ROADMAP.md, HERMES_NEXT_GOAL.md + log นี้; ตัวเลข "danger 66/66" ใน log เก่าไม่ได้นิยามชุดในจุดที่อ้าง — เอกสารใหม่แยกชุดเสมอ (v1+v2 danger 40, stack3 danger 21, poc-userfn danger 4) และเลิกอ้าง fuzz distribution เก่าโดยไม่ระบุรอบ
+- ยังไม่ merge `hermes/long-term` (ห่าง origin/main 47 commits) และไม่ release ใหม่: ต้องผ่าน Stable Merge Gate + Public Release Gate ตามโจทย์ §8 แยกกัน และ think-overrun (R-ORI-1 ครึ่งหลัง) ยังรอเจ้าของตัดสิน — รอบนี้ไม่ตัดสินใจแทน
+- ข้อจำกัดคงเดิม: pick3 ยังไม่ PASS, ai() ยัง stub คืน 0.0/inject, demo เป็น planar pick2 เท่านั้น, ไม่ใช่หลักฐาน hard-RT/hardware
