@@ -82,6 +82,8 @@ jobs:
         run: |
           python examples\json_consumer.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python examples\c_abi_consumer.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $v = & target\release\hun-interp.exe --version
           if ($v -ne "hun-interp 0.2.0") { Write-Host "unexpected version output: $v"; exit 1 }
           & target\release\hun-interp.exe --help *> $null

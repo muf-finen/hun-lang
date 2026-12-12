@@ -1,0 +1,32 @@
+/* HUN C ABI (schema v1 JSON). Link against the cdylib built by:
+ *   cargo build --release   ->  target/release/hun_interp.dll (Windows)
+ *                               target/release/libhun_interp.so (Linux)
+ *                               target/release/libhun_interp.dylib (macOS)
+ */
+#ifndef HUN_H
+#define HUN_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Run HUN source; returns a NUL-terminated JSON string (schema v1).
+ * Caller owns it and must release with hun_free_string().
+ * ai_kv / sensor_kv: "name=value,name=value" or NULL.
+ * Never returns NULL except on allocation failure inside CString::new
+ * (invalid interior NUL in generated JSON, which cannot occur). */
+char *hun_run_json(const char *source, int rounds,
+                   const char *ai_kv, const char *sensor_kv);
+
+/* Release a string returned by hun_run_json(). NULL-safe. */
+void hun_free_string(char *p);
+
+/* Map an outcome string to the CLI exit code: ok=0 compile_error=2
+ * reject=3 trap=4, anything else (incl. NULL) = 64. */
+int hun_exit_code_for_outcome(const char *outcome);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* HUN_H */

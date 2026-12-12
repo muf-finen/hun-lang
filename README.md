@@ -52,6 +52,12 @@ Embedding HUN in Rust? The crate also builds as a library
 returns a structured `Outcome` (outcome/lines/motors/rejects/trap/hold)
 identical to `--json` schema v1 — the CLI is a thin wrapper over it.
 
+From C/Python/other hosts: the same crate builds a cdylib with a
+stable C ABI (`include/hun.h`): `hun_run_json(source, rounds, ai_kv,
+sensor_kv)` returns the schema-v1 JSON string (free with
+`hun_free_string`), plus `hun_exit_code_for_outcome`. Verified by
+`examples/c_abi_consumer.py` (ctypes) in CI.
+
 ```bash
 cargo build
 ./target/debug/hun-interp examples/hello.hun

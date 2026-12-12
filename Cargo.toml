@@ -1,6 +1,14 @@
 [package]
 name = "hun-interp"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 
 # no dependencies, no LLVM: std only (SPEC-v0.1 §12)
+
+[lib]
+name = "hun_interp"
+crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "hun-interp"
+path = "src/main.rs"
