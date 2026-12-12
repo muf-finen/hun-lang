@@ -485,3 +485,15 @@
 - Coverage วัดจริง seed 20261213 ใน 1,000 โปรแกรม: launder 42, launder-src 12, launder-2hop 29, legal-lit 5 (หลัง rebalance choice bands), legal controls เดิมครบทุกแบบ (main-fn-set/chain2/chain3, reflex-fn-set/chain2/selfbase, think-selfbase 63), cross-joint จริงใน launder 22/77 เคส (ที่เหลือ target==source เพราะ sampled joints มี rad คู่เดียวหรือ rng เลือกตัวเดิม)
 - วัดจริงกับ binary ปัจจุบัน: 1,500 เคส, 0 failures (I1-I11); gate ประกอบ: cargo test + --release 37/37, danger 40/40, safe 27/27 รวม stack3, stack3 danger 21 inject, fuzz 300 controlled, C ABI OK, demo PASS +0.066m (ไม่มีการแตะโค้ดภาษา)
 - ข้อจำกัด: generator ยังสุ่ม joints 1-3 ตัวจาก 3 joints ตายตัว; cross-joint launder เกิดเฉพาะเมื่อมี rad คู่ใน sample; ไม่ใช่การพิสูจน์เชิงรูปแบบ
+
+## 2026-12-13 — B46: pick3 friction PASS เป็นครั้งแรก — root cause คือ base joint ไม่มี damping/armature (ไม่ใช่ path อย่างเดียว)
+
+- วัด baseline สดก่อนแก้: pick3 friction ไม่ยก (cube_lift=-0.000, tip ค้าง z~0.41) แต่ weld ยก +0.399m — แปลว่า path ไปถึงแต่ grasp ไม่ทำงาน
+- ไล่สาเหตุเป็นชั้น (ทุกขั้นวัดจริง): IK3 จาก seed (0,0,0) ตกกิ่ง elbow-flip (shoulder ชนเพดาน 2.95, elbow -2.35) ที่ FK ไปไม่ถึงเป้า descend (err 0.11) — seed กิ่ง pick2 (1.2, 0.8) ให้ err=0.0000 ทุกเป้ารวม y=+-0.06 (probe FK)
+- หลังแก้ seed: tip ลงถึง descend (z=0.168) แต่ cube ยังโดนดันตอนปลาย descend (f=0.85+) — FK path สะอาด (เบี่ยง +6mm) เรขาคณิตท่า grasp เหมือน pick2 ทุกมิติ (finger centers/extents เท่ากันเป๊ะ) จึงเหลือ dynamics ล้วน
+- วัด qvel จริง: base_qvel พุ่ง +5..+138 rad/s ระหว่าง ramp ทั้งที่ cmd base=0 ตลอด และพุ่งตั้งแต่ช่วง home->via (ไม่เกี่ยวกับ cube/contact — ย้าย cube ไกลก็เท่าเดิม, ช้าลง 4 เท่าหาย)
+- Root cause: base hinge ไม่มี damping/armature เลย (dof_damping=0) — yaw_link+แขนแกว่งอิสระภายใต้โหลด coupling จาก shoulder/elbow motion; การเพิ่ม actuator kp/kv/force แทนทำให้แย่ลงทุกครั้ง (วัดแล้ว 5 ค่า) จึงไม่ใช้
+- แก้: base joint เพิ่ม damping="50" armature="0.1" + ik3 seed กิ่ง pick2 ทุก call (+FK self-check ปฏิเสธท่า IK พลาด >0.01m แบบ fail-closed) + descend 40x0.5s และ settle hold ผ่าน HUN 3s
+- ผลวัด (ผ่าน HUN ทุก waypoint, friction default): ตำแหน่งเริ่มต้น cube_lift=+0.066m RESULT PASS; CUBE_Y=+0.06 +0.067 PASS; CUBE_Y=-0.06 +0.067 PASS; (0.26,0.10) +0.065 PASS; weld +0.184 PASS; pick2 ยัง PASS +0.066 เดิม
+- Gate ประกอบ: cargo test --release 37/37 (ไม่มีโค้ดภาษาใดถูกแตะในรอบนี้)
+- ข้อจำกัดคงเดิม: ต้องรันซ้ำหลาย seeds/ตำแหน่งเพื่ออ้างสถิติ (รอบนี้ 4 ตำแหน่ง friction + 1 weld); damping=50/armature=0.1 เป็นค่าจาก probe ชุดเดียว ยังไม่ได้ sweep

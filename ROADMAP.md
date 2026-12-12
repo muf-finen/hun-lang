@@ -39,6 +39,7 @@
 - **B23**: ถอด AST checker ออกจาก pipeline (หลักฐาน: dual mutation 5/5, no-AST experiment 0 leaks, differential หลายรอบ) — HIR เป็น gate เดียว
 - **B24**: MuJoCo multi-position วัดจริง (friction 5/5 median +0.066m, weld 5/5 +0.183m)
 - **B25**: Y-axis negative control (friction 0/4 นอกระนาบ planar, weld 4/4 แบบ disclosed)
-- **B26–B28**: pick3 (base rotation + 3D IK) — HUN ผ่าน แต่ trajectory/dynamics ยังชน cube, ยังไม่ PASS (บันทึกเป็นข้อจำกัด)
+- **B26–B28**: pick3 (base rotation + 3D IK) — ไม่ PASS (บันทึกเป็นข้อจำกัด ณ ขณะนั้น)
+- **B46**: pick3 friction **PASS** แล้ว (4 ตำแหน่ง friction + weld, cube_lift +0.065..+0.067m ผ่าน HUN ทุก waypoint) — root cause ที่วัดได้: (1) ik3 seed ตกกิ่ง elbow-flip ต้องใช้ seed กิ่ง pick2, (2) base joint ไม่มี damping/armature ทำให้แกว่งอิสระภายใต้โหลด ดู DEVELOPMENT_LOG B46; ยังต้องวัดซ้ำหลายตำแหน่งเพื่ออ้างสถิติ
 - **B29–B41**: property harness ขยายต่อเนื่อง (fn/if/for/sense, indirect chains 2–6 hops, mutual/self cycles ถึง 5 ฟังก์ชัน, self-recursion base-case สองทาง, deep nesting ถึง 7 ชั้น) — 1,500 เคส 0 invariant violations ภายใต้ I1–I10 (scripts/property_smoke.py)
 - Repository **PUBLIC** แล้ว (ยืนยันด้วย `gh repo view` ซ้ำ 2026-12-13), License เป็น MIT ในไฟล์ `LICENSE`; release ล่าสุด v0.2.0 บน `main` (`5b3db76`) — branch พัฒนา `hermes/long-term` ห่าง main 47 commits (B23–B41) **ยังไม่ merge จนกว่า Stable Merge Gate จะตรวจครบและเจ้าของอนุมัติ** (ดู §8 โจทย์: ห้ามถือว่าผ่านบางชุด = พร้อม release)

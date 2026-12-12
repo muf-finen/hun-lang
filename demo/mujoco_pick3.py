@@ -6,10 +6,16 @@ HUN reflex unwraps + guards + sets -> only guarded values drive
 MuJoCo. No Python fallback values, ever.
 
 Geometry: same links as pick2 (shoulder z=0.35 above a base body at
-z=0.10 -> shoulder pivot z=0.60+... measured via FK in ik3) plus a
-base hinge about Z at the base body so the planar arm can yaw to
-face cube positions with y != 0. IK is numeric (Gauss-Newton on
-MuJoCo FK, 3x3 Jacobian) over (base, shoulder, elbow).
+z=0.10) plus a base hinge about Z at the base body so the planar arm
+can yaw to face cube positions with y != 0. IK is analytic yaw
+(base = atan2(y, x)) + planar Gauss-Newton over (shoulder, elbow) in
+the yawed frame — seeded from the pick2-proven elbow-positive branch
+(B46: seeding from (0,0,0) converges to the flipped branch that
+cannot reach the descend target). The base joint carries
+damping=50/armature=0.1 (B46 root-cause fix: undamped, the yaw DOF
+oscillated freely under arm-load coupling — measured base qvel
+spikes >100 rad/s during ramps — and pushed the cube during descend
+even though FK geometry matched pick2 exactly).
 
 Honest scope: this file only ADDS the base joint + 3D IK on top of
 the pick2-proven friction grasp. Whether friction lifts at y != 0
@@ -49,7 +55,7 @@ MODEL_XML = """
     <body name="base" pos="0 0 0.10">
       <geom type="box" size="0.06 0.06 0.10" rgba="0.2 0.2 0.2 1"/>
       <body name="yaw_link">
-        <joint name="base" type="hinge" axis="0 0 1" limited="true" range="-3 3" solimplimit="0.01 0.9 0.1" solreflimit="0.1 1"/>
+        <joint name="base" type="hinge" axis="0 0 1" limited="true" range="-3 3" damping="50" armature="0.1" solimplimit="0.01 0.9 0.1" solreflimit="0.1 1"/>
         <geom type="box" size="0.05 0.05 0.03" pos="0 0 0.03" contype="0" conaffinity="0" density="100" rgba="0.3 0.3 0.3 1"/>
         <body name="shoulder_link" pos="0 0 0.25">
           <joint name="shoulder" type="hinge" axis="0 1 0" limited="true" range="-3 3" solimplimit="0.01 0.9 0.1" solreflimit="0.1 1"/>
@@ -234,7 +240,17 @@ def main():
     #  V2: descend to grasp height (tip z = 0.16), vertical in Cartesian
     # Each via-point is IK'd (seeded from previous), then joint-
     # interpolated via HUN waypoints (ctrl only from guarded values).
+    # B46 (measured root cause): ik3 seeded from (0,0,0) converges to
+    # the elbow-FLIPPED branch (shoulder pinned at the 2.95 clip,
+    # elbow~-2.3) whose FK cannot reach the descend target (tip stuck
+    # at z~0.41, err 0.11) — B28's "dynamics" symptom was this branch.
+    # The pick2-proven branch (seed shoulder=1.2, elbow=0.8, elbow
+    # POSITIVE ~2.2-2.35) reaches every target with err=0.0000
+    # including y=+-0.06 (probe-verified). So: seed every ik3 call
+    # from that branch (yaw still analytic via atan2 in ik3), and
+    # ramp home->via-high directly in joint space through HUN.
     q_home = (0.0, 0.0, 0.0)
+    BRANCH_SEED = (0.0, 1.2, 0.8)
     via = [
         ((float(cube0[0]), float(cube0[1]), float(cube0[2] + 0.25)), "via-high"),
         ((float(cube0[0]), float(cube0[1]), 0.16), "descend"),
@@ -242,8 +258,21 @@ def main():
     cur_q = q_home
     vals = None
     for target, label in via:
-        q = ik3(model, target, seed=cur_q)
-        vals = hun_ramp(cur_q, q, 0.0, steps=20, step_seconds=0.5, label=label)
+        q = ik3(model, target, seed=BRANCH_SEED)
+        # FK-self-check (no motor effect): refuse to drive to a pose
+        # whose IK missed (fail-closed at the planner, like run_hun).
+        _d = mujoco.MjData(model)
+        for _i, _n in enumerate(("base", "shoulder", "elbow")):
+            _d.qpos[int(model.jnt_qposadr[model.joint(_n).id])] = q[_i]
+        mujoco.mj_forward(model, _d)
+        _err = float(np.linalg.norm(_d.site_xpos[tip_id] - np.asarray(target)))
+        print(f"[{label}-ik] target={np.round(target,3)} q={[round(x,3) for x in q]} fk_err={_err:.4f}")
+        if _err > 0.01:
+            raise SystemExit(f"STOP: ik3 missed {label} target by {_err:.3f} m - refusing to drive a wrong pose")
+        if label == "descend":
+            vals = hun_ramp(cur_q, q, 0.0, steps=40, step_seconds=0.5, label=label)
+        else:
+            vals = hun_ramp(cur_q, q, 0.0, steps=20, step_seconds=0.5, label=label)
         cur_q = (vals["base"], vals["shoulder"], vals["elbow"])
         tip = data.site_xpos[tip_id].copy(); cube = data.xpos[cube_id].copy()
         print(f"[{label}] tip={np.round(tip,3)} cube={np.round(cube,3)} dist={np.linalg.norm(tip-cube):.3f}")
@@ -251,6 +280,11 @@ def main():
     tip = data.site_xpos[tip_id].copy(); cube = data.xpos[cube_id].copy()
     print(f"[phase2] tip={np.round(tip,3)} cube={np.round(cube,3)} dist={np.linalg.norm(tip-cube):.3f}")
     hold = (vals["base"], vals["shoulder"], vals["elbow"])
+    # settle hold (pick2 settles 6s after each step): re-propose the
+    # SAME guarded angles through HUN, let dynamics ring down.
+    vals = hun_drive(hold, 0.0, 3.0)
+    tip = data.site_xpos[tip_id].copy(); cube = data.xpos[cube_id].copy()
+    print(f"[settle] tip={np.round(tip,3)} cube={np.round(cube,3)} dist={np.linalg.norm(tip-cube):.3f}")
 
     # Phase 3: close grip, KEEP arm at phase-2 guarded angles
     vals = hun_drive(hold, 0.02, 2.0)
