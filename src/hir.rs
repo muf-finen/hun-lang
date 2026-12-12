@@ -156,7 +156,73 @@ pub fn count_nodes(p: &HProgram) -> usize {
 /// (a fn in/behind a cycle gets no permissions unless proven acyclic-safe
 /// — in practice cycles are rejected at any non-Fn call site that would
 /// inherit effects beyond the caller's own).
+/// M3/2c-B4 structure+limits parity (closes the last HIR-ok/AST-reject
+/// gaps below the type layer): exactly-one-think, ≥1 joint/reflex, no
+/// duplicate joints, and *complete* limits (every joint has limits,
+/// lo<hi, no limits for unknown joints, no duplicate limit rows) must be
+/// mirrored here, plus deadline sanity (reflex/think deadline_s must be
+/// >0 and finite — parser already proved it is the first stmt; HIR
+/// re-asserts the *value* so a future HIR-only path cannot run a
+/// zero/NaN deadline). Missing-think is represented as `think: None`
+/// (lower keeps only the first think) so "found 0" and "found 2" are
+/// both violations here. Unit *values* of limits are not stored in HIR
+/// (lo/hi are f64 in the joint's unit by construction) — unit checking
+/// stays with the AST checker until the type layer lands.
 pub fn effect_violations(p: &HProgram) -> Vec<String> {
+    let mut struct_out: Vec<String> = Vec::new();
+    if p.joints.is_empty() {
+        struct_out.push("robot needs at least one joint (SPEC §2)".into());
+    }
+    if p.reflexes.is_empty() {
+        struct_out.push("robot needs at least one reflex (SPEC §2)".into());
+    }
+    if p.think.is_none() {
+        struct_out.push("robot needs exactly one think, found 0 (SPEC §2)".into());
+    }
+    for (i, (n, _)) in p.joints.iter().enumerate() {
+        if p.joints[..i].iter().any(|(m, _)| m == n) {
+            struct_out.push(format!("duplicate joint '{n}'"));
+        }
+    }
+    for (n, _) in &p.joints {
+        match p.limits.iter().find(|(j, _, _)| j == n) {
+            None => struct_out.push(format!("missing limits for joint '{n}' (SPEC §2)")),
+            Some((_, lo, hi)) if !(lo < hi) => {
+                struct_out.push(format!("limits for '{n}': lo must be < hi"));
+            }
+            _ => {}
+        }
+    }
+    for (i, (n, lo, hi)) in p.limits.iter().enumerate() {
+        if !p.joints.iter().any(|(j, _)| j == n) {
+            struct_out.push(format!("limits for unknown joint '{n}'"));
+        }
+        if p.limits[..i].iter().any(|(m, _, _)| m == n) {
+            struct_out.push(format!("duplicate limits for joint '{n}'"));
+        }
+        if !(lo < hi) {
+            struct_out.push(format!("limits for '{n}': lo must be < hi"));
+        }
+    }
+    let deadline_ok = |f: &HFunc| f.deadline_s.is_finite() && f.deadline_s > 0.0;
+    for f in &p.reflexes {
+        if !deadline_ok(f) {
+            struct_out.push(format!("reflex '{}' deadline must be >0s and finite (got {})", f.name, f.deadline_s));
+        }
+    }
+    if let Some(t) = &p.think {
+        if !deadline_ok(t) {
+            struct_out.push(format!("think '{}' deadline must be >0s and finite (got {})", t.name, t.deadline_s));
+        }
+    }
+    for f in &p.fns {
+        // fn has no deadline by spec (deadline_s == 0.0 from parser);
+        // a nonzero value here means a corrupt/foreign HIR, fail closed.
+        if f.deadline_s != 0.0 {
+            struct_out.push(format!("fn '{}' must not carry a deadline (got {})", f.name, f.deadline_s));
+        }
+    }
+
     // ---- call-graph effect summary (M3/2c-B3, closes C-HUN-03) ----
     #[derive(Clone, Copy, Default)]
     struct Eff {
@@ -317,7 +383,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
             }
         }
     }
-    let mut out = Vec::new();
+    let mut out = struct_out;
     for f in p.fns.iter().chain(p.reflexes.iter()) {
         walk_stmts(&f.body, &mut out, &eff_of);
     }

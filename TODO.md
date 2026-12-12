@@ -15,8 +15,9 @@
 - [ ] M3/2c-B: ขยาย HIR effect ให้ครอบกฎที่ AST มี (sensor var, Fn set, deadline/while/limits เท่าที่ทำได้)
   - [x] M3/2c-B2 PoC ช่องว่าง user-fn: `think→fn(set)` ตรง/อ้อมหลุดทั้ง AST+HIR+runtime (มอเตอร์ขยับจริง 0.50rad), `sense`/`propose` ใน fn ถูกจับที่ตัว fn เองแล้ว, `main→fn(set)` ถูกกฎ — ดู `poc-userfn/` + KNOWN_ISSUES C-HUN-03 (ครั้งนั้นเปิดอยู่)
   - [x] M3/2c-B3: HIR effect ตาม call graph ของ user-fn แบบ fail-closed — think→fn(set) ตรง/อ้อมเป็น COMPILE_ERROR มอเตอร์ไม่ขยับ, main→fn(set) ยังถูกกฎ; regression `think_cannot_set_via_user_fn`; CLI มีด่าน HIR เดียวกับ lib แล้ว (ยังไม่ถอด AST checker)
-  - [ ] M3/2c-C2: differential+suites+fuzz ซ้ำหลังแก้ (ทำรอบนี้แล้วเป็นหลักฐานก่อนปิดขั้น — ดู DEVELOPMENT_LOG)
-- [ ] M3/2c: ขยาย HIR ให้ครอบ type/unit/deadline/limits ก่อนถอด AST checker
+  - [x] M3/2c-B4: HIR structure/limits/deadline parity — exactly-one-think, ≥1 joint/reflex, duplicate joint, limits ครบ lo<hi ไม่มีแถวซ้ำ/unknown, deadline reflex/think >0+finite (fn ต้อง 0); differential ขยาย keyword limits/think/joint/reflex; regression `hir_rejects_bad_limits_and_deadlines` (กด HProgram ตรง ไม่ผ่าน AST)
+  - [x] M3/2c-C2: differential+suites+fuzz ซ้ำหลังแก้ — cargo test 9/9, safety suites 60 ไฟล์ตรง expected ทุกไฟล์, fuzz 300 controlled (ดู DEVELOPMENT_LOG)
+- [ ] M3/2c: ขยาย HIR ให้ครอบ type/unit/deadline/limits ก่อนถอด AST checker (เหลือ type/unit เท่านั้น)
 
 ## รอหลักฐานก่อนทำ (Hypotheses)
 - [ ] H-HUN-01 loop ยาวกิน CPU: เขียน PoC ที่ไม่ชน i32 overflow ก่อนออกแบบ fuel

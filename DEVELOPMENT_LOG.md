@@ -1,5 +1,12 @@
 # DEVELOPMENT_LOG — HUN
 
+## 2026-12-13 — Milestone 3 (ขั้น 2คข4: HIR structure/limits/deadline parity)
+- `hir::effect_violations` เพิ่มด่านโครงสร้างแบบ fail-closed: joints ว่าง/reflex ว่าง/think ขาด → violation, duplicate joint, limits ไม่ครบทุก joint, lo>=hi (รวม NaN เพราะใช้ `!(lo<hi)`), limits ของ joint ไม่รู้จัก, แถว limits ซ้ำ, deadline ของ reflex/think ต้อง >0 และ finite, fn ต้อง deadline=0
+- differential ใน lib ขยาย keyword ให้ครอบ `limits`/`exactly one think`/`at least one joint|reflex`/`duplicate joint` — AST reject ด้วยสาเหตุเหล่านี้แล้ว HIR ปล่อยผ่าน = mismatch ทันที
+- regression `hir_rejects_bad_limits_and_deadlines`: mutate HProgram โดยตรง (ไม่ผ่าน AST checker) 8 เคสต้องถูก reject
+- ข้อจำกัดที่ยังเหลือตรงไปตรงมา: หน่วยของค่า limits ไม่ได้เก็บใน HIR (lo/hi เป็น f64 ในหน่วยของ joint โดยโครงสร้าง) และการตรวจ type/unit ของนิพจน์ยังอยู่กับ AST checker — ยังไม่ถอด AST checker ตามเกณฑ์ roadmap
+- หลักฐานซ้ำหลังแก้: `cargo test --release` 9/9 ผ่าน (เดิม 8), safety suites 60 ไฟล์ตรง expected ทุกไฟล์, fuzz 300 เคส controlled ทั้งหมด (rc={0:1,2:148,4:1,66:150})
+
 ## 2026-12-12 — Milestone 3 (ขั้น 2คข2: ปิด C-HUN-03 ด้วย call-graph effect ใน HIR)
 - `hir::effect_violations`: คำนวณ transitive effects (set/sense/propose/ai) ของ user fn ด้วย fixed-point บน call graph แล้วตรวจทุก call site เทียบบริบทของผู้เรียก — fn(set) จาก think (ตรงหรืออ้อมผ่าน fn อื่น) เป็น violation, recursion ในวงจรรวม effects ทั้งวง (fail-closed)
 - ใส่ด่าน HIR เดียวกันเข้า CLI (`main.rs`) — ก่อนหน้านี้ CLI ข้าม HIR gate ที่ lib มีอยู่ ทำให้เรียกผ่าน CLI หลุดได้

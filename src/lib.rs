@@ -273,13 +273,60 @@ mod tests {
                 // Type/unit/limits failures are out of HIR-effect scope for now;
                 // classify by message keywords to detect a *missed effect*.
                 let msg = crate::checker::check_program(&prog).err().map(|e| e.0).unwrap_or_default();
-                let effectish = msg.contains("sense") || msg.contains("`set`") || msg.contains("propose") || msg.contains("ai(") || msg.contains("while") || msg.contains("deadline");
+                let effectish = msg.contains("sense") || msg.contains("`set`") || msg.contains("propose") || msg.contains("ai(") || msg.contains("while") || msg.contains("deadline")
+                    || msg.contains("limits") || msg.contains("exactly one think") || msg.contains("at least one joint") || msg.contains("at least one reflex")
+                    || msg.contains("duplicate joint");
                 if effectish {
                     mismatches.push(format!("{}: AST rejects (effect) but HIR ok: {msg}", path.display()));
                 }
             }
         }
         assert!(mismatches.is_empty(), "differential mismatches:\n{}", mismatches.join("\n"));
+    }
+
+    // M3/2c-B4 regression: HIR alone (no AST checker) must reject bad
+    // limits/deadline/structure — this is the parity the future HIR-only
+    // path depends on. Mutate a lowered HProgram directly (parser already
+    // guarantees deadline-first-statement; HIR re-asserts the *value*).
+    #[test]
+    fn hir_rejects_bad_limits_and_deadlines() {
+        let base = "hun 0\nrobot r {\n  joints: shoulder: rad\n  sensors: force0: N\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    return 0.0 }\n  main { print(42) }\n}\n";
+        let prog = crate::parser::parse(base).expect("parse");
+        assert!(crate::checker::check_program(&prog).is_ok());
+        let good = crate::hir::lower(&prog.robot);
+        assert!(crate::hir::effect_violations(&good).is_empty(), "{:?}", crate::hir::effect_violations(&good));
+
+        let mut p = good.clone();
+        p.limits.clear();
+        assert!(crate::hir::effect_violations(&p).iter().any(|m| m.contains("missing limits")), "{:?}", crate::hir::effect_violations(&p));
+
+        let mut p = good.clone();
+        p.limits[0].1 = 3.0; p.limits[0].2 = -3.0;
+        assert!(crate::hir::effect_violations(&p).iter().any(|m| m.contains("lo must be < hi")), "{:?}", crate::hir::effect_violations(&p));
+
+        let mut p = good.clone();
+        p.limits.push(("elbow".into(), -1.0, 1.0));
+        assert!(crate::hir::effect_violations(&p).iter().any(|m| m.contains("unknown joint")), "{:?}", crate::hir::effect_violations(&p));
+
+        let mut p = good.clone();
+        p.limits.push(p.limits[0].clone());
+        assert!(crate::hir::effect_violations(&p).iter().any(|m| m.contains("duplicate limits")), "{:?}", crate::hir::effect_violations(&p));
+
+        let mut p = good.clone();
+        p.reflexes[0].deadline_s = 0.0;
+        assert!(crate::hir::effect_violations(&p).iter().any(|m| m.contains("deadline")), "{:?}", crate::hir::effect_violations(&p));
+
+        let mut p = good.clone();
+        p.think.as_mut().unwrap().deadline_s = f64::NAN;
+        assert!(crate::hir::effect_violations(&p).iter().any(|m| m.contains("deadline")), "{:?}", crate::hir::effect_violations(&p));
+
+        let mut p = good.clone();
+        p.think = None;
+        assert!(crate::hir::effect_violations(&p).iter().any(|m| m.contains("exactly one think")), "{:?}", crate::hir::effect_violations(&p));
+
+        let mut p = good.clone();
+        p.joints.push(p.joints[0].clone());
+        assert!(crate::hir::effect_violations(&p).iter().any(|m| m.contains("duplicate joint")), "{:?}", crate::hir::effect_violations(&p));
     }
 
     // C-HUN-03 regression (M3/2c-B3): a user fn carrying `set` must not be
