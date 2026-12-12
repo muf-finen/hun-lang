@@ -1,0 +1,22 @@
+hun 0
+// PREDICTED: compile_error — s6: Untrusted used with set/compare/add = compile error; unwrapping is the only exit, and it must feed guard for the SAME joint.
+robot r {
+  joints: shoulder: rad, elbow: rad, grip: m
+  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..0.08m
+  hold: keep
+  reflex control() -> rad {
+    deadline 0.002s
+    if present(proposal_shoulder) {
+      set shoulder = proposal_shoulder
+    }
+    return 0.0rad
+  }
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose shoulder = ai("x")
+    return 0.0
+  }
+  main {
+    print(0.0)
+  }
+}

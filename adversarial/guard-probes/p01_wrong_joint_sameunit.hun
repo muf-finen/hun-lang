@@ -1,0 +1,18 @@
+hun 0
+// PREDICTED: compile_error — SPEC s6: only form is set <joint> = guard(<value>, <same joint>); a shoulder-guarded value set to elbow (same unit rad) is not that form.
+robot r {
+  joints: shoulder: rad, elbow: rad, grip: m
+  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..0.08m
+  hold: keep
+  reflex control() -> rad {
+    deadline 0.002s
+    return 0.0rad
+  }
+  think plan() -> dimensionless {
+    deadline 0.1s
+    return 0.0
+  }
+  main {
+    set elbow = guard(1.0rad, shoulder)
+  }
+}

@@ -1,0 +1,23 @@
+hun 0
+// PREDICTED: ok — control for p13: same fn-with-set called from reflex is allowed (s7: under caller restrictions; reflex may set). Verifies p13 CE, if any, is context not fn-set ban.
+robot r {
+  joints: shoulder: rad, elbow: rad, grip: m
+  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..0.08m
+  hold: keep
+  fn slam() -> rad {
+    set shoulder = guard(1.0rad, shoulder)
+    return 1.0rad
+  }
+  reflex control() -> rad {
+    deadline 0.002s
+    let r = slam()
+    return 0.0rad
+  }
+  think plan() -> dimensionless {
+    deadline 0.1s
+    return 0.0
+  }
+  main {
+    print(0.0)
+  }
+}

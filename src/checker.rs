@@ -7,13 +7,18 @@ use std::collections::HashMap;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Ty {
+    // Provenance-carrying plain value: the result of unwrap_untrusted.
+    // A joint proposal from joint J keeps J as its origin through
+    // arithmetic/let so guard(x, K) with K != J is a compile error
+    // (B10). Origin "*" = ordinary value (literal/sensor/proposal-free).
+    F64P(String, String), // unit, origin joint ("*" when ordinary)
     F64(String), // unit ("" dimensionless)
     I32,
     Bool,
     // wrappers are tracked with origin:
     Value(Box<Ty>),     // present sensor value
     Missing,            // possibly-missing value (sensor/proposal outside present)
-    Untrusted(String),  // unit
+    Untrusted(String, String),  // source joint, unit
     Guarded(String, String), // joint, unit
     Str,
     Unknown,
@@ -149,10 +154,20 @@ impl<'a> Ctx<'a> {
                     None => return Err(ce(ln, format!("'{jt}' is not a joint"))),
                 };
                 match &vt {
-                    Ty::Untrusted(_) => Err(ce(ln, "guard cannot take Untrusted directly: use unwrap_untrusted first (SPEC §6)")),
+                    Ty::Untrusted(_, _) => Err(ce(ln, "guard cannot take Untrusted directly: use unwrap_untrusted first (SPEC §6)")),
                     Ty::Guarded(_, _) => Err(ce(ln, "value already guarded")),
                     Ty::Missing => Err(ce(ln, "guard cannot take a possibly-Missing value: check present() first")),
                     Ty::F64(u) => {
+                        if *u != ju { return Err(ce(ln, format!("unit mismatch: value is {u:?} but joint '{jt}' is {ju:?}"))); }
+                        Ok(Ty::Guarded(jt.clone(), ju))
+                    }
+                    Ty::F64P(u, origin) => {
+                        // B10: an unwrapped proposal keeps its source joint.
+                        // guard(x, K) is a compile error when x came from
+                        // proposal_<J> with J != K (same unit included).
+                        if origin != "*" && origin != &jt && jt != *origin {
+                            return Err(ce(ln, format!("proposal for joint '{origin}' cannot drive joint '{jt}': guard(x, {jt}) needs a value from proposal_{jt} or an ordinary {ju:?} value")));
+                        }
                         if *u != ju { return Err(ce(ln, format!("unit mismatch: value is {u:?} but joint '{jt}' is {ju:?}"))); }
                         Ok(Ty::Guarded(jt.clone(), ju))
                     }
@@ -169,7 +184,7 @@ impl<'a> Ctx<'a> {
                 // proposal var outside present: Missing wrapping Untrusted — allow only if it names a proposal
                 let is_proposal = matches!(&args[0], Expr::Var(v, _) if v.starts_with("proposal_"));
                 match at {
-                    Ty::Untrusted(u) => Ok(Ty::F64(u)),
+                    Ty::Untrusted(j, u) if !j.is_empty() => Ok(Ty::F64P(u, j)),
                     Ty::Missing if is_proposal => Err(ce(ln, "proposal may be Missing: use inside present(...) first")),
                     _ => Err(ce(ln, "unwrap_untrusted expects Untrusted<T> (from a present proposal)")),
                 }
@@ -197,7 +212,7 @@ impl<'a> Ctx<'a> {
         // Untrusted/Guarded/Missing in arithmetic: errors (SPEC §6/§4)
         for (t, what) in [(&lt, "left"), (&rt, "right")] {
             match t {
-                Ty::Untrusted(_) => return Err(ce(ln, format!("Untrusted value on {what} of '{op}': unwrap with unwrap_untrusted inside present() first"))),
+                Ty::Untrusted(_, _) => return Err(ce(ln, format!("Untrusted value on {what} of '{op}': unwrap with unwrap_untrusted inside present() first"))),
                 Ty::Guarded(_, _) => return Err(ce(ln, format!("Guarded value on {what} of '{op}': guarded values go only to set"))),
                 Ty::Missing => return Err(ce(ln, format!("possibly-Missing value on {what} of '{op}': check present() first"))),
                 _ => {}
@@ -205,13 +220,26 @@ impl<'a> Ctx<'a> {
         }
         match op {
             "+" | "-" => {
+                // B10 provenance arithmetic: F64P(unit, origin) +/- a plain
+                // same-unit value keeps the origin; mixing two different
+                // proposal origins is rejected; result of two ordinary
+                // F64 stays F64 (no provenance to carry).
+                fn unit_of(t: &Ty) -> Option<&str> { match t { Ty::F64(u) => Some(u.as_str()), Ty::F64P(u, _) => Some(u.as_str()), _ => None } }
+                fn origin_of(t: &Ty) -> Option<&str> { match t { Ty::F64P(_, o) => Some(o.as_str()), _ => None } }
                 match (&lt, &rt) {
-                    (Ty::F64(a), Ty::F64(b)) => {
-                        if a != b { return Err(ce(ln, format!("unit mismatch in '{op}': {a:?} vs {b:?}"))); }
-                        Ok(Ty::F64(a.clone()))
-                    }
                     (Ty::I32, Ty::I32) => Ok(Ty::I32),
-                    _ => Err(ce(ln, format!("'{}' needs matching numeric operands, got {:?} and {:?}", op, lt, rt))),
+                    _ => {
+                        let (Some(a), Some(b)) = (unit_of(&lt), unit_of(&rt)) else {
+                            return Err(ce(ln, format!("'{}' needs matching numeric operands, got {:?} and {:?}", op, lt, rt)));
+                        };
+                        if a != b { return Err(ce(ln, format!("unit mismatch in '{op}': {a:?} vs {b:?}"))); }
+                        match (origin_of(&lt), origin_of(&rt)) {
+                            (Some(o), None) | (None, Some(o)) => Ok(Ty::F64P(a.to_string(), o.to_string())),
+                            (Some(o1), Some(o2)) if o1 == o2 => Ok(Ty::F64P(a.to_string(), o1.to_string())),
+                            (Some(o1), Some(o2)) => Err(ce(ln, format!("cannot mix proposals for '{o1}' and '{o2}' in '{op}': origins differ"))),
+                            (None, None) => Ok(Ty::F64(a.to_string())),
+                        }
+                    }
                 }
             }
             "*" => {
@@ -321,7 +349,8 @@ impl<'a> Ctx<'a> {
                         if gu != ju { return Err(ce(*ln, format!("guarded unit {gu:?} does not match joint '{joint}' unit {ju:?}"))); }
                         Ok(())
                     }
-                    Ty::Untrusted(_) => Err(ce(*ln, "cannot set motor from Untrusted: go through propose -> present -> unwrap_untrusted -> guard (SPEC §6)")),
+                    Ty::Untrusted(_, _) => Err(ce(*ln, "cannot set motor from Untrusted: go through propose -> present -> unwrap_untrusted -> guard (SPEC §6)")),
+                    Ty::F64P(_, _) => Err(ce(*ln, "unwrapped proposal value must go through guard(..., {:?}) for its joint".replace("{:?}", joint))),
                     _ => Err(ce(*ln, format!("set needs Guarded<T> from guard(...), got {:?}", t))),
                 }
             }
@@ -381,7 +410,7 @@ fn present_target(e: Expr, ctx: &Ctx) -> Option<String> {
 fn inner_ty_of_present_target(name: &str, ctx: &Ctx) -> Option<Ty> {
     if name.starts_with("proposal_") {
         let j = &name["proposal_".len()..];
-        if let Some(u) = joint_unit(ctx.robot, j) { return Some(Ty::Untrusted(u.into())); }
+        if let Some(u) = joint_unit(ctx.robot, j) { return Some(Ty::Untrusted(j.to_string(), u.into())); }
         return None;
     }
     if let Some(u) = sensor_unit(ctx.robot, name) { return Some(Ty::F64(u.into())); }
@@ -454,7 +483,7 @@ pub enum Val {
     I(i64),
     B(bool),
     Guarded(f64, String, String), // value, joint, unit
-    UntrustedVal(f64, String),
+    UntrustedVal(f64, String, String), // value, source joint, unit
     Missing,
     Str(String),
 }
@@ -613,7 +642,7 @@ impl<'a> Interp<'a> {
                 let raw = self.sensors.get(&key).copied().unwrap_or(0.0);
                 let unit = joint_unit(self.robot, joint).unwrap_or("").to_string();
                 let _ = text;
-                self.proposals.insert(joint.clone(), Val::UntrustedVal(raw, unit));
+                self.proposals.insert(joint.clone(), Val::UntrustedVal(raw, joint.clone(), unit));
                 Ok(Flow::Normal)
             }
             Stmt::If(cond, then, els, _) => {
@@ -757,14 +786,14 @@ impl<'a> Interp<'a> {
                 // may receive: UntrustedVal directly, or (inside present) the proposal value
                 let v = self.eval(&args[0], env, mode)?;
                 match v {
-                    Val::UntrustedVal(x, u) => {
+                    Val::UntrustedVal(x, sj, u) => {
                         // consume proposal if this was a proposal var
                         if let Expr::Var(pn, _) = &args[0] {
                             if pn.starts_with("proposal_") {
                                 self.proposals.remove(&pn["proposal_".len()..].to_string());
                             }
                         }
-                        Ok(Val::F(x, u))
+                        Ok(Val::F(x, u)) // origin enforced at compile time; runtime mirror below
                     }
                     _ => Err(format!("line {ln}: unwrap_untrusted on non-Untrusted at runtime")),
                 }
@@ -916,7 +945,7 @@ pub fn format_val(v: &Val) -> String {
         Val::I(x) => format!("{x}"),
         Val::B(b) => if *b { "true".into() } else { "false".into() },
         Val::Guarded(x, j, u) => format!("guarded({j}:{x:.2}{u})"),
-        Val::UntrustedVal(x, u) => format!("untrusted({x:.2}{u})"),
+        Val::UntrustedVal(x, j, u) => format!("untrusted({j}:{x:.2}{u})"),
         Val::Missing => "Missing".into(),
         Val::Str(s) => s.clone(),
     }

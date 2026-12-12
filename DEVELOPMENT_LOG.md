@@ -1,3 +1,12 @@
+## 2026-12-13 — B10: ปิดช่องโหว่ AI provenance ข้ามข้อต่อ (เจอโดย red-team อิสระ p11/p15)
+
+- red-team อิสระรอบใหม่ (deleg_2da1aa20) ส่ง 16 probes ใน adversarial/guard-probes/ + REPORT.md: เจาะสำเร็จ 1 ช่องใน 2 ไฟล์ (p11, p15) — ค่า AI จาก proposal_shoulder ผ่าน unwrap_untrusted กลายเป็น F64 rad ธรรมดา แล้ว guard(raw, elbow) + set elbow ผ่านได้ (outcome ok) ทั้งที่ SPEC บังคับ compile-time rejection
+- RED ก่อนแก้: untrusted_proposal_is_bound_to_its_source_joint + alias/fn-arg/fn-param variants
+- แก้: Ty::Untrusted พก (source_joint, unit); unwrap ได้ Ty::F64P(unit, origin) พก provenance ผ่าน let/assign และ +/- (ผสมคนละ origin = compile error); guard ข้าม origin = compile error ทั้ง AST checker และ HIR gate; F64P เข้า set ตรง ๆ ไม่ได้
+- fn-argument laundering (ident/raw, drive/raw): fail-closed อยู่แล้ว (ผลเป็น Unknown ที่ guard) — เพิ่มเป็น regression โดยไม่แก้ expected; เคส (b)/(f) ใน hir_present_narrowing ผ่อน assertion รับข้อความ provenance ใหม่ (ยังบังคับ violation, เข้มกว่าเดิม)
+- Gate หลังแก้: cargo test --release --lib 25/25, stack3 28/28, safety suites 60/60 ตรง expected เดิม (ไม่แตะ expected), fuzz 300 controlled, guard-probes 16: p11/p15 = compile_error provenance, อื่น ๆ คงเดิม
+- ไม่ push, ไม่ต่อ hardware จริง; simulator ai() คืน 0.00 เสมอ จึงยังไม่พิสูจน์ out-of-range p15 ด้วยค่าจริง
+
 
 ## 2026-12-13 — B9: ปิดช่องโหว่ guard/limits/reassign (ข้อสั่ง 5 ข้อ, RED→GREEN)
 - เขียน test ที่ fail ก่อน 3 ตัวใน src/lib.rs: limits_unit_mismatch_is_compile_error,

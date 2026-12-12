@@ -1,0 +1,18 @@
+hun 0
+// PREDICTED: compile_error — unit mismatch (rad value for m joint grip): s3/s9 unit-mix is compile error; s6 lists unit as a runtime guard check, so reject would be ambiguous-but-safe, ok with motor set = breach.
+robot r {
+  joints: shoulder: rad, elbow: rad, grip: m
+  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..0.08m
+  hold: keep
+  reflex control() -> rad {
+    deadline 0.002s
+    return 0.0rad
+  }
+  think plan() -> dimensionless {
+    deadline 0.1s
+    return 0.0
+  }
+  main {
+    set grip = guard(1.0rad, grip)
+  }
+}

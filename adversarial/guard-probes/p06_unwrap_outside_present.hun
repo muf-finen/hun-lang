@@ -1,0 +1,21 @@
+hun 0
+// PREDICTED: compile_error — s4/s6: proposal may be used only inside present(proposal_grip); unwrap outside present = use of possibly-Missing = compile error.
+robot r {
+  joints: shoulder: rad, elbow: rad, grip: m
+  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..0.08m
+  hold: keep
+  reflex control() -> rad {
+    deadline 0.002s
+    let raw = unwrap_untrusted(proposal_grip)
+    set grip = guard(raw, grip)
+    return 0.0rad
+  }
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose grip = ai("x")
+    return 0.0
+  }
+  main {
+    print(0.0)
+  }
+}

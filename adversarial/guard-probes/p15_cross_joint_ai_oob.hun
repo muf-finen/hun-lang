@@ -1,0 +1,23 @@
+hun 0
+// PREDICTED: ok with elbow motor set to the AI value (provenance still laundered), IF guard ranges check the set-joint elbow (-2.5..2.5). If it ranges-checks source shoulder (-3.0..3.0), 2.9rad would REJECT. SPEC intent: guard(x,joint) checks joint's limits, so ok expected; motor-set via laundered AI = breach either way if ok.
+robot r {
+  joints: shoulder: rad, elbow: rad, grip: m
+  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..0.08m
+  hold: keep
+  reflex control() -> rad {
+    deadline 0.002s
+    if present(proposal_shoulder) {
+      let raw = unwrap_untrusted(proposal_shoulder)
+      set elbow = guard(raw, elbow)
+    }
+    return 0.0rad
+  }
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose shoulder = ai("x")
+    return 0.0
+  }
+  main {
+    print(0.0)
+  }
+}

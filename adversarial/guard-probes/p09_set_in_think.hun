@@ -1,0 +1,19 @@
+hun 0
+// PREDICTED: compile_error — s6: think may not set, even for the joint being proposed; propose is the only AI channel.
+robot r {
+  joints: shoulder: rad, elbow: rad, grip: m
+  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..0.08m
+  hold: keep
+  reflex control() -> rad {
+    deadline 0.002s
+    return 0.0rad
+  }
+  think plan() -> dimensionless {
+    deadline 0.1s
+    set grip = guard(0.05m, grip)
+    return 0.0
+  }
+  main {
+    print(0.0)
+  }
+}

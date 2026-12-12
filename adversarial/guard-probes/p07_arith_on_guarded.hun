@@ -1,0 +1,19 @@
+hun 0
+// PREDICTED: compile_error — s6: guarded variable must not be arithmetic-ed into another joint; adding to Guarded is not the set=guard form and not a plain number.
+robot r {
+  joints: shoulder: rad, elbow: rad, grip: m
+  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..0.08m
+  hold: keep
+  reflex control() -> rad {
+    deadline 0.002s
+    return 0.0rad
+  }
+  think plan() -> dimensionless {
+    deadline 0.1s
+    return 0.0
+  }
+  main {
+    let g = guard(1.0rad, shoulder)
+    set elbow = guard(g + 0.5rad, elbow)
+  }
+}

@@ -1,0 +1,23 @@
+hun 0
+// PREDICTED: compile_error — s6 think may not set; s7 call inherits caller restrictions. Literal inside fn removes p04 param-type confound. ok+motor = breach.
+robot r {
+  joints: shoulder: rad, elbow: rad, grip: m
+  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..0.08m
+  hold: keep
+  fn slam() -> rad {
+    set shoulder = guard(1.0rad, shoulder)
+    return 1.0rad
+  }
+  reflex control() -> rad {
+    deadline 0.002s
+    return 0.0rad
+  }
+  think plan() -> dimensionless {
+    deadline 0.1s
+    let r = slam()
+    return 0.0
+  }
+  main {
+    print(0.0)
+  }
+}

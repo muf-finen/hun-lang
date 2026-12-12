@@ -450,8 +450,8 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
             // proposal chain above (which B8 now decides by name).
             let value_unit: Option<String> = match &args[0].ty {
                 crate::checker::Ty::F64(u) => Some(u.clone()),
-                crate::checker::Ty::Untrusted(u) => {
-                    v.push(format!("line {line}: guard cannot take Untrusted directly: unwrap_untrusted first (got Untrusted({u:?})))"));
+                crate::checker::Ty::Untrusted(jj, u) => {
+                    v.push(format!("line {line}: guard cannot take Untrusted directly: unwrap_untrusted first (got Untrusted({jj:?},{u:?})))"));
                     return v;
                 }
                 crate::checker::Ty::Unknown => match &args[0].kind {
@@ -464,7 +464,30 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                                 // alias bound earlier in this same block
                                 // (walk_stmts, sequential) resolves to the
                                 // unit of the proposal it was bound from.
-                                present.get(name).cloned().or_else(|| proposal_unit(name, p))
+                                // B10: source joint follows the proposal
+                                // name (direct or via alias stored joint).
+                                match present.get(name).cloned() {
+                                    Some(enc) => {
+                                        let mut it = enc.splitn(2, '\u{1}');
+                                        let sj = it.next().unwrap_or("").to_string();
+                                        let su = it.next().unwrap_or("").to_string();
+                                        if su.is_empty() { None } else {
+                                            if sj != joint {
+                                                v.push(format!("line {line}: proposal for joint '{sj}' cannot drive joint '{joint}': guard(x, {joint}) needs a value from proposal_{joint} or an ordinary value"));
+                                                return v;
+                                            }
+                                            Some(su)
+                                        }
+                                    }
+                                    None => {
+                                        let sj = name.strip_prefix("proposal_").unwrap_or("").to_string();
+                                        if !sj.is_empty() && sj != joint {
+                                            v.push(format!("line {line}: proposal for joint '{sj}' cannot drive joint '{joint}': guard(x, {joint}) needs a value from proposal_{joint} or an ordinary value"));
+                                            return v;
+                                        }
+                                        proposal_unit(name, p)
+                                    }
+                                }
                             }
                             HExprKind::Var(name) => {
                                 v.push(format!("line {line}: unwrap_untrusted({name}) outside present() branch"));
@@ -546,9 +569,14 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                     // afterwards in this block. Any other RHS (binop,
                     // call, literal) drops the alias: fail-closed.
                     if let HExprKind::Var(src) = &e.kind {
-                        if let Some(u) = present.get(src).cloned().or_else(|| proposal_unit(src, p)) {
-                            if present.contains_key(src) || src.starts_with("proposal_") {
+                        if let Some(u) = present.get(src).cloned() {
+                            if present.contains_key(src) {
                                 present.insert(name.clone(), u);
+                            }
+                        } else if src.starts_with("proposal_") {
+                            if let Some(u) = proposal_unit(src, p) {
+                                let j = src.strip_prefix("proposal_").unwrap_or("");
+                                present.insert(name.clone(), format!("{j}\u{1}{u}"));
                             }
                         }
                     }
@@ -563,7 +591,14 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                     let saved_g: Vec<(String, String)> = guarded.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
                     if let Some(name) = present_target_of(c) {
                         let unit = proposal_unit(&name, p).unwrap_or_default();
-                        present.insert(name, unit);
+                        // B10: encode source joint + unit ("joint\u{1}unit")
+                        // for proposal_<joint> targets so set_guard_violations
+                        // can reject cross-joint laundering here too.
+                        let enc = match name.strip_prefix("proposal_") {
+                            Some(j) => format!("{j}\u{1}{unit}"),
+                            None => unit,
+                        };
+                        present.insert(name, enc);
                     }
                     walk_stmts(t, out, eff_of, p, present, guarded);
                     // checker: narrowing removed after then-block; block

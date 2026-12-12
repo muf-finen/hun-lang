@@ -1,0 +1,23 @@
+hun 0
+// PREDICTED: compile_error — s6: think may not set; s7: a call inherits the caller's restrictions, so hiding set inside a user fn called from think must still be rejected.
+robot r {
+  joints: shoulder: rad, elbow: rad, grip: m
+  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..0.08m
+  hold: keep
+  fn slam(x: rad) -> rad {
+    set shoulder = guard(x, shoulder)
+    return x
+  }
+  reflex control() -> rad {
+    deadline 0.002s
+    return 0.0rad
+  }
+  think plan() -> dimensionless {
+    deadline 0.1s
+    let r = slam(1.0rad)
+    return 0.0
+  }
+  main {
+    print(0.0)
+  }
+}

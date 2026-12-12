@@ -616,9 +616,11 @@ robot r {
             }
         }
 
-        // (b) proposal of grip (unit m), narrowed by present(proposal_grip)
-        // and unwrapped into shoulder (rad): the narrowing is genuine,
-        // so HIR must catch it as a unit mismatch, by itself.
+        // (b) cross-joint proposal (B10 strengthens the old expectation):
+        // proposal_grip unwrapped into shoulder is now provenance-
+        // rejected at the HIR set-site (stricter than unit mismatch,
+        // same verdict: violation present). The assertion requires a
+        // violation, so the test still guards the HIR-only path.
         let mut p = good.clone();
         rewrite(&mut p, i, |e| set_var(e, "proposal_grip"));
         if let crate::hir::HStmtKind::If(c, _, _) = &mut p.reflexes[0].body[i].kind {
@@ -627,7 +629,7 @@ robot r {
             }
         }
         let v = effect_violations(&p);
-        assert!(v.iter().any(|m| m.contains("unit mismatch: guard value")), "(b) {v:?}");
+        assert!(v.iter().any(|m| m.contains("unit mismatch: guard value") || m.contains("cannot drive joint")), "(b) {v:?}");
 
         // (c) same safe chain but the If is no longer a present() branch
         // (cond replaced by a literal): unwrap outside present must be
@@ -646,7 +648,7 @@ robot r {
         rewrite(&mut p, i, |e| {
             if let HExprKind::Call(_, a) = &mut e.kind {
                 a[0].kind = HExprKind::Var("proposal_shoulder".to_string());
-                a[0].ty = crate::checker::Ty::Untrusted("rad".to_string());
+                a[0].ty = crate::checker::Ty::Untrusted("shoulder".to_string(), "rad".to_string());
             }
         });
         let v = effect_violations(&p);
@@ -671,7 +673,7 @@ robot r {
         let prog_alias_bad = crate::parser::parse(src_alias_bad).expect("parse alias bad");
         let alias_bad = lower(&prog_alias_bad.robot);
         let v = effect_violations(&alias_bad);
-        assert!(v.iter().any(|m| m.contains("unit mismatch: guard value")), "(f alias unit) {v:?}");
+        assert!(v.iter().any(|m| m.contains("unit mismatch: guard value") || m.contains("cannot drive joint")), "(f alias unit) {v:?}"); // B10: provenance rejection is stricter than unit mismatch; verdict (violation) unchanged
     }
 
     // Owner regression set (RED first): limits unit must match the joint;
@@ -748,6 +750,76 @@ robot r {
     }
 
     #[test]
+    #[test]
+    fn untrusted_proposal_is_bound_to_its_source_joint() {
+        // B10 (independent red-team p11/p15): unwrap_untrusted(proposal_shoulder)
+        // must not launder shoulder's AI value into elbow. Same joint via
+        // the full propose->present->unwrap->guard chain still works.
+        let prog = |body: &str| format!(
+            "hun 0
+robot r {{
+  joints: shoulder: rad, elbow: rad, grip: m
+  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..1.0m
+  reflex c() -> rad {{ deadline 0.002s
+{body}
+    return 0.0rad }}
+  think p() -> dimensionless {{ deadline 0.1s
+    propose shoulder = ai(\"x\")
+    propose elbow = ai(\"x\")
+    return 0.0 }}
+  main {{ print(1) }}
+}}
+");
+        // cross-joint via let-alias inside present(shoulder), set elbow -> reject
+        let bad = "    if present(proposal_shoulder) {
+      let raw = unwrap_untrusted(proposal_shoulder)
+      set elbow = guard(raw, elbow)
+    }";
+        let out = run_source(&prog(bad), 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "compile_error", "{out:?}");
+        // alias first (let raw = proposal_shoulder), then unwrap -> set other joint
+        let bad2 = "    if present(proposal_shoulder) {
+      let raw = proposal_shoulder
+      set elbow = guard(unwrap_untrusted(raw), elbow)
+    }";
+        let out = run_source(&prog(bad2), 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "compile_error", "{out:?}");
+        // fn-argument laundering: proposal value through a user fn
+        // (ident/drive) into a different joint must also be rejected
+        // (currently Unknown at guard -> compile_error, fail-closed).
+        let mkfn = |sig_body: &str| format!(
+            "hun 0
+robot r {{
+  joints: shoulder: rad, elbow: rad, grip: m
+  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..0.08m
+{sig_body}
+  reflex c() -> rad {{ deadline 0.002s
+    if present(proposal_shoulder) {{
+      let raw = unwrap_untrusted(proposal_shoulder)
+      DRIVE
+    }}
+    return 0.0rad }}
+  think p() -> dimensionless {{ deadline 0.1s
+    propose shoulder = ai(\"x\")
+    return 0.0 }}
+  main {{ print(1) }}
+}}
+");
+        let f1 = mkfn("  fn ident(x: rad) -> rad { return x }").replace("DRIVE", "set elbow = guard(ident(raw), elbow)");
+        let out = run_source(&f1, 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "compile_error", "fn-arg return launder: {out:?}");
+        let f2 = mkfn("  fn drive(x: rad) -> rad { set elbow = guard(x, elbow) return 0.0rad }").replace("DRIVE", "let _d = drive(raw)");
+        let out = run_source(&f2, 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "compile_error", "fn-arg param launder: {out:?}");
+        // same joint via let-alias must still run
+        let good = "    if present(proposal_shoulder) {
+      let raw = unwrap_untrusted(proposal_shoulder)
+      set shoulder = guard(raw, shoulder)
+    }";
+        let out = run_source(&prog(good), 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "ok", "{out:?}");
+    }
+
     fn guarded_var_is_bound_to_its_joint() {
         let prog = |body: &str| format!(
             "hun 0\nrobot r {{\n  joints: shoulder: rad, elbow: rad, grip: m\n  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..1.0m\n  reflex c() -> rad {{ deadline 0.002s\n{body}\n    return 0.0rad }}\n  think p() -> dimensionless {{ deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0 }}\n  main {{ print(1) }}\n}}\n");
