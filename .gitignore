@@ -6,3 +6,4 @@ target/
 tool-dl/
 rustup-init.sh
 tmp-probes/
+dist/
