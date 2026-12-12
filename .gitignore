@@ -7,3 +7,4 @@ tool-dl/
 rustup-init.sh
 tmp-probes/
 dist/
+MUJOCO_LOG.TXT

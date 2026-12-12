@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HUN — Documentation</title>
+<meta name="description" content="HUN: safety-first programming language for robot/AI brains. Units as types, guard() before any motor, AI output is Untrusted.">
+<style>
+  :root{color-scheme:light dark}
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:880px;margin:2rem auto;padding:0 1rem;line-height:1.6}
+  code,pre{background:rgba(127,127,127,.15);border-radius:6px}
+  pre{padding:1rem;overflow:auto}
+  code{padding:.1rem .3rem}
+  pre code{padding:0;background:none}
+  table{border-collapse:collapse} td,th{border:1px solid rgba(127,127,127,.4);padding:.4rem .6rem}
+  .badge{display:inline-block;border:1px solid rgba(127,127,127,.5);border-radius:999px;padding:.1rem .6rem;margin-right:.4rem;text-decoration:none}
+</style>
+</head>
+<body>
+<h1>HUN — Documentation</h1>
+<p><a class="badge" href="https://github.com/muf-finen/hun-lang">GitHub repo</a>
+<a class="badge" href="https://github.com/muf-finen/hun-lang/releases">Releases / binaries</a>
+<a class="badge" href="https://github.com/muf-finen/hun-lang/actions/workflows/ci.yml">CI status</a></p>
+
+<p>HUN (หุ่น = "robot" in Thai) is a new, safety-first language for robot
+control, built from scratch: its own lexer, parser, unit/safety checker and
+interpreter in Rust (std only, no LLVM).</p>
+
+<h2>Why HUN exists</h2>
+<ul>
+  <li><strong>Units are types</strong> — <code>0.5rad + 2.0s</code> is a compile error; <code>N × m = J</code> is fine.</li>
+  <li><strong>The only path to a motor is <code>guard()</code></strong> — finite + range + unit checks, for human and AI values alike. No silent clipping: out-of-range is a counted <em>reject</em>.</li>
+  <li><strong>AI output is <code>Untrusted&lt;T&gt;</code></strong> — it cannot reach a motor directly. It flows <code>propose → present → unwrap_untrusted → guard → set</code>.</li>
+  <li><strong>Two clocks</strong> — <code>reflex</code> (deadline-bound fast loop) and <code>think</code> (slow planner) cannot write each other's state.</li>
+  <li><strong>Stop means HOLD</strong> — on trap/reject the robot keeps its last guarded pose (<code>hold: keep</code>, default) instead of cutting torque and dropping the load.</li>
+  <li><strong>Missing ≠ crash</strong> — sensors/proposals are <code>Value | Missing</code>; using a possibly-missing value without <code>present()</code> is a compile error.</li>
+</ul>
+
+<h2>Quick start</h2>
+<pre><code># Windows x86-64 binary from Releases, or build (Rust stable):
+cargo build --release
+
+./target/release/hun-interp examples/pick.hun --rounds 1 --ai shoulder=0.5
+# shoulder=0.50rad
+# OK</code></pre>
+
+<p>A program that tries to drive a motor straight from AI output is rejected
+at compile time:</p>
+<pre><code>$ hun bad.hun
+COMPILE_ERROR
+line 19: cannot set motor from Untrusted: go through propose -&gt; present -&gt; unwrap_untrusted -&gt; guard (SPEC §6)</code></pre>
+
+<h2>Demo (MuJoCo)</h2>
+<p><img src="https://raw.githubusercontent.com/muf-finen/hun-lang/main/demo/pick2_sheet.png" alt="HUN MuJoCo pick demo storyboard" style="max-width:100%"></p>
+<p>Guarded descent + tendon pinch + lift. <strong>Disclosure:</strong> the lift uses a
+weld grasp model (rigid connect after pinch) — friction-only grasp does not
+lift yet under the current contact parameters. Both behaviours are measured
+and documented in <code>demo/mujoco_pick2.py</code>; set <code>GRASP=friction</code> to reproduce
+the non-lifting path.</p>
+
+<h2>Deployment</h2>
+<table>
+<tr><th>Platform</th><th>How</th></tr>
+<tr><td>Windows / Linux / macOS (x86-64)</td><td>GitHub Releases binaries (built by <code>.github/workflows/release.yml</code> on <code>v*</code> tags) + SHA-256 files</td></tr>
+<tr><td>Any other platform</td><td><code>cargo build --release</code> from source (Rust stable, std only)</td></tr>
+<tr><td>Docs (this site)</td><td>GitHub Pages from <code>docs/</code> via <code>.github/workflows/pages.yml</code></td></tr>
+<tr><td>CI gates</td><td><code>.github/workflows/ci.yml</code>: dangerous suites rejected, safe suites accepted, README example runs</td></tr>
+</table>
+
+<h2>Evidence, not claims</h2>
+<ul>
+  <li><code>safety-tests/</code> + <code>safety-tests-v2/</code> — two independent dangerous/safe suites (20 dangerous rejected, 10 safe accepted, both suites); raw first-run results kept.</li>
+  <li><code>safety-tests/TABLE.md</code> — every dangerous file mapped to its exact error line.</li>
+  <li><code>self-study/</code> + <code>ERRATA.md</code> — 10 Python/Rust exercises actually executed; error counts recounted from raw logs.</li>
+  <li><code>DECISIONS.md</code> — every design decision with its reason.</li>
+  <li><code>SPEC.md</code> (v0.2) — the full language specification; earlier versions kept as <code>SPEC-v0.md</code>, <code>SPEC-v0.1.md</code>.</li>
+</ul>
+
+<h2>Roadmap</h2>
+<ol>
+  <li>Friction grasp that lifts without the weld model (contact research).</li>
+  <li>Code generation without LLVM (direct x86-64 or evaluated alternative).</li>
+  <li>C library calls through the same guard path; Python/Rust interop notes.</li>
+  <li>Developer tools: formatter, REPL/debugger hooks, richer diagnostics.</li>
+</ol>
+
+<p>License: MIT. Contributions: see <code>CONTRIBUTING.md</code> on GitHub — including the
+rule that tests/expected outputs are never edited to make the checker pass.</p>
+</body>
+</html>
