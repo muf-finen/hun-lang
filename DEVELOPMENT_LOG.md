@@ -365,3 +365,9 @@
 - Clean-environment: clone ใหม่จาก branch ได้, `cargo build --release` + `cargo test --release` 35/35, `examples/hello.hun` ให้ผลถูกต้อง — build จากศูนย์ผ่าน
 - จุดที่ต้องแก้ก่อนเผยแพร่รอบนี้: (1) CI trigger เดิมรันเฉพาะ `main` ทำให้ commits บน `hermes/long-term` ตั้งแต่ B9 ไม่มี CI คุ้ม — แก้เป็น `[main, hermes/long-term]` (literal branch names เท่านั้น ไม่มี untrusted input); (2) README ค้างข้อความเก่าสองจุด (weld ถูกเรียกว่า default ทั้งที่ friction เป็น default ตั้งแต่ B9; ตารางสถานะยังอ้าง checker เดิม) — แก้ให้ตรงความจริง; (3) ROADMAP/SESSION_HANDOFF ค้างสถานะ B11/B15 — อัปเดตให้ตรง B30
 - ข้อจำกัดที่ยังเปิดอยู่และต้องประกาศตรงไปตรงมา: think-overrun trap ยังไม่มีคำตัดสิน, pick3 (3D) ยังไม่ PASS, `ai()` ยังเป็น stub, ไม่ใช่ production-ready
+
+## 2026-12-13 — B32: ปรับเอกสาร handoff/roadmap ให้ตรง HEAD จริง (734c591) + ยืนยัน gate ซ้ำ
+
+- ตรวจ session ใหม่ตามไฟล์เป้าหมาย: HEAD จริงคือ `734c591` (B31) ไม่ใช่ `f5b2ddd` ที่เอกสารอ้าง; ข้อความ "งานถัดไป" ใน ROADMAP/SESSION_HANDOFF ยังมีงานที่เสร็จไปแล้ว (B12 HIR env, push branch, .gitignore __pycache__) ปะปนอยู่ — แก้เฉพาะข้อความเหล่านั้นให้ตรงสถานะจริง ไม่แตะโค้ด/expected/tests
+- ยืนยันซ้ำรอบนี้: cargo test + release 35/35, CI run 49031295096 บน hermes/long-term = success, secret-pattern scan บนประวัติทั้งหมด (78+ commits) ไม่พบ, ไม่มีไฟล์ credential ใน tracked files
+- สถานะคงเดิมที่ต้องประกาศตรงไปตรงมา: think-overrun trap รอเจ้าของตัดสิน, pick3 ยังไม่ PASS, ไม่ใช่ production-ready

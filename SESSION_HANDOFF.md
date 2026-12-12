@@ -7,7 +7,7 @@
 
 ## สถานะล่าสุด (MEASURED)
 
-- Branch: `hermes/long-term`; HEAD ปัจจุบัน `f5b2ddd` (B30); origin/main = `5b3db76`; remote `https://github.com/muf-finen/hun-lang.git`; branch อยู่บน origin แล้ว (ls-remote ตรงกัน)
+- Branch: `hermes/long-term`; HEAD ปัจจุบัน `734c591` (B31); origin/main = `5b3db76`; remote `https://github.com/muf-finen/hun-lang.git`; branch อยู่บน origin แล้ว (ls-remote ตรงกัน)
 - **B11 (รอบนี้, รอ commit): fn-param declared unit** — parser เก็บ type annotation ของพารามิเตอร์ (`Func.param_tys`), checker seed param env ด้วย declared type + ตรวจ call-site (รวมปฏิเสธ F64P proposal value ที่หน่วยตรงก็ห้ามเข้า fn เพราะ provenance จะหาย), HIR lower mirror ให้ set-site ตัดสินด้วย declared unit. Regression `fn_param_declared_unit_decides_at_guard` (legal x:rad→ok 0.50rad, wrong-unit x:m→compile_error unit mismatch, provenance launder→compile_error)
   - ขอบเขตที่เหลือ (REASONED): **return type ของ user fn ยังเป็น Unknown** — `guard(ident(x), ...)` ยัง fail-closed ที่ Unknown (B12); param ที่ไม่ annotation ยัง Unknown → guard ปฏิเสธ fail-closed
 - **B12 (ต่อจาก B11, commit นี้): declared fn return type ตรวจสองทาง** — `Ctx.ret_ty` + เช็กทุก `return` ตรง declared เป๊ะ + call คืน declared type (mirror ใน HIR); `dimensionless` normalize เป็น unit ว่างที่ `ty_of_annotation`; regression `fn_return_declared_type_decides_both_ways` (body-lie reject, legal ok 0.50rad, wrong-unit guard reject)
@@ -26,7 +26,7 @@
 
 1. think-overrun trap รอเจ้าของตัดสิน (SPEC §9 ไม่ระบุ); 2. demo/mujoco_pick3.py: ลอง ramp (B27) + Cartesian via-point (B28) แล้วยังไม่ PASS — dynamics ของ base joint ทำให้ arm lag/เหวี่ยงต่างจาก pick2 โดยสิ้นเชิง ต้องรื้อ dynamics/trajectory ใหม่ทั้งระบบ ไม่ใช่จูน path; pick2 ยังเป็น demo หลักที่ PASS; M4 property เต็มรูปแบบ (B30 ขยาย grammar ครอบ fn/if/for/sense แล้ว 1,200 เคส; เหลือ nested/recursion/ratelimits)
 2. รอเจ้าของตัดสิน think-overrun trap (R-ORI-1)
-3. เติม `__pycache__/` ใน `.gitignore` + ตรวจ secret/diff แล้ว push `hermes/long-term` (ไม่ force, ไม่ merge main)
+3. ~~เติม `__pycache__/` ใน `.gitignore` + push~~ — เสร็จแล้วที่ B24/B31 (push ไป origin/hermes/long-term แล้ว, CI เขียว)
 
 ## ข้อห้ามคงเดิม
 

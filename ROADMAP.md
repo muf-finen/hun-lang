@@ -1,4 +1,4 @@
-# ROADMAP — HUN (อัปเดตล่าสุด 2026-12-13, HEAD `f5b2ddd` B30)
+# ROADMAP — HUN (อัปเดตล่าสุด 2026-12-13, HEAD `734c591` B31)
 
 > ไฟล์นี้สะท้อนโค้ดจริง ณ 2026-12-13 ไม่ใช่คำเคลม เอกสารลำดับงานเดิมยังอยู่ที่
 > `docs/LONG_TERM_PLAN.md` (Phase A–E) และ `DEVELOPMENT_ROADMAP.md` (M0–M2 done)
@@ -7,7 +7,7 @@
 
 | รายการ | สถานะ | หลักฐาน |
 |---|---|---|
-| Branch/HEAD | `hermes/long-term` @ `f5b2ddd` (B30), origin ตรงกัน | `git log origin/main..HEAD` |
+| Branch/HEAD | `hermes/long-term` @ `734c591` (B31), origin ตรงกัน | `git log origin/main..HEAD` |
 | cargo test (debug+release, ไม่มี `RUST_MIN_STACK`) | **35/35** (B23 ถอด AST ออกจาก pipeline แล้ว, HIR เป็น gate เดียว — DECISIONS D15) | รันจริง 2026-12-13 |
 | Safety suites v1+v2+stack3 danger / safe | **danger 66/66 ไม่หลุด, safe 27/27** | รันจริงรอบนี้ |
 | Independent guard probes (16 ไฟล์) | ตรงพยากรณ์ทุกไฟล์: p00/p14 ok (legal), อื่น ๆ compile_error | `adversarial/guard-probes/REPORT.md` + รันซ้ำ |
@@ -26,11 +26,11 @@
 
 ## งานถัดไปตามความเสี่ยง (จัดลำดับแล้ว)
 
-1. **B12 — HIR type env เต็ม** (binop/call/guard typing ใน HIR): ปิด residual `Unknown` จาก user-fn **return** (ตอนนี้ ident-return ยัง Unknown — ดู B11 ขอบเขต) ก่อนถอด AST checker. เริ่มด้วย RED test + differential เสมอ
+1. ~~B12 — HIR type env เต็ม~~ — เสร็จแล้ว (B12–B15 + B19/B20/B22; AST ถอดออกจาก pipeline ที่ B23, D15)
 2. **think-overrun trap** (R-ORI-1 ครึ่งหลัง): SPEC §9 ไม่ระบุ — รอเจ้าของตัดสิน ห้ามตัดสินใจเอง
-3. **Push `hermes/long-term`** — ตรวจ remote/secret/.gitignore แล้วค่อย push (รอบนี้ไม่ push ตาม standing rule เดิม "ไม่ push จนกว่าจะสั่ง")
-4. **__pycache__ ใน .gitignore** — `demo/__pycache__/` ยัง untracked เพราะ .gitignore ยังไม่มี pattern นี้ (แก้พร้อมรอบ push)
-5. MuJoCo robustness: รายงาน success rate หลาย seeds (weld vs friction) ตาม LONG_TERM_PLAN Phase C — ตอนนี้วัดได้ seed เดียวที่ +0.066m
+3. ~~Push `hermes/long-term`~~ — เสร็จแล้ว (push ตั้งแต่ B23 เป็นต้นมา; CI บน branch เริ่มรันที่ B31 และเขียว)
+4. ~~__pycache__ ใน .gitignore~~ — เสร็จแล้วที่ B24
+5. MuJoCo robustness: วัดแล้ว (B24: friction 5/5 median +0.066m, weld 5/5 +0.183m; B25: Y-axis negative control friction 0/4)
 
 
 ## อัปเดต B23–B30 (2026-12-13)
