@@ -223,8 +223,8 @@ impl<'a> Ctx<'a> {
                         else { Err(ce(ln, format!("'*' dimension error (SPEC §3 v0.2): {a:?} × {b:?} is not a physical product"))) }
                     }
                     (Ty::I32, Ty::I32) => Ok(Ty::I32),
-                    (Ty::F64(a), Ty::I32) if a.is_empty() => Ok(Ty::F64(String::new())),
-                    (Ty::I32, Ty::F64(b)) if b.is_empty() => Ok(Ty::F64(String::new())),
+                    (Ty::F64(a), Ty::I32) => Ok(Ty::F64(a.clone())),
+                    (Ty::I32, Ty::F64(b)) => Ok(Ty::F64(b.clone())),
                     _ => Err(ce(ln, format!("'*' operand types {:?} and {:?}", lt, rt))),
                 }
             }
@@ -763,6 +763,8 @@ impl<'a> Interp<'a> {
                     else { u.clone() };
                 Ok(Val::F(x * y, unit))
             }
+            ("*", Val::F(x, u), Val::I(y)) => Ok(Val::F(x * *y as f64, u.clone())),
+            ("*", Val::I(x), Val::F(y, v)) => Ok(Val::F(*x as f64 * y, v.clone())),
             ("/", Val::F(x, u), Val::F(y, v)) => {
                 if *y == 0.0 {
                     self.trap(format!("line {ln}: division by zero at runtime"));
