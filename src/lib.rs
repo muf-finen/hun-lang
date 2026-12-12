@@ -223,6 +223,34 @@ mod tests {
         assert_eq!(bad.exit_code(), 3);
     }
 
+    // Phase A / R-ORI-3: an opt-in per-joint rate cap rejects a jump larger
+    // than the cap in one guard call (same reject path as range), while a
+    // program without the cap keeps today's behaviour (no version bump).
+    #[test]
+    fn rate_limit_rejects_jump_and_small_step_passes() {
+        let prog = |rate: &str| format!("hun 0
+robot r {{
+  joints: shoulder: rad
+  limits: shoulder: -3.0rad..3.0rad
+{rate}  reflex c() -> rad {{ deadline 0.002s
+    set shoulder = guard(-3.0rad, shoulder)
+    set shoulder = guard(3.0rad, shoulder)
+    return 0.0rad }}
+  think p() -> dimensionless {{ deadline 0.1s
+    return 0.0 }}
+  main {{ print(1) }}
+}}
+");
+        let jump = run_source(&prog("  ratelimits: shoulder: 1.0rad/s
+"), 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(jump.outcome, "reject");
+        assert_eq!(jump.rejects, 1);
+        assert_eq!(jump.motors.get("shoulder").map(|s| s.as_str()), Some("-3.00rad"));
+        let free = run_source(&prog(""), 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(free.outcome, "ok");
+        assert_eq!(free.motors.get("shoulder").map(|s| s.as_str()), Some("3.00rad"));
+    }
+
     // C-HUN-01 regression: unbounded user recursion must end in a controlled
     // trap+HOLD (exit 4), never a host stack overflow.
     #[test]

@@ -35,6 +35,10 @@ fn limits_of<'a>(r: &'a Robot, name: &str) -> Option<(f64, f64)> {
     r.limits.iter().find(|(n, _, _)| n == name).map(|(_, lo, hi)| (*lo, *hi))
 }
 
+fn ratelimit_of(r: &Robot, name: &str) -> Option<f64> {
+    r.ratelimits.iter().find(|(n, _)| n == name).map(|(_, v)| *v)
+}
+
 struct Ctx<'a> {
     robot: &'a Robot,
     mode: Mode, // where we are checking
@@ -396,6 +400,12 @@ pub fn check_program(prog: &Program) -> Result<(), CheckError> {
     for (n, _, _) in &r.limits {
         if joint_unit(r, n).is_none() { return Err(CheckError(format!("limits for unknown joint '{n}'"))); }
     }
+    // opt-in rate caps: known joint, finite and > 0 (value itself carries the unit)
+    for (n, v) in &r.ratelimits {
+        if joint_unit(r, n).is_none() { return Err(CheckError(format!("ratelimit for unknown joint '{n}'"))); }
+        if !v.is_finite() || *v <= 0.0 { return Err(CheckError(format!("ratelimit for '{n}': must be > 0"))); }
+        if r.ratelimits.iter().filter(|(m, _)| m == n).count() > 1 { return Err(CheckError(format!("duplicate ratelimit for joint '{n}'"))); }
+    }
     // functions (no deadline required, but body checked in Fn mode)
     for f in &r.fns {
         let mut ctx = Ctx { robot: r, mode: Mode::Fn, vars: HashMap::new(), present: HashMap::new() };
@@ -695,7 +705,12 @@ impl<'a> Interp<'a> {
                     _ => return Err(format!("line {ln}: guard received non-numeric value")),
                 };
                 let (lo, hi) = limits_of(self.robot, &jt).unwrap_or((f64::MIN, f64::MAX));
-                if !x.is_finite() || x < lo || x > hi {
+                // R-ORI-3: opt-in rate cap vs last accepted command for this
+                // joint; no previous command = no cap (first move is free).
+                let rate_bad = ratelimit_of(self.robot, &jt)
+                    .and_then(|cap| self.motors.get(&jt).map(|prev| (x - prev).abs() > cap))
+                    .unwrap_or(false);
+                if !x.is_finite() || x < lo || x > hi || rate_bad {
                     self.rejects += 1;
                     // reject: motor keeps previous guarded value (hold policy §11), program continues
                     return Ok(Val::Guarded(f64::NAN, ju)); // sentinel: SetMotor must skip NaN-guarded

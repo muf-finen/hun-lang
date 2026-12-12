@@ -1,5 +1,9 @@
 # DEVELOPMENT_LOG — HUN
 
+## 2026-12-13 — Phase A ขั้นแรก: opt-in `ratelimits:` ใน guard (R-ORI-3)
+- เพิ่มตัวเลือก `ratelimits: <joint>: <ค่า><หน่วย>` หลัง `limits:` — ไม่ประกาศ = พฤติกรรมเดิมทุกประการ (ไม่มี breaking change); ประกาศแล้ว `guard` reject|reject ถ้า |Δ| จากคำสั่งล่าสุดที่ผิวผ่านของ joint เกินเพดาน (ทาง reject เดียวกับนอกช่วง: hold+นับ rejects)
+- TDD: เทสต์ `rate_limit_rejects_jump_and_small_step_passes` ล้มก่อนแก้ (compile_error) → ผ่านหลังแก้; gate: `cargo test` 13/13 + `--release` 13/13 (ไม่มี `RUST_MIN_STACK`), suites danger_fail=0/safe_fail=0, fuzz 300 controlled — ไม่ push
+
 ## 2026-12-13 — Orientation: ข้อ a–f เทียบ SPEC/โค้ดจริง (อ่านอย่างเดียว + PoC ไม่แก้โค้ด)
 - ตรวจ 6 ข้อตาม LONG_TERM_PLAN ด้วยโค้ด+PoC จริง ผลใน `BUGS_AND_RISKS.md` (หัวข้อ Orientation): a=PARTIAL+ขาด rate-limit ยืนยันด้วย `jump.hun`; b=PARTIAL (think ไม่ trap, ตัวนับไม่รีเซ็ต); c=REFUTED ว่างไม่มี workspace จริง; d=PARTIAL (`motors.insert` จุดเดียว+เราปิดทาง C ABI แต่ Rust lib `pub motors` คือจุดอ่อน); e=PARTIAL (author เดียวทั้งสองชุด+checker, expected ไม่มี class taxonomy); f=REFUTED สำหรับ NaN/inf (reject จริง) ยกเว้น `-0.0` ผ่านได้พิมพ์ `-0.00rad`
 - Baseline หลัง D14: debug/release test 12/12 ทั้งคู่ — ไม่ push

@@ -35,6 +35,7 @@ pub struct Robot {
     pub joints: Vec<(String, String)>,                 // name, unit
     pub sensors: Vec<(String, String)>,
     pub limits: Vec<(String, f64, f64)>,               // joint, lo, hi (values in joint unit)
+    pub ratelimits: Vec<(String, f64)>,                 // joint, max |delta| per guard call (joint unit); absent = no cap
     pub hold_zero: bool,                               // SPEC §11, default keep=false
     pub reflexes: Vec<Func>,
     pub thinks: Vec<Func>,
@@ -450,6 +451,20 @@ pub fn parse(src: &str) -> Result<Program, String> {
                 };
                 if hu != lu { return Err(format!("line {}: limit units differ for '{n}'", p.line())); }
                 robot.limits.push((n, lo, hi));
+                if !p.eat_sym(",") { break; }
+            }
+        } else if p.is_id("ratelimits") {
+            if stage != 3 { return Err(format!("line {}: `ratelimits` out of order (SPEC §2)", p.line())); }
+            p.bump(); p.expect_sym(":")?;
+            loop {
+                let (n, _) = p.ident()?;
+                p.expect_sym(":")?;
+                let (v, u) = match p.cur().clone() {
+                    Tok::Num(v, u, _) => { p.bump(); (v, u) }
+                    t => return Err(format!("line {}: rate limit for '{n}' expected number, found {:?}", p.line(), t)),
+                };
+                if u.is_empty() { return Err(format!("line {}: rate limit for '{n}' needs a unit", p.line())); }
+                robot.ratelimits.push((n, v));
                 if !p.eat_sym(",") { break; }
             }
         } else if p.is_id("hold") {
