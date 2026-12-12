@@ -5,6 +5,19 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ## [Unreleased]
 
+### Changed (B23–B31, 2026-12-13, branch hermes/long-term)
+- Typed-HIR is now the sole compile gate (AST checker removed from the
+  pipeline, code kept for differential/rollback — DECISIONS D15).
+  Evidence: dual-layer mutation 5/5 killed, no-AST experiment 0 leaks,
+  differential green multiple rounds.
+- CI now also triggers on `hermes/long-term` (was main-only).
+- MuJoCo: multi-position measured (friction 5/5, median +0.066 m);
+  Y-axis negative control (friction 0/4 off-plane — planar arm);
+  pick3 base-rotation demo in progress (trajectory not yet passing).
+- Property harness: 1,200 structured random programs, 0 invariant
+  violations (`scripts/property_smoke.py`).
+
+
 ### Known limitations (measured, not hidden)
 - Friction grasp is parameter-sensitive (grip 0.02 + ramped lift measured
   twice at +0.066 m; stronger pinch squeezes the cube out). Weld mode

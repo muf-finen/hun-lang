@@ -7,7 +7,7 @@
 
 ## สถานะล่าสุด (MEASURED)
 
-- Branch: `hermes/long-term`; HEAD ก่อน B11 = `65affab` (B10); origin/main = `5b3db76`; remote `https://github.com/muf-finen/hun-lang.git` ถูกต้อง, ยัง **ไม่ push** branch นี้ขึ้น origin
+- Branch: `hermes/long-term`; HEAD ปัจจุบัน `f5b2ddd` (B30); origin/main = `5b3db76`; remote `https://github.com/muf-finen/hun-lang.git`; branch อยู่บน origin แล้ว (ls-remote ตรงกัน)
 - **B11 (รอบนี้, รอ commit): fn-param declared unit** — parser เก็บ type annotation ของพารามิเตอร์ (`Func.param_tys`), checker seed param env ด้วย declared type + ตรวจ call-site (รวมปฏิเสธ F64P proposal value ที่หน่วยตรงก็ห้ามเข้า fn เพราะ provenance จะหาย), HIR lower mirror ให้ set-site ตัดสินด้วย declared unit. Regression `fn_param_declared_unit_decides_at_guard` (legal x:rad→ok 0.50rad, wrong-unit x:m→compile_error unit mismatch, provenance launder→compile_error)
   - ขอบเขตที่เหลือ (REASONED): **return type ของ user fn ยังเป็น Unknown** — `guard(ident(x), ...)` ยัง fail-closed ที่ Unknown (B12); param ที่ไม่ annotation ยัง Unknown → guard ปฏิเสธ fail-closed
 - **B12 (ต่อจาก B11, commit นี้): declared fn return type ตรวจสองทาง** — `Ctx.ret_ty` + เช็กทุก `return` ตรง declared เป๊ะ + call คืน declared type (mirror ใน HIR); `dimensionless` normalize เป็น unit ว่างที่ `ty_of_annotation`; regression `fn_return_declared_type_decides_both_ways` (body-lie reject, legal ok 0.50rad, wrong-unit guard reject)
@@ -16,7 +16,7 @@
 - **B15 (commit นี้): HIR builtins + unknown-call parity** — walk_expr เช็ก builtins ครบ + unknown call fail-closed (mirror ty_of_call); regression `hir_rejects_unknown_and_builtin_lies`
 - Gate หลัง B15: `cargo test` 35/35, `cargo test --release` 35/35, danger 66/66, safe 27/27, guard-probes 16/16, fuzz 300 controlled, demo `RESULT: PASS cube_lift=+0.066 m`
 - หมายเหตุ runner: `cargo` ไม่อยู่ใน PATH ของ bash session นี้ — ใช้ `export PATH="$HOME/.cargo/bin:$PATH"` (system rustup, toolchain msvc default ตรง AGENTS.md; ห้ามสลับไปใช้ `.rustup` gnu ในโฟลเดอร์โปรเจกต์ปนกัน)
-- `demo/__pycache__/` ยัง untracked (`.gitignore` ยังขาด pattern นี้ — งานถัดไปข้อ 4 ใน ROADMAP)
+- `demo/__pycache__/` ถูก ignore แล้ว (B24 เพิ่ม `__pycache__/` + `*.pyc` ใน `.gitignore`)
 
 ## การตัดสินที่เจ้าของอนุมัติรอบนี้
 

@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, hermes/long-term]
   pull_request:
   workflow_dispatch:
 

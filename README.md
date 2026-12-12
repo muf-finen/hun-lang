@@ -113,11 +113,11 @@ line 15: `ai(...)` allowed only as `propose <joint> = ai(...)` in think (SPEC §
 | Phase | Done |
 |---|---|
 | SPEC v0 / v0.1 / v0.2 (`SPEC.md`) | ✅ |
-| Lexer + parser + unit/safety checker + interpreter (Rust, std only) | ✅ |
+| Lexer + parser + typed-HIR safety gate + interpreter (Rust, std only) | ✅ (`hir.rs` is the sole compile gate since B23; AST checker code kept for differential/rollback) |
 | Safety test suites: dangerous 20 + safe 10, twice (independent fresh-context sets) | ✅ 20/20 + 10/10 both |
 | Open-task probes (20) vs untouched baselines | ✅ kind-matched per `DECISIONS.md` D10 |
 | Code generation (no LLVM yet) | 🚧 roadmap |
-| Simulator bridge (MuJoCo) — first goal: order a simulated arm to pick an object | ✅ slice 2: IK descent + tendon pinch + lift (`demo/mujoco_pick2.py`, picture above). Friction-only lift measured twice (`GRASP=friction`, cube_lift=+0.066 m, weld off); weld mode (disclosed, +0.184 m) remains the default — see demo notes |
+| Simulator bridge (MuJoCo) — first goal: order a simulated arm to pick an object | ✅ slice 2: IK descent + tendon pinch + lift (`demo/mujoco_pick2.py`, picture above). Friction-only lift is the measured default (`GRASP=friction`, cube_lift=+0.066 m, weld off; 5/5 positions, median +0.066 m); weld mode (disclosed, median +0.183 m) is opt-in via `GRASP=weld` — see demo notes |
 | C library calls | 🚧 roadmap |
 
 ## Evidence (real runs, saved in repo)

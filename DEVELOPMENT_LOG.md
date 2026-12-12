@@ -356,3 +356,12 @@
 - วัดจริง: 4 seeds x 300 = **1,200 เคส, 0 failures** บน invariant เดิม (motor หน่วย/limits/finite, ไม่มี NaN/Inf, outcome ควบคุมได้) ผ่าน pipeline จริง (HIR-only)
 - ข้อจำกัดคงเดิม: ยังไม่ใช่ grammar ฟัซเซอร์เต็มรูปแบบ (เช่น nested blocks ลึก, recursion, ratelimits) และไม่ใช่การพิสูจน์เชิงรูปแบบ
 - Gate ประกอบ: cargo test --release 35/35, danger 66/66, fuzz 300 controlled
+
+## 2026-12-13 — B31: Public Release Gate audit (repo เป็น PUBLIC อยู่แล้ว) + CI ครอบ hermes/long-term
+
+- ตรวจ gate ตามสิทธิ์เผยแพร่ใหม่: repo `muf-finen/hun-lang` เป็น **PUBLIC** แล้ว (ยืนยัน `gh repo view`: visibility PUBLIC, licenseInfo=other เพราะ LICENSE ไม่ใช่รูปแบบ SPDX เป๊ะแต่เนื้อหาเป็น MIT ครบ © 2026 muf-finen — ไม่เปลี่ยน license เองตามข้อห้าม); branch `hermes/long-term` อยู่บน origin ตรงกับ local (`f5b2ddd`); tags v0.1.0/v0.2.0 และ releases มีอยู่แล้ว
+- Secret scan: ประวัติ 78 commits (`git log --all -p`) ไม่มี pattern api_key/token/ghp_/AKIA/private-key; ชื่อไฟล์ไม่มี `.env`/credential/hidden; tracked files ไม่มี target/venv/pycache; `.gitignore` ครอบคลุมแล้ว (รวม `__pycache__/` จาก B24)
+- Dependencies: `Cargo.toml`/`Cargo.lock` = std-only ไม่มี dependencies ภายนอก (ไม่มี supply-chain surface)
+- Clean-environment: clone ใหม่จาก branch ได้, `cargo build --release` + `cargo test --release` 35/35, `examples/hello.hun` ให้ผลถูกต้อง — build จากศูนย์ผ่าน
+- จุดที่ต้องแก้ก่อนเผยแพร่รอบนี้: (1) CI trigger เดิมรันเฉพาะ `main` ทำให้ commits บน `hermes/long-term` ตั้งแต่ B9 ไม่มี CI คุ้ม — แก้เป็น `[main, hermes/long-term]` (literal branch names เท่านั้น ไม่มี untrusted input); (2) README ค้างข้อความเก่าสองจุด (weld ถูกเรียกว่า default ทั้งที่ friction เป็น default ตั้งแต่ B9; ตารางสถานะยังอ้าง checker เดิม) — แก้ให้ตรงความจริง; (3) ROADMAP/SESSION_HANDOFF ค้างสถานะ B11/B15 — อัปเดตให้ตรง B30
+- ข้อจำกัดที่ยังเปิดอยู่และต้องประกาศตรงไปตรงมา: think-overrun trap ยังไม่มีคำตัดสิน, pick3 (3D) ยังไม่ PASS, `ai()` ยังเป็น stub, ไม่ใช่ production-ready
