@@ -15,6 +15,9 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
       - name: Build interpreter
         run: cargo build --release
+      - name: Library tests (cargo test)
+        run: cargo test --release 2>&1 | Select-Object -Last 12
+        shell: pwsh
       - name: Dangerous suites must be rejected (20 + 20)
         shell: pwsh
         run: |

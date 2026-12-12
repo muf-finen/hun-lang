@@ -9,12 +9,8 @@
 //!  "motors":{joint:"0.50rad",...},"rejects":N,"overruns":N,
 //!  "trap":null|"...","hold":[...],"error":null|"..."} — exit codes unchanged.
 
-mod checker;
-mod lexer;
-mod parser;
-
-use checker::{check_program, Interp};
-use parser::parse;
+use hun_interp::checker::{check_program, Interp};
+use hun_interp::parser::{self, parse};
 use std::collections::HashMap;
 
 fn json_escape(s: &str) -> String {

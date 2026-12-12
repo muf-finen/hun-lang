@@ -1,0 +1,157 @@
+//! HUN library API (same lexer/parser/checker/interpreter as the CLI binary).
+//!
+//! Minimal host-facing surface:
+//! - [`run_source`] — parse + check + run a HUN program from a string,
+//!   returning a structured [`Outcome`] (mirrors `--json` schema v1).
+//! - [`run_file`] — same, reading a `.hun` file.
+//!
+//! The CLI (`hun-interp` binary) is a thin wrapper over this library, so
+//! host programs and the command line can never disagree on semantics.
+
+pub mod checker;
+pub mod lexer;
+pub mod parser;
+
+use checker::{check_program, Interp};
+use parser::parse;
+use std::collections::HashMap;
+
+/// Result of one HUN run. Field meanings mirror the `--json` output.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Outcome {
+    /// "ok" | "reject" | "trap" | "compile_error"
+    pub outcome: String,
+    /// Lines printed by the program (`print(...)`), in order.
+    pub lines: Vec<String>,
+    /// Last guarded value per joint, formatted like `0.50rad`.
+    pub motors: HashMap<String, String>,
+    pub rejects: u64,
+    pub overruns: u64,
+    /// Trap reason when outcome == "trap".
+    pub trap: Option<String>,
+    /// HOLD evidence lines recorded on trap (empty otherwise).
+    pub hold: Vec<String>,
+    /// Compile error message when outcome == "compile_error".
+    pub error: Option<String>,
+}
+
+impl Outcome {
+    /// Process-style exit code matching the CLI: 0 ok, 2 compile, 3 reject, 4 trap.
+    pub fn exit_code(&self) -> i32 {
+        match self.outcome.as_str() {
+            "ok" => 0,
+            "compile_error" => 2,
+            "reject" => 3,
+            "trap" => 4,
+            _ => 64,
+        }
+    }
+}
+
+/// Run HUN source with injected AI proposals (`ai` map: joint -> value)
+/// and sensor readings (`sensors` map: sensor -> value, absent = Missing).
+pub fn run_source(
+    src: &str,
+    rounds: usize,
+    ai: &HashMap<String, f64>,
+    sensors: &HashMap<String, f64>,
+) -> Outcome {
+    let prog = match parse(src) {
+        Ok(p) => p,
+        Err(e) => {
+            return Outcome {
+                outcome: "compile_error".into(),
+                lines: vec![],
+                motors: HashMap::new(),
+                rejects: 0,
+                overruns: 0,
+                trap: None,
+                hold: vec![],
+                error: Some(e),
+            }
+        }
+    };
+    if let Err(e) = check_program(&prog) {
+        return Outcome {
+            outcome: "compile_error".into(),
+            lines: vec![],
+            motors: HashMap::new(),
+            rejects: 0,
+            overruns: 0,
+            trap: None,
+            hold: vec![],
+            error: Some(e.0),
+        };
+    }
+
+    let mut interp = Interp::new(&prog.robot);
+    for (k, v) in sensors {
+        interp.sensors.insert(k.clone(), *v);
+    }
+    for (k, v) in ai {
+        interp.sensors.insert(format!("ai:{k}"), *v);
+    }
+    interp.run_main();
+    for _ in 0..rounds {
+        if !interp.alive {
+            break;
+        }
+        interp.run_round();
+    }
+
+    let mut motors: HashMap<String, String> = HashMap::new();
+    for (j, v) in &interp.motors {
+        let u = prog
+            .robot
+            .joints
+            .iter()
+            .find(|(n, _)| n == j)
+            .map(|(_, u)| u.as_str())
+            .unwrap_or("");
+        motors.insert(j.clone(), format!("{v:.2}{u}"));
+    }
+
+    let outcome = if !interp.alive {
+        "trap"
+    } else if interp.rejects > 0 {
+        "reject"
+    } else {
+        "ok"
+    };
+    Outcome {
+        outcome: outcome.into(),
+        lines: interp.out.clone(),
+        motors,
+        rejects: interp.rejects,
+        overruns: interp.overruns,
+        trap: interp.trap_msg.clone(),
+        hold: interp.hold_log.clone(),
+        error: None,
+    }
+}
+
+/// Convenience: run a `.hun` file with no injected sensors/proposals.
+pub fn run_file(path: &str, rounds: usize) -> Result<Outcome, String> {
+    let src = std::fs::read_to_string(path).map_err(|e| format!("cannot read {path}: {e}"))?;
+    Ok(run_source(&src, rounds, &HashMap::new(), &HashMap::new()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn guarded_set_passes_and_reject_out_of_range() {
+        let src = std::fs::read_to_string("examples/pick.hun").expect("pick.hun");
+        let mut ai = HashMap::new();
+        ai.insert("shoulder".to_string(), 0.5);
+        let ok = run_source(&src, 1, &ai, &HashMap::new());
+        assert_eq!(ok.outcome, "ok");
+        assert_eq!(ok.motors.get("shoulder").map(|s| s.as_str()), Some("0.50rad"));
+
+        ai.insert("shoulder".into(), 9.9);
+        let bad = run_source(&src, 1, &ai, &HashMap::new());
+        assert_eq!(bad.outcome, "reject");
+        assert_eq!(bad.exit_code(), 3);
+    }
+}

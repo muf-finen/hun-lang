@@ -47,6 +47,11 @@ no admin, no PATH/registry changes, smoke-tested on install.
 Linux/macOS equivalent: `bash scripts/install-unix.sh` (default
 `~/.local/share/hun`, same no-sudo/no-PATH guarantees).
 
+Embedding HUN in Rust? The crate also builds as a library
+(`src/lib.rs`): `hun_interp::run_source(src, rounds, &ai, &sensors)`
+returns a structured `Outcome` (outcome/lines/motors/rejects/trap/hold)
+identical to `--json` schema v1 — the CLI is a thin wrapper over it.
+
 ```bash
 cargo build
 ./target/debug/hun-interp examples/hello.hun
