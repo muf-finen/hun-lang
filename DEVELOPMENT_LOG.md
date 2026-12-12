@@ -497,3 +497,11 @@
 - ผลวัด (ผ่าน HUN ทุก waypoint, friction default): ตำแหน่งเริ่มต้น cube_lift=+0.066m RESULT PASS; CUBE_Y=+0.06 +0.067 PASS; CUBE_Y=-0.06 +0.067 PASS; (0.26,0.10) +0.065 PASS; weld +0.184 PASS; pick2 ยัง PASS +0.066 เดิม
 - Gate ประกอบ: cargo test --release 37/37 (ไม่มีโค้ดภาษาใดถูกแตะในรอบนี้)
 - ข้อจำกัดคงเดิม: ต้องรันซ้ำหลาย seeds/ตำแหน่งเพื่ออ้างสถิติ (รอบนี้ 4 ตำแหน่ง friction + 1 weld); damping=50/armature=0.1 เป็นค่าจาก probe ชุดเดียว ยังไม่ได้ sweep
+
+## 2026-12-13 — B47: pick3 multi-position วัดสถิติจริง (scripts/mujoco_pick3_seeds.py) — friction 10/13, weld 12/13
+
+- สคริปต์ใหม่ scripts/mujoco_pick3_seeds.py (pattern เดียวกับ mujoco_seeds.py ของ pick2): 13 ตำแหน่ง (x 0.24..0.36 ที่ y=0, y +-0.03/+-0.06 ที่ x=0.30, corners (0.26,+-0.10) และ (0.34,+-0.08)) x 2 grasp modes ผ่าน HUN ทุก waypoint
+- ผลวัดจริง: friction PASS 10/13 (ยก +0.059..+0.070 ตำแหน่งที่ผ่าน), weld PASS 12/13 (+0.181..+0.197); median friction (เฉพาะรันที่ได้ lift) 0.0655, weld 0.184
+- ตก 3 แบบแยกสาเหตุ (วัดแล้ว ไม่ใช่บั๊ก HUN): (1) x=0.24 ทั้งสองโหมด STOP ที่ FK self-check — IK ชนเพดาน elbow clip 2.45rad (fk_err 0.024 > เกณฑ์ 0.01 ที่ตั้งไว้แบบ fail-closed ตั้งแต่ B46) — พฤติกรรมถูกต้องตามออกแบบ ไม่ขับท่าผิด; (2) corners (0.34,+-0.08) friction อย่างเดียว: tip เบี่ยง +0.025x ตลอด descend (tracking lag ที่ระยะไกล+มี yaw) finger ครูด cube ตอน f=0.88 (cube ขยับ 0.34->0.331) แล้วหลุดตอนยก — weld ผ่านเพราะ weld ยึดหลัง pinch
+- ข้อจำกัด: ยังไม่ sweep damping/step timing เพื่อดัน corners ให้ผ่าน — ทำเมื่อมีเหตุผล (ตอนนี้บันทึกเป็นขอบเขต workspace ที่วัดได้); ตำแหน่ง x<0.27 ต้องการ IK ที่ไม่ชน elbow clip (multi-seed IK เป็นงานแยก)
+- Gate ประกอบรอบนี้: ไม่แตะโค้ดภาษา; demo pick3 default + pick2 ยัง PASS ตาม B46
