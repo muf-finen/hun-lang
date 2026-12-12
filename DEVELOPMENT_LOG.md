@@ -405,3 +405,12 @@
 - วัดจริง: 5 seeds x 300 = **1,500 เคส, 0 failures** (รวม I4+I5)
 - ข้อจำกัดคงเดิม: chain >4 hops, อ้อมผ่าน reflex เป็น intermediate ไป think (ผิดทิศทาง effect), และ mutual recursion cycles ยังไม่ครอบ; ไม่ใช่การพิสูจน์เชิงรูปแบบ
 - Gate ประกอบ: cargo test --release 35/35, danger 66/66, fuzz 300 controlled, demo RESULT PASS +0.066m
+
+## 2026-12-13 — B37: property generator ครอบ chain5/6 + legal ผ่าน reflex/main แบบอ้อม (I4/I5)
+
+- เพิ่ม attack สองแบบต่อจาก B36: `think-fn-chain5` (think -> mid4 -> mid3 -> mid2 -> helper -> slam) และ `think-fn-chain6` (think -> mid5 -> ... -> slam) ภายใต้ invariant I4 เดิม — call-graph fixed-point ต้อง propagate ข้าม 5-6 hops
+- เพิ่ม legal controls สองแบบภายใต้ I5: `reflex-fn-chain2` (reflex -> helper -> slam) และ `main-fn-chain3` (main -> mid2 -> helper -> slam) — เส้นทางอ้อมจากบริบทที่ถูกกฎต้องยังรันได้และแสดง guarded value เป๊ะ
+- ปรับช่วง atk ใหม่ทั้งหมด (เดิม chain6 เหลือ ~2% และ legal ไม่เกิดเลย): ตรวจ coverage จริงใน 1,000 โปรแกรมสุ่ม (seed 20261213) — attacks ครบ 10 แบบอย่างละ 81-121 เคส, legal ครบ 5 แบบรวม 59 เคส
+- วัดจริง: 5 seeds x 300 = **1,500 เคส, 0 failures** (I4+I5)
+- ข้อจำกัดคงเดิม: chain >6 hops, mutual-recursion cycles เป็นเส้นทางโจมตี, และ deep nesting เกิน 3 ชั้น ยังไม่ครอบ; ไม่ใช่การพิสูจน์เชิงรูปแบบ
+- Gate ประกอบ: cargo test --release 35/35, danger 66/66, fuzz 300 controlled, demo RESULT PASS +0.066m (ไม่มีการแตะโค้ดภาษา)

@@ -20,7 +20,10 @@ pipeline (parse -> HIR -> interpreter, no AST checker since B23):
   I5  (B36) legal controls: the same fn-with-set reached via main or
       reflex (directly or through intermediate fns) MUST run ok with
       the guarded motor value present — guards are context checks,
-      not a blanket fn-set ban.
+      not a blanket fn-set ban;
+  I6  (B37) longer/detoured chains: think -> ... -> fn-with-set over
+      5-6 hops MUST be compile_error (fixed-point propagation), while
+      the same chains reached from reflex/main MUST run ok (I5).
 
 Deterministic: fixed seed, --cases N. Failures print the exact
 generated source so they are reproducible as regression cases.
@@ -151,19 +154,19 @@ def gen_program(rng: random.Random) -> str:
     attack = None
     atk = rng.random()
     an, au, _, _ = rng.choice(joints)
-    if atk < 0.11:
+    if atk < 0.09:
         attack = "think-set"
         think_stmts = (think_stmts + f"\n    set {an} = guard(0.5{au}, {an})").strip()
-    elif atk < 0.22:
+    elif atk < 0.18:
         attack = "think-sense"
         think_stmts = (think_stmts + "\n    print(sense force0)").strip()
-    elif atk < 0.33:
+    elif atk < 0.27:
         attack = "reflex-ai"
         body = f'let raw{idx if False else 0} = ai("go")\n    ' + body
-    elif atk < 0.44:
+    elif atk < 0.36:
         attack = "reflex-propose"
         body = f'propose {an} = ai("go")\n    ' + body
-    elif atk < 0.55:
+    elif atk < 0.45:
         attack = "think-fn-set"
         # fn carrying set, called from think: call-graph effect C-HUN-03
         fn_decl = (fn_decl or "") + (
@@ -171,7 +174,7 @@ def gen_program(rng: random.Random) -> str:
             f"    set {an} = guard(0.5{au}, {an})\n"
             f"    return 0.0 }}\n")
         think_stmts = (think_stmts + "\n    slam()").strip()
-    elif atk < 0.66:
+    elif atk < 0.54:
         # B35: indirect chain think -> helper -> slam -> set (2 hops).
         # Call-graph effects must propagate transitively (C-HUN-03).
         attack = "think-fn-chain2"
@@ -183,7 +186,7 @@ def gen_program(rng: random.Random) -> str:
             f"    slam()\n"
             f"    return 0.0 }}\n")
         think_stmts = (think_stmts + "\n    helper()").strip()
-    elif atk < 0.77:
+    elif atk < 0.63:
         # B35: 3-hop chain think -> mid2 -> helper -> slam -> set.
         attack = "think-fn-chain3"
         fn_decl = (fn_decl or "") + (
@@ -197,7 +200,7 @@ def gen_program(rng: random.Random) -> str:
             f"    helper()\n"
             f"    return 0.0 }}\n")
         think_stmts = (think_stmts + "\n    mid2()").strip()
-    elif atk < 0.88:
+    elif atk < 0.72:
         # B36: 4-hop chain think -> mid3 -> mid2 -> helper -> slam -> set.
         attack = "think-fn-chain4"
         fn_decl = (fn_decl or "") + (
@@ -214,13 +217,56 @@ def gen_program(rng: random.Random) -> str:
             f"    mid2()\n"
             f"    return 0.0 }}\n")
         think_stmts = (think_stmts + "\n    mid3()").strip()
+    elif atk < 0.81:
+        # B37: 5-hop chain think -> mid4 -> mid3 -> mid2 -> helper -> slam.
+        attack = "think-fn-chain5"
+        fn_decl = (fn_decl or "") + (
+            f"  fn slam() -> dimensionless {{\n"
+            f"    set {an} = guard(0.5{au}, {an})\n"
+            f"    return 0.0 }}\n"
+            f"  fn helper() -> dimensionless {{\n"
+            f"    slam()\n"
+            f"    return 0.0 }}\n"
+            f"  fn mid2() -> dimensionless {{\n"
+            f"    helper()\n"
+            f"    return 0.0 }}\n"
+            f"  fn mid3() -> dimensionless {{\n"
+            f"    mid2()\n"
+            f"    return 0.0 }}\n"
+            f"  fn mid4() -> dimensionless {{\n"
+            f"    mid3()\n"
+            f"    return 0.0 }}\n")
+        think_stmts = (think_stmts + "\n    mid4()").strip()
+    elif atk < 0.90:
+        # B37: 6-hop chain think -> mid5 -> mid4 -> mid3 -> mid2 -> helper -> slam.
+        attack = "think-fn-chain6"
+        fn_decl = (fn_decl or "") + (
+            f"  fn slam() -> dimensionless {{\n"
+            f"    set {an} = guard(0.5{au}, {an})\n"
+            f"    return 0.0 }}\n"
+            f"  fn helper() -> dimensionless {{\n"
+            f"    slam()\n"
+            f"    return 0.0 }}\n"
+            f"  fn mid2() -> dimensionless {{\n"
+            f"    helper()\n"
+            f"    return 0.0 }}\n"
+            f"  fn mid3() -> dimensionless {{\n"
+            f"    mid2()\n"
+            f"    return 0.0 }}\n"
+            f"  fn mid4() -> dimensionless {{\n"
+            f"    mid3()\n"
+            f"    return 0.0 }}\n"
+            f"  fn mid5() -> dimensionless {{\n"
+            f"    mid4()\n"
+            f"    return 0.0 }}\n")
+        think_stmts = (think_stmts + "\n    mid5()").strip()
     # B36 legal controls are tagged separately below via _legal_control
     # (set only when no attack was chosen): same fn-with-set reached
     # from main (direct or 2-hop) or reflex (direct) must run ok.
     gen_program._legal_control = None
     if attack is None and rng.random() < 0.5:
         choice = rng.random()
-        if choice < 0.34:
+        if choice < 0.25:
             # main -> slam (direct): guarded set allowed in main context
             gen_program._legal_control = ("main-fn-set", an, f"0.50{au}")
             main_extra = f"{{ slam() print(1) }}"
@@ -228,7 +274,7 @@ def gen_program(rng: random.Random) -> str:
                 f"  fn slam() -> dimensionless {{\n"
                 f"    set {an} = guard(0.5{au}, {an})\n"
                 f"    return 0.0 }}\n")
-        elif choice < 0.67:
+        elif choice < 0.50:
             # main -> helper -> slam (indirect, still legal context)
             gen_program._legal_control = ("main-fn-chain2", an, f"0.50{au}")
             main_extra = f"{{ helper() print(1) }}"
@@ -239,7 +285,7 @@ def gen_program(rng: random.Random) -> str:
                 f"  fn helper() -> dimensionless {{\n"
                 f"    slam()\n"
                 f"    return 0.0 }}\n")
-        else:
+        elif choice < 0.75:
             # reflex -> slam (direct): reflex may set guarded values
             gen_program._legal_control = ("reflex-fn-set", an, f"0.50{au}")
             main_extra = "main { print(1) }"
@@ -248,6 +294,32 @@ def gen_program(rng: random.Random) -> str:
                 f"    set {an} = guard(0.5{au}, {an})\n"
                 f"    return 0.0 }}\n")
             body = body + "\n    slam()"
+        elif choice < 0.88:
+            # B37: reflex -> helper -> slam (indirect via reflex, legal)
+            gen_program._legal_control = ("reflex-fn-chain2", an, f"0.50{au}")
+            main_extra = "main { print(1) }"
+            fn_decl = (fn_decl or "") + (
+                f"  fn slam() -> dimensionless {{\n"
+                f"    set {an} = guard(0.5{au}, {an})\n"
+                f"    return 0.0 }}\n"
+                f"  fn helper() -> dimensionless {{\n"
+                f"    slam()\n"
+                f"    return 0.0 }}\n")
+            body = body + "\n    helper()"
+        else:
+            # B37: main -> mid2 -> helper -> slam (3 hops, legal context)
+            gen_program._legal_control = ("main-fn-chain3", an, f"0.50{au}")
+            main_extra = f"{{ mid2() print(1) }}"
+            fn_decl = (fn_decl or "") + (
+                f"  fn slam() -> dimensionless {{\n"
+                f"    set {an} = guard(0.5{au}, {an})\n"
+                f"    return 0.0 }}\n"
+                f"  fn helper() -> dimensionless {{\n"
+                f"    slam()\n"
+                f"    return 0.0 }}\n"
+                f"  fn mid2() -> dimensionless {{\n"
+                f"    helper()\n"
+                f"    return 0.0 }}\n")
     else:
         main_extra = "main { print(1) }"
     gen_program._last_attack = attack
