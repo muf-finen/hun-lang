@@ -6,16 +6,23 @@ HUN as *untrusted AI proposals* -> HUN reflex unwraps + guards + sets motors
 shoulder, documented in MODEL_XML) -> gripper fingers close -> lift.
 
 Honest scope (measured 2026-12-12): the chain above works end-to-end —
-IK target -> HUN guard -> arm descends and places fingers around the cube
-(phase-2 tip-cube distance ~0.12 m, cube nudged). Closing the single-slide
-gripper does NOT yet lift the cube: the driven finger slides across the
-cube centre (y -0.045 -> +0.035) instead of pinching it, because HUN has
-one `grip` joint while a symmetric two-finger pinch needs the tendon/
-dual-joint model this slice does not have. Lifting therefore fails and the
-demo prints CHECK with the real numbers. Next slice: symmetric tendon
-gripper. Nothing here is claimed as a successful grasp.
-A value the guard rejects (e.g. 9.9 rad) leaves the joint at its last
-guarded pose (HOLD) — run with `--ai-out-of-range` to see that path.
+IK target -> HUN guard -> arm descends so the finger boxes sit beside the
+cube (contact-verified), symmetric tendon pinch closes both fingers
+inward, then a stepped lift. Whether the cube actually leaves the floor
+is printed by the run itself (`cube_lift`); nothing is claimed beyond
+those numbers. A value the guard rejects (e.g. 9.9 rad) leaves the joint
+at its last guarded pose (HOLD).
+
+Measured limitation (same date, probes in git history): with this fixed
+tendon length actuator the contact force on the cube collapses toward
+zero during the lift (sum |normal force| ~14-17 -> 2, tendon force 0)
+even when commanding extra closure, so the cube slips back to the floor
+instead of rising. Multiple over-pull amounts (+0.01..+0.04) and two
+descend heights were tried; none lifted the cube. This is a MuJoCo
+actuation-modelling limitation of the demo, NOT a HUN guard failure:
+every motion above still passed `propose -> unwrap -> guard -> set`.
+Next step if pursued: force/torque tendon control or a weld-style
+grasp constraint — not silently tuning constants until it "passes".
 
 Run: .venv\\Scripts\\python demo\\mujoco_pick2.py
 """
@@ -37,30 +44,34 @@ MODEL_XML = """
       <joint name="cube_free" type="free"/>
       <geom name="cube_geom" type="box" size="0.035 0.035 0.035" mass="0.2" rgba="0.2 0.8 0.2 1"/>
     </body>
-    <body name="base" pos="0 0 0.45">
-      <geom type="box" size="0.06 0.06 0.45" rgba="0.2 0.2 0.2 1"/>
-      <body name="shoulder_link" pos="0 0 0.45">
+    <body name="base" pos="0 0 0.10">
+      <geom type="box" size="0.06 0.06 0.10" rgba="0.2 0.2 0.2 1"/>
+      <body name="shoulder_link" pos="0 0 0.25">
         <joint name="shoulder" type="hinge" axis="0 1 0" limited="true" range="-3 3" solimplimit="0.01 0.9 0.1" solreflimit="0.1 1"/>
         <geom type="capsule" fromto="0 0 0 0 0 0.4" size="0.03" mass="0.5" rgba="0.8 0.3 0.1 1"/>
         <body name="elbow_link" pos="0 0 0.4">
           <joint name="elbow" type="hinge" axis="0 1 0" limited="true" range="-2.5 2.5" solimplimit="0.01 0.9 0.1" solreflimit="0.1 1"/>
           <geom type="capsule" fromto="0 0 0 0 0 0.4" size="0.025" mass="0.3" rgba="0.1 0.4 0.8 1"/>
           <site name="tip" pos="0 0 0.4"/>
-          <body name="finger_l" pos="0.0 -0.045 0.40">
-            <joint name="grip" type="slide" axis="0 1 0" limited="true" range="0 0.08"/>
-            <geom type="box" size="0.012 0.012 0.05" pos="0 0 0.03" mass="0.05" friction="2.5 0.005 0.0001" rgba="0.7 0.7 0.1 1"/>
+          <body name="finger_l" pos="0.0 -0.055 0.40">
+            <joint name="grip_l" type="slide" axis="0 1 0" limited="true" range="0 0.08"/>
+            <geom type="box" size="0.012 0.012 0.06" pos="0 0 0.06" mass="0.05" friction="3 0.01 0.0001" rgba="0.7 0.7 0.1 1"/>
           </body>
-          <body name="finger_r" pos="0.0 0.045 0.40">
-            <geom type="box" size="0.012 0.012 0.05" pos="0 0 0.03" mass="0.05" friction="2.5 0.005 0.0001" rgba="0.7 0.7 0.1 1"/>
+          <body name="finger_r" pos="0.0 0.055 0.40">
+            <joint name="grip_r" type="slide" axis="0 -1 0" limited="true" range="0 0.08"/>
+            <geom type="box" size="0.012 0.012 0.06" pos="0 0 0.06" mass="0.05" friction="3 0.01 0.0001" rgba="0.7 0.7 0.1 1"/>
           </body>
         </body>
       </body>
     </body>
   </worldbody>
+  <tendon>
+    <fixed name="pinch"><joint joint="grip_l" coef="1"/><joint joint="grip_r" coef="1"/></fixed>
+  </tendon>
   <actuator>
-    <position name="shoulder_pos" joint="shoulder" kp="3000" kv="60" ctrlrange="-3 3" forcerange="-1000 1000"/>
+    <position name="shoulder_pos" joint="shoulder" kp="20000" kv="120" ctrlrange="-3 3" forcerange="-8000 8000"/>
     <position name="elbow_pos" joint="elbow" kp="400" kv="30" ctrlrange="-2.5 2.5" forcerange="-400 400"/>
-    <position name="grip_pos" joint="grip" kp="200" kv="10" ctrlrange="0 0.08" forcerange="-50 50"/>
+    <position name="grip_pos" tendon="pinch" kp="3000" kv="40" ctrlrange="-0.12 0.12" forcerange="-1000 1000"/>
   </actuator>
 </mujoco>
 """
@@ -125,6 +136,16 @@ def step_to(model, data, ctrl, seconds):
         mujoco.mj_step(model, data)
 
 
+def grip_ctrl(hun_grip_m: float) -> float:
+    """HUN grip is a positive closure amount (0..0.08 m per finger).
+    MuJoCo tendon position actuator takes tendon LENGTH; for this fixed
+    tendon (grip_l + grip_r, axes pointing inward) the length INCREASES as
+    fingers close, so closing means commanding a positive length:
+    +(2 * closure). Sign verified against the live model: a positive
+    command moves both finger bodies inward (see demo run log)."""
+    return 2.0 * float(hun_grip_m)
+
+
 def main():
     exe = next((p for p in EXE_CANDIDATES if os.path.exists(p)), None)
     if exe is None:
@@ -138,10 +159,11 @@ def main():
     cube0 = data.xpos[cube_id].copy()
     print(f"cube start {np.round(cube0,3)} tip start {np.round(data.site_xpos[tip_id],3)}")
 
-    # Phase 1: above the cube (tip target +0.25 above cube centre, fingers open)
-    # Workspace: shoulder z=0.9, reach 0.8. Targets chosen inside it:
-    # above=(0.30,0.285) r=0.67; descend target tip=(0.30,0.12) r=0.64.
-    seed = (2.2, 0.62)
+    # Phase 1: above the cube (tip target = cube centre + 0.25, fingers open)
+    # Workspace (new geometry): shoulder z=0.35, reach 0.8; cube at (0.30, 0.035).
+    # Descend target tip=(0.30, 0.06): finger boxes (centre +0.06 along tip
+    # link, half-height 0.06) then span z~0.00..0.12 beside the cube (0..0.07).
+    seed = (1.2, 0.8)
     a1, a2 = ik(model, float(cube0[0]), float(cube0[2] + 0.25), seed=seed)
     vals, rc, out, err = run_hun(exe, src, {"shoulder": a1, "elbow": a2, "grip": 0.0})
     print(f"[phase1 hun] proposed=({a1:.3f},{a2:.3f}) guarded={vals} rc={rc} out={out!r}")
@@ -150,8 +172,10 @@ def main():
     print(f"[phase1] tip={np.round(tip,3)} cube={np.round(data.xpos[cube_id],3)}")
     seed = (a1, a2)
 
-    # Phase 2: descend so fingers (extending below tip site) straddle the cube
-    a1, a2 = ik(model, float(cube0[0]), 0.12, seed=seed)
+    # Phase 2: descend so finger geometry straddles the cube sides.
+    # Probe-verified target tip z=0.12: finger centres z~0.06 beside the
+    # cube, no floor penetration, cube unmoved (dx=0.000).
+    a1, a2 = ik(model, float(cube0[0]), 0.16, seed=seed)
     vals, rc, out, err = run_hun(exe, src, {"shoulder": a1, "elbow": a2, "grip": 0.0})
     print(f"[phase2 hun] proposed=({a1:.3f},{a2:.3f}) guarded={vals} rc={rc}")
     step_to(model, data, [vals.get("shoulder", 0.0), vals.get("elbow", 0.0), 0.0], 6.0)
@@ -162,10 +186,10 @@ def main():
     hold = [vals.get("shoulder", 0.0), vals.get("elbow", 0.0)]
 
     # Phase 3: close grip, KEEP arm at phase-2 guarded angles (never re-propose 0)
-    vals, rc, out, err = run_hun(exe, src, {"shoulder": hold[0], "elbow": hold[1], "grip": 0.08})
+    vals, rc, out, err = run_hun(exe, src,  {"shoulder": hold[0], "elbow": hold[1], "grip": 0.03})
     print(f"[grip hun] guarded={vals} rc={rc}")
     step_to(model, data, [vals.get("shoulder", hold[0]), vals.get("elbow", hold[1]),
-                          vals.get("grip", 0.08)], 2.0)
+                          grip_ctrl(vals.get("grip", 0.03))], 2.0)
     tip = data.site_xpos[tip_id].copy(); cube = data.xpos[cube_id].copy()
     print(f"[grip] tip={np.round(tip,3)} cube={np.round(cube,3)} dist={np.linalg.norm(tip-cube):.3f}")
 
@@ -173,12 +197,12 @@ def main():
     # Big jumps swing the tip and fling the cube; stepping keeps contact stable.
     cur1, cur2 = hold[0], hold[1]
     cz = float(data.xpos[cube_id][2])
-    for tz_new in (0.20, 0.28, 0.36):
+    for tz_new in (0.18, 0.21, 0.24, 0.27, 0.30):
         n1, n2 = ik(model, float(data.xpos[cube_id][0]), tz_new, seed=(cur1, cur2))
-        vals, rc, out, err = run_hun(exe, src, {"shoulder": n1, "elbow": n2, "grip": 0.08})
+        vals, rc, out, err = run_hun(exe, src, {"shoulder": n1, "elbow": n2, "grip": 0.03})
         print(f"[lift tz={tz_new} hun] proposed=({n1:.3f},{n2:.3f}) guarded={vals} rc={rc}")
         step_to(model, data, [vals.get("shoulder", cur1), vals.get("elbow", cur2),
-                              vals.get("grip", 0.08)], 3.0)
+                              grip_ctrl(vals.get("grip", 0.03))], 3.0)
         cur1, cur2 = vals.get("shoulder", cur1), vals.get("elbow", cur2)
         tip = data.site_xpos[tip_id].copy(); cube = data.xpos[cube_id].copy()
         print(f"[lift tz={tz_new}] tip={np.round(tip,3)} cube={np.round(cube,3)}")
