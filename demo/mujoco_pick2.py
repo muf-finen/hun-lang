@@ -21,7 +21,7 @@ friction physics. As of the final friction fix (soft shoulder + soft
 tendon + stiff contact + grip=0.02 ramped lift), friction-only ALSO lifts
 the cube in the full arm (measured twice, +0.066 m, weld off); the weld
 remains the default because it lifts higher (+0.184 m) and is more robust.
-Set GRASP=weld (default) or GRASP=friction to compare. Earlier failing
+Set GRASP=friction (DEFAULT since B9) or GRASP=weld to compare. Earlier failing
 trials are documented below with their numbers, kept for honesty.
 
 Measured limitation (same date, probes in git history): with this fixed
@@ -99,6 +99,7 @@ now lifts too. Both numbers are from the same unedited run path.
 
 Run: .venv\\Scripts\\python demo\\mujoco_pick2.py
 """
+import re
 import subprocess, sys, os
 import numpy as np
 import mujoco
@@ -154,20 +155,42 @@ MODEL_XML = """
 """
 
 
-def run_hun(exe, src, ai: dict):
-    args = [exe, src, "--rounds", "1"]
+def run_hun(exe, src, ai: dict, joints=("shoulder", "elbow")):
+    """Run one HUN waypoint through the guard and return ONLY HUN values.
+
+    Fail-closed (owner requirement): every waypoint must be approved by
+    HUN. If HUN returns anything other than outcome "ok" with a numeric
+    guarded value for every requested joint, we STOP (SystemExit) —
+    never fall back to the Python-proposed value, never silently
+    substitute 0.0.
+    """
+    import json as _json
+    args = [exe, src, "--rounds", "1", "--json"]
     for k, v in ai.items():
         args += ["--ai", f"{k}={v}"]
     p = subprocess.run(args, capture_output=True, text=True)
+    try:
+        doc = _json.loads(p.stdout.strip())
+    except Exception:
+        raise SystemExit(
+            f"STOP: HUN waypoint produced no JSON (rc={p.returncode}); "
+            f"stdout={p.stdout.strip()!r} stderr={p.stderr.strip()!r} - refusing to use Python values")
+    outcome = doc.get("outcome")
+    if outcome != "ok":
+        raise SystemExit(f"STOP: HUN waypoint outcome={outcome!r} error={doc.get('error')!r} "
+                         f"rejects={doc.get('rejects')} - refusing to use Python values")
+    motors = doc.get("motors") or {}
     vals = {}
-    for tok in p.stdout.replace("\n", " ").split():
-        if "=" in tok and ("rad" in tok or tok.endswith("m")):
-            k, v = tok.split("=", 1)
-            vals[k] = float(v.replace("rad", "").rstrip("m")) if "rad" not in v or True else float(v)
-            try:
-                vals[k] = float(v.replace("rad", "").replace("m", ""))
-            except ValueError:
-                pass
+    for j in joints:
+        raw = motors.get(j)
+        if raw is None:
+            raise SystemExit(f"STOP: HUN gave no guarded value for joint '{j}' (motors={motors}) "
+                             f"- refusing to use Python values")
+        num = re.sub(r"[^0-9eE+\-.]", "", str(raw))
+        try:
+            vals[j] = float(num)
+        except ValueError:
+            raise SystemExit(f"STOP: HUN guarded value for '{j}' is unparseable: {raw!r}")
     return vals, p.returncode, p.stdout.strip(), p.stderr.strip()
 
 
@@ -230,7 +253,7 @@ def main():
     src = os.path.join(ROOT, "examples", "mujoco_pick2.hun")
     model = mujoco.MjModel.from_xml_string(MODEL_XML)
     data = mujoco.MjData(model)
-    grasp_mode = os.environ.get("GRASP", "weld").lower()
+    grasp_mode = os.environ.get("GRASP", "friction").lower()
     eq_id = int(model.equality("grasp_weld").id)
     data.eq_active[eq_id] = 0  # weld OFF until after pinch (see Phase 3)
     mujoco.mj_forward(model, data)
@@ -247,7 +270,7 @@ def main():
     a1, a2 = ik(model, float(cube0[0]), float(cube0[2] + 0.25), seed=seed)
     vals, rc, out, err = run_hun(exe, src, {"shoulder": a1, "elbow": a2, "grip": 0.0})
     print(f"[phase1 hun] proposed=({a1:.3f},{a2:.3f}) guarded={vals} rc={rc} out={out!r}")
-    step_to(model, data, [vals.get("shoulder", 0.0), vals.get("elbow", 0.0), 0.0], 6.0)
+    step_to(model, data, [vals["shoulder"], vals["elbow"], 0.0], 6.0)
     tip = data.site_xpos[tip_id].copy()
     print(f"[phase1] tip={np.round(tip,3)} cube={np.round(data.xpos[cube_id],3)}")
     seed = (a1, a2)
@@ -258,29 +281,31 @@ def main():
     a1, a2 = ik(model, float(cube0[0]), 0.16, seed=seed)
     vals, rc, out, err = run_hun(exe, src, {"shoulder": a1, "elbow": a2, "grip": 0.0})
     print(f"[phase2 hun] proposed=({a1:.3f},{a2:.3f}) guarded={vals} rc={rc}")
-    step_to(model, data, [vals.get("shoulder", 0.0), vals.get("elbow", 0.0), 0.0], 6.0)
+    step_to(model, data, [vals["shoulder"], vals["elbow"], 0.0], 6.0)
     tip = data.site_xpos[tip_id].copy()
     cube = data.xpos[cube_id].copy()
     print(f"[phase2] tip={np.round(tip,3)} cube={np.round(cube,3)} dist={np.linalg.norm(tip-cube):.3f}")
     seed = (a1, a2)
-    hold = [vals.get("shoulder", 0.0), vals.get("elbow", 0.0)]
+    hold = [vals["shoulder"], vals["elbow"]]
 
     # Phase 3: close grip, KEEP arm at phase-2 guarded angles (never re-propose 0)
     # Grip amount 0.02 m: probe-verified in the full arm — pinches without
     # pushing the cube away; 0.015 rounds to 0.01 at the guard and under-grips.
-    vals, rc, out, err = run_hun(exe, src,  {"shoulder": hold[0], "elbow": hold[1], "grip": 0.02})
+    vals, rc, out, err = run_hun(exe, src,  {"shoulder": hold[0], "elbow": hold[1], "grip": 0.02}, joints=("shoulder", "elbow", "grip"))
     print(f"[grip hun] guarded={vals} rc={rc}")
-    step_to(model, data, [vals.get("shoulder", hold[0]), vals.get("elbow", hold[1]),
-                          grip_ctrl(vals.get("grip", 0.02))], 2.0)
+    step_to(model, data, [vals["shoulder"], vals["elbow"],
+                          grip_ctrl(vals["grip"])], 2.0)
     tip = data.site_xpos[tip_id].copy(); cube = data.xpos[cube_id].copy()
     print(f"[grip] tip={np.round(tip,3)} cube={np.round(cube,3)} dist={np.linalg.norm(tip-cube):.3f}")
 
-    # Optional disclosed weld grasp (GRASP=weld, default): rigid connect
+    # Optional disclosed weld grasp (GRASP=weld; default is friction): rigid connect
     # tip<->cube_top AFTER pinch contact, then lift. GRASP=friction skips it
     # and reproduces the measured non-lifting behaviour.
-    grasp_mode = os.environ.get("GRASP", "weld").lower()
+    grasp_mode = os.environ.get("GRASP", "friction").lower()
     eq_id = int(model.equality("grasp_weld").id)
     data.eq_active[eq_id] = 1 if grasp_mode == "weld" else 0
+    if grasp_mode not in ("friction", "weld"):
+        raise SystemExit(f"STOP: unknown GRASP={grasp_mode!r}; set GRASP=friction (default) or GRASP=weld")
     print(f"[grasp] mode={grasp_mode} weld_active={int(data.eq_active[eq_id])}")
 
     # Phase 4: lift as a slow ramp to tz=0.24 (probe-verified friction lift
@@ -288,15 +313,18 @@ def main():
     # Each interpolated target is still proposed through the HUN guard.
     cur1, cur2 = hold[0], hold[1]
     t1, t2 = ik(model, float(cube0[0]), 0.24, seed=(cur1, cur2))
+    # B9: EVERY interpolated lift waypoint is proposed through HUN and
+    # only the HUN-guarded values drive MuJoCo. grip stays at the
+    # HUN-approved Phase-3 grip value (held, never re-proposed in Python).
+    grip_hold = vals["grip"]
     for k in range(1, 21):
         f = k / 20.0
         n1 = cur1 + (t1 - cur1) * f
         n2 = cur2 + (t2 - cur2) * f
-        if k % 5 == 0:
-            vals, rc, out, err = run_hun(exe, src, {"shoulder": n1, "elbow": n2, "grip": 0.02})
-            n1, n2 = vals.get("shoulder", n1), vals.get("elbow", n2)
-            print(f"[lift ramp {f:.2f} hun] guarded={vals} rc={rc}")
-        step_to(model, data, [n1, n2, grip_ctrl(0.02)], 0.5)
+        vals, rc, out, err = run_hun(exe, src, {"shoulder": n1, "elbow": n2, "grip": grip_hold}, joints=("shoulder", "elbow", "grip"))
+        n1, n2 = vals["shoulder"], vals["elbow"]
+        print(f"[lift ramp {f:.2f} hun] guarded={vals} rc={rc}")
+        step_to(model, data, [n1, n2, grip_ctrl(vals["grip"])], 0.5)
         if k % 5 == 0:
             tip = data.site_xpos[tip_id].copy(); cube = data.xpos[cube_id].copy()
             print(f"[lift ramp {f:.2f}] tip={np.round(tip,3)} cube={np.round(cube,3)}")

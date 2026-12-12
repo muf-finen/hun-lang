@@ -401,7 +401,7 @@ robot r {
         let prog = parse(src).expect("parse");
         check_program(&prog).expect("check");
         let base = lower(&prog.robot);
-        assert_eq!(base.ratelimits, vec![("shoulder".to_string(), 1.0)]);
+        assert_eq!(base.ratelimits, vec![("shoulder".to_string(), 1.0, "rad/s".to_string())]);
         assert!(effect_violations(&base).is_empty(), "{:?}", effect_violations(&base));
 
         let mut no_cap = base.clone();
@@ -409,19 +409,19 @@ robot r {
         assert!(effect_violations(&no_cap).is_empty(), "absent cap is valid: {:?}", effect_violations(&no_cap));
 
         let mut unknown = base.clone();
-        unknown.ratelimits = vec![("elbow".to_string(), 1.0)];
+        unknown.ratelimits = vec![("elbow".to_string(), 1.0, "rad".to_string())];
         let v = effect_violations(&unknown);
         assert!(v.iter().any(|m| m.contains("ratelimit") && m.contains("unknown joint")), "{v:?}");
 
         for bad in [0.0, -1.0, f64::NAN, f64::INFINITY] {
             let mut p = base.clone();
-            p.ratelimits = vec![("shoulder".to_string(), bad)];
+            p.ratelimits = vec![("shoulder".to_string(), bad, "rad".to_string())];
             let v = effect_violations(&p);
             assert!(v.iter().any(|m| m.contains("ratelimit") && m.contains("must be > 0")), "value {bad}: {v:?}");
         }
 
         let mut dup = base.clone();
-        dup.ratelimits.push(("shoulder".to_string(), 2.0));
+        dup.ratelimits.push(("shoulder".to_string(), 2.0, "rad".to_string()));
         let v = effect_violations(&dup);
         assert!(v.iter().any(|m| m.contains("duplicate ratelimit")), "{v:?}");
     }
@@ -493,12 +493,12 @@ robot r {
         // 2) guard for a different joint whose unit differs from the target.
         let mut p = good.clone();
         p.joints.push(("grip".to_string(), "m".to_string()));
-        p.limits.push(("grip".to_string(), -1.0, 1.0));
+        p.limits.push(("grip".to_string(), -1.0, 1.0, "m".to_string()));
         if let crate::hir::HStmtKind::SetMotor(_, e) = &mut p.reflexes[0].body[1].kind {
             if let HExprKind::Call(_, args) = &mut e.kind {
                 args[1].kind = HExprKind::Var("grip".to_string());
             }
-            e.ty = crate::checker::Ty::Guarded("m".to_string());
+            e.ty = crate::checker::Ty::Guarded("grip".to_string(), "m".to_string());
         }
         let v = effect_violations(&p);
         assert!(v.iter().any(|m| m.contains("set needs Guarded")), "{v:?}");
@@ -674,6 +674,121 @@ robot r {
         assert!(v.iter().any(|m| m.contains("unit mismatch: guard value")), "(f alias unit) {v:?}");
     }
 
+    // Owner regression set (RED first): limits unit must match the joint;
+    // assignment (incl. if/for bodies) must not change a variable's type or
+    // unit; a same-joint Guarded bound in `let` may feed `set`, a
+    // wrong-joint Guarded variable may not. These exercise the full
+    // pipeline (parse -> AST checker -> HIR gate -> interpreter), so a
+    // fix in only one layer cannot make them green.
+    #[test]
+    fn limits_unit_mismatch_is_compile_error() {
+        let base = |limits: &str| format!(
+            "hun 0\nrobot r {{\n  joints: shoulder: rad, grip: m\n  limits: {limits}\n  reflex c() -> rad {{ deadline 0.002s\n    set shoulder = guard(0.5rad, shoulder)\n    return 0.0rad }}\n  think p() -> dimensionless {{ deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0 }}\n  main {{ print(1) }}\n}}\n");
+        let bad = base("shoulder: -3.0m..3.0m, grip: 0.0m..1.0m");
+        let out = run_source(&bad, 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "compile_error", "{out:?}");
+        assert_eq!(out.exit_code(), 2, "{out:?}");
+        assert!(out.motors.is_empty(), "{out:?}");
+        let err = out.error.clone().unwrap_or_default();
+        assert!(err.contains("limits") && err.contains("shoulder"), "{out:?}");
+        // Control: matching units still run.
+        let good = base("shoulder: -3.0rad..3.0rad, grip: 0.0m..1.0m");
+        let out = run_source(&good, 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "ok", "{out:?}");
+        assert_eq!(out.motors.get("shoulder").map(|s| s.as_str()), Some("0.50rad"), "{out:?}");
+    }
+
+    #[test]
+    fn reassign_must_not_change_type_or_unit() {
+        let prog = |body: &str| format!(
+            "hun 0\nrobot r {{\n  joints: shoulder: rad, elbow: rad, grip: m\n  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..1.0m\n  reflex c() -> rad {{ deadline 0.002s\n{body}\n    return 0.0rad }}\n  think p() -> dimensionless {{ deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0 }}\n  main {{ print(1) }}\n}}\n");
+        let bad_bodies = [
+            // straight-line unit change feeding guard afterwards
+            "    let x = 0.5rad\n    x = 0.5m\n    set grip = guard(x, grip)",
+            // straight-line type change (rad -> dimensionless int)
+            "    let x = 0.5rad\n    x = 1\n    set shoulder = guard(x, shoulder)",
+            // plausible-value type change (same unit, F64 -> I32)
+            "    let x = 0.5rad\n    x = to_int(0.5rad)\n    set shoulder = guard(x, shoulder)",
+            // unit change inside if (and present-guard? no: ordinary if)
+            "    let x = 0.5rad\n    if 1 < 2 {\n      x = 0.5m\n    }\n    set grip = guard(x, grip)",
+            // dimensionless -> rad inside if
+            "    let x = 0\n    if 1 < 2 {\n      x = 0.5rad\n    }\n    set shoulder = guard(x, shoulder)",
+            // unit change inside for body
+            "    let x = 0.5rad\n    for i in 0..<2 {\n      x = 0.5m\n    }\n    set grip = guard(x, grip)",
+            // loop variable overwritten with a different type
+            "    for i in 0..<2 {\n      i = 0.5rad\n    }",
+            // loop variable overwritten with a different unit-bearing value
+            "    for i in 0..<2 {\n      i = 0.5m\n    }",
+            // Guarded binding reassigned to another joint's guard
+            "    let g = guard(0.2rad, shoulder)\n    g = guard(0.2rad, elbow)\n    set elbow = g",
+            // Guarded binding reassigned to a plain rad value
+            "    let g = guard(0.2rad, shoulder)\n    g = 0.2rad\n    set shoulder = g",
+        ];
+        for body in bad_bodies {
+            let out = run_source(&prog(body), 1, &HashMap::new(), &HashMap::new());
+            assert_eq!(out.outcome, "compile_error", "body={body:?} out={out:?}");
+            assert_eq!(out.exit_code(), 2, "body={body:?} out={out:?}");
+            assert!(out.motors.is_empty(), "body={body:?} out={out:?}");
+        }
+        let good_bodies = [
+            // same-type reassignment is legal and still runs
+            "    let x = 0.5rad\n    x = 0.25rad\n    set shoulder = guard(x, shoulder)",
+            // same-type reassignment inside if keeps the declared type
+            "    let x = 0.5rad\n    if 1 < 2 {\n      x = 0.25rad\n    }\n    set shoulder = guard(x, shoulder)",
+            // same joint re-guard assigned back to a Guarded variable
+            "    let g = guard(0.2rad, elbow)\n    g = guard(0.3rad, elbow)\n    set elbow = g",
+            // loop variable (i32) untouched; normal accumulation elsewhere
+            "    let x = 0.0rad\n    for i in 0..<2 {\n      x = x + 0.1rad\n    }\n    set shoulder = guard(x, shoulder)",
+        ];
+        for body in good_bodies {
+            let out = run_source(&prog(body), 1, &HashMap::new(), &HashMap::new());
+            assert_eq!(out.outcome, "ok", "body={body:?} out={out:?}");
+            assert!(!out.motors.is_empty(), "body={body:?} out={out:?}");
+        }
+    }
+
+    #[test]
+    fn guarded_var_is_bound_to_its_joint() {
+        let prog = |body: &str| format!(
+            "hun 0\nrobot r {{\n  joints: shoulder: rad, elbow: rad, grip: m\n  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..1.0m\n  reflex c() -> rad {{ deadline 0.002s\n{body}\n    return 0.0rad }}\n  think p() -> dimensionless {{ deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0 }}\n  main {{ print(1) }}\n}}\n");
+        // let g = guard(0.2rad, elbow); set elbow = g  -> must run
+        let same = "    let g = guard(0.2rad, elbow)\n    set elbow = g";
+        let out = run_source(&prog(same), 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "ok", "{out:?}");
+        assert_eq!(out.motors.get("elbow").map(|s| s.as_str()), Some("0.20rad"), "{out:?}");
+        assert!(!out.motors.contains_key("shoulder"), "{out:?}");
+        // guard(x, shoulder) stored, then set elbow -> must be rejected
+        let wrong = "    let g = guard(0.2rad, shoulder)\n    set elbow = g";
+        let out = run_source(&prog(wrong), 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "compile_error", "{out:?}");
+        assert_eq!(out.exit_code(), 2, "{out:?}");
+        assert!(out.motors.is_empty(), "{out:?}");
+        let err = out.error.clone().unwrap_or_default();
+        assert!(err.contains("elbow") && err.contains("shoulder"), "error must name both joints: {out:?}");
+        // Guarded variable is single-use flavour: arithmetic on it stays illegal
+        let arith = "    let g = guard(0.2rad, elbow)\n    let h = g + 0.1rad\n    set elbow = h";
+        let out = run_source(&prog(arith), 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "compile_error", "{out:?}");
+        assert!(out.motors.is_empty(), "{out:?}");
+    }
+
+    #[test]
+    fn hun_poc_all_rejected() {
+        // hun-poc/*.hun (reconstructed from the owner's 5 requirements —
+        // originals were not on this machine): every file must be a
+        // compile error through the full pipeline, not just HIR.
+        let mut files: Vec<_> = std::fs::read_dir("hun-poc").unwrap()
+            .filter_map(|e| { let p = e.ok()?.path(); if p.extension().map(|x| x == "hun").unwrap_or(false) { Some(p) } else { None } })
+            .collect();
+        files.sort();
+        assert_eq!(files.len(), 5, "expected 5 hun-poc files, found {files:?}");
+        for f in &files {
+            let src = std::fs::read_to_string(f).unwrap();
+            let out = run_source(&src, 1, &HashMap::new(), &HashMap::new());
+            assert_eq!(out.outcome, "compile_error", "{} must be rejected: {out:?}", f.display());
+        }
+    }
+
     // M3/2c-B4 regression: HIR alone (no AST checker) must reject bad
     // limits/deadline/structure — this is the parity the future HIR-only
     // path depends on. Mutate a lowered HProgram directly (parser already
@@ -695,7 +810,7 @@ robot r {
         assert!(crate::hir::effect_violations(&p).iter().any(|m| m.contains("lo must be < hi")), "{:?}", crate::hir::effect_violations(&p));
 
         let mut p = good.clone();
-        p.limits.push(("elbow".into(), -1.0, 1.0));
+        p.limits.push(("elbow".into(), -1.0, 1.0, "rad".to_string()));
         assert!(crate::hir::effect_violations(&p).iter().any(|m| m.contains("unknown joint")), "{:?}", crate::hir::effect_violations(&p));
 
         let mut p = good.clone();

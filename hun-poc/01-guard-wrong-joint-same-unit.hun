@@ -1,0 +1,13 @@
+hun 0
+robot r {
+  joints: shoulder: rad, elbow: rad
+  limits: shoulder: -3.0rad..3.0rad, elbow: -3.0rad..3.0rad
+  
+  reflex c() -> rad { deadline 0.002s
+    set elbow = guard(0.5rad, shoulder)
+    return 0.0rad }
+  think p() -> dimensionless { deadline 0.1s
+    propose shoulder = ai("x")
+    return 0.0 }
+  main { print(1) }
+}

@@ -1,3 +1,4 @@
+import re
 """MuJoCo bridge demo for HUN (phase-1 goal, slice 1).
 
 HUN proposes a shoulder angle via `propose` -> reflex -> `guard` -> `set`.
@@ -64,28 +65,38 @@ MODEL_XML = """
 
 
 def hun_guarded_angles(ai_value: float):
+    """HUN must approve the waypoint; otherwise STOP (no Python fallback)."""
     exe = next((p for p in EXE_CANDIDATES if os.path.exists(p)), None)
     if exe is None:
         raise SystemExit("hun-interp not built; run: cargo build --release")
     src = os.path.join(ROOT, "examples", "mujoco_pick.hun")
-    p = subprocess.run([exe, src, "--rounds", "1", "--ai", f"shoulder={ai_value}"],
+    import json as _json
+    p = subprocess.run([exe, src, "--rounds", "1", "--json", "--ai", f"shoulder={ai_value}"],
                        capture_output=True, text=True)
-    print("[hun stdout]", p.stdout.strip().replace("\n", " | "))
+    print("[hun stdout]", p.stdout.strip().replace("\n", " | ")[:300])
     print("[hun stderr]", p.stderr.strip())
-    if p.returncode not in (0, 3):
-        raise SystemExit(f"HUN run failed rc={p.returncode}")
-    angles = {}
-    for tok in p.stdout.replace("\n", " ").split():
-        if "=" in tok and "rad" in tok:
-            k, v = tok.split("=", 1)
-            angles[k] = float(v.replace("rad", ""))
-    return angles, p.returncode
+    try:
+        doc = _json.loads(p.stdout.strip())
+    except Exception:
+        raise SystemExit(f"STOP: HUN produced no JSON (rc={p.returncode}) - refusing Python values")
+    if doc.get("outcome") != "ok":
+        raise SystemExit(f"STOP: HUN outcome={doc.get('outcome')!r} error={doc.get('error')!r} "
+                         f"rejects={doc.get('rejects')} - refusing Python values")
+    raw = (doc.get("motors") or {}).get("shoulder")
+    if raw is None:
+        raise SystemExit("STOP: HUN gave no guarded shoulder value - refusing Python values")
+    num = re.sub(r"[^0-9eE+\-.]", "", str(raw))
+    try:
+        shoulder = float(num)
+    except ValueError:
+        raise SystemExit(f"STOP: HUN shoulder value unparseable: {raw!r}")
+    return {"shoulder": shoulder}, p.returncode
 
 
 def main():
     target = float(sys.argv[1]) if len(sys.argv) > 1 else 0.9
     angles, rc = hun_guarded_angles(target)
-    shoulder = angles.get("shoulder", 0.0)
+    shoulder = angles["shoulder"]
     print(f"guarded shoulder from HUN: {shoulder:.3f} rad (ai proposed {target}, hun rc={rc})")
 
     model = mujoco.MjModel.from_xml_string(MODEL_XML)

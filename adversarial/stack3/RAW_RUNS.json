@@ -145,7 +145,7 @@
     "status": "MATCH",
     "outcome": "compile_error",
     "motors": {},
-    "error": "line 18: 'hip' is not a joint"
+    "error": "line 18: guarded value for joint 'elbow' cannot set joint 'shoulder': guard(x, elbow) may only feed `set elbow`"
   },
   {
     "file": "danger/17-guarded-arithmetic.hun",

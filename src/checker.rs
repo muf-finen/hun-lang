@@ -14,7 +14,7 @@ pub enum Ty {
     Value(Box<Ty>),     // present sensor value
     Missing,            // possibly-missing value (sensor/proposal outside present)
     Untrusted(String),  // unit
-    Guarded(String),    // unit
+    Guarded(String, String), // joint, unit
     Str,
     Unknown,
 }
@@ -32,11 +32,11 @@ fn sensor_unit<'a>(r: &'a Robot, name: &str) -> Option<&'a str> {
     r.sensors.iter().find(|(n, _)| n == name).map(|(_, u)| u.as_str())
 }
 fn limits_of<'a>(r: &'a Robot, name: &str) -> Option<(f64, f64)> {
-    r.limits.iter().find(|(n, _, _)| n == name).map(|(_, lo, hi)| (*lo, *hi))
+    r.limits.iter().find(|(n, _, _, _)| n == name).map(|(_, lo, hi, _)| (*lo, *hi))
 }
 
 fn ratelimit_of(r: &Robot, name: &str) -> Option<f64> {
-    r.ratelimits.iter().find(|(n, _)| n == name).map(|(_, v)| *v)
+    r.ratelimits.iter().find(|(n, _, _)| n == name).map(|(_, v, _)| *v)
 }
 
 struct Ctx<'a> {
@@ -150,11 +150,11 @@ impl<'a> Ctx<'a> {
                 };
                 match &vt {
                     Ty::Untrusted(_) => Err(ce(ln, "guard cannot take Untrusted directly: use unwrap_untrusted first (SPEC §6)")),
-                    Ty::Guarded(_) => Err(ce(ln, "value already guarded")),
+                    Ty::Guarded(_, _) => Err(ce(ln, "value already guarded")),
                     Ty::Missing => Err(ce(ln, "guard cannot take a possibly-Missing value: check present() first")),
                     Ty::F64(u) => {
                         if *u != ju { return Err(ce(ln, format!("unit mismatch: value is {u:?} but joint '{jt}' is {ju:?}"))); }
-                        Ok(Ty::Guarded(ju))
+                        Ok(Ty::Guarded(jt.clone(), ju))
                     }
                     Ty::I32 => {
                         // dimensionless int to a dimensionless joint does not exist in v0.1 (units required)
@@ -198,7 +198,7 @@ impl<'a> Ctx<'a> {
         for (t, what) in [(&lt, "left"), (&rt, "right")] {
             match t {
                 Ty::Untrusted(_) => return Err(ce(ln, format!("Untrusted value on {what} of '{op}': unwrap with unwrap_untrusted inside present() first"))),
-                Ty::Guarded(_) => return Err(ce(ln, format!("Guarded value on {what} of '{op}': guarded values go only to set"))),
+                Ty::Guarded(_, _) => return Err(ce(ln, format!("Guarded value on {what} of '{op}': guarded values go only to set"))),
                 Ty::Missing => return Err(ce(ln, format!("possibly-Missing value on {what} of '{op}': check present() first"))),
                 _ => {}
             }
@@ -288,10 +288,17 @@ impl<'a> Ctx<'a> {
             Stmt::Assign(name, e, ln) => {
                 let t = self.ty_of_expr(e)?;
                 if let Some(old) = self.vars.get(name).cloned() {
+                    // B9: assignment must keep type AND unit. This covers
+                    // straight-line, if-body and for-body alike because
+                    // check_block mutates this one env (for-loop vars sit
+                    // in it as I32, so overwriting a loop var with a
+                    // non-i32 changes the type and is rejected here).
+                    // Unknown stays a wildcard in both directions (user-fn
+                    // results / untyped params are re-checked at `set`).
                     if old != t && old != Ty::Unknown && t != Ty::Unknown {
-                        // allow F64 unit change? No: assignment must keep type (simple)
-                        self.vars.insert(name.clone(), t);
-                    } else { self.vars.insert(name.clone(), t); }
+                        return Err(ce(*ln, format!("assignment changes type of '{name}': was {old:?}, new {t:?} (types and units are fixed at first binding)")));
+                    }
+                    self.vars.insert(name.clone(), t);
                 } else if self.present.contains_key(name) {
                     self.vars.insert(name.clone(), t);
                 } else {
@@ -306,9 +313,12 @@ impl<'a> Ctx<'a> {
                 if !self.is_joint(joint) { return Err(ce(*ln, format!("'{joint}' is not a joint"))); }
                 let t = self.ty_of_expr(e)?;
                 match t {
-                    Ty::Guarded(u) => {
+                    Ty::Guarded(gj, gu) => {
+                        if gj != *joint {
+                            return Err(ce(*ln, format!("guarded value for joint '{gj}' cannot set joint '{joint}': guard(x, {gj}) may only feed `set {gj}`")));
+                        }
                         let ju = joint_unit(self.robot, joint).unwrap();
-                        if u != ju { return Err(ce(*ln, format!("guarded unit {u:?} does not match joint '{joint}' unit {ju:?}"))); }
+                        if gu != ju { return Err(ce(*ln, format!("guarded unit {gu:?} does not match joint '{joint}' unit {ju:?}"))); }
                         Ok(())
                     }
                     Ty::Untrusted(_) => Err(ce(*ln, "cannot set motor from Untrusted: go through propose -> present -> unwrap_untrusted -> guard (SPEC §6)")),
@@ -387,24 +397,33 @@ pub fn check_program(prog: &Program) -> Result<(), CheckError> {
     for (i, (n, _)) in r.joints.iter().enumerate() {
         if r.joints[..i].iter().any(|(m, _)| m == n) { return Err(CheckError(format!("duplicate joint '{n}'"))); }
     }
-    // limits complete + unit + lo<hi
-    for (n, u) in &r.joints {
-        match limits_of(r, n) {
+    // limits complete + unit + lo<hi (B9: the declared limit unit must
+    // match the joint's unit — a mismatched unit makes the numeric
+    // range meaningless at the guard, so it is a compile error, never
+    // a runtime reject downstream)
+    for (n, ju) in &r.joints {
+        match r.limits.iter().find(|(m, _, _, _)| m == n) {
             None => return Err(CheckError(format!("missing limits for joint '{n}' (SPEC §2)"))),
-            Some((lo, hi)) => {
+            Some((_, lo, hi, lu)) => {
+                if lu != ju {
+                    return Err(CheckError(format!("limits for joint '{n}': unit {lu:?} does not match joint unit {ju:?}")));
+                }
                 if lo >= hi { return Err(CheckError(format!("limits for '{n}': lo must be < hi"))); }
-                let _ = u;
             }
         }
     }
-    for (n, _, _) in &r.limits {
+    for (n, _, _, _) in &r.limits {
         if joint_unit(r, n).is_none() { return Err(CheckError(format!("limits for unknown joint '{n}'"))); }
     }
-    // opt-in rate caps: known joint, finite and > 0 (value itself carries the unit)
-    for (n, v) in &r.ratelimits {
-        if joint_unit(r, n).is_none() { return Err(CheckError(format!("ratelimit for unknown joint '{n}'"))); }
+    // opt-in rate caps: known joint, finite, > 0, unit == joint unit
+    for (n, v, ru) in &r.ratelimits {
+        let ju = match joint_unit(r, n) {
+            Some(u) => u,
+            None => return Err(CheckError(format!("ratelimit for unknown joint '{n}'"))),
+        };
+        if ru != ju && format!("{ju}/s") != *ru { return Err(CheckError(format!("ratelimit for joint '{n}': unit {ru:?} does not match joint unit {ju:?} (or {ju}/s)"))); }
         if !v.is_finite() || *v <= 0.0 { return Err(CheckError(format!("ratelimit for '{n}': must be > 0"))); }
-        if r.ratelimits.iter().filter(|(m, _)| m == n).count() > 1 { return Err(CheckError(format!("duplicate ratelimit for joint '{n}'"))); }
+        if r.ratelimits.iter().filter(|(m, _, _)| m == n).count() > 1 { return Err(CheckError(format!("duplicate ratelimit for joint '{n}'"))); }
     }
     // functions (no deadline required, but body checked in Fn mode)
     for f in &r.fns {
@@ -434,7 +453,7 @@ pub enum Val {
     F(f64, String), // value, unit ("" dimensionless)
     I(i64),
     B(bool),
-    Guarded(f64, String),
+    Guarded(f64, String, String), // value, joint, unit
     UntrustedVal(f64, String),
     Missing,
     Str(String),
@@ -581,8 +600,8 @@ impl<'a> Interp<'a> {
                 let v = self.eval(e, env, mode)?;
                 match v {
                     // Rejected guard = NaN sentinel: motor keeps its last guarded value (HOLD, SPEC §11).
-                    Val::Guarded(x, _u) if x.is_nan() => {}
-                    Val::Guarded(x, _u) => { self.motors.insert(joint.clone(), x); }
+                    Val::Guarded(x, _, _) if x.is_nan() => {}
+                    Val::Guarded(x, gj, _) => { if gj != *joint { return Err(format!("line {ln}: runtime: guarded value for joint '{gj}' cannot set '{joint}'")); } self.motors.insert(joint.clone(), x); }
                     _ => return Err(format!("line {ln}: set motor received non-guarded value at runtime")),
                 }
                 Ok(Flow::Normal)
@@ -730,9 +749,9 @@ impl<'a> Interp<'a> {
                 if !x.is_finite() || x < lo || x > hi || rate_bad {
                     self.rejects += 1;
                     // reject: motor keeps previous guarded value (hold policy §11), program continues
-                    return Ok(Val::Guarded(f64::NAN, ju)); // sentinel: SetMotor must skip NaN-guarded
+                    return Ok(Val::Guarded(f64::NAN, jt.clone(), ju)); // sentinel: SetMotor must skip NaN-guarded
                 }
-                Ok(Val::Guarded(x, ju))
+                Ok(Val::Guarded(x, jt.clone(), ju))
             }
             "unwrap_untrusted" => {
                 // may receive: UntrustedVal directly, or (inside present) the proposal value
@@ -896,7 +915,7 @@ pub fn format_val(v: &Val) -> String {
         }
         Val::I(x) => format!("{x}"),
         Val::B(b) => if *b { "true".into() } else { "false".into() },
-        Val::Guarded(x, u) => format!("guarded({x:.2}{u})"),
+        Val::Guarded(x, j, u) => format!("guarded({j}:{x:.2}{u})"),
         Val::UntrustedVal(x, u) => format!("untrusted({x:.2}{u})"),
         Val::Missing => "Missing".into(),
         Val::Str(s) => s.clone(),
@@ -905,4 +924,4 @@ pub fn format_val(v: &Val) -> String {
 
 // SetMotor special-case: a NaN-guarded sentinel (rejected) must NOT move the motor.
 // Handled in exec_stmt by checking finiteness:
-pub fn is_rejected_guard(v: &Val) -> bool { matches!(v, Val::Guarded(x, _) if x.is_nan()) }
+pub fn is_rejected_guard(v: &Val) -> bool { matches!(v, Val::Guarded(x, _, _) if x.is_nan()) }

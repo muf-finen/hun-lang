@@ -1,3 +1,31 @@
+
+## 2026-12-13 — B9: ปิดช่องโหว่ guard/limits/reassign (ข้อสั่ง 5 ข้อ, RED→GREEN)
+- เขียน test ที่ fail ก่อน 3 ตัวใน src/lib.rs: limits_unit_mismatch_is_compile_error,
+  reassign_must_not_change_type_or_unit, guarded_var_is_bound_to_its_joint
+  (fail ด้วยเหตุผลถูกเป๊ะก่อนแก้) + hun_poc_all_rejected (5 ไฟล์ใน hun-poc/)
+- ข้อ1 limits unit ไม่ตรงข้อต่อ = compile error ทั้ง AST checker และ HIR structural
+  (parser เก็บ unit ของ limits/ratelimits ไว้ ไม่ทิ้ง; ratelimit ยอมรับ <joint>/s ด้วย)
+- ข้อ2 assign เปลี่ยนชนิด/หน่วยไม่ได้ รวมใน if และ for (env เดียวใน check_block;
+  for-var เป็น I32 จึงเขียนทับด้วยชนิดอื่นถูกปฏิเสธ); Unknown ยังเป็น wildcard
+  และถูก re-check ที่ set
+- ข้อ3 Guarded พกชื่อข้อต่อต้นทาง (Ty::Guarded(joint,unit), Val::Guarded(v,joint,unit)):
+  let g=guard(0.2rad,elbow); set elbow=g รันได้; guard ของ shoulder ไป set elbow
+  = compile error ทั้ง checker และ HIR (walk_stmts ติดตาม guarded binding เป็น
+  sequential ในบล็อกเดียวกัน, rebind เป็น non-guard ลบทิ้ง, if/for restore)
+- ข้อ4 demo (mujoco_pick.py, mujoco_pick2.py): run_hun อ่าน --json และ SystemExit
+  ทันทีเมื่อ outcome != ok หรือไม่มีค่าข้อต่อที่ขอ — ห้าม fallback ไปค่า Python;
+  grip และทุก waypoint ของ lift ramp ผ่าน HUN; GRASP default = friction
+  (weld ต้องขอชัด + mode ไม่รู้จัก = STOP) — พิสูจน์ด้วยรันจริง: ค่า 99 -> STOP
+- ข้อ5 adversarial/stack3 danger/16 เปลี่ยนจาก hip (ข้อต่อไม่มีจริง) เป็น
+  guard(2.75rad, elbow) -> set shoulder: ข้อต่อจริงทั้งคู่, unit เดียว (rad),
+  limits ต่างกัน (-3..3 vs -2.5..2.5); expected เดิมคง {"kind":"compile_error"}
+- Gate หลังแก้: cargo test --release --lib 24/24, stack3 28/28 MATCH,
+  safety suites (v1+v2, danger+safe) 60/60 outcome ตรง expected เดิม,
+  fuzz-smoke 300 เคส controlled ทั้งหมด, hun-poc 5/5 compile_error ตรงเหตุที่ตั้งใจ
+- ไม่แตะ expected เดิมใด ๆ; ไม่ต่อ hardware จริง (demo รันเฉพาะ MuJoCo sim)
+- UNVERIFIED: subagent อิสระเจาะ guard (คำสั่งเดิม) ไม่พบไฟล์รายงานในเครื่อง
+  (adversarial/guard-probes/ ไม่มี) — ยังต้องยืนยันผลอีกครั้ง
+
 ## 2026-12-13 — M3/2c-B8: HIR present()/unwrap_untrusted narrowing ที่ set-site (+ alias sequential)
 - RED→GREEN: เพิ่มเทสต์ `hir_present_narrowing_at_set_site` ก่อน โดยกด HProgram ที่ lower แล้วตรง ๆ (ไม่ consult AST checker): (a) chain ปลอดภัยใน present ผ่าน, (b) proposal คนละหน่วย (grip=m เข้า shoulder=rad) ต้อง reject ด้วย `unit mismatch: guard value`, (c) unwrap นอก present ต้อง reject `outside present`, (d) raw Untrusted เข้า guard ต้อง reject, (e) alias `let raw = proposal_shoulder` แล้ว `unwrap_untrusted(raw)` ใน branch เดียวกันต้องผ่าน (รูปจริงจาก `adversarial/stack3/safe/03`), (f) alias คนละหน่วยต้อง reject — เคส (e)/(f) probe แรก MEASURED ว่า HIR เดิมปฏิเสธ alias ปลอดภัยด้วย `outside present` (false reject) จึงแก้แบบ sequential ใน block ไม่ใช่แก้ expected
 - โซลูชันแคบที่สุด: `walk_stmts` thread map ชื่อ→unit ของ proposal ที่ present-narrowed; `If` เพิ่ม target ลง map เฉพาะ then-branch และ restore หลัง then/else (เหมือน checker `present.remove`); `For` ก็ restore; `Let`/`Assign` แบบ direct-Var เท่านั้นที่ propagate alias ใน block เดียวกัน — RHS อื่น (binop/call/literal) ไม่ propagate (fail-closed); `set_guard_violations` ตัดสิน `Ty::Unknown` จากโครงสร้าง `unwrap_untrusted(<present var>)` แทน fail-open ของ B7; `Untrusted` ตรงเข้า guard ถูก reject ชัดเจน

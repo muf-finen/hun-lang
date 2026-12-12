@@ -34,8 +34,8 @@ pub struct Robot {
     pub name: String,
     pub joints: Vec<(String, String)>,                 // name, unit
     pub sensors: Vec<(String, String)>,
-    pub limits: Vec<(String, f64, f64)>,               // joint, lo, hi (values in joint unit)
-    pub ratelimits: Vec<(String, f64)>,                 // joint, max |delta| per guard call (joint unit); absent = no cap
+    pub limits: Vec<(String, f64, f64, String)>,       // joint, lo, hi, shared limit unit
+    pub ratelimits: Vec<(String, f64, String)>,         // joint, max |delta| per guard call, cap unit; absent = no cap
     pub hold_zero: bool,                               // SPEC §11, default keep=false
     pub reflexes: Vec<Func>,
     pub thinks: Vec<Func>,
@@ -450,7 +450,7 @@ pub fn parse(src: &str) -> Result<Program, String> {
                     t => return Err(format!("line {}: limit high expected number, found {:?}", p.line(), t)),
                 };
                 if hu != lu { return Err(format!("line {}: limit units differ for '{n}'", p.line())); }
-                robot.limits.push((n, lo, hi));
+                robot.limits.push((n, lo, hi, lu));
                 if !p.eat_sym(",") { break; }
             }
         } else if p.is_id("ratelimits") {
@@ -464,7 +464,7 @@ pub fn parse(src: &str) -> Result<Program, String> {
                     t => return Err(format!("line {}: rate limit for '{n}' expected number, found {:?}", p.line(), t)),
                 };
                 if u.is_empty() { return Err(format!("line {}: rate limit for '{n}' needs a unit", p.line())); }
-                robot.ratelimits.push((n, v));
+                robot.ratelimits.push((n, v, u));
                 if !p.eat_sym(",") { break; }
             }
         } else if p.is_id("hold") {

@@ -103,8 +103,8 @@ pub struct HProgram {
     pub robot: String,
     pub joints: Vec<(String, String)>,
     pub sensors: Vec<(String, String)>,
-    pub limits: Vec<(String, f64, f64)>,
-    pub ratelimits: Vec<(String, f64)>,
+    pub limits: Vec<(String, f64, f64, String)>,
+    pub ratelimits: Vec<(String, f64, String)>,
     pub hold_zero: bool,
     pub fns: Vec<HFunc>,
     pub reflexes: Vec<HFunc>,
@@ -188,20 +188,29 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
             struct_out.push(format!("duplicate joint '{n}'"));
         }
     }
-    for (n, _) in &p.joints {
-        match p.limits.iter().find(|(j, _, _)| j == n) {
+    for (n, ju) in &p.joints {
+        match p.limits.iter().find(|(j, _, _, _)| j == n) {
             None => struct_out.push(format!("missing limits for joint '{n}' (SPEC §2)")),
-            Some((_, lo, hi)) if !(lo < hi) => {
-                struct_out.push(format!("limits for '{n}': lo must be < hi"));
+            Some((_, lo, hi, lu)) => {
+                if lu != ju {
+                    struct_out.push(format!("limits for '{n}': unit {lu:?} does not match joint unit {ju:?}"));
+                }
+                if !(lo < hi) {
+                    struct_out.push(format!("limits for '{n}': lo must be < hi"));
+                }
             }
             _ => {}
         }
     }
-    for (i, (n, lo, hi)) in p.limits.iter().enumerate() {
-        if !p.joints.iter().any(|(j, _)| j == n) {
-            struct_out.push(format!("limits for unknown joint '{n}'"));
+    for (i, (n, lo, hi, lu)) in p.limits.iter().enumerate() {
+        match p.joints.iter().find(|(j, _)| j == n) {
+            None => struct_out.push(format!("limits for unknown joint '{n}'")),
+            Some((_, ju)) if lu != ju => {
+                struct_out.push(format!("limits for '{n}': unit {lu:?} does not match joint unit {ju:?}"));
+            }
+            _ => {}
         }
-        if p.limits[..i].iter().any(|(m, _, _)| m == n) {
+        if p.limits[..i].iter().any(|(m, _, _, _)| m == n) {
             struct_out.push(format!("duplicate limits for joint '{n}'"));
         }
         if !(lo < hi) {
@@ -211,14 +220,18 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
     // M3/2c-B5: ratelimits parity — mirror check_program exactly:
     // known joint, value > 0 and finite, at most one row per joint.
     // A missing ratelimit is valid (opt-in per SPEC §6).
-    for (i, (n, v)) in p.ratelimits.iter().enumerate() {
-        if !p.joints.iter().any(|(j, _)| j == n) {
-            struct_out.push(format!("ratelimit for unknown joint '{n}'"));
+    for (i, (n, v, ru)) in p.ratelimits.iter().enumerate() {
+        match p.joints.iter().find(|(j, _)| j == n) {
+            None => struct_out.push(format!("ratelimit for unknown joint '{n}'")),
+            Some((_, ju)) if ru != ju && format!("{ju}/s") != *ru => {
+                struct_out.push(format!("ratelimit for '{n}': unit {ru:?} does not match joint unit {ju:?} (or {ju}/s)"));
+            }
+            _ => {}
         }
         if !v.is_finite() || *v <= 0.0 {
             struct_out.push(format!("ratelimit for '{n}': must be > 0"));
         }
-        if p.ratelimits[..i].iter().any(|(m, _)| m == n) {
+        if p.ratelimits[..i].iter().any(|(m, _, _)| m == n) {
             struct_out.push(format!("duplicate ratelimit for joint '{n}'"));
         }
     }
@@ -388,7 +401,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
         let j = name.strip_prefix("proposal_")?;
         p.joints.iter().find(|(n, _)| n == j).map(|(_, u)| u.clone())
     }
-    fn set_guard_violations(joint: &str, e: &HExpr, line: usize, p: &HProgram, present: &std::collections::HashMap<String, String>) -> Vec<String> {
+    fn set_guard_violations(joint: &str, e: &HExpr, line: usize, p: &HProgram, present: &std::collections::HashMap<String, String>, guarded: &std::collections::HashMap<String, String>) -> Vec<String> {
         let mut v = Vec::new();
         let ju = match p.joints.iter().find(|(n, _)| n == joint) {
             Some((_, u)) => u.clone(),
@@ -397,6 +410,23 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
         // M3/2c-B7: only guard(<value in joint unit>, <joint>) may feed set.
         // One guard call, target joint == set joint, unit from the value
         // literal/type (mirrors checker's guard+set rules, no env needed).
+        // B9: `let g = guard(x, j); set j = g` — a Var bound earlier in
+        // this block to Guarded(j, _) feeds set for j only. walk_stmts
+        // tracks those bindings in `guarded` (name -> joint); rebinding
+        // a name to a non-guard RHS drops the entry (fail-closed).
+        if let HExprKind::Var(name) = &e.kind {
+            return match guarded.get(name) {
+                Some(gj) if gj == joint => v,
+                Some(gj) => {
+                    v.push(format!("line {line}: guarded value for joint '{gj}' cannot set joint '{joint}': guard(x, {gj}) may only feed `set {gj}`, got Guarded({gj:?})"));
+                    v
+                }
+                None => {
+                    v.push(format!("line {line}: set needs Guarded<T> from guard(..., {joint}), got {:?}", e.ty));
+                    v
+                }
+            };
+        }
         let shaped = if let HExprKind::Call(name, args) = &e.kind {
             name == "guard" && args.len() == 2
                 && matches!(&args[1].kind, HExprKind::Var(j) if j == joint)
@@ -472,14 +502,14 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
         }
         None
     }
-    fn walk_stmts(body: &[HStmt], out: &mut Vec<String>, eff_of: &dyn Fn(&str) -> Option<Eff>, p: &HProgram, present: &mut std::collections::HashMap<String, String>) {
+    fn walk_stmts(body: &[HStmt], out: &mut Vec<String>, eff_of: &dyn Fn(&str) -> Option<Eff>, p: &HProgram, present: &mut std::collections::HashMap<String, String>, guarded: &mut std::collections::HashMap<String, String>) {
         for s in body {
             match &s.kind {
                 HStmtKind::SetMotor(joint, e) => {
                     if !s.effect.allows_set() {
                         out.push(format!("line {}: think cannot `set` a motor (effect={})", s.line, s.effect.name()));
                     }
-                    out.extend(set_guard_violations(joint, e, s.line, p, present));
+                    out.extend(set_guard_violations(joint, e, s.line, p, present, guarded));
                     walk_expr(e, s.effect, out, eff_of);
                 }
                 HStmtKind::Propose(_, _) => {
@@ -489,6 +519,26 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                 }
                 HStmtKind::Let(name, e) | HStmtKind::Assign(name, e) => {
                     walk_expr(e, s.effect, out, eff_of);
+                    // B9 guarded-var tracking (sequential, same block):
+                    // bound to guard(x, j) -> guarded[name]=j; bound to
+                    // another guarded var -> copy its joint; any other
+                    // RHS (literal, binop, call, plain var) drops it.
+                    match &e.kind {
+                        HExprKind::Call(n, args) if n == "guard" && args.len() == 2 => {
+                            if let HExprKind::Var(j) = &args[1].kind {
+                                guarded.insert(name.clone(), j.clone());
+                            } else {
+                                guarded.remove(name);
+                            }
+                        }
+                        HExprKind::Var(src) => {
+                            match guarded.get(src).cloned() {
+                                Some(gj) => { guarded.insert(name.clone(), gj); }
+                                None => { guarded.remove(name); }
+                            }
+                        }
+                        _ => { guarded.remove(name); }
+                    }
                     // B8-alias: sequential binding in this block. Only a
                     // direct Var bind propagates present-narrowing:
                     // `let raw = proposal_<joint>` (or another present
@@ -510,21 +560,26 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                     // (checker: removed after then-block; else-branch is
                     // not narrowed). Nested present() accumulates.
                     let saved: Vec<String> = present.keys().cloned().collect();
+                    let saved_g: Vec<(String, String)> = guarded.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
                     if let Some(name) = present_target_of(c) {
                         let unit = proposal_unit(&name, p).unwrap_or_default();
                         present.insert(name, unit);
                     }
-                    walk_stmts(t, out, eff_of, p, present);
+                    walk_stmts(t, out, eff_of, p, present, guarded);
                     // checker: narrowing removed after then-block; block
                     // -local aliases must not leak into else/siblings.
                     present.retain(|k, _| saved.contains(k));
-                    walk_stmts(el, out, eff_of, p, present);
+                    guarded.clear(); guarded.extend(saved_g.iter().cloned());
+                    walk_stmts(el, out, eff_of, p, present, guarded);
                     present.retain(|k, _| saved.contains(k));
+                    guarded.clear(); guarded.extend(saved_g);
                 }
                 HStmtKind::For(_, _, b) => {
                     let saved: Vec<String> = present.keys().cloned().collect();
-                    walk_stmts(b, out, eff_of, p, present);
+                    let saved_g: Vec<(String, String)> = guarded.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+                    walk_stmts(b, out, eff_of, p, present, guarded);
                     present.retain(|k, _| saved.contains(k));
+                    guarded.clear(); guarded.extend(saved_g);
                 }
                 HStmtKind::Deadline(_) | HStmtKind::Break => {}
                 HStmtKind::Unresolved(why) => {
@@ -537,12 +592,12 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
     }
     let mut out = struct_out;
     for f in p.fns.iter().chain(p.reflexes.iter()) {
-        walk_stmts(&f.body, &mut out, &eff_of, p, &mut std::collections::HashMap::new());
+        walk_stmts(&f.body, &mut out, &eff_of, p, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new());
     }
     if let Some(t) = &p.think {
-        walk_stmts(&t.body, &mut out, &eff_of, p, &mut std::collections::HashMap::new());
+        walk_stmts(&t.body, &mut out, &eff_of, p, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new());
     }
-    walk_stmts(&p.main_body, &mut out, &eff_of, p, &mut std::collections::HashMap::new());
+    walk_stmts(&p.main_body, &mut out, &eff_of, p, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new());
     out
 }
 
@@ -587,7 +642,7 @@ pub fn lower(r: &Robot) -> HProgram {
             Expr::Call(name, _, _) => match name.as_str() {
                 "sense" => Ty::Missing,
                 "present" => Ty::Bool,
-                "guard" => Ty::Unknown, // unit resolved at set-site (checker does this)
+                "guard" => Ty::Unknown, // unreachable: handled in Call-kind branch below
                 "unwrap_untrusted" => Ty::Unknown,
                 "to_int" => Ty::I32,
                 "__true" | "__false" => Ty::Bool,
@@ -642,7 +697,7 @@ pub fn lower(r: &Robot) -> HProgram {
     }
 
     fn lower_expr(e: &Expr, env: &std::collections::HashMap<String, Ty>, r: &Robot) -> HExpr {
-        let ty = ty_of(e, env, r);
+        let mut ty = ty_of(e, env, r);
         let (kind, line) = match e {
             Expr::Num(v, u, i, ln) => (HExprKind::Num(*v, u.clone(), *i), *ln),
             Expr::StrLit(s, ln) => (HExprKind::StrLit(s.clone()), *ln),
@@ -660,6 +715,19 @@ pub fn lower(r: &Robot) -> HProgram {
                 *ln,
             ),
         };
+        // B9: a guard(...) call node carries Guarded(joint, unit) so a
+        // `let g = guard(x, elbow)` binding records the guarded joint in
+        // the lowered env, and `set elbow = g` can be decided at the
+        // set-site (same-joint Var accepted, wrong-joint rejected).
+        if let Expr::Call(n, args, _) = e {
+            if n == "guard" && args.len() == 2 {
+                if let Expr::Var(j, _) = &args[1] {
+                    if let Some((_, ju)) = r.joints.iter().find(|(m, _)| m == j) {
+                        ty = Ty::Guarded(j.clone(), ju.clone());
+                    }
+                }
+            }
+        }
         HExpr { ty, kind, line }
     }
 
