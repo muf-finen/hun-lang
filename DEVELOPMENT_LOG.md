@@ -531,3 +531,13 @@
 - รันชุด 13 ตำแหน่งซ้ำทั้งชุด: friction 13/13 (lift +0.065..+0.072, median 0.071), weld 13/13 (+0.172..+0.194, median 0.176), stops=0 — ทุกตำแหน่งยกได้สูงกว่าเดิมเล็กน้อย (gains แข็งขึ้นติดตามเป้าได้ดีขึ้น)
 - pick2 ไม่แตะไฟล์นั้น ยัง PASS +0.066 เดิม; cargo test --release 37/37 (ไม่มีโค้ดภาษาใดถูกเปลี่ยน)
 - ข้อจำกัดคงเดิม: gains คูณ 2 เป็นค่าจาก probe ชุดเดียว ไม่ได้ sweep; workspace r<~0.23 ยังอยู่นอก (ท่า grasp เกิน elbow 2.40 — B48); feedback-per-waypoint ยังเป็นงานแยกถ้าต้องการ tracking ต่ำกว่า clearance ที่ตำแหน่งอื่น
+
+## 2026-12-13 — B51: Stable Merge Gate audit (branch hermes/long-term @ 28cda55) — พร้อม merge แต่ยังไม่ merge ในรอบนี้
+
+- สถานะ branch (วัดจริง): HEAD hermes/long-term = 28cda55 (B50), นำ origin/main (5b3db76, v0.2.0) อยู่ 56 commits แบบ fast-forward ได้ (main เป็น ancestor, ไม่ diverge); ก่อนรอบนี้ origin/hermes/long-term ค้างที่ cf8f440 (B41) — push B42..B50 แล้ว (`cf8f440..28cda55`)
+- Gate โลคัลก่อน push: cargo test + --release 37/37, danger 40/40 leak=0, safe 27/27, stack3 danger 21 inject, guard-probes 16/16 ตามพยากรณ์ปัจจุบัน (p15 mismatch เดียวคือพยากรณ์เดิมก่อน fix provenance — compile_error คือพฤติกรรมถูกหลัง B10/B44 ไม่ใช่ regression), redteam-b44 18/18, fuzz 300, property 1,500/0, C ABI OK
+- CI บน GitHub (run 49039032782): ผ่านทุก job รวม build release, cargo test, MuJoCo friction lift headless — เป็นครั้งแรกที่ B42-B50 ผ่าน CI (ก่อนหน้านี้ CI สุดท้ายคือ B41)
+- Secret scan รอบนี้: pattern scan บน tracked files ที่ HEAD ไม่พบ (grep ว่าง), ชื่อไฟล์ secret-ish ในประวัติทั้งหมดไม่มี (.env/secret/credential/token) — ไม่ได้รันเครื่องมือเฉพาะทาง (gitleaks/trufflehog ไม่ได้ติดตั้ง) จึงบันทึกเท่าที่ตรวจได้
+- Clean clone: clone ใหม่จาก GitHub (depth 12, branch hermes/long-term) -> cargo build --release + cargo test --release 37/37 + examples/hello.hun ถูกต้อง (6.00J/2.00m/s) — build จาก source สะอาดผ่าน
+- Demo: pick2 friction PASS +0.066 (B50 rerun), pick3 friction 13/13 + weld 13/13 (B50, วัดก่อนรอบนี้ 1 รอบที่ gains ใหม่)
+- การตัดสินรอบนี้: **ยังไม่ merge เข้า main และไม่ release ใหม่** — Stable Merge Gate (เงื่อนไขข้างต้นครบ) แยกจาก Public Release Gate ตามโจทย์ §8; การ merge คือการเปลี่ยน stable branch สาธารณะ จึงหยุดที่ audit นี้และรอคำยืนยันขั้นสุดท้ายจากเจ้าของโครงการก่อนดำเนินการ (fast-forward push ไป main ไม่ทำ force ใด ๆ)
