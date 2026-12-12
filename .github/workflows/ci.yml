@@ -70,7 +70,8 @@ jobs:
         shell: pwsh
         run: |
           $env:GRASP = "friction"
-          $env:MUJOCO_GL = "egl"
+          # No MUJOCO_GL override: mujoco_pick2.py runs headless physics only
+          # (no Renderer) in this path, and "egl" is invalid on Windows runners.
           $out = & .\.venv-ci\Scripts\python demo\mujoco_pick2.py 2>&1 | Out-String
           Write-Host $out
           if ($out -notmatch "RESULT: PASS") { exit 1 }
