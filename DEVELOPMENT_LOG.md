@@ -284,3 +284,11 @@
 - สรุปสาเหตุ: HIR walk_stmts ยังไม่ mirror สองกฎของ checker — (1) ห้าม bind ค่า Missing (sense/proposal) นอก present, (2) Assign ห้ามเปลี่ยน type/unit ของตัวแปรเดิม
 - การตัดสิน: **ยังไม่ถอด AST checker** (เกณฑ์ไม่ผ่านจากหลักฐานนี้) — งานถัดไปคือเติมสองกฎนี้ใน HIR พร้อม regression แยกชั้น แล้วทดลอง no-AST ซ้ำจน 0 leaks จึงค่อยเสนอถอดจริง
 - หมายเหตุ: dual mutation 5/5 หลัง B20 + differential เขียว 3 รอบติดกันเป็นหลักฐานฝั่งบวก แต่ไม่พอกลบ 2 leaks นี้ (mutation ชุดนั้นไม่ได้ครอบสองกฎนี้)
+
+## 2026-12-13 — B22: HIR mirror สองกฎสุดท้าย (bind-Missing, assign-type) — no-AST experiment 0 leaks
+
+- RED: `hir_rejects_bind_missing_and_assign_type_change` พัง (a) `[]` — HIR ไม่รู้จักการ bind Missing และไม่ track ชนิดตัวแปรสำหรับ Assign
+- GREEN: `walk_stmts` แยก Let/Assign + thread `var_tys` (seed จาก declared params); Let ห้าม `.ty == Missing`; Assign ต้องคงชนิด/หน่วยเดิม (Unknown wildcard ทั้งสองทางแบบ checker, present-narrowed bind ได้) + sync guarded/present tracking แบบเดิม
+- ทดลองซ้ำใน scratch (ปิด check_program ทั้ง lib+CLI เหลือ HIR-only): danger **66/66 ไม่หลุด**, safe+examples **32/32 ไม่ false-reject**, guard-probes 16/16 ตรงพยากรณ์ — leaks เดิมของ B21 (d08, hun-poc/04) ปิดสนิท
+- Gate หลัก: cargo test + --release 35/35, danger 66/66, safe 27/27, guard-probes 16/16, fuzz 300 controlled, demo RESULT PASS +0.066m
+- ยังไม่ถอด AST checker บนโค้ดหลักรอบนี้: ต้องรัน dual mutation ซ้ำหลัง B22 + differential หลายรอบเป็นหลักฐานปิดท้ายตามเกณฑ์เดิมก่อน และการถอดจริงเป็นการเปลี่ยนสถาปัตยกรรมที่ควรแยก commit ชัดเจน

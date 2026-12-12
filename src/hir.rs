@@ -766,7 +766,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
         }
         None
     }
-    fn walk_stmts(body: &[HStmt], out: &mut Vec<String>, eff_of: &dyn Fn(&str) -> Option<Eff>, p: &HProgram, present: &mut std::collections::HashMap<String, String>, guarded: &mut std::collections::HashMap<String, String>, ret_of: Option<(&str, &crate::checker::Ty)>) {
+    fn walk_stmts(body: &[HStmt], out: &mut Vec<String>, eff_of: &dyn Fn(&str) -> Option<Eff>, p: &HProgram, present: &mut std::collections::HashMap<String, String>, guarded: &mut std::collections::HashMap<String, String>, ret_of: Option<(&str, &crate::checker::Ty)>, var_tys: &mut std::collections::HashMap<String, crate::checker::Ty>) {
         for s in body {
             match &s.kind {
                 HStmtKind::SetMotor(joint, e) => {
@@ -781,7 +781,17 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                         out.push(format!("line {}: `propose` allowed only in think (effect={})", s.line, s.effect.name()));
                     }
                 }
-                HStmtKind::Let(name, e) | HStmtKind::Assign(name, e) => {
+                HStmtKind::Let(name, e) => {
+                    use crate::checker::Ty;
+                    // B22: binding a possibly-Missing value (sense/
+                    // proposal outside present) is a violation —
+                    // mirror checker SPEC §4. Inside present() the
+                    // lowered .ty is concrete (F64/Untrusted/F64P),
+                    // never Missing, so this only fires on real leaks.
+                    if matches!(e.ty, Ty::Missing) {
+                        out.push(format!("line {}: binding a possibly-Missing value without present() check (SPEC §4)", s.line));
+                    }
+                    var_tys.insert(name.clone(), e.ty.clone());
                     walk_expr(e, s.effect, out, eff_of, p);
                     // B9 guarded-var tracking (sequential, same block):
                     // bound to guard(x, j) -> guarded[name]=j; bound to
@@ -822,6 +832,52 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                         }
                     }
                 }
+                HStmtKind::Assign(name, e) => {
+                    use crate::checker::Ty;
+                    // B22: assignment must keep the variable's type
+                    // AND unit (mirror checker B9; Unknown wildcard
+                    // both ways, present-narrowed names may bind).
+                    // Also applies inside if/for bodies (same env).
+                    if let Some(old) = var_tys.get(name).cloned() {
+                        if old != e.ty && !matches!(old, Ty::Unknown) && !matches!(e.ty, Ty::Unknown) {
+                            out.push(format!("line {}: assignment changes type of '{name}': was {:?}, new {:?} (types and units are fixed at first binding)", s.line, old, e.ty));
+                        }
+                    } else if present.contains_key(name) {
+                        var_tys.insert(name.clone(), e.ty.clone());
+                    } else {
+                        out.push(format!("line {}: assignment to undeclared '{name}'", s.line));
+                    }
+                    walk_expr(e, s.effect, out, eff_of, p);
+                    var_tys.insert(name.clone(), e.ty.clone());
+                    // B9/B8 tracking mirrors the Let arm: rebinding to
+                    // a non-guard/plain RHS drops guarded/present alias.
+                    match &e.kind {
+                        HExprKind::Call(n, args) if n == "guard" && args.len() == 2 => {
+                            if let HExprKind::Var(j) = &args[1].kind {
+                                guarded.insert(name.clone(), j.clone());
+                            } else {
+                                guarded.remove(name);
+                            }
+                        }
+                        HExprKind::Var(src) => {
+                            match guarded.get(src).cloned() {
+                                Some(gj) => { guarded.insert(name.clone(), gj); }
+                                None => { guarded.remove(name); }
+                            }
+                            if let Some(u) = present.get(src).cloned() {
+                                if present.contains_key(src) {
+                                    present.insert(name.clone(), u);
+                                }
+                            } else if src.starts_with("proposal_") {
+                                if let Some(u) = proposal_unit(src, p) {
+                                    let j = src.strip_prefix("proposal_").unwrap_or("");
+                                    present.insert(name.clone(), format!("{j}\u{1}{u}"));
+                                }
+                            }
+                        }
+                        _ => { guarded.remove(name); }
+                    }
+                }
                 HStmtKind::Return(e) => {
                     // B14 return parity (mirror checker B12): inside a
                     // user fn the returned type must match the declared
@@ -854,19 +910,19 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                         };
                         present.insert(name, enc);
                     }
-                    walk_stmts(t, out, eff_of, p, present, guarded, ret_of);
+                    walk_stmts(t, out, eff_of, p, present, guarded, ret_of, var_tys);
                     // checker: narrowing removed after then-block; block
                     // -local aliases must not leak into else/siblings.
                     present.retain(|k, _| saved.contains(k));
                     guarded.clear(); guarded.extend(saved_g.iter().cloned());
-                    walk_stmts(el, out, eff_of, p, present, guarded, ret_of);
+                    walk_stmts(el, out, eff_of, p, present, guarded, ret_of, var_tys);
                     present.retain(|k, _| saved.contains(k));
                     guarded.clear(); guarded.extend(saved_g);
                 }
                 HStmtKind::For(_, _, b) => {
                     let saved: Vec<String> = present.keys().cloned().collect();
                     let saved_g: Vec<(String, String)> = guarded.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
-                    walk_stmts(b, out, eff_of, p, present, guarded, ret_of);
+                    walk_stmts(b, out, eff_of, p, present, guarded, ret_of, var_tys);
                     present.retain(|k, _| saved.contains(k));
                     guarded.clear(); guarded.extend(saved_g);
                 }
@@ -880,13 +936,20 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
         }
     }
     let mut out = struct_out;
+    // B22: seed each function's var-type env with its DECLARED params
+    // (mirror checker seeding) so Assign-to-param checks decide.
+    fn seed_params(f: &HFunc) -> std::collections::HashMap<String, crate::checker::Ty> {
+        f.params.iter().map(|(n, ty)| (n.clone(), ty.clone())).collect()
+    }
     for f in p.fns.iter().chain(p.reflexes.iter()) {
-        walk_stmts(&f.body, &mut out, &eff_of, p, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new(), Some((f.name.as_str(), &f.ret)));
+        let mut var_tys = seed_params(f);
+        walk_stmts(&f.body, &mut out, &eff_of, p, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new(), Some((f.name.as_str(), &f.ret)), &mut var_tys);
     }
     if let Some(t) = &p.think {
-        walk_stmts(&t.body, &mut out, &eff_of, p, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new(), Some((t.name.as_str(), &t.ret)));
+        let mut var_tys = seed_params(t);
+        walk_stmts(&t.body, &mut out, &eff_of, p, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new(), Some((t.name.as_str(), &t.ret)), &mut var_tys);
     }
-    walk_stmts(&p.main_body, &mut out, &eff_of, p, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new(), None);
+    walk_stmts(&p.main_body, &mut out, &eff_of, p, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new(), None, &mut std::collections::HashMap::new());
     out
 }
 

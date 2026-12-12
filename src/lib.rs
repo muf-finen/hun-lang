@@ -1058,6 +1058,87 @@ robot r {{
         assert!(v.iter().any(|m| m.contains("Unknown")), "(b) Unknown call-result guard value must fail closed: {v:?}");
     }
 
+    // B22 RED (from B21 no-AST leaks): HIR alone must reject
+    // (a) binding a possibly-Missing value with `let` outside
+    //     present() — mutate a sensor read's .ty to Missing and bind;
+    // (b) reassigning a variable to a different type/unit —
+    //     mutate an Assign RHS .ty to a different unit than the Let.
+    // Both mirror checker rules (SPEC §4 bind-Missing; B9 assign
+    // type-fixed). Control (unmutated lowered program) must pass.
+    #[test]
+    fn hir_rejects_bind_missing_and_assign_type_change() {
+        use crate::hir::{effect_violations, HExprKind, HStmtKind};
+        use crate::checker::Ty;
+        // (a) let f = sense force0 (outside present) — genuine source;
+        //     lower annotates sense as Missing, checker rejects the
+        //     whole program, so build the HProgram by lowering a
+        //     present-wrapped legal version then mutate the If away
+        //     is complex — instead lower legal and mutate the let
+        //     RHS type to Missing directly on a plain let.
+        let src = "hun 0\nrobot r {\n  joints: shoulder: rad\n  sensors: force0: N\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s\n    if present(sense force0) {\n      let f = sense force0\n    }\n    let x = 0.5rad\n    x = 0.25rad\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(1) }\n}\n";
+        let prog = crate::parser::parse(src).expect("parse");
+        assert!(crate::checker::check_program(&prog).is_ok(), "{:?}", crate::checker::check_program(&prog));
+        let good = crate::hir::lower(&prog.robot);
+        assert!(effect_violations(&good).is_empty(), "control must pass: {:?}", effect_violations(&good));
+
+        // (a) mutate the inside-present let RHS .ty -> Missing AND
+        //     move it logically outside by also stripping the If?
+        //     Simpler faithful mutation: take the legal program and
+        //     set the let-f RHS type to Missing — HIR must reject
+        //     binding Missing regardless of present context proof,
+        //     because .ty Missing at a Let is the violation shape.
+        fn find_let_mut<'a>(body: &'a mut [crate::hir::HStmt], name: &str) -> Option<&'a mut crate::hir::HExpr> {
+            for s in body.iter_mut() {
+                match &mut s.kind {
+                    HStmtKind::Let(n, e) if n == name => return Some(e),
+                    HStmtKind::Assign(n, e) if n == name => return Some(e),
+                    HStmtKind::If(_, t, el) => {
+                        if let Some(x) = find_let_mut(t, name) { return Some(x); }
+                        if let Some(x) = find_let_mut(el, name) { return Some(x); }
+                    }
+                    HStmtKind::For(_, _, b) => {
+                        if let Some(x) = find_let_mut(b, name) { return Some(x); }
+                    }
+                    _ => {}
+                }
+            }
+            None
+        }
+        let mut p = good.clone();
+        {
+            let e = find_let_mut(&mut p.reflexes[0].body, "f").expect("let f");
+            e.ty = Ty::Missing;
+        }
+        assert!(effect_violations(&p).iter().any(|m| m.contains("Missing") && m.contains("present")), "(a) bind Missing must be rejected: {:?}", effect_violations(&p));
+
+        // (b) assign type change: x bound rad, assign RHS mutated to m
+        let mut p = good.clone();
+        {
+            let e = find_let_mut(&mut p.reflexes[0].body, "x").expect("let/assign x");
+            // find_let_mut returns the Let first; walk again for Assign:
+            fn find_assign_mut<'a>(body: &'a mut [crate::hir::HStmt], name: &str) -> Option<&'a mut crate::hir::HExpr> {
+                for s in body.iter_mut() {
+                    match &mut s.kind {
+                        HStmtKind::Assign(n, e) if n == name => return Some(e),
+                        HStmtKind::If(_, t, el) => {
+                            if let Some(x) = find_assign_mut(t, name) { return Some(x); }
+                            if let Some(x) = find_assign_mut(el, name) { return Some(x); }
+                        }
+                        HStmtKind::For(_, _, b) => {
+                            if let Some(x) = find_assign_mut(b, name) { return Some(x); }
+                        }
+                        _ => {}
+                    }
+                }
+                None
+            }
+            let _ = e; // let x stays rad
+            let a = find_assign_mut(&mut p.reflexes[0].body, "x").expect("assign x");
+            a.ty = Ty::F64("m".into());
+        }
+        assert!(effect_violations(&p).iter().any(|m| m.contains("assignment changes type") && m.contains("'x'")), "(b) assign-type-change must be rejected: {:?}", effect_violations(&p));
+    }
+
     #[test]
     fn hun_poc_all_rejected() {
         // hun-poc/*.hun (reconstructed from the owner's 5 requirements —

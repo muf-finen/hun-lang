@@ -14,7 +14,7 @@
 - **B13 (commit นี้): HIR binop parity** — `binop_violations` mirror ty_of_bin (wrapper ห้าม arithmetic, +-/มิติ/comparison) + แก้ lower ให้ thread present-narrowing (root cause ของ false-reject ระหว่าง GREEN); regression `hir_rejects_binop_type_lies`
 - **B14 (commit นี้): HIR call-site + return typing** — `HFunc.params/ret` จาก declared annotations, walk เช็ก arity/arg types (ห้าม F64P เข้า fn) + return ตรง declared; regression `hir_rejects_call_site_type_lies`
 - **B15 (commit นี้): HIR builtins + unknown-call parity** — walk_expr เช็ก builtins ครบ + unknown call fail-closed (mirror ty_of_call); regression `hir_rejects_unknown_and_builtin_lies`
-- Gate หลัง B15: `cargo test` 34/34, `cargo test --release` 34/34, danger 66/66, safe 27/27, guard-probes 16/16, fuzz 300 controlled, demo `RESULT: PASS cube_lift=+0.066 m`
+- Gate หลัง B15: `cargo test` 35/35, `cargo test --release` 35/35, danger 66/66, safe 27/27, guard-probes 16/16, fuzz 300 controlled, demo `RESULT: PASS cube_lift=+0.066 m`
 - หมายเหตุ runner: `cargo` ไม่อยู่ใน PATH ของ bash session นี้ — ใช้ `export PATH="$HOME/.cargo/bin:$PATH"` (system rustup, toolchain msvc default ตรง AGENTS.md; ห้ามสลับไปใช้ `.rustup` gnu ในโฟลเดอร์โปรเจกต์ปนกัน)
 - `demo/__pycache__/` ยัง untracked (`.gitignore` ยังขาด pattern นี้ — งานถัดไปข้อ 4 ใน ROADMAP)
 
@@ -24,7 +24,7 @@
 
 ## งานถัดไป (ทำตามลำดับใน ROADMAP.md)
 
-1. เติม HIR mirror สองกฎที่ยังขาด (ห้าม bind Missing นอก present; Assign ห้ามเปลี่ยน type/unit) พร้อม regression แล้วทดลอง no-AST ใน scratch ซ้ำจน 0 leaks — B21 วัดแล้วหลุด 2 เคส (d08, hun-poc/04) ห้ามถอด AST จนกว่าจะปิดสองกฎนี้; think-overrun trap ยังรอเจ้าของตัดสิน
+1. รัน dual mutation + differential ซ้ำหลัง B22 แล้วตัดสินถอด AST checker เป็น commit แยก (no-AST experiment หลัง B22 วัดแล้ว 0 leaks/0 false-rejects); think-overrun trap ยังรอเจ้าของตัดสิน
 2. รอเจ้าของตัดสิน think-overrun trap (R-ORI-1)
 3. เติม `__pycache__/` ใน `.gitignore` + ตรวจ secret/diff แล้ว push `hermes/long-term` (ไม่ force, ไม่ merge main)
 
