@@ -1,5 +1,6 @@
 //! HUN v0.2 command-line interpreter (lexer/parser/checker/interpreter only).
 //! Usage: hun <file.hun> [--rounds N] [--sensor NAME=VALUE]... [--ai JOINT=VALUE]... [--json]
+//!        hun --version | hun --help
 //! Exit codes: 0 = ran (value), 2 = compile_error, 3 = reject-only run, 4 = trap.
 //! Default stdout ends with the decision token (SPEC §10):
 //! value line(s), then one of OK / REJECT / TRAP / COMPILE_ERROR.
@@ -53,10 +54,43 @@ fn print_json(outcome: &str, lines: &[String], motors: &HashMap<String, f64>,
     std::process::exit(rc);
 }
 
+fn print_help() {
+    println!("HUN interpreter v0.2.0 (lexer/parser/checker/interpreter, Rust std only, no LLVM)");
+    println!();
+    println!("USAGE");
+    println!("  hun <file.hun> [--rounds N] [--sensor NAME=VALUE]... [--ai JOINT=VALUE]... [--json]");
+    println!("  hun --help | --version");
+    println!();
+    println!("OPTIONS");
+    println!("  --rounds N       reflex/think rounds after main (default 1)");
+    println!("  --sensor K=V     sensor reading for this run (repeatable; V may be nan/inf)");
+    println!("  --ai JOINT=V     untrusted AI proposal value for JOINT (repeatable)");
+    println!("  --json           single JSON object on stdout (schema v1; exit codes unchanged)");
+    println!("  --help, -h       show this help");
+    println!("  --version, -V    show version");
+    println!();
+    println!("EXIT CODES");
+    println!("  0 ok   2 compile_error   3 reject   4 trap   64 usage   66 cannot read file");
+    println!();
+    println!("EXAMPLES");
+    println!("  hun examples/hello.hun");
+    println!("  hun examples/pick.hun --rounds 1 --ai shoulder=0.5");
+    println!("  hun examples/pick_phases.hun --rounds 1 --ai shoulder=9.9   # REJECT (rc=3)");
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.len() == 1 && (args[0] == "--help" || args[0] == "-h") {
+        print_help();
+        return;
+    }
+    if args.len() == 1 && (args[0] == "--version" || args[0] == "-V") {
+        println!("hun-interp 0.2.0");
+        return;
+    }
     if args.is_empty() {
-        eprintln!("usage: hun <file.hun> [--rounds N] [--sensor NAME=VALUE]... [--ai JOINT=VALUE]...");
+        eprintln!("usage: hun <file.hun> [--rounds N] [--sensor NAME=VALUE]... [--ai JOINT=VALUE]... [--json]");
+        eprintln!("try: hun --help");
         std::process::exit(64);
     }
     let file = &args[0];

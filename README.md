@@ -128,6 +128,8 @@ line 15: `ai(...)` allowed only as `propose <joint> = ai(...)` in think (SPEC §
 
 ```bash
 cargo build
+./target/debug/hun-interp --help        # usage, options, exit codes
+./target/debug/hun-interp --version     # hun-interp 0.2.0
 ./target/debug/hun-interp examples/hello.hun --json
 # {"schema":1,"outcome":"ok","lines":["6.00J","2.00m/s"],...}
 ```
