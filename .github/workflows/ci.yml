@@ -101,3 +101,17 @@ jobs:
           if ($out -notmatch "RESULT: PASS") { exit 1 }
           if ($out -notmatch "cube_lift=\+0\.0") { Write-Host "no positive lift measured"; exit 1 }
           exit 0
+
+  install-unix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+      - name: Build release
+        run: cargo build --release
+      - name: install-unix.sh smoke test
+        run: |
+          bash scripts/install-unix.sh "$RUNNER_TEMP/HUN-unix-test"
+          "$RUNNER_TEMP/HUN-unix-test/hun-interp" examples/hello.hun
+          "$RUNNER_TEMP/HUN-unix-test/hun-interp" examples/pick_phases.hun --rounds 1 --ai shoulder=9.9; test $? -eq 3
