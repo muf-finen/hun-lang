@@ -514,3 +514,11 @@
 - สถิติชุดเดิมรันซ้ำ (scripts/mujoco_pick3_seeds.py): friction 11/13 median 0.066, weld 13/13 median 0.184, stops=0 ทั้งสองโหมด (เดิม 1 stop ที่ x=0.24)
 - ยังเหลือ: corners (0.34,+-0.08) friction อย่างเดียว (tracking lag +0.025x ตอน descend, finger ครูด cube) — บันทึกเป็นขอบเขตที่วัดได้ ไม่ได้จูนรอบนี้; ที่ r<~0.23 ท่า grasp เองจะเกิน elbow 2.40 (x=0.20 ต้องการ 2.437) จึงยังอยู่นอก workspace ที่รองรับ
 - Gate ประกอบ: cargo test --release 37/37 (ไม่มีโค้ดภาษาใดถูกแตะ)
+
+## 2026-12-13 — B49: corners (0.34,+-0.08) friction — ไล่สาเหตุครบวงจรแล้วสรุปเป็นขอบเขตที่วัดได้ (ไม่แก้เพิ่มรอบนี้)
+
+- คำถามค้างจาก B47/B48: ทำไม corners (0.34,+-0.08) friction ตกเฉพาะผ่าน HUN ทั้งที่ dynamics-only probe โหมด A ผ่าน (+0.060)
+- วัดแยกทีละสมมติฐาน (ทุกขั้นมีตัวเลข): (1) Cartesian-vertical mode B ก็ +0.059 ผ่านใน probe ตรง — descend shape ไม่ใช่สาเหตุ; (2) ช้าลง mode C แย่ลง (cube โดนดัน 0.033) — ไม่ใช่ความเร็ว; (3) HUN JSON rounding 2 ตำแหน่ง: FK tip delta <=2mm, replay ลำดับ ctrl ตรง ๆ ที่ capture จาก HUN จริงก็ fail เหมือน live (lift=-0.000 ทั้งคู่) — subprocess ไม่เกี่ยว แต่ลำดับ ctrl ของ HUN (ผ่าน guard ทุก waypoint) ทำให้ระบบข้ามขอบสมดุล
+- Tracking จริงที่ corner (faithful replay ผ่าน run_hun): actual base lag -0.020 rad ตลอด descend, shoulder lag -0.02..-0.03, tip เบี่ยงรัศมี +0.024..0.026m จากเป้า — ขณะที่ finger clearance ข้าง cube มีเพียง 0.0062m (วัดจาก geom: finger inner face ถึง cube face; ที่ (0.30,0) มี 0.0080m) — tracking error เกิน clearance ~4 เท่า finger จึงครูด cube ตอนปลาย descend (cube ขยับที่ f=0.88) แล้วหลุดตอนยก
+- สรุป: เป็นขอบเขตของโมเดล+PD tracking ปัจจุบัน (clearance 6mm vs lag 25mm) ไม่ใช่บั๊ก HUN/checker และไม่ใช่ rounding — การดัน corners ให้ผ่านต้องแก้ที่ controller/feedback (เช่น Cartesian feedback ต่อ waypoint) ซึ่งเป็นงาน M6/M7 ระดับใหม่ ไม่ใช่จูน trajectory; รอบนี้หยุดไว้ตรงนี้และบันทึกเป็นข้อจำกัดที่วัดได้ (friction 11/13, weld 13/13 จาก B48 คงเดิม)
+- Gate: ไม่มีโค้ดใดถูกแก้ในรอบนี้ (probe อย่างเดียว) — cargo/demo ไม่กระทบ
