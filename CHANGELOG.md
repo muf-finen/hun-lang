@@ -1,0 +1,35 @@
+# Changelog
+
+All notable changes to HUN. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
+versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*.md`).
+
+## [Unreleased]
+
+### Known limitations (measured, not hidden)
+- Friction-only grasp in `demo/mujoco_pick2.py` does not lift the cube yet;
+  the weld grasp mode is disclosed in that file and in the README picture.
+- GitHub Pages needs a one-time manual enable (Settings → Pages → GitHub
+  Actions); the workflow token cannot create the site. See README
+  "Documentation & deployment".
+
+## [0.2.0] - 2026-12-12
+
+### Added
+- Multi-platform release workflow (Windows/Linux/macOS x86-64 binaries + SHA-256).
+- GitHub Pages docs site source (`docs/index.html`) + Pages workflow.
+- MuJoCo demo slice 2: vertical IK descent, symmetric tendon pinch, weld
+  grasp lift (+0.236 m measured), with storyboard render (`demo/pick2_sheet.png`,
+  regenerable via `demo/render_pick2.py`).
+
+### Changed
+- README: demo picture, deployment section.
+
+## [0.1.0] - 2026-12-12
+
+### Added
+- HUN language v0.2: lexer, parser, unit/safety checker, interpreter (Rust, std only).
+- Safety-first core: units as types, `guard()` as the only motor path,
+  `Untrusted<T>` AI proposals, HOLD-on-stop, reflex/think split.
+- Two independent safety suites (dangerous 20 rejected, safe 10 accepted each).
+- MuJoCo bridge slice 1 (`demo/mujoco_pick.py`).
+- CI safety gates on GitHub Actions. MIT license.
