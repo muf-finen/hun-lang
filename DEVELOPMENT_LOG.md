@@ -1,5 +1,11 @@
 # DEVELOPMENT_LOG — HUN
 
+## 2026-12-13 — Phase A: reflex deadline นับ streak ติดต่อกันตรง SPEC §5 (R-ORI-1 ครึ่งแรก)
+- `run_round`: เพิ่ม `reflex_overrun_streak` แยกจากยอดสะสม `overruns` — trap+HOLD เมื่อเกินติดต่อกัน 10 รอบเท่านั้น รอบทันเวลารีเซ็ต streak เป็น 0; โปรแกรมเดิมทุกโปรแกรมได้ประโยชน์นี้อัตโนมัติ ไม่ต้องเปลี่ยน syntax (ไม่มี breaking change รุนแรงกว่าเดิม)
+- TDD: เทสต์สลับหนัก/เบา 30 รอบล้มก่อนแก้ (`trapped at round 9 (overruns=10)`) → ผ่านหลังแก้; เทสต์ trap ที่รอบติดต่อกันที่ 10 ผ่านทั้ง debug+release; วัด timing จริง: deadline 1ms (รอบเบา ~10-100µs, loop 200k >5ms)
+- Gate: `cargo test` 15/15 + `--release` 15/15 (ไม่มี `RUST_MIN_STACK`), suites danger_fail=0/safe_fail=0, fuzz 300 controlled — ไม่ push
+- เหลือรอเจ้าของตัดสิน: think overrun จะ trap ด้วยไหม (SPEC §9 ไม่ระบุ) — ดู R-ORI-1 ใน `BUGS_AND_RISKS.md`
+
 ## 2026-12-13 — Phase A ขั้นแรก: opt-in `ratelimits:` ใน guard (R-ORI-3)
 - เพิ่มตัวเลือก `ratelimits: <joint>: <ค่า><หน่วย>` หลัง `limits:` — ไม่ประกาศ = พฤติกรรมเดิมทุกประการ (ไม่มี breaking change); ประกาศแล้ว `guard` reject|reject ถ้า |Δ| จากคำสั่งล่าสุดที่ผิวผ่านของ joint เกินเพดาน (ทาง reject เดียวกับนอกช่วง: hold+นับ rejects)
 - TDD: เทสต์ `rate_limit_rejects_jump_and_small_step_passes` ล้มก่อนแก้ (compile_error) → ผ่านหลังแก้; gate: `cargo test` 13/13 + `--release` 13/13 (ไม่มี `RUST_MIN_STACK`), suites danger_fail=0/safe_fail=0, fuzz 300 controlled — ไม่ push

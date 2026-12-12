@@ -445,6 +445,7 @@ pub struct Interp<'a> {
     pub out: Vec<String>,
     pub rejects: u64,
     pub overruns: u64,
+    reflex_overrun_streak: u32, // R-ORI-1: consecutive reflex overruns (SPEC §5)
     pub proposals: HashMap<String, Val>, // joint -> UntrustedVal
     pub motors: HashMap<String, f64>,    // joint -> last guarded value
     pub sensors: HashMap<String, f64>,   // sensor -> reading (harness-filled; absent = Missing)
@@ -473,7 +474,7 @@ pub enum Flow { Normal, Return, Break }
 
 impl<'a> Interp<'a> {
     pub fn new(robot: &'a Robot) -> Self {
-        Interp { robot, out: Vec::new(), rejects: 0, overruns: 0, proposals: HashMap::new(),
+        Interp { robot, out: Vec::new(), rejects: 0, overruns: 0, reflex_overrun_streak: 0, proposals: HashMap::new(),
                  motors: HashMap::new(), sensors: HashMap::new(), alive: true, trap_msg: None, hold_log: Vec::new(), rounds: 0, call_depth: 0, fuel: MAX_FUEL }
     }
 
@@ -528,9 +529,12 @@ impl<'a> Interp<'a> {
             let el = start.elapsed().as_secs_f64();
             if el > rf.deadline_s {
                 self.overruns += 1;
-                if self.overruns >= 10 && self.alive {
+                self.reflex_overrun_streak += 1;
+                if self.reflex_overrun_streak >= 10 && self.alive {
                     self.trap(format!("reflex overrun 10x (deadline {}s)", rf.deadline_s));
                 }
+            } else {
+                self.reflex_overrun_streak = 0;
             }
         }
     }

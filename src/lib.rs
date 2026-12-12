@@ -251,6 +251,54 @@ robot r {{
         assert_eq!(free.motors.get("shoulder").map(|s| s.as_str()), Some("3.00rad"));
     }
 
+
+    // R-ORI-1 (SPEC §5): reflex overruns trap only after 10 *consecutive*
+    // overrun rounds; a timely round resets the streak. `overruns` stays
+    // the cumulative count. Measured on this host: light body ~10-100us,
+    // 200k-loop body >5ms, so deadline 1ms sits ~10x from both sides.
+    // First round is a warmup (JIT-less interpreter cold paths) and is
+    // not counted. think carries no deadline pressure in these tests.
+    #[test]
+    fn reflex_overrun_traps_only_after_10_consecutive_rounds() {
+        use crate::checker::{check_program, Interp};
+        use crate::parser::parse;
+        let src = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.001s\n    for i in 0..<200000 { let x = 0.001rad }\n    set shoulder = guard(0.0rad, shoulder)\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    return 0.0 }\n  main { print(1) }\n}\n";
+        let parsed = parse(src).unwrap();
+        check_program(&parsed).unwrap();
+        let mut it = Interp::new(&parsed.robot);
+        it.run_round(); // warmup; heavy body overruns, so streak starts at 1
+        let base = it.overruns;
+        assert!(base >= 1, "warmup heavy round must overrun (overruns={base})");
+        for _ in 0..8 { it.run_round(); }
+        assert!(it.alive, "trapped early after 9 consecutive overruns (incl. warmup)");
+        assert!(it.overruns - base >= 8, "heavy loop never overran (overruns={})", it.overruns);
+        it.run_round();
+        assert!(!it.alive, "did not trap on 10th consecutive overrun");
+        assert!(it.trap_msg.as_deref().unwrap_or("").contains("reflex overrun"), "{:?}", it.trap_msg);
+    }
+
+    #[test]
+    fn reflex_overrun_streak_resets_on_timely_round() {
+        use crate::checker::{check_program, Interp};
+        use crate::parser::parse;
+        // deadline 1ms: sensor-gated heavy body overruns, light body does not.
+        // Alternating must never trap (streak resets), while cumulative
+        // `overruns` still counts every heavy round.
+        let src = "hun 0\nrobot r {\n  joints: shoulder: rad\n  sensors: heavy: N\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.001s\n    if present(sense heavy) { for i in 0..<200000 { let x = 0.001rad } }\n    set shoulder = guard(0.0rad, shoulder)\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    return 0.0 }\n  main { print(1) }\n}\n";
+        let parsed = parse(src).unwrap();
+        check_program(&parsed).unwrap();
+        let mut it = Interp::new(&parsed.robot);
+        it.run_round(); // warmup (light)
+        let base = it.overruns;
+        for i in 0..30 {
+            it.sensors.clear();
+            if i % 2 == 0 { it.sensors.insert("heavy".to_string(), 1.0); }
+            it.run_round();
+            assert!(it.alive, "alternating heavy/light trapped at round {i} (overruns={})", it.overruns);
+        }
+        assert!(it.overruns - base >= 10, "heavy rounds must count cumulatively (overruns={})", it.overruns);
+    }
+
     // C-HUN-01 regression: unbounded user recursion must end in a controlled
     // trap+HOLD (exit 4), never a host stack overflow.
     #[test]
