@@ -259,3 +259,11 @@
 - วัดซ้ำ: `dual_binop_wrapper` กลายเป็น KILLED (จาก SURVIVED ใน B17) — dual-layer score ปัจจุบัน **5/5** (set_joint, return_type, call_arg, binop_unit, binop_wrapper)
 - Gate เต็ม: cargo test + --release 32/32, danger 66/66, safe 27/27, fuzz 300 controlled, demo RESULT PASS +0.066m
 - ยังไม่ถอด AST checker ในรอบนี้: เกณฑ์ที่ตั้งไว้รวม differential หลายรอบ + HIR inference อิสระจาก AST (ตอนนี้ HIR ยังอ่าน `.ty` จาก lower() ที่ derive จาก AST ผ่าน checker) — 5/5 dual เป็นเงื่อนไขจำเป็น ไม่ใช่เงื่อนไขพอ
+
+## 2026-12-13 — B19: lower() annotate unwrap ด้วย provenance เอง (ลดวงกลม AST->HIR)
+
+- RED: `hir_lower_annotates_unwrap_with_provenance` พังด้วย `got Unknown` — `ty_of` ของ unwrap คืน Unknown ตายตัว ทั้งที่ env ใน present-branch มี Untrusted(joint,unit) อยู่แล้ว
+- GREEN: (1) `ty_of(unwrap_untrusted(x))` อ่านชนิด arg จาก env แล้วคืน F64P(unit, origin) (ไม่เรียก checker เลย — derive ใน lower อย่างเดียว); (2) `ty_of` ของ `+`/`-` carry provenance แบบ checker (origin เดียวกันคงเดิม, ปนกัน/หน่วยไม่ตรง = Unknown); (3) set-site อ่าน F64P จากโหนดโดยตรง (เช็ก origin == joint) แทนการ stringify เป็น mismatch ผิด ๆ
+- Regression ที่เจอระหว่าง GREEN แล้วแก้ที่ต้นเหตุ: (a) เคส (c) unwrap นอก present หลุดเพราะอ่านแค่ type — เพิ่มเงื่อนไขว่า unwrap call ต้องอยู่ใน present-branch ของแหล่งมัน (B19b, mirror checker); (b) test helper ของ B8 mutation เปลี่ยนแค่ชื่อ var ไม่ย้าย `.ty` — แก้ helper ให้ mutation ย้าย origin ด้วย (mutation ต้องโกหกให้ครบมิฉะนั้นวัดผิดจุด)
+- ผลวัดซ้ำเต็ม: cargo test + --release 33/33, danger 66/66, safe 27/27, fuzz 300 controlled, demo RESULT PASS +0.066m
+- ยังไม่ถอด AST checker: เหลือวงกลมที่ `*`/`/` บางคู่ยัง Unknown และ `sense` นอก present ยัง Missing ตามดีไซน์; ต้อง differential หลายรอบ + dual mutation ซ้ำหลัง B19 ก่อนตัดสิน

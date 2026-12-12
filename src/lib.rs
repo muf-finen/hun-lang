@@ -613,6 +613,14 @@ robot r {
             if let HExprKind::Call(_, a) = &mut h.kind {
                 if let HExprKind::Call(_, inner) = &mut a[0].kind {
                     inner[0].kind = HExprKind::Var(n.to_string());
+                    // B19: the node's own type decides — a faithful
+                    // mutation must move the origin too (Untrusted for
+                    // the new joint), not just rename the variable.
+                    if let Some(j) = n.strip_prefix("proposal_") {
+                        let u = if j == "grip" { "m" } else { "rad" };
+                        inner[0].ty = crate::checker::Ty::Untrusted(j.to_string(), u.to_string());
+                        a[0].ty = crate::checker::Ty::F64P(u.to_string(), j.to_string());
+                    }
                 }
             }
         }
@@ -951,6 +959,49 @@ robot r {{
             let err = out.error.clone().unwrap_or_default();
             assert!(err.contains("Untrusted value on") && err.contains("'+'"), "{expr} must name the wrapper + op: {err}");
         }
+    }
+
+    // B19 RED: lower() must annotate `unwrap_untrusted(proposal_<j>)`
+    // inside its present-branch as F64P(unit, origin-joint) — derived
+    // from the lowered env alone, without the AST checker having run.
+    // Before B19 ty_of returned Unknown for every unwrap, so the HIR
+    // set-site had to re-derive provenance from variable NAMES
+    // (structural fallback) instead of reading the node's own type.
+    // Also: `let raw = <that unwrap>` must carry F64P through the env,
+    // and a binop `raw + 0.5rad` must annotate F64P (provenance carry),
+    // while the plain-literal control stays plain F64.
+    #[test]
+    fn hir_lower_annotates_unwrap_with_provenance() {
+        use crate::hir::{HExprKind, HStmtKind};
+        use crate::checker::Ty;
+        let src = "hun 0\nrobot r {\n  joints: shoulder: rad, elbow: rad\n  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad\n  reflex c() -> rad { deadline 0.002s\n    if present(proposal_shoulder) {\n      let raw = unwrap_untrusted(proposal_shoulder)\n      let bumped = raw + 0.5rad\n      set shoulder = guard(raw, shoulder)\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0 }\n  main { print(1) }\n}\n";
+        let prog = crate::parser::parse(src).expect("parse");
+        assert!(crate::checker::check_program(&prog).is_ok());
+        let hir = crate::hir::lower(&prog.robot);
+        assert!(crate::hir::effect_violations(&hir).is_empty(), "lowered program must pass HIR: {:?}", crate::hir::effect_violations(&hir));
+        // locate the unwrap Let expr inside the present-if then-branch
+        fn find_let<'a>(body: &'a [crate::hir::HStmt], name: &str) -> Option<&'a crate::hir::HExpr> {
+            for s in body {
+                match &s.kind {
+                    HStmtKind::Let(n, e) if n == name => return Some(e),
+                    HStmtKind::If(_, t, el) => {
+                        if let Some(x) = find_let(t, name) { return Some(x); }
+                        if let Some(x) = find_let(el, name) { return Some(x); }
+                    }
+                    HStmtKind::For(_, _, b) => {
+                        if let Some(x) = find_let(b, name) { return Some(x); }
+                    }
+                    _ => {}
+                }
+            }
+            None
+        }
+        let reflex = &hir.reflexes[0].body;
+        let raw = find_let(reflex, "raw").expect("raw let");
+        assert!(matches!(&raw.kind, HExprKind::Call(n, _) if n == "unwrap_untrusted"), "raw must be the unwrap call: {:?}", raw.kind);
+        assert_eq!(raw.ty, Ty::F64P("rad".into(), "shoulder".into()), "unwrap must carry provenance F64P(rad, shoulder), got {:?}", raw.ty);
+        let bumped = find_let(reflex, "bumped").expect("bumped let");
+        assert_eq!(bumped.ty, Ty::F64P("rad".into(), "shoulder".into()), "raw + 0.5rad must keep provenance, got {:?}", bumped.ty);
     }
 
     #[test]

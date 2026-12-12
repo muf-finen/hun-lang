@@ -656,6 +656,34 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
             // proposal chain above (which B8 now decides by name).
             let value_unit: Option<String> = match &args[0].ty {
                 crate::checker::Ty::F64(u) => Some(u.clone()),
+                // B19: a concrete F64P carries its own unit + origin —
+                // decide from the type itself (origin must equal the
+                // set joint; mirror checker B10 guard rule).
+                crate::checker::Ty::F64P(u, origin) => {
+                    if origin != "*" && origin != &joint {
+                        v.push(format!("line {line}: proposal for joint '{origin}' cannot drive joint '{joint}': guard(x, {joint}) needs a value from proposal_{joint} or an ordinary value"));
+                        return v;
+                    }
+                    // B19b: F64P minted by unwrap_untrusted is only
+                    // legitimate inside the present() branch of its
+                    // source — an unwrap call whose inner var is not
+                    // narrowed here is rejected even though the type
+                    // looks fine (mirror checker: unwrap outside
+                    // present is a compile error). Plain F64P values
+                    // (let-bound aliases) are not unwrap calls and
+                    // keep the origin check above only.
+                    if let HExprKind::Call(n, inner) = &args[0].kind {
+                        if n == "unwrap_untrusted" && inner.len() == 1 {
+                            if let HExprKind::Var(name) = &inner[0].kind {
+                                if !present.contains_key(name) {
+                                    v.push(format!("line {line}: unwrap_untrusted({name}) outside present() branch"));
+                                    return v;
+                                }
+                            }
+                        }
+                    }
+                    Some(u.clone())
+                }
                 crate::checker::Ty::Untrusted(jj, u) => {
                     v.push(format!("line {line}: guard cannot take Untrusted directly: unwrap_untrusted first (got Untrusted({jj:?},{u:?})))"));
                     return v;
@@ -910,7 +938,17 @@ pub fn lower(r: &Robot) -> HProgram {
                 }
                 "present" => Ty::Bool,
                 "guard" => Ty::Unknown, // unreachable: handled in Call-kind branch below
-                "unwrap_untrusted" => Ty::Unknown,
+                // B19: unwrap of a present-narrowed proposal carries
+                // provenance from the env-seeded Untrusted type —
+                // derived inside lower() alone (no checker pass), so
+                // the HIR set-site can read F64P off the node itself.
+                "unwrap_untrusted" => match args.first() {
+                    Some(a) => match ty_of(a, env, r) {
+                        Ty::Untrusted(j, u) if !j.is_empty() => Ty::F64P(u, j),
+                        _ => Ty::Unknown,
+                    },
+                    None => Ty::Unknown,
+                },
                 "to_int" => Ty::I32,
                 "__true" | "__false" => Ty::Bool,
                 // B12: a user-fn call carries its DECLARED return type
@@ -963,6 +1001,30 @@ pub fn lower(r: &Robot) -> HProgram {
                         }
                         (Ty::I32, Ty::I32) => Ty::I32,
                         (Ty::F64(a), Ty::I32) if a.is_empty() => Ty::F64(String::new()),
+                        _ => Ty::Unknown,
+                    }
+                }
+                // B19: '+'/'-' mirror checker provenance carry — a
+                // same-unit F64P operand keeps its origin, mixing two
+                // origins is Unknown here (checker rejects; HIR binop
+                // parity rejects the mix from operand types anyway).
+                // Mismatched units also stay Unknown (checker-owned).
+                "+" | "-" => {
+                    let (lt, rt) = (ty_of(l, env, r), ty_of(rr, env, r));
+                    fn unit_of(t: &Ty) -> Option<&str> {
+                        match t { Ty::F64(u) => Some(u.as_str()), Ty::F64P(u, _) => Some(u.as_str()), _ => None }
+                    }
+                    fn origin_of(t: &Ty) -> Option<String> {
+                        match t { Ty::F64P(_, o) => Some(o.clone()), _ => None }
+                    }
+                    if matches!((&lt, &rt), (Ty::I32, Ty::I32)) { return Ty::I32; }
+                    match (unit_of(&lt), unit_of(&rt)) {
+                        (Some(a), Some(b)) if a == b => match (origin_of(&lt), origin_of(&rt)) {
+                            (Some(o), None) | (None, Some(o)) => Ty::F64P(a.to_string(), o),
+                            (Some(o1), Some(o2)) if o1 == o2 => Ty::F64P(a.to_string(), o1),
+                            (Some(_), Some(_)) => Ty::Unknown,
+                            (None, None) => Ty::F64(a.to_string()),
+                        },
                         _ => Ty::Unknown,
                     }
                 }
