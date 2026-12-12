@@ -414,3 +414,13 @@
 - วัดจริง: 5 seeds x 300 = **1,500 เคส, 0 failures** (I4+I5)
 - ข้อจำกัดคงเดิม: chain >6 hops, mutual-recursion cycles เป็นเส้นทางโจมตี, และ deep nesting เกิน 3 ชั้น ยังไม่ครอบ; ไม่ใช่การพิสูจน์เชิงรูปแบบ
 - Gate ประกอบ: cargo test --release 35/35, danger 66/66, fuzz 300 controlled, demo RESULT PASS +0.066m (ไม่มีการแตะโค้ดภาษา)
+
+## 2026-12-13 — B38: property generator ครอบ mutual-recursion cycles + deep nesting 4 ชั้น (I7)
+
+- เพิ่ม attack สองแบบต่อจาก B37: `think-fn-cycle-set` (a<->b cycle มี set — ทั้ง SCC ต้องสืบทอด set effect ไป call site ใน think จึง compile_error ตาม fixed-point ใน hir.rs) และ `think-fn-cycle-pure` (cycle ล้วนไม่มี effect — ไม่มีอะไรให้ reject ตอน compile; runtime ต้อง trap จาก call-depth 64 (C-HUN-01) หรือ compile_error, ห้าม hang)
+- เพิ่ม statement แบบ deep nesting 4 ชั้น (for > for > if present(sense) > if present(proposal) > set) — แก้ `randrange(12)` เป็น `randrange(13)` ให้ pick 12 เกิดจริง (เดิม unreachable)
+- Invariant ใหม่ I7 ใน `check_one`: pure cycle คาดหวัง trap/compile_error + motors ว่าง (แยกจาก I4 ที่คาด compile_error อย่างเดียว)
+- ปรับช่วง atk ใหม่ทั้งชุด (เดิมครอบเกือบเต็มทำให้ legal controls ไม่เกิดเลย): ตรวจ coverage จริงใน 1,000 โปรแกรมสุ่ม — attacks ครบ 12 แบบอย่างละ 54-99 เคส, legal ครบ 5 แบบรวม 68 เคส, deep-4 เกิด 216 เคส
+- วัดจริง: 5 seeds x 300 = **1,500 เคส, 0 failures** (I1-I7)
+- ข้อจำกัดคงเดิม: cycle ที่ยาวกว่า 2 ฟังก์ชัน, self-recursion ผสม set แบบเจาะจง, และ deep nesting เกิน 4 ชั้น ยังไม่ครอบ; ไม่ใช่การพิสูจน์เชิงรูปแบบ
+- Gate ประกอบ: cargo test --release 35/35, danger 66/66, fuzz 300 controlled, demo RESULT PASS +0.066m (ไม่มีการแตะโค้ดภาษา)
