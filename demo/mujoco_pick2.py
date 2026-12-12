@@ -76,6 +76,16 @@ quasi-static ramp the cube only slides (lift -0.000). The remaining
 work is arm trajectory/actuator softening, not contact parameters.
 Recorded here; demo default stays weld mode.
 
+Actuator-softening trials (measured, same date): softening the shoulder
+(kp 1500-3000, kv 150-200, forcerange 1000) or softening only after the
+pinch removes the velocity spike (max|qvel| ~0.00-0.01 in ramped lifts)
+and the arm still descends to the cube (descend error ~0.02 m), but the
+cube still does not lift (lift -0.000 in all variants tried). So the
+velocity spike is real and fixable, yet friction lift in the full arm
+still does not occur with these contact parameters — the isolated-rig
+success does not transfer by gain tuning alone. Recorded here; weld
+mode remains the demo default and friction mode remains measured-failing.
+
 Run: .venv\\Scripts\\python demo\\mujoco_pick2.py
 """
 import subprocess, sys, os
