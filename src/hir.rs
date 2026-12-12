@@ -95,6 +95,12 @@ pub struct HFunc {
     pub name: String,
     pub effect: Effect,
     pub deadline_s: f64,
+    // B14: declared parameter types (name, type) parallel to the AST
+    // `Func.params`/`param_tys`, and the declared return type. HIR
+    // call-site + return checking decides from these (mirror of the
+    // checker B11/B12 rules) instead of trusting `.ty` annotations.
+    pub params: Vec<(String, crate::checker::Ty)>,
+    pub ret: crate::checker::Ty,
     pub body: Vec<HStmt>,
 }
 
@@ -349,7 +355,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
     // (bounded by the interpreter call-depth trap, C-HUN-01) add nothing.
     let eff_of = |name: &str| -> Option<Eff> { fn_index.get(name).map(|&i| summary[i]) };
 
-    fn walk_expr(e: &HExpr, eff: Effect, out: &mut Vec<String>, eff_of: &dyn Fn(&str) -> Option<Eff>) {
+    fn walk_expr(e: &HExpr, eff: Effect, out: &mut Vec<String>, eff_of: &dyn Fn(&str) -> Option<Eff>, p: &HProgram) {
         match &e.kind {
             HExprKind::Call(name, args) => {
                 if name == "sense" && !eff.allows_sense() {
@@ -371,8 +377,32 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                         ));
                     }
                 }
+                // B14 call-site typing (mirror checker B11): a known
+                // user fn's arguments must match its DECLARED param
+                // types; F64P proposal values never enter a user fn
+                // (params carry no provenance). Unknown declared type
+                // (unannotated) stays unchecked -> fail-closed at guard.
+                if let Some(callee) = p.fns.iter().find(|f| &f.name == name) {
+                    if args.len() != callee.params.len() {
+                        out.push(format!("line {}: call to '{name}' needs {} argument(s), got {}", e.line, callee.params.len(), args.len()));
+                    } else {
+                        for (i, (a, (_, want))) in args.iter().zip(callee.params.iter()).enumerate() {
+                            use crate::checker::Ty;
+                            if matches!(want, Ty::Unknown) { continue; }
+                            match (&a.ty, want) {
+                                (Ty::F64P(u, origin), Ty::F64(wu)) if u == wu => {
+                                    out.push(format!("line {}: call to '{name}': argument {} is an unwrapped proposal for '{origin}' — proposal values cannot enter a user fn (provenance would be lost; SPEC §6)", e.line, i + 1));
+                                }
+                                (got, want) if got != want && !matches!(got, Ty::Unknown) => {
+                                    out.push(format!("line {}: call to '{name}': argument {} does not match declared type {:?}, got {:?}", e.line, i + 1, want, got));
+                                }
+                                _ => {}
+                            }
+                        }
+                    }
+                }
                 for a in args {
-                    walk_expr(a, eff, out, eff_of);
+                    walk_expr(a, eff, out, eff_of, p);
                 }
             }
             HExprKind::Num(v, unit, is_int) => {
@@ -401,10 +431,10 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                 // Unknown operands stay unchecked (unannotated
                 // param/return producers are fail-closed at guard).
                 binop_violations(op, l, r, e.line, out);
-                walk_expr(l, eff, out, eff_of);
-                walk_expr(r, eff, out, eff_of);
+                walk_expr(l, eff, out, eff_of, p);
+                walk_expr(r, eff, out, eff_of, p);
             }
-            HExprKind::Index(_, i) => walk_expr(i, eff, out, eff_of),
+            HExprKind::Index(_, i) => walk_expr(i, eff, out, eff_of, p),
             _ => {}
         }
     }
@@ -616,7 +646,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
         }
         None
     }
-    fn walk_stmts(body: &[HStmt], out: &mut Vec<String>, eff_of: &dyn Fn(&str) -> Option<Eff>, p: &HProgram, present: &mut std::collections::HashMap<String, String>, guarded: &mut std::collections::HashMap<String, String>) {
+    fn walk_stmts(body: &[HStmt], out: &mut Vec<String>, eff_of: &dyn Fn(&str) -> Option<Eff>, p: &HProgram, present: &mut std::collections::HashMap<String, String>, guarded: &mut std::collections::HashMap<String, String>, ret_of: Option<(&str, &crate::checker::Ty)>) {
         for s in body {
             match &s.kind {
                 HStmtKind::SetMotor(joint, e) => {
@@ -624,7 +654,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                         out.push(format!("line {}: think cannot `set` a motor (effect={})", s.line, s.effect.name()));
                     }
                     out.extend(set_guard_violations(joint, e, s.line, p, present, guarded));
-                    walk_expr(e, s.effect, out, eff_of);
+                    walk_expr(e, s.effect, out, eff_of, p);
                 }
                 HStmtKind::Propose(_, _) => {
                     if !s.effect.allows_propose() {
@@ -632,7 +662,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                     }
                 }
                 HStmtKind::Let(name, e) | HStmtKind::Assign(name, e) => {
-                    walk_expr(e, s.effect, out, eff_of);
+                    walk_expr(e, s.effect, out, eff_of, p);
                     // B9 guarded-var tracking (sequential, same block):
                     // bound to guard(x, j) -> guarded[name]=j; bound to
                     // another guarded var -> copy its joint; any other
@@ -672,9 +702,22 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                         }
                     }
                 }
-                HStmtKind::Return(e) | HStmtKind::Print(e) | HStmtKind::Expr(e) => walk_expr(e, s.effect, out, eff_of),
+                HStmtKind::Return(e) => {
+                    // B14 return parity (mirror checker B12): inside a
+                    // user fn the returned type must match the declared
+                    // `->` type carried in HFunc.ret. Unknown on either
+                    // side stays unchecked (fail-closed at guard).
+                    if let Some((fname, want)) = ret_of {
+                        use crate::checker::Ty;
+                        if !matches!(want, Ty::Unknown) && !matches!(e.ty, Ty::Unknown) && *want != e.ty {
+                            out.push(format!("line {}: return type mismatch in '{fname}': declared {:?}, got {:?}", e.line, want, e.ty));
+                        }
+                    }
+                    walk_expr(e, s.effect, out, eff_of, p);
+                }
+                HStmtKind::Print(e) | HStmtKind::Expr(e) => walk_expr(e, s.effect, out, eff_of, p),
                 HStmtKind::If(c, t, el) => {
-                    walk_expr(c, s.effect, out, eff_of);
+                    walk_expr(c, s.effect, out, eff_of, p);
                     // B8: present(x) narrows x only in the then-branch
                     // (checker: removed after then-block; else-branch is
                     // not narrowed). Nested present() accumulates.
@@ -691,19 +734,19 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                         };
                         present.insert(name, enc);
                     }
-                    walk_stmts(t, out, eff_of, p, present, guarded);
+                    walk_stmts(t, out, eff_of, p, present, guarded, ret_of);
                     // checker: narrowing removed after then-block; block
                     // -local aliases must not leak into else/siblings.
                     present.retain(|k, _| saved.contains(k));
                     guarded.clear(); guarded.extend(saved_g.iter().cloned());
-                    walk_stmts(el, out, eff_of, p, present, guarded);
+                    walk_stmts(el, out, eff_of, p, present, guarded, ret_of);
                     present.retain(|k, _| saved.contains(k));
                     guarded.clear(); guarded.extend(saved_g);
                 }
                 HStmtKind::For(_, _, b) => {
                     let saved: Vec<String> = present.keys().cloned().collect();
                     let saved_g: Vec<(String, String)> = guarded.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
-                    walk_stmts(b, out, eff_of, p, present, guarded);
+                    walk_stmts(b, out, eff_of, p, present, guarded, ret_of);
                     present.retain(|k, _| saved.contains(k));
                     guarded.clear(); guarded.extend(saved_g);
                 }
@@ -718,12 +761,12 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
     }
     let mut out = struct_out;
     for f in p.fns.iter().chain(p.reflexes.iter()) {
-        walk_stmts(&f.body, &mut out, &eff_of, p, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new());
+        walk_stmts(&f.body, &mut out, &eff_of, p, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new(), Some((f.name.as_str(), &f.ret)));
     }
     if let Some(t) = &p.think {
-        walk_stmts(&t.body, &mut out, &eff_of, p, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new());
+        walk_stmts(&t.body, &mut out, &eff_of, p, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new(), Some((t.name.as_str(), &t.ret)));
     }
-    walk_stmts(&p.main_body, &mut out, &eff_of, p, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new());
+    walk_stmts(&p.main_body, &mut out, &eff_of, p, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new(), None);
     out
 }
 
@@ -984,6 +1027,11 @@ pub fn lower(r: &Robot) -> HProgram {
             name: f.name.clone(),
             effect: eff,
             deadline_s: f.deadline_s,
+            // B14: carry declared signatures into HIR for call-site checks.
+            params: f.params.iter().enumerate().map(|(i, p)| {
+                (p.clone(), crate::checker::ty_of_annotation(f.param_tys.get(i).map(|s| s.as_str()).unwrap_or("")))
+            }).collect(),
+            ret: crate::checker::ty_of_annotation(&f.ret),
             body: lower_stmts(&f.body, eff, &mut env, r),
         }
     }

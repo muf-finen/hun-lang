@@ -566,7 +566,8 @@ robot r {
                     || msg.contains("duplicate joint") || msg.contains("ratelimit")
                     || msg.contains("i32 literal out of range") || msg.contains("division by literal zero")
                     || msg.contains("set needs Guarded") || msg.contains("is not a joint")
-                    || msg.contains("unit mismatch: guard value");
+                    || msg.contains("unit mismatch: guard value") || msg.contains("unit mismatch in")
+                    || msg.contains("does not match declared type") || msg.contains("return type mismatch");
                 if effectish {
                     mismatches.push(format!("{}: AST rejects (effect) but HIR ok: {msg}", path.display()));
                 }
@@ -1010,6 +1011,8 @@ robot r {{
             name: "c".into(),
             effect: crate::hir::Effect::Reflex,
             deadline_s: 0.002,
+            params: vec![],
+            ret: crate::checker::Ty::F64("rad".into()),
             body: vec![
                 HStmt { effect: crate::hir::Effect::Reflex, kind: HStmtKind::Deadline(0.002), line: 1 },
                 HStmt { effect: crate::hir::Effect::Reflex, kind: HStmtKind::Let("y".into(), e), line: 1 },
@@ -1025,7 +1028,7 @@ robot r {{
             hold_zero: false,
             fns: vec![],
             reflexes: vec![body(e)],
-            think: Some(HFunc { name: "p".into(), effect: crate::hir::Effect::Think, deadline_s: 0.1, body: vec![] }),
+            think: Some(HFunc { name: "p".into(), effect: crate::hir::Effect::Think, deadline_s: 0.1, params: vec![], ret: crate::checker::Ty::F64(String::new()), body: vec![] }),
             main_body: vec![],
         };
         let rad = |e: crate::hir::HExpr| e;
@@ -1053,6 +1056,97 @@ robot r {{
             Box::new(expr(Ty::Guarded("shoulder".into(), "rad".into()), HExprKind::Var("g".into()))),
             Box::new(expr(Ty::F64("rad".into()), HExprKind::Num(1.0, "rad".into(), false))))));
         assert!(effect_violations(&bad).iter().any(|m| m.contains("Guarded")), "(c) {:?}", effect_violations(&bad));
+    }
+
+    // B14 RED: HIR alone (no AST checker) must reject call-site type
+    // lies. Build/lower first, then MUTATE the HProgram so the AST
+    // checker is out of the picture (B4-B8/B13 style):
+    // (a) wrong-unit argument: drive(x: rad) called with an m-annotated
+    //     arg -> violation naming the call + mismatch;
+    // (b) wrong arity: drive() called with no args -> violation;
+    // (c) proposal laundering: F64P arg into a same-unit param ->
+    //     violation (params carry no provenance, mirror B11 checker);
+    // (d) body lie: mutate a return stmt's expr type to m inside
+    //     `fn ident(x: rad) -> rad` -> violation at that return.
+    // Control (unmutated lowered program) must pass HIR clean.
+    #[test]
+    fn hir_rejects_call_site_type_lies() {
+        use crate::hir::{effect_violations, HExprKind, HStmtKind};
+        use crate::checker::Ty;
+        let src = "hun 0\nrobot r {\n  joints: shoulder: rad, elbow: rad, grip: m\n  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..0.08m\n  fn drive(x: rad) -> rad { set elbow = guard(x, elbow) return x }\n  fn ident(x: rad) -> rad { return x }\n  reflex c() -> rad { deadline 0.002s\n    let a = drive(0.5rad)\n    let b = ident(0.5rad)\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(1) }\n}\n";
+        let prog = crate::parser::parse(src).expect("parse");
+        assert!(crate::checker::check_program(&prog).is_ok());
+        let good = crate::hir::lower(&prog.robot);
+        assert!(effect_violations(&good).is_empty(), "control must pass: {:?}", effect_violations(&good));
+
+        // find the drive(...) call's first arg expr mutably
+        fn find_call_mut<'a>(body: &'a mut [crate::hir::HStmt], callee: &str) -> Option<&'a mut crate::hir::HExpr> {
+            for s in body.iter_mut() {
+                match &mut s.kind {
+                    HStmtKind::Let(_, e) | HStmtKind::Assign(_, e) | HStmtKind::Return(e)
+                    | HStmtKind::Print(e) | HStmtKind::Expr(e) => {
+                        if let HExprKind::Call(n, args) = &mut e.kind {
+                            if n == callee { return args.first_mut(); }
+                        }
+                    }
+                    HStmtKind::If(_, t, el) => {
+                        if let Some(x) = find_call_mut(t, callee) { return Some(x); }
+                        if let Some(x) = find_call_mut(el, callee) { return Some(x); }
+                    }
+                    HStmtKind::For(_, _, b) => {
+                        if let Some(x) = find_call_mut(b, callee) { return Some(x); }
+                    }
+                    _ => {}
+                }
+            }
+            None
+        }
+        // (a) wrong-unit argument type
+        let mut p = good.clone();
+        let arg = find_call_mut(&mut p.reflexes[0].body, "drive").expect("drive call");
+        arg.ty = Ty::F64("m".into());
+        assert!(effect_violations(&p).iter().any(|m| m.contains("drive") && m.contains("does not match")), "(a) {:?}", effect_violations(&p));
+
+        // (b) wrong arity: drop the argument node entirely
+        let mut p = good.clone();
+        fn drop_arg(body: &mut [crate::hir::HStmt], callee: &str) -> bool {
+            for s in body.iter_mut() {
+                match &mut s.kind {
+                    HStmtKind::Let(_, e) | HStmtKind::Assign(_, e) | HStmtKind::Return(e)
+                    | HStmtKind::Print(e) | HStmtKind::Expr(e) => {
+                        if let HExprKind::Call(n, args) = &mut e.kind {
+                            if n == callee { args.clear(); return true; }
+                        }
+                    }
+                    HStmtKind::If(_, t, el) => {
+                        if drop_arg(t, callee) { return true; }
+                        if drop_arg(el, callee) { return true; }
+                    }
+                    HStmtKind::For(_, _, b) => { if drop_arg(b, callee) { return true; } }
+                    _ => {}
+                }
+            }
+            false
+        }
+        assert!(drop_arg(&mut p.reflexes[0].body, "drive"));
+        assert!(effect_violations(&p).iter().any(|m| m.contains("drive") && m.contains("argument")), "(b) {:?}", effect_violations(&p));
+
+        // (c) F64P proposal arg into same-unit param (laundering)
+        let mut p = good.clone();
+        let arg = find_call_mut(&mut p.reflexes[0].body, "drive").expect("drive call");
+        arg.ty = Ty::F64P("rad".into(), "shoulder".into());
+        assert!(effect_violations(&p).iter().any(|m| m.contains("drive") && (m.contains("proposal") || m.contains("F64P"))), "(c) {:?}", effect_violations(&p));
+
+        // (d) body lie: ident's return expr annotated as m
+        let mut p = good.clone();
+        for f in p.fns.iter_mut() {
+            if f.name == "ident" {
+                for s in f.body.iter_mut() {
+                    if let HStmtKind::Return(e) = &mut s.kind { e.ty = Ty::F64("m".into()); }
+                }
+            }
+        }
+        assert!(effect_violations(&p).iter().any(|m| m.contains("return") && m.contains("ident")), "(d) {:?}", effect_violations(&p));
     }
 
     // C-HUN-03 regression (M3/2c-B3): a user fn carrying `set` must not be

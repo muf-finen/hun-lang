@@ -216,3 +216,11 @@
 - False-reject ที่เจอระหว่าง GREEN (root cause, ไม่ใช่ผ่อนกฎ): `lower()` ไม่เคย thread present-narrowing — `sense X` ใน then-branch ได้ Missing เสมอทั้งที่ checker narrow เป็น F64(unit) แล้ว ทำให้ binop ใหม่จับโปรแกรมถูกกฎ; แก้ที่ lower ให้ mirror checker (seed env ใน then-branch ของ present(sense/proposal/var) + restore ค่าเดิมหลัง block + `sense` อ่าน narrowed type จาก env)
 - ผลวัดซ้ำเต็ม (ไม่มี RUST_MIN_STACK): cargo test + --release 28/28 (รวม hir_lowering/differential เขียวกลับ), danger 66/66, safe 27/27, guard-probes 16/16, fuzz 300 controlled, demo RESULT PASS +0.066m
 - ยังไม่ถอด AST checker: เหลือ call-site typing ฝั่ง HIR (arg vs declared param/return) เป็น B14; differential corpus ปัจจุบันยัง classify เฉพาะ effect keywords — B13 เพิ่ม keyword `unit mismatch in` ควรทำพร้อม B14
+
+## 2026-12-13 — B14: HIR call-site + return typing (parity เกือบครบ เหลือ unknown-call)
+
+- RED: `hir_rejects_call_site_type_lies` พังที่ (a) arg หน่วยผิดได้ violations ว่างบน HProgram ที่ mutate แล้ว — HIR เดิมไม่รู้จัก signature ของ user fn เลย
+- GREEN: `HFunc.params: Vec<(name, Ty)>` + `HFunc.ret: Ty` เติมตอน lower จาก declared annotations; walk_expr เช็ก arity + แต่ละ arg ตรง declared (F64P ห้ามเข้า fn แม้หน่วยตรง, mirror B11); walk_stmts เช็กทุก return ตรง declared ret (mirror B12) ผ่าน `ret_of`
+- differential: เพิ่ม keyword `unit mismatch in` (anti-miss ของ B13/D-x) — corpus ปัจจุบันยัง classify เฉพาะ effectish messages; B14 ไม่ได้เพิ่ม keyword ใหม่เพราะ call-site messages (`does not match declared type`) ยังเป็น AST-only classify อยู่ (ดูข้อจำกัด)
+- ผลวัดซ้ำเต็ม: cargo test + --release 29/29, danger 66/66, safe 27/27, guard-probes 16/16, fuzz 300 controlled, demo RESULT PASS +0.066m
+- ยังไม่ถอด AST checker: เหลือ unknown-call / builtins typing บางจุดที่ HIR ยังไม่ mirror (sense args, to_int, guard arg count นอก set-site) — เป็น B15; เกณฑ์ถอดยังคงเดิม (differential ผ่านหลายรอบ + mutation)

@@ -12,7 +12,8 @@
   - ขอบเขตที่เหลือ (REASONED): **return type ของ user fn ยังเป็น Unknown** — `guard(ident(x), ...)` ยัง fail-closed ที่ Unknown (B12); param ที่ไม่ annotation ยัง Unknown → guard ปฏิเสธ fail-closed
 - **B12 (ต่อจาก B11, commit นี้): declared fn return type ตรวจสองทาง** — `Ctx.ret_ty` + เช็กทุก `return` ตรง declared เป๊ะ + call คืน declared type (mirror ใน HIR); `dimensionless` normalize เป็น unit ว่างที่ `ty_of_annotation`; regression `fn_return_declared_type_decides_both_ways` (body-lie reject, legal ok 0.50rad, wrong-unit guard reject)
 - **B13 (commit นี้): HIR binop parity** — `binop_violations` mirror ty_of_bin (wrapper ห้าม arithmetic, +-/มิติ/comparison) + แก้ lower ให้ thread present-narrowing (root cause ของ false-reject ระหว่าง GREEN); regression `hir_rejects_binop_type_lies`
-- Gate หลัง B13: `cargo test` 28/28, `cargo test --release` 28/28, danger 66/66, safe 27/27, guard-probes 16/16, fuzz 300 controlled, demo `RESULT: PASS cube_lift=+0.066 m`
+- **B14 (commit นี้): HIR call-site + return typing** — `HFunc.params/ret` จาก declared annotations, walk เช็ก arity/arg types (ห้าม F64P เข้า fn) + return ตรง declared; regression `hir_rejects_call_site_type_lies`
+- Gate หลัง B14: `cargo test` 29/29, `cargo test --release` 29/29, danger 66/66, safe 27/27, guard-probes 16/16, fuzz 300 controlled, demo `RESULT: PASS cube_lift=+0.066 m`
 - หมายเหตุ runner: `cargo` ไม่อยู่ใน PATH ของ bash session นี้ — ใช้ `export PATH="$HOME/.cargo/bin:$PATH"` (system rustup, toolchain msvc default ตรง AGENTS.md; ห้ามสลับไปใช้ `.rustup` gnu ในโฟลเดอร์โปรเจกต์ปนกัน)
 - `demo/__pycache__/` ยัง untracked (`.gitignore` ยังขาด pattern นี้ — งานถัดไปข้อ 4 ใน ROADMAP)
 
@@ -22,7 +23,7 @@
 
 ## งานถัดไป (ทำตามลำดับใน ROADMAP.md)
 
-1. B14: HIR call-site typing (arg vs declared param type, call result vs declared return) + เพิ่ม keyword `unit mismatch in` ใน differential; ยังไม่ถอด AST checker จนกว่า differential ผ่านหลายรอบ; Unknown residual เหลือแค่ unannotated param/return (fail-closed)
+1. B15: HIR builtins/unknown-call parity (sense/to_int/guard arg typing นอก set-site) + เพิ่ม keyword `unit mismatch in`/`does not match declared` ใน differential; ยังไม่ถอด AST checker จนกว่า differential ผ่านหลายรอบ; Unknown residual เหลือแค่ unannotated param/return (fail-closed)
 2. รอเจ้าของตัดสิน think-overrun trap (R-ORI-1)
 3. เติม `__pycache__/` ใน `.gitignore` + ตรวจ secret/diff แล้ว push `hermes/long-term` (ไม่ force, ไม่ merge main)
 
