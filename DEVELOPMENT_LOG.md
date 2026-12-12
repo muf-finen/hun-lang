@@ -1,5 +1,10 @@
 # DEVELOPMENT_LOG — HUN
 
+## 2026-12-13 — Phase A/R-ORI-2: `Interp.motors` เป็น private อ่านอย่างเดียว
+- ตรวจผู้ใช้ `motors` ทั้ง repo ก่อนแก้: ผู้อ่านมีแค่ lib/main (อ่านอย่างเดียว) ไม่มีผู้เขียนภายนอก — แปลง `pub motors` → private + `motors_ref()` ทันที ไม่ breaking กับผู้ใช้ใน repo
+- TDD: เทสต์ `forged_motor_state_does_not_escape_interp` ล้มก่อนแก้ (ไม่มี accessor) → ผ่านหลังแก้; hook เขียนตรงมีเฉพาะ `#[cfg(test)]`
+- Gate: `cargo test` 16/16 + `--release` 16/16, suites danger_fail=0/safe_fail=0, fuzz 300 controlled — ไม่ push
+
 ## 2026-12-13 — Phase A: reflex deadline นับ streak ติดต่อกันตรง SPEC §5 (R-ORI-1 ครึ่งแรก)
 - `run_round`: เพิ่ม `reflex_overrun_streak` แยกจากยอดสะสม `overruns` — trap+HOLD เมื่อเกินติดต่อกัน 10 รอบเท่านั้น รอบทันเวลารีเซ็ต streak เป็น 0; โปรแกรมเดิมทุกโปรแกรมได้ประโยชน์นี้อัตโนมัติ ไม่ต้องเปลี่ยน syntax (ไม่มี breaking change รุนแรงกว่าเดิม)
 - TDD: เทสต์สลับหนัก/เบา 30 รอบล้มก่อนแก้ (`trapped at round 9 (overruns=10)`) → ผ่านหลังแก้; เทสต์ trap ที่รอบติดต่อกันที่ 10 ผ่านทั้ง debug+release; วัด timing จริง: deadline 1ms (รอบเบา ~10-100µs, loop 200k >5ms)

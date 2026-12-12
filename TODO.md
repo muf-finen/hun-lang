@@ -13,6 +13,7 @@
 - [x] แก้ H-HUN-05 ที่เจอจาก PoC: สายนิพจน์ยาว → เพดาน 512 operand ใน parser + regression
 - [x] Stack-safety ที่ทุกเพดาน (D14, 2026-12-13): worker stack 64 MiB ใน `run_source`+CLI เทสต์ 512 KiB ที่เพดาน `cargo test` debug เขียวโดยไม่ใช้ `RUST_MIN_STACK` — ดู RESULTS.md
 - [x] Orientation a–f (2026-12-13): ผลใน `BUGS_AND_RISKS.md` + PoC `tmp-probes/orient/` — ช่องว่างยืนยัน R-ORI-1/2/3 รอจัดลำดับงาน Phase A
+- [x] Phase A/R-ORI-2: `Interp.motors` private + `motors_ref()` อ่านอย่างเดียว, SPEC §12 ระบุ trust boundary (2026-12-13)
 - [x] Phase A/R-ORI-3: opt-in `ratelimits:` ต่อ joint ใน `guard` (2026-12-13) + regression — jerk/torque ยังไม่มี (อยู่นอกขอบเขตขั้นนี้)
 - [x] Phase A/R-ORI-1 (ครึ่งแรก): reflex overrun streak ติดต่อกัน 10 รอบตรง SPEC §5 + 2 regressions (2026-12-13); think-overrun trap ยังรอเจ้าของตัดสิน
 - [x] M3/2c differential: AST vs HIR บน corpus 66 ไฟล์ (แก้ while/Unresolved fail-closed)

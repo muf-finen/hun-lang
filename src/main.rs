@@ -178,7 +178,7 @@ fn main_inner(args: Vec<String>) {
 
     if !interp.alive {
         if json_mode {
-            print_json("trap", &interp.out, &interp.motors, Some(&prog), interp.rejects, interp.overruns,
+            print_json("trap", &interp.out, interp.motors_ref(), Some(&prog), interp.rejects, interp.overruns,
                        interp.trap_msg.as_deref(), &interp.hold_log, None, 4);
         }
         for h in &interp.hold_log { println!("{h}"); }
@@ -189,7 +189,7 @@ fn main_inner(args: Vec<String>) {
     }
     if interp.rejects > 0 {
         if json_mode {
-            print_json("reject", &interp.out, &interp.motors, Some(&prog), interp.rejects, interp.overruns,
+            print_json("reject", &interp.out, interp.motors_ref(), Some(&prog), interp.rejects, interp.overruns,
                        None, &interp.hold_log, None, 3);
         }
         for line in &interp.out { println!("{line}"); }
@@ -198,13 +198,13 @@ fn main_inner(args: Vec<String>) {
         std::process::exit(3);
     }
     if json_mode {
-        print_json("ok", &interp.out, &interp.motors, Some(&prog), interp.rejects, interp.overruns,
+        print_json("ok", &interp.out, interp.motors_ref(), Some(&prog), interp.rejects, interp.overruns,
                    None, &interp.hold_log, None, 0);
     }
     for line in &interp.out { println!("{line}"); }
     if interp.out.is_empty() {
         // Ran cleanly but printed nothing: motors state is the observable.
-        for (j, v) in interp.motors.iter() {
+        for (j, v) in interp.motors_ref().iter() {
             let u = prog.robot.joints.iter().find(|(n, _)| n == j).map(|(_, u)| u.as_str()).unwrap_or("");
             println!("{}={v:.2}{u}", j);
         }

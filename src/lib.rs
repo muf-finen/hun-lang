@@ -168,7 +168,7 @@ fn run_source_inner(
     }
 
     let mut motors: HashMap<String, String> = HashMap::new();
-    for (j, v) in &interp.motors {
+    for (j, v) in interp.motors_ref() {
         let u = prog
             .robot
             .joints
@@ -251,6 +251,35 @@ robot r {{
         assert_eq!(free.motors.get("shoulder").map(|s| s.as_str()), Some("3.00rad"));
     }
 
+
+    // R-ORI-2: a forged motor entry inside Interp must not reach the
+    // outcome — the observable motor state is built only from values
+    // that passed guard (the single motors.insert in checker.rs). The
+    // public snapshot is exposed read-only via `Interp::motors_ref`.
+    #[test]
+    fn forged_motor_state_does_not_escape_interp() {
+        use crate::checker::{check_program, Interp};
+        use crate::parser::parse;
+        let src = "hun 0
+robot r {
+  joints: shoulder: rad
+  limits: shoulder: -3.0rad..3.0rad
+  reflex c() -> rad { deadline 0.002s
+    set shoulder = guard(0.5rad, shoulder)
+    return 0.0rad }
+  think p() -> dimensionless { deadline 0.1s
+    return 0.0 }
+  main { print(1) }
+}
+";
+        let parsed = parse(src).unwrap();
+        check_program(&parsed).unwrap();
+        let mut it = Interp::new(&parsed.robot);
+        it.forge_motor_for_test("shoulder", 99.0);
+        assert_eq!(it.motors_ref().get("shoulder"), Some(&99.0), "test hook must actually write");
+        it.run_round();
+        assert_eq!(it.motors_ref().get("shoulder"), Some(&0.5), "guard-written value must win after a round");
+    }
 
     // R-ORI-1 (SPEC §5): reflex overruns trap only after 10 *consecutive*
     // overrun rounds; a timely round resets the streak. `overruns` stays
