@@ -114,3 +114,9 @@ full test suite debug ~1.6s — ยอมรับได้สำหรับ in
 ถูกปฏิเสธโดย approval gate ของเครื่องมือ (timeout, ไม่ใช่ consent) — รอบนี้ไม่ลองซ้ำ
 และไม่แก้ไฟล์นั้นต่อ เนื้อหาเดียวกันอยู่ใน D14 + RESULTS.md แทน; ถ้าต้องการให้บรรทัดนั้น
 อยู่ใน `AGENTS.md` ด้วย ให้ผู้ใช้อนุมัติเองในรอบถัดไป
+
+## D15 — ถอด AST checker ออกจาก pipeline (2026-12-13, B23)
+
+การตัดสินใจ: `run_source` (lib) และ CLI ไม่เรียก `check_program` อีกต่อไป — HIR (`lower` + `effect_violations`) เป็น compile gate เดียว โค้ด checker ยังอยู่ใน `checker.rs` สำหรับ differential tests และ rollback แต่ไม่ gate การรันแล้ว
+หลักฐานก่อนถอด (ทั้งหมด MEASURED): (1) dual-layer mutation 5/5 KILLED หลัง B22 (set_joint, return_type, call_arg, binop_unit, binop_wrapper); (2) no-AST experiment ใน scratch 0 leaks / 0 false-rejects บน danger 66 + safe/examples 32 + guard-probes 16 (B22) หลังเคยหลุด 2 เคสใน B21 และปิดด้วยการ mirror bind-Missing + assign-type ใน HIR; (3) differential AST-vs-HIR เขียวหลายรอบติด; (4) gate เต็มบน pipeline จริงหลังถอด: cargo test + release 35/35, danger 66/66, safe 27/27, fuzz 300 controlled, demo PASS
+ข้อแลกเปลี่ยน: HIR ยัง derive `.ty` เองแบบ conservative ใน lower() บางคู่ `*`/`/` ยัง Unknown — Unknown ที่ set-site fail-closed แล้ว (B20) จึงไม่มีทางเงียบ; ถ้า regression โผล่ในอนาคต ให้ rollback commit นี้ได้โดยตรง (โค้ด checker ไม่ถูกลบ)

@@ -119,22 +119,12 @@ fn run_source_inner(
             }
         }
     };
-    if let Err(e) = check_program(&prog) {
-        return Outcome {
-            outcome: "compile_error".into(),
-            lines: vec![],
-            motors: HashMap::new(),
-            rejects: 0,
-            overruns: 0,
-            trap: None,
-            hold: vec![],
-            error: Some(e.0),
-        };
-    }
-    // M3 stage-2b: HIR effect check as a second, fail-closed gate.
-    // The AST checker above runs first (unchanged semantics); HIR must
-    // additionally agree. Any disagreement is a compile error, never a
-    // silent pass — this is what makes HIR authoritative-enough to trust.
+    // B23 (AST checker removed from pipeline): HIR is now the ONLY
+    // compile gate — evidence: dual mutation 5/5 killed (B18/B22),
+    // differential green multiple rounds, no-AST experiment 0 leaks/
+    // 0 false-rejects on danger 66 + safe/examples 32 + guard-probes
+    // 16 (B21/B22). The AST checker code stays in checker.rs for
+    // rollback/differential tests but no longer gates execution.
     {
         let hir = crate::hir::lower(&prog.robot);
         let violations = crate::hir::effect_violations(&hir);

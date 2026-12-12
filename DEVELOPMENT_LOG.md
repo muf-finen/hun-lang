@@ -292,3 +292,11 @@
 - ทดลองซ้ำใน scratch (ปิด check_program ทั้ง lib+CLI เหลือ HIR-only): danger **66/66 ไม่หลุด**, safe+examples **32/32 ไม่ false-reject**, guard-probes 16/16 ตรงพยากรณ์ — leaks เดิมของ B21 (d08, hun-poc/04) ปิดสนิท
 - Gate หลัก: cargo test + --release 35/35, danger 66/66, safe 27/27, guard-probes 16/16, fuzz 300 controlled, demo RESULT PASS +0.066m
 - ยังไม่ถอด AST checker บนโค้ดหลักรอบนี้: ต้องรัน dual mutation ซ้ำหลัง B22 + differential หลายรอบเป็นหลักฐานปิดท้ายตามเกณฑ์เดิมก่อน และการถอดจริงเป็นการเปลี่ยนสถาปัตยกรรมที่ควรแยก commit ชัดเจน
+
+## 2026-12-13 — B23: ถอด AST checker ออกจาก pipeline (HIR เป็น gate เดียว) — commit แยก
+
+- เงื่อนไขครบก่อนถอด: dual mutation หลัง B22 = 5/5 KILLED ซ้ำ, differential เขียว 3 รอบติดบน HEAD เดียวกัน, no-AST experiment หลัง B22 = 0 leaks / 0 false-rejects (danger 66, safe+examples 32, guard-probes 16)
+- เปลี่ยน: ลบการเรียก `check_program` ใน `run_source_inner` (lib) และ CLI (main.rs) — เหลือ parse -> HIR lower -> effect_violations -> interpreter; โค้ด checker ไม่ถูกลบ (differential/rollback ยังใช้ได้)
+- บันทึกเหตุผล/หลักฐาน/ข้อแลกเปลี่ยนใน DECISIONS.md (D15)
+- Gate เต็มบน pipeline จริงหลังถอด: cargo test + --release 35/35, danger 66/66, safe 27/27, guard-probes 16/16 ตรงพยากรณ์, fuzz 300 controlled, demo RESULT PASS +0.066m
+- ยังเหลือ: think-overrun trap (รอเจ้าของตัดสิน), MuJoCo multi-seed, `.gitignore` __pycache__

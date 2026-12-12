@@ -24,7 +24,7 @@
 
 ## งานถัดไป (ทำตามลำดับใน ROADMAP.md)
 
-1. รัน dual mutation + differential ซ้ำหลัง B22 แล้วตัดสินถอด AST checker เป็น commit แยก (no-AST experiment หลัง B22 วัดแล้ว 0 leaks/0 false-rejects); think-overrun trap ยังรอเจ้าของตัดสิน
+1. AST checker ถอดออกจาก pipeline แล้วที่ B23 (HIR เป็น gate เดียว; โค้ด checker ยังอยู่เผื่อ rollback/differential) — งานถัดไป: think-overrun trap (รอเจ้าของตัดสิน), `.gitignore` __pycache__, MuJoCo multi-seed
 2. รอเจ้าของตัดสิน think-overrun trap (R-ORI-1)
 3. เติม `__pycache__/` ใน `.gitignore` + ตรวจ secret/diff แล้ว push `hermes/long-term` (ไม่ force, ไม่ merge main)
 
