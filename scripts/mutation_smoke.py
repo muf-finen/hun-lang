@@ -62,7 +62,33 @@ MUTATIONS = [
      'Ty::Guarded(_, _) => {},'),
 ]
 
-def run_one(name, rel, old, new, scratch_root: pathlib.Path) -> str:
+
+# B17 dual-layer mutations: disable the SAME rule in checker AND HIR in
+# one run, so KILLED means the end-to-end pipeline test suite bites.
+DUAL = {
+    "dual_set_joint": [
+        ("src/checker.rs", "if gj != *joint {", "if false && gj != *joint {"),
+        ("src/hir.rs", "Some(gj) if gj == joint => v,", "Some(gj) if true => v,"),
+    ],
+    "dual_return_type": [
+        ("src/checker.rs", "if *want != Ty::Unknown && t != Ty::Unknown && *want != t {", "if false && *want != Ty::Unknown && t != Ty::Unknown && *want != t {"),
+        ("src/hir.rs", "if !matches!(want, Ty::Unknown) && !matches!(e.ty, Ty::Unknown) && *want != e.ty {", "if false && !matches!(want, Ty::Unknown) && !matches!(e.ty, Ty::Unknown) && *want != e.ty {"),
+    ],
+    "dual_call_arg": [
+        ("src/checker.rs", "if want != at {", "if false && want != at {"),
+        ("src/hir.rs", "(got, want) if got != want", "(got, want) if false && got != want"),
+    ],
+    "dual_binop_unit": [
+        ("src/checker.rs", 'if a != b { return Err(ce(ln, format!("unit mismatch in', 'if false && a != b { return Err(ce(ln, format!("unit mismatch in'),
+        ("src/hir.rs", "if a != b {", "if false && a != b {"),
+    ],
+    "dual_binop_wrapper": [
+        ("src/checker.rs", "Ty::Untrusted(_, _) => return Err(ce(ln,", "Ty::Untrusted(_, _) => {}, // mutated: "),
+        ("src/hir.rs", "Ty::Untrusted(_, _) => out.push(format!", "Ty::Untrusted(_, _) => {}, // mutated: "),
+    ],
+}
+
+def run_one(name, muts, scratch_root: pathlib.Path) -> str:
     work = scratch_root / name
     (work / "src").mkdir(parents=True)
     for f in (ROOT / "src").glob("*.rs"):
@@ -74,11 +100,12 @@ def run_one(name, rel, old, new, scratch_root: pathlib.Path) -> str:
         src = ROOT / d
         if src.exists():
             shutil.copytree(src, work / d, ignore=shutil.ignore_patterns("__pycache__"))
-    target = work / rel
-    text = target.read_text(encoding="utf-8")
-    n = text.count(old)
-    assert n >= 1, f"{name}: pattern not found"
-    target.write_text(text.replace(old, new), encoding="utf-8")
+    for rel, old, new in muts:
+        target = work / rel
+        text = target.read_text(encoding="utf-8")
+        n = text.count(old)
+        assert n >= 1, f"{name}: pattern not found in {rel}"
+        target.write_text(text.replace(old, new), encoding="utf-8")
     env = dict(**{k: v for k, v in __import__("os").environ.items() if k != "RUST_MIN_STACK"})
     r = subprocess.run([CARGO, "test", "--release", "--quiet"], cwd=work,
                        capture_output=True, text=True, timeout=600, env=env)
@@ -94,11 +121,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", default=None)
     args = ap.parse_args()
-    muts = [m for m in MUTATIONS if args.only is None or m[0] == args.only]
+    single = {m[0]: [(m[1], m[2], m[3])] for m in MUTATIONS}
+    single.update(DUAL)
+    muts = [(k, v) for k, v in single.items() if args.only is None or k == args.only]
     results = {}
     with tempfile.TemporaryDirectory(dir=str(ROOT / "tmp-probes"), prefix="mut-") as td:
-        for name, rel, old, new in muts:
-            verdict = run_one(name, rel, old, new, pathlib.Path(td))
+        for name, rels in muts:
+            verdict = run_one(name, rels, pathlib.Path(td))
             results[name] = verdict
             print(f"{name:22s} {verdict}", flush=True)
     killed = sum(1 for v in results.values() if v == "KILLED")

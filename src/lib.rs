@@ -821,6 +821,7 @@ robot r {{
         assert_eq!(out.outcome, "ok", "{out:?}");
     }
 
+    #[test]
     fn guarded_var_is_bound_to_its_joint() {
         let prog = |body: &str| format!(
             "hun 0\nrobot r {{\n  joints: shoulder: rad, elbow: rad, grip: m\n  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..1.0m\n  reflex c() -> rad {{ deadline 0.002s\n{body}\n    return 0.0rad }}\n  think p() -> dimensionless {{ deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0 }}\n  main {{ print(1) }}\n}}\n");

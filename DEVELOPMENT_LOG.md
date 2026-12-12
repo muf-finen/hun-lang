@@ -243,3 +243,12 @@
   - `chk_binop_wrapper`: Untrusted ใน arithmetic — pipeline ยังจับผ่าน HIR binop parity (B13) แต่ checker test โดยตรงอาจไม่มีเคสแยกชั้น
 - ข้อสรุปที่ honest: **ยังไม่ถอด AST checker** — mutation score แบบชั้นเดียว 7/14 ไม่ผ่านเกณฑ์ที่ตั้งไว้ (ต้องการพิสูจน์ว่า test กัดทุก gate) และ shipped pipeline ปลอดภัยเพราะสองชั้นทับกัน ไม่ใช่เพราะชั้นเดียวพิสูจน์แล้ว
 - งานต่อ: เพิ่ม regression แยกชั้น (HProgram/AST mutation ตรง) สำหรับ survivors หรือเปลี่ยน mutation เป็นแบบตัดสองชั้น + เก็บ score นี้เป็น baseline ใน RESULTS
+
+## 2026-12-13 — B17: dual-layer mutation (ตัด checker+HIR พร้อมกัน) — 4/5 killed + เจอ test หาย 1 ตัว
+
+- ขยาย `scripts/mutation_smoke.py` เป็น DUAL mutations (5 เคส: set_joint, return_type, call_arg, binop_unit, binop_wrapper) ปิด gate เดียวกันทั้งสองชั้นในรอบเดียว
+- ผลวัดจริงรอบแรก: dual_set_joint/return/call/binop_unit ยัง SURVIVED หมด — สืบสวนด้วย binary ที่ mutate แล้วพบว่าโปรแกรมผิดกฎ (`let g=guard(0.2rad,shoulder); set elbow=g`) รันผ่านมอเตอร์ขยับจริงบน mutated binary แต่ถูกปฏิเสธบน binary ปกติ
+- สาเหตุที่แท้จริง (ไม่ใช่ช่องโหว่ภาษา): regression `guarded_var_is_bound_to_its_joint` อยู่ในไฟล์แต่ **ขาด `#[test]`** จึงไม่เคยถูกนับ (30 tests เดิมไม่มีตัวนี้) — เติม attribute แล้วกลับมาเป็น test ที่ 31 และ dual_set_joint กลายเป็น KILLED ทันที; ตรวจนับแล้วไม่มีฟังก์ชันลักษณะเดียวกันที่หายอีก (grep `^    fn ` เทียบ `#[test]`)
+- หลังแก้: dual_set_joint, dual_return_type, dual_call_arg, dual_binop_unit = **KILLED 4/5**; dual_binop_wrapper ยัง SURVIVED แต่ probe ปลายทางยืนยัน pipeline ยัง reject ได้ด้วยสาเหตุอื่น (`'+' needs matching numeric operands, got Untrusted...`) — เป็น coverage gap ของข้อความเฉพาะ ไม่ใช่ช่องโหว่ (ต้องเพิ่ม end-to-end assertion ให้ข้อความนั้นถ้าต้องการคะแนนเต็ม)
+- บทเรียน: mutation แบบข้อความ (เปลี่ยนข้อความ error) วัด test ที่เช็ก substring ไม่ใช่วัด gate — ต้องปิดเงื่อนไข (condition) เสมอ; pattern ตัดกลาง string literal ทำให้ compile พัง ต้องแทนทั้งบรรทัด
+- ยังไม่ถอด AST checker: dual score 4/5 + ช่องว่างข้อความ binop_wrapper 1 จุด; เกณฑ์เดิม (ทุก gate ถูกกัด) ยังไม่ครบ
