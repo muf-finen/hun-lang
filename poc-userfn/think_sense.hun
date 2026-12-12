@@ -1,0 +1,23 @@
+hun 0
+robot arm1 {
+  joints: shoulder: rad
+  sensors: force0: N
+  limits: shoulder: -3.0rad..3.0rad
+  hold: keep
+  fn probe() -> dimensionless {
+    if present(sense force0) { print(sense force0) }
+    return 0.0
+  }
+  reflex control() -> rad {
+    deadline 0.002s
+    return 0.0rad
+  }
+  think plan() -> dimensionless {
+    deadline 0.1s
+    probe()
+    return 0.0
+  }
+  main {
+    print(42)
+  }
+}

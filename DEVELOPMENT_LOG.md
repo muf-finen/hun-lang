@@ -1,5 +1,25 @@
 # DEVELOPMENT_LOG — HUN
 
+## 2026-12-12 — Milestone 3 (ขั้น 2คข2: ปิด C-HUN-03 ด้วย call-graph effect ใน HIR)
+- `hir::effect_violations`: คำนวณ transitive effects (set/sense/propose/ai) ของ user fn ด้วย fixed-point บน call graph แล้วตรวจทุก call site เทียบบริบทของผู้เรียก — fn(set) จาก think (ตรงหรืออ้อมผ่าน fn อื่น) เป็น violation, recursion ในวงจรรวม effects ทั้งวง (fail-closed)
+- ใส่ด่าน HIR เดียวกันเข้า CLI (`main.rs`) — ก่อนหน้านี้ CLI ข้าม HIR gate ที่ lib มีอยู่ ทำให้เรียกผ่าน CLI หลุดได้
+- regression `think_cannot_set_via_user_fn` (ตรง/อ้อมต้อง COMPILE_ERROR + มอเตอร์ไม่ขยับ, main→fn(set) ยัง ok)
+- หลักฐานซ้ำหลังแก้: `cargo test --release` 8/8 ผ่าน, PoC `think_set`/`think_set_indirect` rc=2 มอเตอร์ว่าง, `main_set` ok 0.50rad, safety suites (v1+v2) ตรง expected ทุกไฟล์, fuzz 300 เคส controlled ทั้งหมด — ยังไม่ถอด AST checker (HIR ยังไม่ครอบ type/unit/limits/deadline)
+
+## 2026-12-12 — Milestone 3 (ขั้น 2คข: PoC ช่องว่าง user-fn — ยืนยัน C-HUN-03)
+- รัน differential เดิมผ่าน (corpus 66 ไฟล์) แล้วสร้าง PoC แยกชั้นใน `poc-userfn/`:
+  `think→fn(set)` ทั้งตรงและอ้อม 2 ชั้นรันสำเร็จพร้อมมอเตอร์ขยับจริง (`0.50rad`, rc=0)
+  หลุดทั้ง AST checker (ตรวจ fn ใน Mode::Fn), HIR (`Effect::Fn.allows_set`) และ runtime (รัน fn ใน Mode::Fn เสมอ)
+- เคสตัดกัน: `sense`/`propose` ใน fn ถูกจับที่ตัว fn เองทั้งสองชั้นแล้ว (fn ไม่มีสิทธิ์นั้น), `main→fn(set)` ถูกกฎ SPEC
+- บันทึกเป็น C-HUN-03 ใน KNOWN_ISSUES (Critical เปิดอยู่) — ยังไม่แก้โค้ดในรอบนี้, ไม่ถอด AST checker
+- งานถัดไป M3/2c-B3: ให้ HIR effect checker ไล่ call graph ของ user-fn แบบ fail-closed พร้อม regression (ตรง/อ้อม/recursion)
+
+## 2026-12-12 — Milestone 3 (ขั้น 2ค: differential AST vs HIR)
+- เพิ่ม `hir_differential_corpus` (66 ไฟล์: examples+safety suites): เทียบ AST checker vs HIR effect checker
+- RED รอบแรก: mismatch เดียวคือ `while` (d10/e09) — HIR เก็บเป็น Unresolved แล้ว `effect_violations` ปล่อยผ่าน
+- แก้แบบ fail-closed: `Unresolved` เป็น violation เสมอใน `hir::effect_violations`
+- หลังแก้: differential ผ่าน, suites 20/20+10/10×2 เท่าเดิม — ยังไม่ถอด AST checker (HIR ยังไม่ครอบคลุม type/unit/limits/deadline เต็ม)
+
 ## 2026-12-12 — Milestone 3 (ขั้น 2ข: HIR เป็นด่านที่สองแบบ fail-closed)
 - `run_source` เรียก HIR effect checker หลัง AST checker เสมอ: ถ้า HIR ไม่เห็นด้วย
   → compile_error ทันที (ไม่มีทาง silent-pass) — HIR จึงมีอำนาจยับยั้งจริง ไม่ใช่แค่ตกแต่ง

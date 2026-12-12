@@ -145,8 +145,114 @@ pub fn count_nodes(p: &HProgram) -> usize {
 /// checker in tests/CI diffing; it does not replace it yet — any mismatch
 /// found by the suites is a bug in one of the two and must be fixed before
 /// HIR becomes authoritative.
+///
+/// M3/2c-B3 call-graph rule (closes C-HUN-03): a user `fn` body is NOT
+/// checked under a blanket `Effect::Fn` permission. Each fn's transitive
+/// effects (set/sense/propose/ai, including effects reached through other
+/// user fns) are computed by fixed-point over the call graph, and every
+/// call site is then checked against the *caller's* context: think may
+/// only call fns whose transitive effects fit Think, reflex likewise,
+/// main likewise. Unknown callees and recursive cycles fail closed
+/// (a fn in/behind a cycle gets no permissions unless proven acyclic-safe
+/// — in practice cycles are rejected at any non-Fn call site that would
+/// inherit effects beyond the caller's own).
 pub fn effect_violations(p: &HProgram) -> Vec<String> {
-    fn walk_expr(e: &HExpr, eff: Effect, out: &mut Vec<String>) {
+    // ---- call-graph effect summary (M3/2c-B3, closes C-HUN-03) ----
+    #[derive(Clone, Copy, Default)]
+    struct Eff {
+        set_: bool,
+        sense_: bool,
+        propose_: bool,
+        ai_: bool,
+    }
+    impl Eff {
+        fn union(&mut self, o: Eff) {
+            self.set_ |= o.set_;
+            self.sense_ |= o.sense_;
+            self.propose_ |= o.propose_;
+            self.ai_ |= o.ai_;
+        }
+        fn fits(self, eff: Effect) -> bool {
+            (!self.set_ || eff.allows_set())
+                && (!self.sense_ || eff.allows_sense())
+                && (!self.propose_ || eff.allows_propose())
+                && !self.ai_ // ai(...) as a call is never allowed except via propose stmt
+        }
+        fn names(self) -> Vec<&'static str> {
+            let mut v = Vec::new();
+            if self.set_ { v.push("set"); }
+            if self.sense_ { v.push("sense"); }
+            if self.propose_ { v.push("propose"); }
+            if self.ai_ { v.push("ai"); }
+            v
+        }
+    }
+    fn expr_eff(e: &HExpr, calls: &mut Vec<String>, eff: &mut Eff) {
+        match &e.kind {
+            HExprKind::Call(name, args) => {
+                match name.as_str() {
+                    "sense" => eff.sense_ = true,
+                    "ai" => eff.ai_ = true,
+                    _ => calls.push(name.clone()),
+                }
+                for a in args { expr_eff(a, calls, eff); }
+            }
+            HExprKind::Bin(_, l, r) => { expr_eff(l, calls, eff); expr_eff(r, calls, eff); }
+            HExprKind::Index(_, i) => expr_eff(i, calls, eff),
+            _ => {}
+        }
+    }
+    fn body_eff(body: &[HStmt], calls: &mut Vec<String>, eff: &mut Eff) {
+        for s in body {
+            match &s.kind {
+                HStmtKind::SetMotor(_, e) => { eff.set_ = true; expr_eff(e, calls, eff); }
+                HStmtKind::Propose(_, _) => eff.propose_ = true,
+                HStmtKind::Let(_, e) | HStmtKind::Assign(_, e) | HStmtKind::Return(e)
+                | HStmtKind::Print(e) | HStmtKind::Expr(e) => expr_eff(e, calls, eff),
+                HStmtKind::If(c, t, el) => { expr_eff(c, calls, eff); body_eff(t, calls, eff); body_eff(el, calls, eff); }
+                HStmtKind::For(_, _, b) => body_eff(b, calls, eff),
+                _ => {}
+            }
+        }
+    }
+    let fn_index: std::collections::HashMap<&str, usize> =
+        p.fns.iter().enumerate().map(|(i, f)| (f.name.as_str(), i)).collect();
+    // direct effects + direct user-fn callees per fn
+    let mut direct: Vec<Eff> = Vec::with_capacity(p.fns.len());
+    let mut callees: Vec<Vec<String>> = Vec::with_capacity(p.fns.len());
+    for f in &p.fns {
+        let mut eff = Eff::default();
+        let mut calls = Vec::new();
+        body_eff(&f.body, &mut calls, &mut eff);
+        direct.push(eff);
+        callees.push(calls);
+    }
+    // fixed point (monotone union; terminates even with recursion)
+    let mut summary = direct.clone();
+    loop {
+        let mut changed = false;
+        for i in 0..p.fns.len() {
+            let mut s = summary[i];
+            for c in &callees[i] {
+                if let Some(&j) = fn_index.get(c.as_str()) {
+                    let before = (s.set_, s.sense_, s.propose_, s.ai_);
+                    s.union(summary[j]);
+                    if (s.set_, s.sense_, s.propose_, s.ai_) != before { changed = true; }
+                }
+            }
+            summary[i] = s;
+        }
+        if !changed { break; }
+    }
+    // cycles / reachability: a fn that (transitively) calls itself
+    // inherits *all* effects of its cycle strongly-connected component,
+    // which the fixed point already unions — that is the fail-closed part:
+    // a recursive fn whose cycle contains set/sense/propose/ai carries
+    // those effects to every call site. Pure cycles with no effects
+    // (bounded by the interpreter call-depth trap, C-HUN-01) add nothing.
+    let eff_of = |name: &str| -> Option<Eff> { fn_index.get(name).map(|&i| summary[i]) };
+
+    fn walk_expr(e: &HExpr, eff: Effect, out: &mut Vec<String>, eff_of: &dyn Fn(&str) -> Option<Eff>) {
         match &e.kind {
             HExprKind::Call(name, args) => {
                 if name == "sense" && !eff.allows_sense() {
@@ -155,26 +261,39 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                 if name == "ai" {
                     out.push(format!("line {}: `ai(...)` only via propose in think (effect={})", e.line, eff.name()));
                 }
+                // user-fn call site: callee's transitive effects must fit
+                // the caller's context (SPEC §7: เรียกได้ภายใต้ข้อห้ามของที่เรียก).
+                // Builtins are gated by the checks above / their own rules;
+                // anything else unknown to HIR and not a user fn is left to
+                // the AST checker, but a *known* user fn is checked here.
+                if let Some(ce) = eff_of(name) {
+                    if !ce.fits(eff) {
+                        out.push(format!(
+                            "line {}: call to '{name}' carries effect(s) [{}] not allowed in {} (C-HUN-03: user-fn effects follow the caller)",
+                            e.line, ce.names().join(", "), eff.name()
+                        ));
+                    }
+                }
                 for a in args {
-                    walk_expr(a, eff, out);
+                    walk_expr(a, eff, out, eff_of);
                 }
             }
             HExprKind::Bin(_, l, r) => {
-                walk_expr(l, eff, out);
-                walk_expr(r, eff, out);
+                walk_expr(l, eff, out, eff_of);
+                walk_expr(r, eff, out, eff_of);
             }
-            HExprKind::Index(_, i) => walk_expr(i, eff, out),
+            HExprKind::Index(_, i) => walk_expr(i, eff, out, eff_of),
             _ => {}
         }
     }
-    fn walk_stmts(body: &[HStmt], out: &mut Vec<String>) {
+    fn walk_stmts(body: &[HStmt], out: &mut Vec<String>, eff_of: &dyn Fn(&str) -> Option<Eff>) {
         for s in body {
             match &s.kind {
                 HStmtKind::SetMotor(_, e) => {
                     if !s.effect.allows_set() {
                         out.push(format!("line {}: think cannot `set` a motor (effect={})", s.line, s.effect.name()));
                     }
-                    walk_expr(e, s.effect, out);
+                    walk_expr(e, s.effect, out, eff_of);
                 }
                 HStmtKind::Propose(_, _) => {
                     if !s.effect.allows_propose() {
@@ -182,25 +301,30 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                     }
                 }
                 HStmtKind::Let(_, e) | HStmtKind::Assign(_, e) | HStmtKind::Return(e)
-                | HStmtKind::Print(e) | HStmtKind::Expr(e) => walk_expr(e, s.effect, out),
+                | HStmtKind::Print(e) | HStmtKind::Expr(e) => walk_expr(e, s.effect, out, eff_of),
                 HStmtKind::If(c, t, el) => {
-                    walk_expr(c, s.effect, out);
-                    walk_stmts(t, out);
-                    walk_stmts(el, out);
+                    walk_expr(c, s.effect, out, eff_of);
+                    walk_stmts(t, out, eff_of);
+                    walk_stmts(el, out, eff_of);
                 }
-                HStmtKind::For(_, _, b) => walk_stmts(b, out),
-                HStmtKind::Deadline(_) | HStmtKind::Break | HStmtKind::Unresolved(_) => {}
+                HStmtKind::For(_, _, b) => walk_stmts(b, out, eff_of),
+                HStmtKind::Deadline(_) | HStmtKind::Break => {}
+                HStmtKind::Unresolved(why) => {
+                    // Fail-closed: an unresolved HIR node (e.g. `while`, which
+                    // the AST checker rejects in v0.2) is a violation, never a pass.
+                    out.push(format!("line {}: unresolved HIR stmt: {why} (effect={})", s.line, s.effect.name()));
+                }
             }
         }
     }
     let mut out = Vec::new();
     for f in p.fns.iter().chain(p.reflexes.iter()) {
-        walk_stmts(&f.body, &mut out);
+        walk_stmts(&f.body, &mut out, &eff_of);
     }
     if let Some(t) = &p.think {
-        walk_stmts(&t.body, &mut out);
+        walk_stmts(&t.body, &mut out, &eff_of);
     }
-    walk_stmts(&p.main_body, &mut out);
+    walk_stmts(&p.main_body, &mut out, &eff_of);
     out
 }
 

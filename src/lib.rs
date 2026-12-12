@@ -235,6 +235,76 @@ mod tests {
         assert!(crate::hir::effect_violations(&hir).is_empty(), "{hir:?}");
     }
 
+
+    // M3/2c differential (RED first): AST checker vs HIR effect checker on
+    // the real corpus. HIR must not *miss* a compile error the AST checker
+    // catches for effect-class reasons (sense/set/propose/ai/deadline/while),
+    // and must not reject programs the AST checker accepts.
+    // Full type/unit parity is covered by the safety suites separately.
+    #[test]
+    fn hir_differential_corpus() {
+        use std::path::PathBuf;
+        let mut files: Vec<PathBuf> = Vec::new();
+        for dir in ["examples", "safety-tests/danger", "safety-tests/safe", "safety-tests-v2/danger", "safety-tests-v2/safe"] {
+            let mut v: Vec<PathBuf> = std::fs::read_dir(dir)
+                .expect(dir)
+                .filter_map(|e| e.ok().map(|e| e.path()))
+                .filter(|p| p.extension().map(|x| x == "hun").unwrap_or(false))
+                .collect();
+            v.sort();
+            files.extend(v);
+        }
+        assert!(files.len() >= 60, "corpus too small: {}", files.len());
+        let mut mismatches: Vec<String> = Vec::new();
+        for path in &files {
+            let src = std::fs::read_to_string(path).expect("read corpus");
+            let prog = match crate::parser::parse(&src) {
+                Ok(p) => p,
+                Err(_) => continue, // parse errors are parser-owned, not effect scope
+            };
+            let ast_ok = crate::checker::check_program(&prog).is_ok();
+            let hir = crate::hir::lower(&prog.robot);
+            let hir_ok = crate::hir::effect_violations(&hir).is_empty();
+            if ast_ok && !hir_ok {
+                mismatches.push(format!("{}: AST ok but HIR rejects {:?}", path.display(), crate::hir::effect_violations(&hir)));
+            }
+            if !ast_ok && hir_ok {
+                // Only effect-class AST failures must be mirrored by HIR.
+                // Type/unit/limits failures are out of HIR-effect scope for now;
+                // classify by message keywords to detect a *missed effect*.
+                let msg = crate::checker::check_program(&prog).err().map(|e| e.0).unwrap_or_default();
+                let effectish = msg.contains("sense") || msg.contains("`set`") || msg.contains("propose") || msg.contains("ai(") || msg.contains("while") || msg.contains("deadline");
+                if effectish {
+                    mismatches.push(format!("{}: AST rejects (effect) but HIR ok: {msg}", path.display()));
+                }
+            }
+        }
+        assert!(mismatches.is_empty(), "differential mismatches:\n{}", mismatches.join("\n"));
+    }
+
+    // C-HUN-03 regression (M3/2c-B3): a user fn carrying `set` must not be
+    // callable from think — directly or through another fn. The motor must
+    // never move; this must end as compile_error before any execution.
+    #[test]
+    fn think_cannot_set_via_user_fn() {
+        let tmpl = |call: &str| format!(
+            "hun 0\nrobot r {{\n  joints: shoulder: rad\n  sensors: force0: N\n  limits: shoulder: -3.0rad..3.0rad\n  fn touch() -> dimensionless {{\n    set shoulder = guard(0.5rad, shoulder)\n    return 0.0 }}\n  fn helper() -> dimensionless {{\n    touch()\n    return 0.0 }}\n  reflex c() -> rad {{ deadline 0.002s\n    return 0.0rad }}\n  think p() -> dimensionless {{ deadline 0.1s\n    {call}\n    return 0.0 }}\n  main {{ print(42) }}\n}}\n"
+        );
+        for src in [tmpl("touch()"), tmpl("helper()")] {
+            let out = run_source(&src, 1, &HashMap::new(), &HashMap::new());
+            assert_eq!(out.outcome, "compile_error", "{out:?}");
+            assert_eq!(out.exit_code(), 2);
+            assert!(out.motors.is_empty(), "{out:?}");
+            let err = out.error.clone().unwrap_or_default();
+            assert!(err.contains("HIR effect check") && err.contains("C-HUN-03"), "{out:?}");
+        }
+        // main -> fn(set) stays legal (SPEC §7: main may set guarded).
+        let main_ok = tmpl("return 0.0").replace("main { print(42) }", "main { touch() print(42) }");
+        let out = run_source(&main_ok, 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "ok", "{out:?}");
+        assert_eq!(out.motors.get("shoulder").map(|s| s.as_str()), Some("0.50rad"));
+    }
+
     // H-HUN-05 regression (found by M2 PoC): a flat chain of 5000 `1+`
     // survived the depth guard (iterative parse) but overflowed the host
     // stack on AST drop/eval. It must now be a controlled compile error,

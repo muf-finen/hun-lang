@@ -24,7 +24,8 @@
 - [x] ขั้น 1: แยก AST → HIR พร้อมชนิดที่ตรวจแล้วแบบไม่เปลี่ยนพฤติกรรม (suites diff เท่าเดิม)
 - [x] ขั้น 2ก: HIR effect checker ควบคู่ (diff suites เท่าเดิม) — ยังไม่แทน checker หลัก
 - [x] ขั้น 2ข: HIR เป็นด่านที่สองแบบ fail-closed ใน run_source (diff suites เท่าเดิม)
-- [ ] ขั้น 2ค: ถอด AST checker ออกหลัง diff ผ่านหลายรอบโดยไม่มี mismatch (ยังไม่ทำรอบนี้)
+- [x] ขั้น 2คก: differential AST vs HIR บน corpus (แก้ while/Unresolved ให้ fail-closed)
+- [ ] ขั้น 2คข: ถอด AST checker ออกหลัง HIR ครอบคลุม type/unit/deadline/limits และ diff ผ่านหลายรอบ
 
 ## M4 — AI Integration จริง
 - [ ] LLM provider ผ่าน proposal path เท่านั้น (Untrusted → guard) + timeout/ไม่มีเงินโดยไม่ได้รับอนุญาต

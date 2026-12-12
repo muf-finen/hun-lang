@@ -7,10 +7,16 @@
   + regression test (นิพจน์ซ้อน 2000 ชั้นต้องเป็น COMPILE_ERROR)
 - [x] รัน safety-tests + safety-tests-v2 + friction demo หลังแก้ (ต้องเขียวเหมือนเดิม)
 - [x] พิสูจน์ H-HUN-01 + แก้ด้วย fuel deterministic (PoC loop 2×10^8 เกิน 10s → TRAP ≤0.99s)
-- [ ] Fuzz smoke: lexer/parser/interpreter ไม่ panic บนอินพุตมั่ว (seeded corpus)
+- [x] Fuzz smoke: lexer/parser/interpreter ไม่ panic บนอินพุตมั่ว (seeded corpus)
 - [x] พิสูจน์ H-HUN-02 (memory: วัดเวลา/output แทน RSS บน Windows — ไม่พบการเติบโตไม่จำกัด)
 - [x] พิสูจน์ H-HUN-03 (unwrap: อยู่หลัง guard ทุกจุด + PoC ใกล้เคียงไม่พัง → ปิดไม่ใช่ช่องโหว่)
 - [x] แก้ H-HUN-05 ที่เจอจาก PoC: สายนิพจน์ยาว → เพดาน 512 operand ใน parser + regression
+- [x] M3/2c differential: AST vs HIR บน corpus 66 ไฟล์ (แก้ while/Unresolved fail-closed)
+- [ ] M3/2c-B: ขยาย HIR effect ให้ครอบกฎที่ AST มี (sensor var, Fn set, deadline/while/limits เท่าที่ทำได้)
+  - [x] M3/2c-B2 PoC ช่องว่าง user-fn: `think→fn(set)` ตรง/อ้อมหลุดทั้ง AST+HIR+runtime (มอเตอร์ขยับจริง 0.50rad), `sense`/`propose` ใน fn ถูกจับที่ตัว fn เองแล้ว, `main→fn(set)` ถูกกฎ — ดู `poc-userfn/` + KNOWN_ISSUES C-HUN-03 (ครั้งนั้นเปิดอยู่)
+  - [x] M3/2c-B3: HIR effect ตาม call graph ของ user-fn แบบ fail-closed — think→fn(set) ตรง/อ้อมเป็น COMPILE_ERROR มอเตอร์ไม่ขยับ, main→fn(set) ยังถูกกฎ; regression `think_cannot_set_via_user_fn`; CLI มีด่าน HIR เดียวกับ lib แล้ว (ยังไม่ถอด AST checker)
+  - [ ] M3/2c-C2: differential+suites+fuzz ซ้ำหลังแก้ (ทำรอบนี้แล้วเป็นหลักฐานก่อนปิดขั้น — ดู DEVELOPMENT_LOG)
+- [ ] M3/2c: ขยาย HIR ให้ครอบ type/unit/deadline/limits ก่อนถอด AST checker
 
 ## รอหลักฐานก่อนทำ (Hypotheses)
 - [ ] H-HUN-01 loop ยาวกิน CPU: เขียน PoC ที่ไม่ชน i32 overflow ก่อนออกแบบ fuel

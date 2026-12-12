@@ -142,6 +142,19 @@ fn main() {
         eprintln!("{}", e.0);
         std::process::exit(2);
     }
+    // M3/2c-B3: same fail-closed HIR gate as lib `run_source` — the CLI
+    // must not be callable-around the call-graph check (C-HUN-03).
+    {
+        let hir = hun_interp::hir::lower(&prog.robot);
+        let violations = hun_interp::hir::effect_violations(&hir);
+        if let Some(first) = violations.first() {
+            let msg = format!("HIR effect check: {first}");
+            if json_mode { print_json("compile_error", &[], &HashMap::new(), None, 0, 0, None, &[], Some(&msg), 2); }
+            println!("COMPILE_ERROR");
+            eprintln!("{msg}");
+            std::process::exit(2);
+        }
+    }
 
     let mut interp = Interp::new(&prog.robot);
     interp.sensors = sensors;
