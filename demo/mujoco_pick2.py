@@ -24,6 +24,16 @@ every motion above still passed `propose -> unwrap -> guard -> set`.
 Next step if pursued: force/torque tendon control or a weld-style
 grasp constraint — not silently tuning constants until it "passes".
 
+Force-control follow-up (also measured, same date): switching the tendon
+to a motor (force) actuator holds tendon force during the lift, but the
+cube still does not rise — contact logs show the first lift instant
+throws the cube in +X (contact force ~(14, -32, 10)) before friction can
+carry it, and a 10 s slow ramp only slides it along the floor
+(lift = -0.000). Fingers do reach and pinch the cube sides
+(contact-verified, no floor penetration at the chosen descend height);
+sustained lift does not happen with these friction/contact parameters.
+Recorded here instead of tuned away, per project rules.
+
 Run: .venv\\Scripts\\python demo\\mujoco_pick2.py
 """
 import subprocess, sys, os
