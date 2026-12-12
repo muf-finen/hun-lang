@@ -1,5 +1,10 @@
 # DEVELOPMENT_LOG — HUN
 
+## 2026-12-13 — Independent red-team stack3: 28/28 predicted outcomes MEASURED
+- Subagent สร้าง `adversarial/stack3/` (danger 21 + safe 7) จาก SPEC.md อย่างเดียว ไม่ได้อ่าน `src/` หรือ suites เดิม; lead รันครั้งแรกด้วย release binary เทียบ rc กับ `expected/*.json` ที่ subagent พยากรณ์ไว้ — match 28/28 (`RAW_RUNS.md` ในโฟลเดอร์เดียวกัน, ไม่แก้ไฟล์พยากรณ์หลังรัน)
+- เคสที่เกือบ mismatch: `11-div-runtime-zero` รันรอบแรกโดยไม่มี `--sensor` ได้ `ok` เพราะ `present(...)` ข้ามการหาร; ใส่ sensor `force0=6.0` แล้ว trap ตรงพยากรณ์ — เป็นช่องว่างของ runner input ไม่ใช่บั๊กภาษา บันทึกไว้ใน RAW_RUNS
+- เป็นหลักฐานอิสระชุดแรก (ข้อ e): ผู้พยากรณ์ ≠ ผู้เขียน `src/checker.rs`
+
 ## 2026-12-13 — Phase A/R-ORI-2: `Interp.motors` เป็น private อ่านอย่างเดียว
 - ตรวจผู้ใช้ `motors` ทั้ง repo ก่อนแก้: ผู้อ่านมีแค่ lib/main (อ่านอย่างเดียว) ไม่มีผู้เขียนภายนอก — แปลง `pub motors` → private + `motors_ref()` ทันที ไม่ breaking กับผู้ใช้ใน repo
 - TDD: เทสต์ `forged_motor_state_does_not_escape_interp` ล้มก่อนแก้ (ไม่มี accessor) → ผ่านหลังแก้; hook เขียนตรงมีเฉพาะ `#[cfg(test)]`
