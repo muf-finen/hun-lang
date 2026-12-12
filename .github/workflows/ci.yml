@@ -28,6 +28,7 @@ jobs:
           }
           if ($fail -gt 0) { exit 1 }
           Write-Host "dangerous suites: all rejected"
+          exit 0
       - name: Safe suites must run (10 + 10)
         shell: pwsh
         run: |
@@ -41,6 +42,7 @@ jobs:
           }
           if ($fail -gt 0) { exit 1 }
           Write-Host "safe suites: all run"
+          exit 0
       - name: README example
         shell: pwsh
         run: |
