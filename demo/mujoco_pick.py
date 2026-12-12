@@ -8,11 +8,13 @@ Honest scope: this proves HUN's guarded command reaches a simulated joint
 and moves it in the commanded direction. It does NOT grasp the cube yet
 (no gripper/contact control in slice 1).
 
-Measured MuJoCo note (2026-12-12): with `limited=true` range constraints the
-position actuator saturates at forcerange and qpos stalls (~0.19 vs ctrl 0.9
-in a 1-link probe; unlimited hinge reaches 0.93). The demo therefore keeps
-the robot's *declared* limits in HUN's `guard` (the safety boundary that
-matters) and reports the actual qpos instead of hiding the gap.
+Measured MuJoCo note (2026-12-12, probed in this repo): with default
+`simplimit` margin parameters the limit constraint stalls qpos at ~0.19 vs
+ctrl 0.9 (1-link probe). Setting `solimplimit="0.01 0.9 0.1"` +
+`solreflimit="0.1 1"` on the joints lets the same actuator reach 0.844/0.9.
+HUN's `guard` range remains the safety boundary either way; the sim
+constraint parameters are a modelling choice, documented here so nobody
+mistakes a solver-margin artifact for a language result.
 
 Run:  .venv\\Scripts\\python demo\\mujoco_pick.py [angle_rad]
 Requires: mujoco (pip package) in the project venv. No display needed.
@@ -39,10 +41,10 @@ MODEL_XML = """
     <body name="base" pos="0 0 0.06">
       <geom type="box" size="0.06 0.06 0.06" rgba="0.2 0.2 0.2 1"/>
       <body name="shoulder_link" pos="0 0 0.05">
-        <joint name="shoulder" type="hinge" axis="0 0 1" limited="true" range="-3 3"/>
+        <joint name="shoulder" type="hinge" axis="0 0 1" limited="true" range="-3 3" solimplimit="0.01 0.9 0.1" solreflimit="0.1 1"/>
         <geom type="capsule" fromto="0 0 0 0.4 0 0" size="0.03" mass="0.5" rgba="0.8 0.3 0.1 1"/>
         <body name="elbow_link" pos="0.4 0 0">
-          <joint name="elbow" type="hinge" axis="0 0 1" limited="true" range="-2.5 2.5"/>
+          <joint name="elbow" type="hinge" axis="0 0 1" limited="true" range="-2.5 2.5" solimplimit="0.01 0.9 0.1" solreflimit="0.1 1"/>
           <geom type="capsule" fromto="0 0 0 0.35 0 0" size="0.025" mass="0.3" rgba="0.1 0.4 0.8 1"/>
           <site name="tip" pos="0.35 0 0"/>
         </body>
@@ -55,7 +57,7 @@ MODEL_XML = """
   </worldbody>
   <actuator>
     <position name="shoulder_pos" joint="shoulder" kp="400" kv="30" ctrlrange="-3 3" forcerange="-200 200"/>
-    <position name="elbow_pos" joint="elbow" kp="400" kv="30" ctrlrange="-2.5 2.5" forcerange="-200 200"/>
+    <position name="elbow_pos" joint="elbow" kp="10" kv="2" ctrlrange="-2.5 2.5" forcerange="-20 20"/>
   </actuator>
 </mujoco>
 """
