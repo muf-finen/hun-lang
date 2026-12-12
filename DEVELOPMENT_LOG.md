@@ -308,3 +308,10 @@
 - ผลวัดจริง (`.venv` mujoco 4.1.0, HIR-only pipeline หลัง B23): friction cube_x 0.24..0.36 **PASS 5/5** lift 0.068/0.070/0.066/0.065/0.059 (median +0.066m); weld **PASS 5/5** lift 0.172..0.184 (median +0.183m)
 - Gate ประกอบ: cargo test --release 35/35, danger 66/66, fuzz 300 controlled
 - ข้อจำกัด: วัดเฉพาะแกน x 5 ตำแหน่งบนพื้นเดียวกัน ไม่ใช่การสุ่มตำแหน่งเต็ม workspace และไม่ใช่ hardware จริง (simulation เท่านั้น)
+
+## 2026-12-13 — B25: MuJoCo Y-axis seeds เป็น negative control (planar arm) — friction 0/4, weld 4/4 อย่างเปิดเผย
+
+- เพิ่ม env override `CUBE_Y` ใน demo (opt-in, default ไม่เปลี่ยน — ยืนยัน default run ยัง PASS +0.066m) และขยาย `scripts/mujoco_seeds.py` เป็น `--y-only` วัด y=-0.06..+0.06 ที่ x=0.30 ทั้งสอง grasp modes
+- โครงสร้างแขนเป็น planar 2-joint (hinge แกน Y, ไม่มี base rotation) จึงอยู่นอก motion plane โดยดีไซน์ ผลวัดจริง: **friction 0/4 PASS, lift -0.000 ทุกเคส** (ไม่มี STOP/fallback — bridge รันจบแบบซื่อสัตย์แต่หยิบไม่ได้); **weld 4/4 PASS, lift +0.185..+0.192** เพราะ weld connect ดึง cube เข้า tip site โดยตรงแม้เยื้องแกน Y — เป็นพฤติกรรมของ disclosed weld modelling ไม่ใช่ friction physics ห้ามอ้างว่า friction ใช้ได้ในแกน Y
+- ข้อสรุป: workspace ที่พิสูจน์แล้วคือระนาบ XZ เท่านั้น (x 0.24..0.36 ที่ y=0 จาก B24); การขยายไป Y ต้องมี base rotation joint + IK 3D เป็นงานใหม่แยกต่างหาก ไม่ใช่การจูนค่าคงที่
+- Gate ประกอบ: cargo test --release 35/35, danger 66/66, fuzz 300 controlled

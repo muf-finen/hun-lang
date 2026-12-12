@@ -251,10 +251,15 @@ def main():
     if exe is None:
         raise SystemExit("hun-interp not built; run: cargo build --release")
     src = os.path.join(ROOT, "examples", "mujoco_pick2.hun")
-    # B24: optional cube-x override for multi-position measurement
-    # (scripts/mujoco_seeds.py). Default (unset) = original 0.30.
+    # B24/B25: optional cube position override for multi-position
+    # measurement (scripts/mujoco_seeds.py). Default = original.
     cube_x = os.environ.get("CUBE_X", "")
-    xml = MODEL_XML.replace('pos="0.30 0 0.035"', f'pos="{cube_x} 0 0.035"') if cube_x else MODEL_XML
+    cube_y = os.environ.get("CUBE_Y", "")
+    xml = MODEL_XML
+    if cube_x or cube_y:
+        x = cube_x or "0.30"
+        y = cube_y or "0"
+        xml = xml.replace('pos="0.30 0 0.035"', f'pos="{x} {y} 0.035"')
     model = mujoco.MjModel.from_xml_string(xml)
     data = mujoco.MjData(model)
     grasp_mode = os.environ.get("GRASP", "friction").lower()
