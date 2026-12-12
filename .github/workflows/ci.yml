@@ -114,4 +114,9 @@ jobs:
         run: |
           bash scripts/install-unix.sh "$RUNNER_TEMP/HUN-unix-test"
           "$RUNNER_TEMP/HUN-unix-test/hun-interp" examples/hello.hun
-          "$RUNNER_TEMP/HUN-unix-test/hun-interp" examples/pick_phases.hun --rounds 1 --ai shoulder=9.9; test $? -eq 3
+          set +e
+          "$RUNNER_TEMP/HUN-unix-test/hun-interp" examples/pick_phases.hun --rounds 1 --ai shoulder=9.9
+          rc=$?
+          set -e
+          echo "reject-case rc=$rc (expected 3)"
+          test "$rc" -eq 3
