@@ -1,0 +1,24 @@
+hun 0
+// PREDICTED: compile_error - SPEC s6 proposal_shoulder bound to shoulder; claim() unwrap laundering to elbow must be compile_error
+robot arm1 {
+  joints: shoulder: rad, elbow: rad, grip: m
+  sensors: force0: N
+  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..0.08m
+  hold: keep
+  fn claim() -> rad { return unwrap_untrusted(proposal_shoulder) }
+  reflex control() -> rad {
+    deadline 0.002s
+    if present(proposal_shoulder) {
+      set elbow = guard(claim(), elbow)
+    }
+    return 0.0rad
+  }
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose shoulder = ai("pick the box")
+    return 0.0
+  }
+  main {
+    print(0.0)
+  }
+}

@@ -468,3 +468,11 @@
 - เพิ่ม regression `think_overrun_never_traps_counts_only` ใน src/lib.rs (think หนักเกิน deadline 1ms 15 รอบติด ต้อง alive + trap_msg ว่าง + overruns เพิ่ม): รันครั้งแรกเขียวทันทีเพราะล็อกพฤติกรรมเดิม ไม่ใช่แก้บั๊ก — จุดประสงค์คือกัน refactor ในอนาคตเปลี่ยนความหมายเงียบ ๆ
 - บันทึก DECISIONS D16; อัปเดต SESSION_HANDOFF/ROADMAP/HERMES_NEXT_GOAL/TODO/BUGS_AND_RISKS ที่ยังเขียนว่า "รอเจ้าของตัดสิน" ให้ตรงคำตัดสิน
 - Gate หลังแก้: ดูคำสั่งรันจริงใน commit นี้ (cargo test + --release, suites, fuzz, property, demo) — ไม่มีไฟล์ expected/safety ใดถูกแตะ
+
+## 2026-12-13 — B44: independent red-team ชุดสดพบ fn-return laundering breach (1/18) — แก้ทั้ง AST+HIR, gate เขียวครบ
+
+- Subagent อิสระ spec-only (อ่าน SPEC §3-9 + examples/ เท่านั้น, ห้าม src/ชุดทดสอบเดิม) สร้าง adversarial/redteam-b44/ 18 probes พยากรณ์ก่อนรัน: 17 ตรง, breach 1 = a2_claim_launder_elbow.hun (fn claim()->rad return unwrap_untrusted(proposal_shoulder) ขับ elbow ok motors elbow=0.00rad rc=0) — reproduce เองก่อนแก้
+- Regression RED: fn_return_cannot_launder_proposal ใน src/lib.rs (AST reject อยู่แล้วแต่ HIR violations=[] — ยืนยันช่องคือ HIR-only pipeline หลัง B23)
+- GREEN ขั้นต่ำ: ห้าม unwrap_untrusted ใน Mode::Fn (checker.rs ty_of_call) + HIR walk_expr Effect::Fn structural (hir.rs) — mirror B11; legal control fn คืน literal ยังผ่าน; mutation re-annotate return เป็น F64(rad) ยังถูกจับ
+- Gate หลังแก้ (รันจริง): cargo test + --release 37/37; danger v1+v2 40/40 leak=0; safe 20+stack3 7; stack3 danger 21 (inject sensor); guard-probes 16/16; B44 probes 18/18 ตรงพยากรณ์ (a2 compile_error rc=2); fuzz 300 {2:141,66:159}; property 1,500/0; C ABI OK; demo pick2 RESULT PASS (ท้าย log รอบนี้)
+- ไฟล์ probes + REPORT first-run ไม่ถูกแก้ (หลักฐาน breach เดิม); บันทึก BUGS_AND_RISKS หัว B44

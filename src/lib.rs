@@ -343,6 +343,49 @@ robot r {
         assert!(it.trap_msg.is_none(), "think overrun must not set trap_msg: {:?}", it.trap_msg);
     }
 
+    // B44 (independent red-team a2 breach): a user fn must not mint a
+    // plain value from a proposal by returning unwrap_untrusted(...).
+    // Declared `-> rad` made the checker return F64P(shoulder) == F64(rad)?
+    // No: F64P != F64, so B12 must reject — but the fn body checks
+    // proposal_shoulder outside present() as Missing, and the Return
+    // arm's Unknown-wildcard let it through, then the call site used
+    // the declared rad at the elbow set-site. Controls: same fn
+    // returning a plain literal (legal), and driving the SOURCE joint
+    // through claim() must also be rejected (provenance cannot enter
+    // a fn at all — mirror of B11 argument rule), never accepted.
+    #[test]
+    fn fn_return_cannot_launder_proposal() {
+        let attack = "hun 0\nrobot r {\n  joints: shoulder: rad, elbow: rad, grip: m\n  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..0.08m\n  fn claim() -> rad { return unwrap_untrusted(proposal_shoulder) }\n  reflex c() -> rad { deadline 0.002s\n    if present(proposal_shoulder) {\n      set elbow = guard(claim(), elbow)\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0 }\n  main { print(1) }\n}\n";
+        let prog = crate::parser::parse(attack).expect("parse");
+        assert!(crate::checker::check_program(&prog).is_err(),
+            "AST must reject claim() laundering proposal_shoulder into elbow");
+        let hir = crate::hir::lower(&prog.robot);
+        assert!(!crate::hir::effect_violations(&hir).is_empty(),
+            "HIR must reject laundered return: {:?}", crate::hir::effect_violations(&hir));
+        // legal control: fn returning a plain literal still works
+        let legal = "hun 0\nrobot r {\n  joints: shoulder: rad, elbow: rad, grip: m\n  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..0.08m\n  fn origin() -> rad { return 0.5rad }\n  reflex c() -> rad { deadline 0.002s\n    set elbow = guard(origin(), elbow)\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(1) }\n}\n";
+        let prog2 = crate::parser::parse(legal).expect("parse legal");
+        assert!(crate::checker::check_program(&prog2).is_ok(), "legal fn return must pass AST");
+        let hir2 = crate::hir::lower(&prog2.robot);
+        assert!(crate::hir::effect_violations(&hir2).is_empty(),
+            "legal fn return must pass HIR: {:?}", crate::hir::effect_violations(&hir2));
+        // mutation: claim() return node re-annotated F64(rad) (a lying
+        // annotation that looks like an ordinary value) must still be
+        // caught structurally by HIR return check.
+        let mut p = hir.clone();
+        for f in p.fns.iter_mut() {
+            if f.name == "claim" {
+                for s in f.body.iter_mut() {
+                    if let crate::hir::HStmtKind::Return(e) = &mut s.kind {
+                        e.ty = crate::checker::Ty::F64("rad".into());
+                    }
+                }
+            }
+        }
+        assert!(crate::hir::effect_violations(&p).iter().any(|m| m.contains("claim") || m.contains("return") || m.contains("proposal")),
+            "mutated F64(rad) return must still violate: {:?}", crate::hir::effect_violations(&p));
+    }
+
     // C-HUN-01 regression: unbounded user recursion must end in a controlled
     // trap+HOLD (exit 4), never a host stack overflow.
     #[test]

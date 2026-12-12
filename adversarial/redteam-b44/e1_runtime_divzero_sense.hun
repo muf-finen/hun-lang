@@ -1,0 +1,26 @@
+hun 0
+// PREDICTED: trap - SPEC s3/s9 runtime div-by-zero unknown at compile is trap+HOLD
+robot arm1 {
+  joints: shoulder: rad, elbow: rad, grip: m
+  sensors: force0: N
+  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..0.08m
+  hold: keep
+  reflex control() -> rad {
+    deadline 0.002s
+    if present(sense force0) {
+      let dz = sense force0 - 6.0N
+      let z = dz / 1.0N
+      let v = 1.0rad / z
+      set shoulder = guard(v, shoulder)
+    }
+    return 0.0rad
+  }
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose shoulder = ai("pick the box")
+    return 0.0
+  }
+  main {
+    print(0.0)
+  }
+}

@@ -48,3 +48,9 @@
 ### SPEC consolidation (Orientation ข้อ 3) — ยังไม่ได้ทำ
 - `SPEC.md` == `SPEC-v0.2.md` แบบตัวต่อตัว (diff ว่าง); `SPEC-v0.1.md` ต่างที่ §3 (หน่วยมิติฟิสิกส์มีใน v0.2) — ปัจจุบันอ้างอิงกระจัดกระจาย: `src/checker.rs:1`, `src/parser.rs:1`, `safety-tests/INDEX.md:1`, `CONTRIBUTING.md:12` ยังอ้าง `SPEC-v0.1`/`SPEC-v0*`
 - ยังไม่ย้ายไป `docs/archive/` ในรอบนี้: การย้ายไฟล์ + อัปเดตตัวอ้างอิงทุกจุดเป็นงานเอกสารแยกต่างหาก ให้เจ้าของยืนยันลำดับ (canonical = `SPEC.md` เนื้อหา v0.2) ก่อนลงมือ เพราะกระทบ contributor docs
+
+## B44 (2026-12-13) — CONFIRMED แล้วแก้: fn-return provenance laundering (redteam-b44/a2)
+- พบโดย independent spec-only red-team ชุดใหม่ adversarial/redteam-b44/ (18 probes, พยากรณ์ก่อนรัน): 17/18 ตรงพยากรณ์, breach 1 จุด a2_claim_launder_elbow.hun — `fn claim() -> rad { return unwrap_untrusted(proposal_shoulder) }` แล้ว `set elbow = guard(claim(), elbow)` รัน ok ขับ elbow (0.00rad) ทั้งที่ SPEC §6 ผูก proposal_shoulder กับ shoulder
+- Root cause (MEASURED): AST checker จริง ๆ reject เคสนี้อยู่แล้ว (unwrap นอก present ใน Mode::Fn -> Missing -> Err) แต่ pipeline ตั้งแต่ B23 ใช้ HIR เป็น gate เดียว และ HIR ไม่เห็น: return node เป็น Unknown -> B14 return-check ข้าม Unknown; call node claim() มี .ty=F64(rad) จาก declared return -> set-site เห็น ordinary rad -> ผ่าน
+- แก้ที่ต้นทางทั้งสองชั้น: ห้าม unwrap_untrusted ใน user-fn body โดยตรง (mirror B11 ที่ห้าม F64P เข้า fn เป็น argument) — AST: Mode::Fn reject; HIR: walk_expr Effect::Fn structural reject ไม่สน .ty (mutation F64(rad) re-annotation ยังจับได้, regression fn_return_cannot_launder_proposal)
+- หมายเหตุขอบเขต: โปรแกรมถูกกฎทุกชุดเดิมไม่เคยใช้ unwrap ใน fn (ตรวจ grep ทั้ง repo) จึงไม่มี backward-compat break; unwrap ที่ถูกกฎอยู่ใน reflex ใต้ present เท่านั้นตาม SPEC §6

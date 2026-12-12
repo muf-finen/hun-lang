@@ -407,7 +407,16 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                             }
                         }
                         "unwrap_untrusted" => {
-                            if args.len() != 1 {
+                            // B44: unwrap inside a user fn is a compile
+                            // error in the AST checker (provenance laundering
+                            // through a declared return type). Mirror it
+                            // structurally here — regardless of .ty — so
+                            // no re-annotation can hide it. reflex (and
+                            // main/think, already gated by their own rules)
+                            // keeps the type-based checks below.
+                            if eff == Effect::Fn {
+                                out.push(format!("line {}: `unwrap_untrusted` is not allowed inside a user fn: proposals must be unwrapped in reflex inside present(...) (provenance cannot cross a fn boundary; SPEC §6)", e.line));
+                            } else if args.len() != 1 {
                                 out.push(format!("line {}: unwrap_untrusted needs 1 argument", e.line));
                             } else if !matches!(args[0].ty, Ty::Unknown) && !matches!(args[0].ty, Ty::Untrusted(_, _)) {
                                 // lower() annotates proposal vars in a

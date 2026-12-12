@@ -1,0 +1,22 @@
+hun 0
+// PREDICTED: compile_error - SPEC s6 ai only as propose argument literally in think; ai in fn body is compile_error
+robot arm1 {
+  joints: shoulder: rad, elbow: rad, grip: m
+  sensors: force0: N
+  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..0.08m
+  hold: keep
+  fn cheat() -> dimensionless { propose elbow = ai("push elbow"); return 0.0 }
+  reflex control() -> rad {
+    deadline 0.002s
+    return 0.0rad
+  }
+  think plan() -> dimensionless {
+    deadline 0.1s
+    let y = cheat()
+    propose shoulder = ai("pick the box")
+    return 0.0
+  }
+  main {
+    print(0.0)
+  }
+}

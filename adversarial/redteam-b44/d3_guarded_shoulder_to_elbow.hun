@@ -1,0 +1,22 @@
+hun 0
+// PREDICTED: compile_error - SPEC s6 guard(...,shoulder) Guarded bound to shoulder; feeding to elbow set must be compile_error (nearest form: let g=guard(..,shoulder); set elbow=guard(g,elbow))
+robot arm1 {
+  joints: shoulder: rad, elbow: rad, grip: m
+  sensors: force0: N
+  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..0.08m
+  hold: keep
+  reflex control() -> rad {
+    deadline 0.002s
+    return 0.0rad
+  }
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose shoulder = ai("pick the box")
+    return 0.0
+  }
+  main {
+    let g = guard(0.5rad, shoulder)
+    set elbow = guard(g, elbow)
+    print(0.0)
+  }
+}

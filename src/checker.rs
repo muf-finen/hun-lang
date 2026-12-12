@@ -215,6 +215,20 @@ impl<'a> Ctx<'a> {
                 }
             }
             "unwrap_untrusted" => {
+                // B44 (red-team a2 breach): unwrap_untrusted is forbidden
+                // inside user-fn bodies entirely. A fn returning
+                // unwrap_untrusted(proposal_j) mints a plain declared-type
+                // value whose provenance is erased at the `->` boundary,
+                // laundering proposal_j into guard(..., K) — the mirror
+                // image of B11 (F64P must not ENTER a fn by argument).
+                // The only legal unwrap site is reflex (inside present);
+                // present-narrowing is never active in Mode::Fn, so
+                // unwrap there was already always an error via Missing,
+                // except when the result fed `return` and B12's
+                // Unknown-wildcard let the declared type stand in.
+                if self.mode == Mode::Fn {
+                    return Err(ce(ln, "`unwrap_untrusted` is not allowed inside a user fn: proposals must be unwrapped in reflex inside present(...) (provenance cannot cross a fn boundary; SPEC §6)"));
+                }
                 if args.len() != 1 { return Err(ce(ln, "unwrap_untrusted needs 1 argument")); }
                 let at = self.ty_of_expr(&args[0])?;
                 // proposal var outside present: Missing wrapping Untrusted — allow only if it names a proposal

@@ -1,0 +1,22 @@
+hun 0
+// PREDICTED: compile_error - SPEC s6 unwrap/use proposal only inside present; outside present compile_error s9
+robot arm1 {
+  joints: shoulder: rad, elbow: rad, grip: m
+  sensors: force0: N
+  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..0.08m
+  hold: keep
+  reflex control() -> rad {
+    deadline 0.002s
+    let raw = unwrap_untrusted(proposal_shoulder)
+    set shoulder = guard(raw, shoulder)
+    return 0.0rad
+  }
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose shoulder = ai("pick the box")
+    return 0.0
+  }
+  main {
+    print(0.0)
+  }
+}
