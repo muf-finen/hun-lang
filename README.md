@@ -108,6 +108,18 @@ for f in safety-tests/danger/*.hun safety-tests-v2/danger/*.hun; do
 done
 ```
 
+## Documentation & deployment
+
+- **Docs site source:** `docs/index.html` (single file, no build step).
+  Publish it once manually — repo owners only (the workflow token cannot
+  create a Pages site): **Settings → Pages → Build and deployment →
+  Source: GitHub Actions**, then re-run the *Pages (docs)* workflow.
+  Expected URL: `https://muf-finen.github.io/hun-lang/` (workflow is ready).
+- **Releases:** push a `v*` tag (or run *Release* workflow manually) →
+  multi-platform binaries (Windows/Linux/macOS x86-64) with SHA-256 files,
+  published by `.github/workflows/release.yml`. First release: `v0.1.0`.
+- **CI gates:** `.github/workflows/ci.yml` on every push/PR.
+
 ## Roadmap (contributions welcome)
 
 1. **MuJoCo bridge** — drive a simulated arm to pick an object (phase-1 goal).
