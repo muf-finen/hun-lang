@@ -74,3 +74,9 @@ Simulation only. Never connect real robot hardware.
 ## Session start / end
 Start: read this file, docs/LONG_TERM_PLAN.md, HERMES_NEXT_GOAL.md and the last 3 entries of DEVELOPMENT_LOG.md. Run the gate for a baseline.
 End report: Done (commit hashes) / Evidence (commands + raw output) / New problems / Unknowns / Next step.
+
+## Toolchain (this Windows machine)
+- Target x86_64-pc-windows-msvc with Visual Studio 2022 Build Tools installed; cargo uses the system rustup. The folder also holds a project-local .rustup (gnu + msvc) from an earlier session; do not mix the two.
+- CI runs `cargo test --release` on windows-latest. The gate must run BOTH `cargo test` and `cargo test --release`.
+- MEASURED 2026-12-13 (debug build, Windows main thread): a 500-operand `1+1+...` chain overflows the stack although the parser limit is 512 operands. The release build runs 500 operands fine; 1000 or more gives a clean COMPILE_ERROR. `cargo test` (debug) fails long_flat_chain_is_compile_error_not_crash with STATUS_STACK_OVERFLOW unless RUST_MIN_STACK=67108864 is set.
+- Treat this as a real bug. Limits must be calibrated to the smallest supported stack. Setting RUST_MIN_STACK only hides it and is not a fix.
