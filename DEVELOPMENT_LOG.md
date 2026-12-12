@@ -371,3 +371,11 @@
 - ตรวจ session ใหม่ตามไฟล์เป้าหมาย: HEAD จริงคือ `734c591` (B31) ไม่ใช่ `f5b2ddd` ที่เอกสารอ้าง; ข้อความ "งานถัดไป" ใน ROADMAP/SESSION_HANDOFF ยังมีงานที่เสร็จไปแล้ว (B12 HIR env, push branch, .gitignore __pycache__) ปะปนอยู่ — แก้เฉพาะข้อความเหล่านั้นให้ตรงสถานะจริง ไม่แตะโค้ด/expected/tests
 - ยืนยันซ้ำรอบนี้: cargo test + release 35/35, CI run 49031295096 บน hermes/long-term = success, secret-pattern scan บนประวัติทั้งหมด (78+ commits) ไม่พบ, ไม่มีไฟล์ credential ใน tracked files
 - สถานะคงเดิมที่ต้องประกาศตรงไปตรงมา: think-overrun trap รอเจ้าของตัดสิน, pick3 ยังไม่ PASS, ไม่ใช่ production-ready
+
+## 2026-12-13 — B33: property generator ครอบ nested/recursion/ratelimits — 1,500 เคส 0 violations
+
+- ขยาย `scripts/property_smoke.py` (ต่อจาก B30): เพิ่ม (1) `ratelimits:` แบบถูกกฎและผิดกฎโดยตั้งใจ (joint ไม่รู้จัก/ค่า ≤0/หน่วยผิด ต้องเป็น compile_error), (2) self-recursive fn `fn f(x: rad) -> rad { return f(x) }` (ต้องจบ trap จาก call-depth หรือ compile_error ไม่ hang), (3) nested blocks: for>if(present), if(present sense)>if(present proposal), fn call ใน for loop
+- ตรวจ coverage ของ generator เอง: ใน 1,000 โปรแกรมสุ่ม (seed 20261213) ratelimits 401, recursive fn 287, nested for>if 352, nested if>if 354, fn-in-for 152 — รูปแบบใหม่เกิดขึ้นจริง ไม่ใช่โค้ดตาย
+- วัดจริง: 5 seeds x 300 = **1,500 เคส, 0 failures** บน invariant เดิม ผ่าน pipeline จริง
+- ข้อจำกัดคงเดิม: ยังไม่ใช่การพิสูจน์เชิงรูปแบบ และ generator ยังไม่ครอบ while (ไม่มีในภาษา), deep nesting หลายชั้น, หรือ think-side set attacks แบบเจาะจง (มี guard-probes แยกอยู่แล้ว)
+- Gate ประกอบ: cargo test --release 35/35, danger 66/66, fuzz 300 controlled, demo RESULT PASS +0.066m (ไม่มีการแตะโค้ดภาษา)

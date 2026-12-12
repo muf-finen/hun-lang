@@ -49,11 +49,24 @@ def gen_program(rng: random.Random) -> str:
         # body return may lie about the declared return type
         ret_val = rng.choice(["x", "0.5rad", "0.5m", "0.0"])
         fn_decl = f"  fn f(x: {pt}) -> {rt} {{ return {ret_val} }}\n"
+    # B33: optional ratelimits declaration (valid or deliberately bad:
+    # unknown joint / non-positive / wrong unit must be compile_error)
+    rl_decl = ""
+    if rng.random() < 0.4:
+        n0, u0, _, _ = rng.choice(joints)
+        rl_val = rng.choice([f"0.1{u0}", f"1.0{u0}/s", "0.0rad", "-1.0rad", "1.0m", "1.0rad"])
+        rl_joint = rng.choice([n0, n0, "nosuchjoint"])
+        rl_decl = f"  ratelimits: {rl_joint}: {rl_val}\n"
+    # B33: optional self-recursive fn (must end as trap via call-depth
+    # limit or compile_error — never hang/crash)
+    if rng.random() < 0.3:
+        fn_decl = "  fn f(x: rad) -> rad { return f(x) }\n"
+        fn_name = "f"
     # reflex body: mix of legal guarded sets, raw sets, proposal use,
-    # fn calls, if/else conditions, for loops, sense reads
+    # fn calls, if/else conditions, for loops, sense reads, nesting
     stmts = []
     for idx in range(rng.randrange(1, 6)):
-        pick = rng.randrange(9)
+        pick = rng.randrange(12)
         n, u, lo, hi = rng.choice(joints)
         val = rng.choice([0.0, 0.5, -0.5, 9.9, 0.01])
         if pick == 0:
@@ -79,6 +92,29 @@ def gen_program(rng: random.Random) -> str:
                 f"if {cond} {{\n      set {n} = guard({val}{u}, {n})\n    }} else {{\n      set {n} = guard(0.0{u}, {n})\n    }}")
         elif pick == 7:
             stmts.append(f"for i{idx} in 0..<3 {{\n      set {n} = guard({val}{u}, {n})\n    }}")
+        elif pick == 8:
+            # B33: nested block — for containing if containing set
+            stmts.append(
+                f"for i{idx} in 0..<2 {{\n"
+                f"      if present(proposal_{n}) {{\n"
+                f"        set {n} = guard(unwrap_untrusted(proposal_{n}), {n})\n"
+                f"      }}\n"
+                f"    }}")
+        elif pick == 9:
+            # B33: nested if inside if (present narrowing both levels)
+            stmts.append(
+                f"if present(sense force0) {{\n"
+                f"      if present(proposal_{n}) {{\n"
+                f"        set {n} = guard(unwrap_untrusted(proposal_{n}), {n})\n"
+                f"      }}\n"
+                f"    }}")
+        elif pick == 10 and fn_name:
+            # B33: fn call inside a for loop (call-site typing under nesting)
+            stmts.append(
+                f"for i{idx} in 0..<2 {{\n"
+                f"      let z{idx} = f({val}{u})\n"
+                f"      set {n} = guard(z{idx}, {n})\n"
+                f"    }}")
         else:
             # sense: only inside present() is legal; outside must reject
             if rng.random() < 0.5:
@@ -94,6 +130,7 @@ def gen_program(rng: random.Random) -> str:
         f"  joints: {jdecl}\n"
         "  sensors: force0: N\n"
         f"  limits: {ldecl}\n"
+        f"{rl_decl}"
         f"{fn_decl}"
         "  reflex c() -> rad { deadline 0.002s\n"
         f"    {body}\n"
