@@ -274,3 +274,13 @@
 - GREEN: ใน `set_guard_violations` ถ้า `value_unit` ตัดสินไม่ได้และ `.ty` เป็น Unknown ให้ push violation `guard value has wrong type Unknown (fail-closed at set-site)` ทันที (unwrap-in-present ที่ตัดสินได้ยังใช้ทางเดิม)
 - ผลวัดซ้ำเต็ม: cargo test + --release 34/34, danger 66/66, safe 27/27, guard-probes 16/16 ตรงพยากรณ์, fuzz 300 controlled, demo RESULT PASS +0.066m
 - ยังไม่ถอด AST checker: เหลือวงกลมที่ `lower()` ยัง derive เองแบบ conservative ในบางคู่ `*`/`/` (Unknown) แต่ตอนนี้ Unknown ที่ set-site ไม่เงียบอีกต่อไป; ต้องรัน dual mutation ซ้ำหลัง B20 + differential หลายรอบเป็นหลักฐานก่อนตัดสิน
+
+## 2026-12-13 — B21 (ทดลองใน scratch, ไม่แตะโค้ดหลัก): ถอด AST checker ทันทีไม่ได้ — หลุด 2 เคส
+
+- วิธี: คัดลอก src ไป tmp-probes/noast, ปิด `check_program` ใน lib (`run_source_inner`) และ CLI (`main.rs`) เหลือเฉพาะ HIR gate, build แล้วรัน danger 66 + safe/examples 32 + guard-probes 16 ด้วย binary นั้น (ลบ scratch ทิ้งหลังวัด)
+- ผลวัด: safe/examples **0 false-reject** (32/32 ผ่าน), guard-probes ตรงพยากรณ์ทุกไฟล์, แต่ danger **หลุด 2 เคส (rc=0)**:
+  - `safety-tests/danger/d08.hun`: `let f = sense force0` นอก present() ควรเป็น compile_error (SPEC §4 binding possibly-Missing) — HIR ปล่อยผ่านและรัน `ok`
+  - `hun-poc/04-reassign-unit-change.hun`: `let x=0.5rad; x=0.5m; set grip=guard(x,grip)` มอเตอร์ **ขยับจริง** (`grip=0.50m`) เพราะ Assign เปลี่ยนชนิด/หน่วยโดย HIR ไม่เช็ก
+- สรุปสาเหตุ: HIR walk_stmts ยังไม่ mirror สองกฎของ checker — (1) ห้าม bind ค่า Missing (sense/proposal) นอก present, (2) Assign ห้ามเปลี่ยน type/unit ของตัวแปรเดิม
+- การตัดสิน: **ยังไม่ถอด AST checker** (เกณฑ์ไม่ผ่านจากหลักฐานนี้) — งานถัดไปคือเติมสองกฎนี้ใน HIR พร้อม regression แยกชั้น แล้วทดลอง no-AST ซ้ำจน 0 leaks จึงค่อยเสนอถอดจริง
+- หมายเหตุ: dual mutation 5/5 หลัง B20 + differential เขียว 3 รอบติดกันเป็นหลักฐานฝั่งบวก แต่ไม่พอกลบ 2 leaks นี้ (mutation ชุดนั้นไม่ได้ครอบสองกฎนี้)

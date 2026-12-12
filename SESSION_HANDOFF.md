@@ -24,7 +24,7 @@
 
 ## งานถัดไป (ทำตามลำดับใน ROADMAP.md)
 
-1. รัน dual mutation ซ้ำหลัง B20 + differential หลายรอบ แล้วสรุปหลักฐานตัดสินถอด AST checker (HIR Unknown ที่ set-site fail-closed แล้วที่ B20); think-overrun trap ยังรอเจ้าของตัดสิน
+1. เติม HIR mirror สองกฎที่ยังขาด (ห้าม bind Missing นอก present; Assign ห้ามเปลี่ยน type/unit) พร้อม regression แล้วทดลอง no-AST ใน scratch ซ้ำจน 0 leaks — B21 วัดแล้วหลุด 2 เคส (d08, hun-poc/04) ห้ามถอด AST จนกว่าจะปิดสองกฎนี้; think-overrun trap ยังรอเจ้าของตัดสิน
 2. รอเจ้าของตัดสิน think-overrun trap (R-ORI-1)
 3. เติม `__pycache__/` ใน `.gitignore` + ตรวจ secret/diff แล้ว push `hermes/long-term` (ไม่ force, ไม่ merge main)
 
