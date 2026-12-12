@@ -1,0 +1,453 @@
+//! HUN v0.1 parser. Grammar follows SPEC-v0.1 §2/§5/§6/§8 exactly.
+//! Parse errors are compile errors (SPEC §9).
+
+use crate::lexer::{lex, Tok, Token};
+
+#[derive(Debug, Clone)]
+pub enum Expr {
+    Num(f64, String, bool, usize),
+    StrLit(String, usize),
+    Var(String, usize),
+    Bin(&'static str, Box<Expr>, Box<Expr>, usize),
+    Call(String, Vec<Expr>, usize), // sense/present/ai/guard/unwrap_untrusted/to_int/print/fn...
+    Index(String, Box<Expr>, usize), // joint[i] / name[i]
+}
+
+#[derive(Debug, Clone)]
+pub enum Stmt {
+    Let(String, Expr, usize),
+    Assign(String, Expr, usize),
+    SetMotor(String, Expr, usize),       // set <joint> = <expr>
+    Propose(String, String, usize),      // propose <joint> = ai("...")
+    If(Expr, Vec<Stmt>, Vec<Stmt>, usize),
+    For(String, u32, Vec<Stmt>, usize),  // for i in 0..<N  (N const)
+    While(Expr, Vec<Stmt>, usize),       // parsed; checker rejects (SPEC §7)
+    Return(Expr),
+    Print(Expr),
+    ExprStmt(Expr),
+    Deadline(f64, usize),
+    Break,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Robot {
+    pub name: String,
+    pub joints: Vec<(String, String)>,                 // name, unit
+    pub sensors: Vec<(String, String)>,
+    pub limits: Vec<(String, f64, f64)>,               // joint, lo, hi (values in joint unit)
+    pub hold_zero: bool,                               // SPEC §11, default keep=false
+    pub reflexes: Vec<Func>,
+    pub thinks: Vec<Func>,
+    pub main_body: Vec<Stmt>,
+    pub fns: Vec<Func>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Func {
+    pub name: String,
+    pub params: Vec<String>,
+    pub ret: String,
+    pub deadline_s: f64,
+    pub body: Vec<Stmt>,
+    pub line: usize,
+}
+
+pub struct Program { pub robot: Robot }
+
+pub struct P<'a> { toks: &'a [Token], pos: usize }
+
+impl<'a> P<'a> {
+    fn cur(&self) -> &Tok { &self.toks[self.pos.min(self.toks.len() - 1)].tok }
+    fn line(&self) -> usize { self.toks[self.pos.min(self.toks.len() - 1)].line }
+    fn bump(&mut self) -> Token { let t = self.toks[self.pos.min(self.toks.len() - 1)].clone(); if self.pos < self.toks.len() - 1 { self.pos += 1; } t }
+    fn is_id(&self, w: &str) -> bool { matches!(self.cur(), Tok::Ident(s) if s == w) }
+    fn is_sym(&self, w: &str) -> bool { matches!(self.cur(), Tok::Sym(s) if s == w) }
+    fn eat_id(&mut self, w: &str) -> bool { if self.is_id(w) { self.bump(); true } else { false } }
+    fn eat_sym(&mut self, w: &str) -> bool { if self.is_sym(w) { self.bump(); true } else { false } }
+    fn expect_id(&mut self, w: &str) -> Result<(), String> {
+        if self.eat_id(w) { Ok(()) } else { Err(format!("line {}: expected '{w}', found {:?}", self.line(), self.cur())) }
+    }
+    fn expect_sym(&mut self, w: &str) -> Result<(), String> {
+        if self.eat_sym(w) { Ok(()) } else { Err(format!("line {}: expected '{w}', found {:?}", self.line(), self.cur())) }
+    }
+    fn ident(&mut self) -> Result<(String, usize), String> {
+        match self.cur().clone() {
+            Tok::Ident(s) => { let l = self.line(); self.bump(); Ok((s, l)) }
+            t => Err(format!("line {}: expected identifier, found {:?}", self.line(), t)),
+        }
+    }
+    fn skip_semi(&mut self) { while self.eat_sym(";") {} }
+
+    fn parse_unit(&mut self) -> Result<String, String> {
+        // unit written as ident(s): rad | m | s | N | m/s | rad/s
+        if self.eat_id("rad") {
+            if self.eat_sym("/") { self.expect_id("s")?; return Ok("rad/s".into()); }
+            return Ok("rad".into());
+        }
+        if self.eat_id("m") {
+            if self.eat_sym("/") { self.expect_id("s")?; return Ok("m/s".into()); }
+            return Ok("m".into());
+        }
+        if self.eat_id("s") { return Ok("s".into()); }
+        if self.eat_id("N") { return Ok("N".into()); }
+        Err(format!("line {}: expected unit", self.line()))
+    }
+
+    fn parse_block(&mut self) -> Result<Vec<Stmt>, String> {
+        self.expect_sym("{")?;
+        let mut v = Vec::new();
+        loop {
+            self.skip_semi();
+            if self.eat_sym("}") { break; }
+            if matches!(self.cur(), Tok::Eof) { return Err(format!("line {}: unclosed block", self.line())); }
+            v.push(self.parse_stmt()?);
+            self.skip_semi();
+        }
+        Ok(v)
+    }
+
+    fn parse_stmt(&mut self) -> Result<Stmt, String> {
+        let ln = self.line();
+        if self.eat_id("deadline") {
+            match self.cur().clone() {
+                Tok::Num(v, u, _) if u == "s" => { self.bump(); return Ok(Stmt::Deadline(v, ln)); }
+                t => return Err(format!("line {ln}: deadline needs seconds like 0.002s, found {:?}", t)),
+            }
+        }
+        if self.eat_id("let") {
+            let (name, _) = self.ident()?;
+            if self.eat_sym(":") { let _ = self.parse_type_ann()?; }
+            self.expect_sym("=")?;
+            let e = self.parse_expr()?;
+            return Ok(Stmt::Let(name, e, ln));
+        }
+        if self.eat_id("set") {
+            let (name, _) = self.ident()?;
+            self.expect_sym("=")?;
+            let e = self.parse_expr()?;
+            return Ok(Stmt::SetMotor(name, e, ln));
+        }
+        if self.eat_id("propose") {
+            let (name, _) = self.ident()?;
+            self.expect_sym("=")?;
+            // right side must be ai("...") — parser records; checker validates form (SPEC §6)
+            let e = self.parse_expr()?;
+            // encode: Propose(joint, arg-string, line) only if Call ai with StrLit
+            match e {
+                Expr::Call(f, args, cl) if f == "ai" && args.len() == 1 => {
+                    if let Expr::StrLit(s, _) = &args[0] {
+                        return Ok(Stmt::Propose(name, s.clone(), cl));
+                    }
+                    return Err(format!("line {cl}: propose needs ai(\"<text>\")"));
+                }
+                _ => return Err(format!("line {ln}: propose right side must be ai(\"<text>\")")),
+            }
+        }
+        if self.eat_id("if") {
+            let cond = self.parse_expr()?;
+            let then = self.parse_block()?;
+            let els = if self.eat_id("else") { self.parse_block()? } else { Vec::new() };
+            return Ok(Stmt::If(cond, then, els, ln));
+        }
+        if self.eat_id("while") {
+            let cond = self.parse_expr()?;
+            let body = self.parse_block()?;
+            return Ok(Stmt::While(cond, body, ln));
+        }
+        if self.eat_id("for") {
+            let (var, _) = self.ident()?;
+            self.expect_id("in")?;
+            // 0..<N>
+            match self.cur().clone() {
+                Tok::Num(v, u, isint) if u.is_empty() && isint => { self.bump(); if v != 0.0 { return Err(format!("line {ln}: for v0.1 requires 0..<N>")); } }
+                t => return Err(format!("line {ln}: for v0.1 requires 0..<N>, found {:?}", t)),
+            }
+            self.expect_sym("..<")?;
+            let n = match self.cur().clone() {
+                Tok::Num(v, u, _) if u.is_empty() => { self.bump(); v as u32 }
+                t => return Err(format!("line {ln}: for bound must be a number, found {:?}", t)),
+            };
+            let body = self.parse_block()?;
+            return Ok(Stmt::For(var, n, body, ln));
+        }
+        if self.eat_id("return") {
+            let e = self.parse_expr()?;
+            return Ok(Stmt::Return(e));
+        }
+        if self.eat_id("print") {
+            self.expect_sym("(")?;
+            let e = self.parse_expr()?;
+            self.expect_sym(")")?;
+            return Ok(Stmt::Print(e));
+        }
+        if self.eat_id("break") { return Ok(Stmt::Break); }
+        // assignment `name = expr` (only plain var targets in v0.1)
+        let save = self.pos;
+        if let Tok::Ident(name) = self.cur().clone() {
+            // lookahead: Ident followed by `=` but not `==`
+            let nxt_is_eq = matches!(self.toks.get(self.pos + 1).map(|t| &t.tok), Some(Tok::Sym(s)) if s == "=");
+            if nxt_is_eq {
+                self.bump(); self.bump();
+                let e = self.parse_expr()?;
+                return Ok(Stmt::Assign(name, e, ln));
+            }
+            let _ = save;
+        }
+        let e = self.parse_expr()?;
+        Ok(Stmt::ExprStmt(e))
+    }
+
+    fn parse_type_ann(&mut self) -> Result<String, String> {
+        // permissive: consume idents/slashes until a token that cannot be in a type
+        let mut s = String::new();
+        loop {
+            match self.cur().clone() {
+                Tok::Ident(w) => { s.push_str(&w); self.bump(); }
+                Tok::Sym(x) if x == "/" => { s.push('/'); self.bump(); }
+                _ => break,
+            }
+        }
+        if s.is_empty() { return Err(format!("line {}: empty type", self.line())); }
+        Ok(s)
+    }
+
+    fn parse_expr(&mut self) -> Result<Expr, String> { self.parse_or() }
+    fn parse_or(&mut self) -> Result<Expr, String> {
+        let mut l = self.parse_and()?;
+        while self.eat_sym("||") { let ln = self.line(); let r = self.parse_and()?; l = Expr::Bin("||", Box::new(l), Box::new(r), ln); }
+        Ok(l)
+    }
+    fn parse_and(&mut self) -> Result<Expr, String> {
+        let mut l = self.parse_cmp()?;
+        while self.eat_sym("&&") { let ln = self.line(); let r = self.parse_cmp()?; l = Expr::Bin("&&", Box::new(l), Box::new(r), ln); }
+        Ok(l)
+    }
+    fn parse_cmp(&mut self) -> Result<Expr, String> {
+        let mut l = self.parse_add()?;
+        loop {
+            let (op, ln): (&'static str, usize) = if self.is_sym(">") { (">", self.line()) }
+                else if self.is_sym("<") { ("<", self.line()) }
+                else if self.is_sym(">=") { (">=", self.line()) }
+                else if self.is_sym("<=") { ("<=", self.line()) }
+                else if self.is_sym("==") { ("==", self.line()) }
+                else if self.is_sym("!=") { ("!=", self.line()) }
+                else { break; };
+            self.bump();
+            let r = self.parse_add()?;
+            l = Expr::Bin(op, Box::new(l), Box::new(r), ln);
+        }
+        Ok(l)
+    }
+    fn parse_add(&mut self) -> Result<Expr, String> {
+        let mut l = self.parse_mul()?;
+        loop {
+            if self.is_sym("+") { let ln = self.line(); self.bump(); let r = self.parse_mul()?; l = Expr::Bin("+", Box::new(l), Box::new(r), ln); }
+            else if self.is_sym("-") { let ln = self.line(); self.bump(); let r = self.parse_mul()?; l = Expr::Bin("-", Box::new(l), Box::new(r), ln); }
+            else { break; }
+        }
+        Ok(l)
+    }
+    fn parse_mul(&mut self) -> Result<Expr, String> {
+        let mut l = self.parse_unary()?;
+        loop {
+            if self.is_sym("*") { let ln = self.line(); self.bump(); let r = self.parse_unary()?; l = Expr::Bin("*", Box::new(l), Box::new(r), ln); }
+            else if self.is_sym("/") { let ln = self.line(); self.bump(); let r = self.parse_unary()?; l = Expr::Bin("/", Box::new(l), Box::new(r), ln); }
+            else { break; }
+        }
+        Ok(l)
+    }
+    fn parse_unary(&mut self) -> Result<Expr, String> {
+        if self.eat_sym("-") {
+            let ln = self.line();
+            let e = self.parse_unary()?;
+            return Ok(Expr::Bin("*", Box::new(Expr::Num(-1.0, String::new(), true, ln)), Box::new(e), ln));
+        }
+        if self.eat_sym("!") {
+            // `!` only meaningful before present(...) in old style; parse as not-call marker via Bin("!", .., 0)
+            let ln = self.line();
+            let e = self.parse_unary()?;
+            let _ = ln;
+            return Ok(e);
+        }
+        self.parse_atom()
+    }
+    fn parse_atom(&mut self) -> Result<Expr, String> {
+        let ln = self.line();
+        match self.cur().clone() {
+            Tok::Num(v, u, isint) => { self.bump(); Ok(Expr::Num(v, u, isint, ln)) }
+            Tok::Str(s) => { self.bump(); Ok(Expr::StrLit(s, ln)) }
+            Tok::Ident(name) => {
+                self.bump();
+                // SPEC §8 form: `sense <sensor>` without parentheses
+                if name == "sense" {
+                    let (sensor, _) = self.ident()?;
+                    return Ok(Expr::Call("sense".into(), vec![Expr::Var(sensor, ln)], ln));
+                }
+                if self.eat_sym("(") {
+                    let mut args = Vec::new();
+                    if !self.is_sym(")") {
+                        loop { args.push(self.parse_expr()?); if !self.eat_sym(",") { break; } }
+                    }
+                    self.expect_sym(")")?;
+                    return Ok(Expr::Call(name, args, ln));
+                }
+                if self.eat_sym("[") {
+                    let idx = self.parse_expr()?;
+                    self.expect_sym("]")?;
+                    return Ok(Expr::Index(name, Box::new(idx), ln));
+                }
+                if name == "true" { return Ok(Expr::Call("__true".into(), vec![], ln)); }
+                if name == "false" { return Ok(Expr::Call("__false".into(), vec![], ln)); }
+                Ok(Expr::Var(name, ln))
+            }
+            Tok::Sym(s) if s == "(" => {
+                self.bump();
+                let e = self.parse_expr()?;
+                self.expect_sym(")")?;
+                Ok(e)
+            }
+            t => Err(format!("line {ln}: expression expected, found {:?}", t)),
+        }
+    }
+
+    fn parse_func(&mut self, kind: &str) -> Result<Func, String> {
+        let ln = self.line();
+        let (name, _) = self.ident()?;
+        self.expect_sym("(")?;
+        let mut params = Vec::new();
+        if !self.is_sym(")") {
+            loop {
+                let (pn, _) = self.ident()?;
+                if self.eat_sym(":") { let _ = self.parse_type_ann()?; }
+                params.push(pn);
+                if !self.eat_sym(",") { break; }
+            }
+        }
+        self.expect_sym(")")?;
+        let mut ret = String::new();
+        if self.eat_sym("->") { ret = self.parse_type_ann()?; }
+        let body = self.parse_block()?;
+        // deadline must be first statement (SPEC §5)
+        let (deadline_s, found) = match body.first() {
+            Some(Stmt::Deadline(v, _)) => (*v, true),
+            _ => (0.0, false),
+        };
+        if !found {
+            return Err(format!("line {ln}: {kind} '{name}' must start with `deadline <value>s` (SPEC §5)"));
+        }
+        Ok(Func { name, params, ret, deadline_s, body, line: ln })
+    }
+}
+
+pub fn parse(src: &str) -> Result<Program, String> {
+    let toks = lex(src)?;
+    let mut p = P { toks: &toks, pos: 0 };
+    // line 1: `hun 0`
+    if !p.eat_id("hun") { return Err(format!("line {}: first line must be `hun 0`", p.line())); }
+    match p.cur().clone() {
+        Tok::Num(v, u, _) if v == 0.0 && u.is_empty() => { p.bump(); }
+        t => return Err(format!("line {}: first line must be `hun 0`, found {:?}", p.line(), t)),
+    }
+    p.expect_id("robot")?;
+    let (rname, _) = p.ident()?;
+    p.expect_sym("{")?;
+    let mut robot = Robot { name: rname.clone(), ..Default::default() };
+    let mut stage = 0; // 0 joints,1 sensors,2 limits,3 hold,4 funcs,5 think,6 main,7 done
+    loop {
+        p.skip_semi();
+        if p.eat_sym("}") { break; }
+        if matches!(p.cur(), Tok::Eof) { return Err(format!("line {}: unclosed robot block", p.line())); }
+        if p.is_id("joints") {
+            if stage > 0 { return Err(format!("line {}: `joints` out of order (SPEC §2)", p.line())); }
+            stage = 1; p.bump(); p.expect_sym(":")?;
+            loop {
+                let (n, _) = p.ident()?;
+                p.expect_sym(":")?;
+                let u = p.parse_unit()?;
+                robot.joints.push((n, u));
+                if !p.eat_sym(",") { break; }
+            }
+        } else if p.is_id("sensors") {
+            if stage > 1 { return Err(format!("line {}: `sensors` out of order (SPEC §2)", p.line())); }
+            stage = 2; p.bump(); p.expect_sym(":")?;
+            loop {
+                let (n, _) = p.ident()?;
+                p.expect_sym(":")?;
+                let u = p.parse_unit()?;
+                robot.sensors.push((n, u));
+                if !p.eat_sym(",") { break; }
+            }
+        } else if p.is_id("limits") {
+            if stage > 2 { return Err(format!("line {}: `limits` out of order (SPEC §2)", p.line())); }
+            stage = 3; p.bump(); p.expect_sym(":")?;
+            loop {
+                let (n, _) = p.ident()?;
+                p.expect_sym(":")?;
+                // -3.0rad..3.0rad  (negative allowed on lo)
+                let neg_lo = p.eat_sym("-");
+                let (lo, lu) = match p.cur().clone() {
+                    Tok::Num(v, u, _) => { p.bump(); (if neg_lo { -v } else { v }, u) }
+                    t => return Err(format!("line {}: limit low expected number, found {:?}", p.line(), t)),
+                };
+                if lu.is_empty() { return Err(format!("line {}: limit for '{n}' needs a unit", p.line())); }
+                p.expect_sym("..")?;
+                let neg_hi = p.eat_sym("-");
+                let (hi, hu) = match p.cur().clone() {
+                    Tok::Num(v, u, _) => { p.bump(); (if neg_hi { -v } else { v }, u) }
+                    t => return Err(format!("line {}: limit high expected number, found {:?}", p.line(), t)),
+                };
+                if hu != lu { return Err(format!("line {}: limit units differ for '{n}'", p.line())); }
+                robot.limits.push((n, lo, hi));
+                if !p.eat_sym(",") { break; }
+            }
+        } else if p.is_id("hold") {
+            if stage > 3 { return Err(format!("line {}: `hold` out of order (SPEC §2)", p.line())); }
+            stage = 4; p.bump(); p.expect_sym(":")?;
+            if p.eat_id("keep") { robot.hold_zero = false; }
+            else if p.eat_id("zero") { robot.hold_zero = true; }
+            else { return Err(format!("line {}: hold must be keep|zero", p.line())); }
+        } else if p.is_id("fn") {
+            if stage > 4 { return Err(format!("line {}: `fn` after think/main (SPEC §2)", p.line())); }
+            stage = 4; p.bump();
+            // fn has no deadline; parse like func but allow no deadline stmt
+            let ln = p.line();
+            let (name, _) = p.ident()?;
+            p.expect_sym("(")?;
+            let mut params = Vec::new();
+            if !p.is_sym(")") {
+                loop {
+                    let (pn, _) = p.ident()?;
+                    if p.eat_sym(":") { let _ = p.parse_type_ann()?; }
+                    params.push(pn);
+                    if !p.eat_sym(",") { break; }
+                }
+            }
+            p.expect_sym(")")?;
+            let mut ret = String::new();
+            if p.eat_sym("->") { ret = p.parse_type_ann()?; }
+            let body = p.parse_block()?;
+            robot.fns.push(Func { name, params, ret, deadline_s: 0.0, body, line: ln });
+        } else if p.is_id("reflex") {
+            if stage < 3 { return Err(format!("line {}: 'reflex' needs joints/limits first (SPEC §2)", p.line())); }
+            if stage > 5 { return Err(format!("line {}: 'reflex' after think/main (SPEC §2)", p.line())); }
+            stage = 5; p.bump();
+            robot.reflexes.push(p.parse_func("reflex")?);
+        } else if p.is_id("think") {
+            if stage != 5 && stage < 3 { return Err(format!("line {}: 'think' before limits (SPEC §2)", p.line())); }
+            if stage > 5 { return Err(format!("line {}: duplicate/out-of-order 'think' (SPEC §2)", p.line())); }
+            stage = 6; p.bump();
+            robot.thinks.push(p.parse_func("think")?);
+        } else if p.is_id("main") {
+            if stage != 6 && stage < 3 { return Err(format!("line {}: 'main' before think (SPEC §2)", p.line())); }
+            if stage > 6 { return Err(format!("line {}: duplicate 'main' (SPEC §2)", p.line())); }
+            stage = 7; p.bump();
+            robot.main_body = p.parse_block()?;
+        } else {
+            return Err(format!("line {}: unexpected token {:?} in robot (expected joints/sensors/limits/hold/fn/reflex/think/main)", p.line(), p.cur()));
+        }
+    }
+    if !matches!(p.cur(), Tok::Eof) {
+        return Err(format!("line {}: trailing tokens after robot: {:?}", p.line(), p.cur()));
+    }
+    Ok(Program { robot })
+}

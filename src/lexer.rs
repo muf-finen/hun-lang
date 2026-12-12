@@ -1,0 +1,111 @@
+//! HUN v0.1 lexer. Tokens carry line numbers for compile errors (SPEC §9).
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Tok {
+    Ident(String),
+    // number literal: value, unit suffix ("" = dimensionless or i32 if integer text)
+    Num(f64, String, bool), // (value, unit, is_integer_text)
+    Str(String),
+    Sym(String), // operators / punctuation: { } ( ) : , = .. < > + - * / ; -> etc.
+    Eof,
+}
+
+#[derive(Debug, Clone)]
+pub struct Token {
+    pub tok: Tok,
+    pub line: usize,
+}
+
+pub fn lex(src: &str) -> Result<Vec<Token>, String> {
+    let chars: Vec<char> = src.chars().collect();
+    let mut out = Vec::new();
+    let mut i = 0usize;
+    let mut line = 1usize;
+    // SPEC §1: first line must be `hun 0`. Checked by parser via tokens? Check here cheaply:
+    // we keep lexer general; parser validates.
+    let is_id_start = |c: char| c.is_ascii_alphabetic() || c == '_';
+    let is_id_char = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    while i < chars.len() {
+        let c = chars[i];
+        if c == '\n' { line += 1; i += 1; continue; }
+        if c.is_whitespace() { i += 1; continue; }
+        if c == '/' && i + 1 < chars.len() && chars[i + 1] == '/' {
+            while i < chars.len() && chars[i] != '\n' { i += 1; }
+            continue;
+        }
+        let start_line = line;
+        if is_id_start(c) {
+            let s = i;
+            while i < chars.len() && is_id_char(chars[i]) { i += 1; }
+            let w: String = chars[s..i].iter().collect();
+            out.push(Token { tok: Tok::Ident(w), line: start_line });
+            continue;
+        }
+        if c.is_ascii_digit() || (c == '.' && i + 1 < chars.len() && chars[i + 1].is_ascii_digit()) {
+            let s = i;
+            let mut has_dot = false;
+            let mut has_exp = false;
+            while i < chars.len() {
+                let d = chars[i];
+                if d.is_ascii_digit() { i += 1; }
+                else if d == '.' && !has_dot && !has_exp
+                    && !(i + 1 < chars.len() && chars[i + 1] == '.') { has_dot = true; i += 1; }
+                else if (d == 'e' || d == 'E') && !has_exp {
+                    has_exp = true; i += 1;
+                    if i < chars.len() && (chars[i] == '-' || chars[i] == '+') { i += 1; }
+                } else { break; }
+            }
+            let num_text: String = chars[s..i].iter().collect();
+            // unit suffix: longest match rad, m/s, rad/s, N, m, s
+            let rest: String = chars[i..].iter().take(5).collect();
+            let mut unit = String::new();
+            for u in ["rad/s", "m/s", "rad", "m", "s", "N"] {
+                if rest.starts_with(u) {
+                    let after = chars.get(i + u.len()).copied();
+                    // unit must not be glued to identifier chars (e.g. `1sec` is not `1s`)
+                    if !matches!(after, Some(ch) if is_id_char(ch)) {
+                        unit = u.to_string();
+                        i += u.chars().count();
+                        break;
+                    }
+                }
+            }
+            let v: f64 = num_text.parse().map_err(|_| format!("line {start_line}: bad number '{num_text}'"))?;
+            let is_int_text = !has_dot && !has_exp;
+            out.push(Token { tok: Tok::Num(v, unit, is_int_text), line: start_line });
+            continue;
+        }
+        if c == '"' {
+            i += 1;
+            let mut s = String::new();
+            let mut closed = false;
+            while i < chars.len() {
+                if chars[i] == '"' { closed = true; i += 1; break; }
+                if chars[i] == '\n' { break; }
+                s.push(chars[i]); i += 1;
+            }
+            if !closed { return Err(format!("line {start_line}: unterminated string")); }
+            out.push(Token { tok: Tok::Str(s), line: start_line });
+            continue;
+        }
+        // `..<` must win over `..` + `<` (SPEC §7 `for i in 0..<N>`)
+        let three: String = chars[i..].iter().take(3).collect();
+        if three == "..<" {
+            out.push(Token { tok: Tok::Sym("..<".into()), line: start_line });
+            i += 3; continue;
+        }
+        // symbols: try two-char first
+        let two: String = chars[i..].iter().take(2).collect();
+        if ["..", "->", "<=", ">=", "==", "!=", "&&", "||"].contains(&two.as_str()) {
+            out.push(Token { tok: Tok::Sym(two), line: start_line });
+            i += 2; continue;
+        }
+        if "{}():,=<>+-*/;!".contains(c) {
+            out.push(Token { tok: Tok::Sym(c.to_string()), line: start_line });
+            i += 1; continue;
+        }
+        return Err(format!("line {start_line}: unexpected character '{c}'"));
+    }
+    out.push(Token { tok: Tok::Eof, line });
+    Ok(out)
+}

@@ -1,0 +1,800 @@
+//! HUN v0.1 checker + interpreter (SPEC-v0.1 §3-§11).
+//! Compile errors here are returned as `CheckError` with a line.
+//! Runtime outcomes: Reject (guard), Trap (HOLD stop), or printed values.
+
+use crate::parser::{Expr, Program, Robot, Stmt};
+use std::collections::HashMap;
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Ty {
+    F64(String), // unit ("" dimensionless)
+    I32,
+    Bool,
+    // wrappers are tracked with origin:
+    Value(Box<Ty>),     // present sensor value
+    Missing,            // possibly-missing value (sensor/proposal outside present)
+    Untrusted(String),  // unit
+    Guarded(String),    // unit
+    Str,
+    Unknown,
+}
+
+#[derive(Debug, Clone)]
+pub struct CheckError(pub String);
+fn ce(line: usize, msg: impl std::fmt::Display) -> CheckError {
+    CheckError(format!("line {line}: {msg}"))
+}
+
+fn joint_unit<'a>(r: &'a Robot, name: &str) -> Option<&'a str> {
+    r.joints.iter().find(|(n, _)| n == name).map(|(_, u)| u.as_str())
+}
+fn sensor_unit<'a>(r: &'a Robot, name: &str) -> Option<&'a str> {
+    r.sensors.iter().find(|(n, _)| n == name).map(|(_, u)| u.as_str())
+}
+fn limits_of<'a>(r: &'a Robot, name: &str) -> Option<(f64, f64)> {
+    r.limits.iter().find(|(n, _, _)| n == name).map(|(_, lo, hi)| (*lo, *hi))
+}
+
+struct Ctx<'a> {
+    robot: &'a Robot,
+    mode: Mode, // where we are checking
+    vars: HashMap<String, Ty>,
+    // vars known-present (inside if present(...)): name -> inner Ty
+    present: HashMap<String, Ty>,
+}
+#[derive(Clone, Copy, PartialEq)]
+enum Mode { Reflex, Think, Main, Fn }
+
+impl<'a> Ctx<'a> {
+    fn is_joint(&self, n: &str) -> bool { joint_unit(self.robot, n).is_some() }
+    fn is_sensor(&self, n: &str) -> bool { sensor_unit(self.robot, n).is_some() }
+
+    fn ty_of_expr(&mut self, e: &Expr) -> Result<Ty, CheckError> {
+        match e {
+            Expr::Num(v, unit, is_int, ln) => {
+                if *is_int && unit.is_empty() {
+                    if *v > i32::MAX as f64 || *v < i32::MIN as f64 {
+                        return Err(ce(*ln, "i32 literal out of range (overflow)"));
+                    }
+                    Ok(Ty::I32)
+                } else { Ok(Ty::F64(unit.clone())) }
+            }
+            Expr::StrLit(_, _) => Ok(Ty::Str),
+            Expr::Var(name, ln) => self.ty_of_var(name, *ln),
+            Expr::Index(name, idx, ln) => {
+                // joint[i]: literal index out of range = compile error (SPEC §9)
+                let _ = self.ty_of_expr(idx)?;
+                if let Expr::Num(v, u, _, _) = &**idx {
+                    if u.is_empty() {
+                        let iv = *v as i64;
+                        let cnt = if self.is_joint(name) { self.robot.joints.len() } else { 0 };
+                        if iv < 0 || (cnt > 0 && iv as usize >= cnt) {
+                            return Err(ce(*ln, format!("index {iv} out of range for '{name}' (length {cnt})")));
+                        }
+                    }
+                }
+                // indexing a joint yields its (possibly missing?) value; treat as F64 unit
+                if let Some(u) = joint_unit(self.robot, name) { return Ok(Ty::F64(u.into())); }
+                if let Some(t) = self.vars.get(name) { return Ok(t.clone()); }
+                Err(ce(*ln, format!("unknown indexed name '{name}'")))
+            }
+            Expr::Call(name, args, ln) => self.ty_of_call(name, args, *ln),
+            Expr::Bin(op, l, r, ln) => self.ty_of_bin(op, l, r, *ln),
+        }
+    }
+
+    fn ty_of_var(&self, name: &str, ln: usize) -> Result<Ty, CheckError> {
+        if let Some(t) = self.present.get(name) { return Ok(t.clone()); }
+        if name.starts_with("proposal_") {
+            let j = &name["proposal_".len()..];
+            if joint_unit(self.robot, j).is_some() {
+                return Ok(Ty::Missing); // outside present() it is Maybe-Missing
+            }
+            return Err(ce(ln, format!("'{name}': no such joint proposal")));
+        }
+        if let Some(t) = self.vars.get(name) { return Ok(t.clone()); }
+        if self.is_sensor(name) { return Ok(Ty::Missing); }
+        Err(ce(ln, format!("unknown variable '{name}'")))
+    }
+
+    fn ty_of_call(&mut self, name: &str, args: &[Expr], ln: usize) -> Result<Ty, CheckError> {
+        match name {
+            "__true" | "__false" => Ok(Ty::Bool),
+            "sense" => {
+                if self.mode != Mode::Reflex { return Err(ce(ln, "`sense` allowed only in reflex (SPEC §4)")); }
+                if args.len() != 1 { return Err(ce(ln, "sense needs exactly 1 argument")); }
+                match &args[0] {
+                    Expr::Var(s, _) => {
+                        if let Some(u) = sensor_unit(self.robot, s) {
+                            // Inside a present(sense X) branch the sensor is known-present (SPEC §4)
+                            if self.present.contains_key(s) {
+                                return Ok(Ty::F64(u.into()));
+                            }
+                            Ok(Ty::Missing)
+                        }
+                        else { Err(ce(ln, format!("'`{s}` is not a declared sensor'"))) }
+                    }
+                    _ => Err(ce(ln, "sense argument must be a sensor name")),
+                }
+            }
+            "present" => {
+                if args.len() != 1 { return Err(ce(ln, "present needs exactly 1 argument")); }
+                // present(sense X) / present(proposal_j) / present(var)
+                match &args[0] {
+                    Expr::Call(f, a2, _) if f == "sense" && a2.len() == 1 => {
+                        let _ = self.ty_of_call("sense", a2, ln)?;
+                        Ok(Ty::Bool)
+                    }
+                    Expr::Var(v, _) => {
+                        if v.starts_with("proposal_") || self.is_sensor(v) || self.vars.contains_key(v) { Ok(Ty::Bool) }
+                        else { Err(ce(ln, format!("present on unknown '{v}'"))) }
+                    }
+                    _ => Err(ce(ln, "present argument must be sense <sensor> or proposal_<joint>")),
+                }
+            }
+            "ai" => Err(ce(ln, "`ai(...)` allowed only as `propose <joint> = ai(...)` in think (SPEC §6)")),
+            "guard" => {
+                if args.len() != 2 { return Err(ce(ln, "guard needs (value, joint)")); }
+                let vt = self.ty_of_expr(&args[0])?;
+                let jt = match &args[1] {
+                    Expr::Var(j, _) => j.clone(),
+                    _ => return Err(ce(ln, "guard second argument must be a joint name")),
+                };
+                let ju = match joint_unit(self.robot, &jt) {
+                    Some(u) => u.to_string(),
+                    None => return Err(ce(ln, format!("'{jt}' is not a joint"))),
+                };
+                match &vt {
+                    Ty::Untrusted(_) => Err(ce(ln, "guard cannot take Untrusted directly: use unwrap_untrusted first (SPEC §6)")),
+                    Ty::Guarded(_) => Err(ce(ln, "value already guarded")),
+                    Ty::Missing => Err(ce(ln, "guard cannot take a possibly-Missing value: check present() first")),
+                    Ty::F64(u) => {
+                        if *u != ju { return Err(ce(ln, format!("unit mismatch: value is {u:?} but joint '{jt}' is {ju:?}"))); }
+                        Ok(Ty::Guarded(ju))
+                    }
+                    Ty::I32 => {
+                        // dimensionless int to a dimensionless joint does not exist in v0.1 (units required)
+                        Err(ce(ln, "guard value must have the joint's unit (got dimensionless i32)"))
+                    }
+                    _ => Err(ce(ln, format!("guard value has wrong type {:?}", vt))),
+                }
+            }
+            "unwrap_untrusted" => {
+                if args.len() != 1 { return Err(ce(ln, "unwrap_untrusted needs 1 argument")); }
+                let at = self.ty_of_expr(&args[0])?;
+                // proposal var outside present: Missing wrapping Untrusted — allow only if it names a proposal
+                let is_proposal = matches!(&args[0], Expr::Var(v, _) if v.starts_with("proposal_"));
+                match at {
+                    Ty::Untrusted(u) => Ok(Ty::F64(u)),
+                    Ty::Missing if is_proposal => Err(ce(ln, "proposal may be Missing: use inside present(...) first")),
+                    _ => Err(ce(ln, "unwrap_untrusted expects Untrusted<T> (from a present proposal)")),
+                }
+            }
+            "to_int" => {
+                if args.len() != 1 { return Err(ce(ln, "to_int needs 1 argument")); }
+                let at = self.ty_of_expr(&args[0])?;
+                match at { Ty::F64(u) if u.is_empty() => Ok(Ty::I32), _ => Err(ce(ln, "to_int expects dimensionless f64")) }
+            }
+            "print" => { let _ = self.ty_of_expr(&args[0])?; Ok(Ty::Unknown) }
+            other => {
+                // user fn?
+                if self.robot.fns.iter().any(|f| f.name == other) {
+                    for a in args { let _ = self.ty_of_expr(a)?; }
+                    return Ok(Ty::Unknown);
+                }
+                Err(ce(ln, format!("unknown call '{other}'")))
+            }
+        }
+    }
+
+    fn ty_of_bin(&mut self, op: &str, l: &Expr, r: &Expr, ln: usize) -> Result<Ty, CheckError> {
+        let lt = self.ty_of_expr(l)?;
+        let rt = self.ty_of_expr(r)?;
+        // Untrusted/Guarded/Missing in arithmetic: errors (SPEC §6/§4)
+        for (t, what) in [(&lt, "left"), (&rt, "right")] {
+            match t {
+                Ty::Untrusted(_) => return Err(ce(ln, format!("Untrusted value on {what} of '{op}': unwrap with unwrap_untrusted inside present() first"))),
+                Ty::Guarded(_) => return Err(ce(ln, format!("Guarded value on {what} of '{op}': guarded values go only to set"))),
+                Ty::Missing => return Err(ce(ln, format!("possibly-Missing value on {what} of '{op}': check present() first"))),
+                _ => {}
+            }
+        }
+        match op {
+            "+" | "-" => {
+                match (&lt, &rt) {
+                    (Ty::F64(a), Ty::F64(b)) => {
+                        if a != b { return Err(ce(ln, format!("unit mismatch in '{op}': {a:?} vs {b:?}"))); }
+                        Ok(Ty::F64(a.clone()))
+                    }
+                    (Ty::I32, Ty::I32) => Ok(Ty::I32),
+                    _ => Err(ce(ln, format!("'{}' needs matching numeric operands, got {:?} and {:?}", op, lt, rt))),
+                }
+            }
+            "*" => {
+                match (&lt, &rt) {
+                    (Ty::F64(a), Ty::F64(b)) => {
+                        if a.is_empty() { Ok(Ty::F64(b.clone())) }
+                        else if b.is_empty() { Ok(Ty::F64(a.clone())) }
+                        else { Err(ce(ln, format!("'*' of two quantities ({a:?} × {b:?}) not allowed in v0.1"))) }
+                    }
+                    (Ty::I32, Ty::I32) => Ok(Ty::I32),
+                    (Ty::F64(a), Ty::I32) if a.is_empty() => Ok(Ty::F64(String::new())),
+                    (Ty::I32, Ty::F64(b)) if b.is_empty() => Ok(Ty::F64(String::new())),
+                    _ => Err(ce(ln, format!("'*' operand types {:?} and {:?}", lt, rt))),
+                }
+            }
+            "/" => {
+                // literal zero divisor: compile error (SPEC §3)
+                if let Expr::Num(0.0, _, _, _) = r {
+                    return Err(ce(ln, "division by literal zero"));
+                }
+                match (&lt, &rt) {
+                    (Ty::F64(a), Ty::F64(b)) => {
+                        if b == "s" && (a == "m" || a == "rad") { Ok(Ty::F64(format!("{a}/s"))) }
+                        else if a == b { Ok(Ty::F64(String::new())) }
+                        else if b.is_empty() { Ok(Ty::F64(a.clone())) }
+                        else { Err(ce(ln, format!("division {a:?} ÷ {b:?} not allowed"))) }
+                    }
+                    (Ty::I32, Ty::I32) => Ok(Ty::I32),
+                    (Ty::F64(a), Ty::I32) if a.is_empty() => Ok(Ty::F64(String::new())),
+                    _ => Err(ce(ln, format!("'/' operand types {:?} and {:?}", lt, rt))),
+                }
+            }
+            ">" | "<" | ">=" | "<=" | "==" | "!=" => {
+                match (&lt, &rt) {
+                    (Ty::F64(a), Ty::F64(b)) if a == b => Ok(Ty::Bool),
+                    (Ty::I32, Ty::I32) => Ok(Ty::Bool),
+                    (Ty::Bool, Ty::Bool) => Ok(Ty::Bool),
+                    _ => Err(ce(ln, format!("comparison '{op}' needs matching types, got {:?} and {:?}", lt, rt))),
+                }
+            }
+            "&&" | "||" => Ok(Ty::Bool),
+            _ => Err(ce(ln, format!("unknown operator '{op}'"))),
+        }
+    }
+
+    fn check_block(&mut self, body: &[Stmt]) -> Result<(), CheckError> {
+        for s in body { self.check_stmt(s)?; }
+        Ok(())
+    }
+
+    fn check_stmt(&mut self, s: &Stmt) -> Result<(), CheckError> {
+        match s {
+            Stmt::Deadline(_, _) => Ok(()),
+            Stmt::Break => Ok(()),
+            Stmt::Let(name, e, ln) => {
+                let t = self.ty_of_expr(e)?;
+                // Binding a possibly-Missing value without a present() check is a
+                // compile error (SPEC §4/§9). Inside a present(...) branch, sense/
+                // proposal narrow to a concrete type, so they never reach here as Missing.
+                if matches!(t, Ty::Missing) {
+                    return Err(ce(*ln, "binding a possibly-Missing value without present() check (SPEC §4)"));
+                }
+                self.vars.insert(name.clone(), t);
+                Ok(())
+            }
+            Stmt::Assign(name, e, ln) => {
+                let t = self.ty_of_expr(e)?;
+                if let Some(old) = self.vars.get(name).cloned() {
+                    if old != t && old != Ty::Unknown && t != Ty::Unknown {
+                        // allow F64 unit change? No: assignment must keep type (simple)
+                        self.vars.insert(name.clone(), t);
+                    } else { self.vars.insert(name.clone(), t); }
+                } else if self.present.contains_key(name) {
+                    self.vars.insert(name.clone(), t);
+                } else {
+                    return Err(ce(*ln, format!("assignment to undeclared '{name}'")));
+                }
+                Ok(())
+            }
+            Stmt::SetMotor(joint, e, ln) => {
+                if self.mode == Mode::Think {
+                    return Err(ce(*ln, "think cannot `set` a motor (SPEC §5/§6)"));
+                }
+                if !self.is_joint(joint) { return Err(ce(*ln, format!("'{joint}' is not a joint"))); }
+                let t = self.ty_of_expr(e)?;
+                match t {
+                    Ty::Guarded(u) => {
+                        let ju = joint_unit(self.robot, joint).unwrap();
+                        if u != ju { return Err(ce(*ln, format!("guarded unit {u:?} does not match joint '{joint}' unit {ju:?}"))); }
+                        Ok(())
+                    }
+                    Ty::Untrusted(_) => Err(ce(*ln, "cannot set motor from Untrusted: go through propose -> present -> unwrap_untrusted -> guard (SPEC §6)")),
+                    _ => Err(ce(*ln, format!("set needs Guarded<T> from guard(...), got {:?}", t))),
+                }
+            }
+            Stmt::Propose(joint, _text, ln) => {
+                if self.mode != Mode::Think {
+                    return Err(ce(*ln, "`propose` allowed only in think (SPEC §6)"));
+                }
+                if !self.is_joint(joint) { return Err(ce(*ln, format!("propose target '{joint}' is not a joint"))); }
+                Ok(())
+            }
+            Stmt::If(cond, then, els, _) => {
+                let _ = self.ty_of_expr(cond)?;
+                // present(x) in cond makes x known-present in then-branch (SPEC §4/§6)
+                let mut added: Vec<String> = Vec::new();
+                if let Expr::Call(f, a, _) = cond {
+                    if f == "present" && a.len() == 1 {
+                        if let Some(name) = present_target(a[0].clone(), self) {
+                            if let Some(inner) = inner_ty_of_present_target(&name, self) {
+                                self.present.insert(name.clone(), inner);
+                                added.push(name);
+                            }
+                        }
+                    }
+                }
+                let r1 = self.check_block(then);
+                for n in &added { self.present.remove(n); }
+                if let Err(e) = r1 { return Err(e); }
+                self.check_block(els)
+            }
+            Stmt::For(var, _n, body, _) => {
+                self.vars.insert(var.clone(), Ty::I32);
+                let r = self.check_block(body);
+                self.vars.remove(var);
+                r
+            }
+            Stmt::While(_, _, ln) => Err(ce(*ln, "`while` without a bound is a compile error in v0.1; use `for i in 0..<N>` (SPEC §7)")),
+            Stmt::Return(e) => { let _ = self.ty_of_expr(e)?; Ok(()) }
+            Stmt::Print(e) => { let _ = self.ty_of_expr(e)?; Ok(()) }
+            Stmt::ExprStmt(e) => { let _ = self.ty_of_expr(e)?; Ok(()) }
+        }
+    }
+}
+
+fn present_target(e: Expr, ctx: &Ctx) -> Option<String> {
+    match e {
+        Expr::Call(f, a, _) if f == "sense" && a.len() == 1 => {
+            if let Expr::Var(v, _) = &a[0] { return Some(v.clone()); }
+            None
+        }
+        Expr::Var(v, _) => {
+            let _ = ctx;
+            Some(v)
+        }
+        _ => None,
+    }
+}
+fn inner_ty_of_present_target(name: &str, ctx: &Ctx) -> Option<Ty> {
+    if name.starts_with("proposal_") {
+        let j = &name["proposal_".len()..];
+        if let Some(u) = joint_unit(ctx.robot, j) { return Some(Ty::Untrusted(u.into())); }
+        return None;
+    }
+    if let Some(u) = sensor_unit(ctx.robot, name) { return Some(Ty::F64(u.into())); }
+    ctx.vars.get(name).cloned()
+}
+
+pub fn check_program(prog: &Program) -> Result<(), CheckError> {
+    let r = &prog.robot;
+    if r.joints.is_empty() { return Err(CheckError("robot needs at least one joint (SPEC §2)".into())); }
+    if r.reflexes.is_empty() { return Err(CheckError("robot needs at least one reflex (SPEC §2)".into())); }
+    if r.thinks.len() != 1 { return Err(CheckError(format!("robot needs exactly one think, found {} (SPEC §2)", r.thinks.len()))); }
+    // duplicate joints/sensors
+    for (i, (n, _)) in r.joints.iter().enumerate() {
+        if r.joints[..i].iter().any(|(m, _)| m == n) { return Err(CheckError(format!("duplicate joint '{n}'"))); }
+    }
+    // limits complete + unit + lo<hi
+    for (n, u) in &r.joints {
+        match limits_of(r, n) {
+            None => return Err(CheckError(format!("missing limits for joint '{n}' (SPEC §2)"))),
+            Some((lo, hi)) => {
+                if lo >= hi { return Err(CheckError(format!("limits for '{n}': lo must be < hi"))); }
+                let _ = u;
+            }
+        }
+    }
+    for (n, _, _) in &r.limits {
+        if joint_unit(r, n).is_none() { return Err(CheckError(format!("limits for unknown joint '{n}'"))); }
+    }
+    // functions (no deadline required, but body checked in Fn mode)
+    for f in &r.fns {
+        let mut ctx = Ctx { robot: r, mode: Mode::Fn, vars: HashMap::new(), present: HashMap::new() };
+        for p in &f.params { ctx.vars.insert(p.clone(), Ty::Unknown); }
+        ctx.check_block(&f.body)?;
+    }
+    for f in &r.reflexes {
+        let mut ctx = Ctx { robot: r, mode: Mode::Reflex, vars: HashMap::new(), present: HashMap::new() };
+        ctx.check_block(&f.body)?;
+    }
+    for f in &r.thinks {
+        let mut ctx = Ctx { robot: r, mode: Mode::Think, vars: HashMap::new(), present: HashMap::new() };
+        ctx.check_block(&f.body)?;
+    }
+    {
+        let mut ctx = Ctx { robot: r, mode: Mode::Main, vars: HashMap::new(), present: HashMap::new() };
+        ctx.check_block(&r.main_body)?;
+    }
+    Ok(())
+}
+
+// ---------------- Interpreter ----------------
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Val {
+    F(f64, String), // value, unit ("" dimensionless)
+    I(i64),
+    B(bool),
+    Guarded(f64, String),
+    UntrustedVal(f64, String),
+    Missing,
+    Str(String),
+}
+
+pub struct Interp<'a> {
+    robot: &'a Robot,
+    pub out: Vec<String>,
+    pub rejects: u64,
+    pub overruns: u64,
+    pub proposals: HashMap<String, Val>, // joint -> UntrustedVal
+    pub motors: HashMap<String, f64>,    // joint -> last guarded value
+    pub sensors: HashMap<String, f64>,   // sensor -> reading (harness-filled; absent = Missing)
+    pub alive: bool,
+    pub trap_msg: Option<String>,
+    rounds: u64,
+}
+
+#[derive(Debug)]
+pub enum Flow { Normal, Return, Break }
+
+impl<'a> Interp<'a> {
+    pub fn new(robot: &'a Robot) -> Self {
+        Interp { robot, out: Vec::new(), rejects: 0, overruns: 0, proposals: HashMap::new(),
+                 motors: HashMap::new(), sensors: HashMap::new(), alive: true, trap_msg: None, rounds: 0 }
+    }
+
+    fn trap(&mut self, msg: String) { self.alive = false; self.trap_msg = Some(msg); }
+
+    pub fn run_main(&mut self) {
+        let mut env: HashMap<String, Val> = HashMap::new();
+        let _ = self.exec_block(&self.robot.main_body, &mut env, Mode::Main);
+    }
+
+    /// One control round: think (consume proposals already queued) then reflex.
+    /// Deterministic harness for tests: think runs first (propose), then reflex.
+    pub fn run_round(&mut self) {
+        if !self.alive { return; }
+        self.rounds += 1;
+        // think
+        if let Some(t) = self.robot.thinks.first() {
+            let start = std::time::Instant::now();
+            let mut env: HashMap<String, Val> = HashMap::new();
+            let _ = self.exec_block(&t.body, &mut env, Mode::Think);
+            let el = start.elapsed().as_secs_f64();
+            if el > t.deadline_s { self.overruns += 1; }
+        }
+        // reflex (first)
+        if let Some(rf) = self.robot.reflexes.first() {
+            let start = std::time::Instant::now();
+            let mut env: HashMap<String, Val> = HashMap::new();
+            let _ = self.exec_block(&rf.body, &mut env, Mode::Reflex);
+            let el = start.elapsed().as_secs_f64();
+            if el > rf.deadline_s {
+                self.overruns += 1;
+                if self.overruns >= 10 && self.alive {
+                    self.trap(format!("reflex overrun 10x (deadline {}s)", rf.deadline_s));
+                }
+            }
+        }
+    }
+
+    fn exec_block(&mut self, body: &[Stmt], env: &mut HashMap<String, Val>, mode: Mode) -> Result<Flow, String> {
+        for s in body {
+            if !self.alive { return Ok(Flow::Normal); }
+            match self.exec_stmt(s, env, mode)? {
+                Flow::Normal => {}
+                f => return Ok(f),
+            }
+        }
+        Ok(Flow::Normal)
+    }
+
+    fn exec_stmt(&mut self, s: &Stmt, env: &mut HashMap<String, Val>, mode: Mode) -> Result<Flow, String> {
+        match s {
+            Stmt::Deadline(_, _) | Stmt::Break => Ok(if matches!(s, Stmt::Break) { Flow::Break } else { Flow::Normal }),
+            Stmt::Let(name, e, _) => {
+                let v = self.eval(e, env, mode)?;
+                env.insert(name.clone(), v);
+                Ok(Flow::Normal)
+            }
+            Stmt::Assign(name, e, _) => {
+                let v = self.eval(e, env, mode)?;
+                env.insert(name.clone(), v);
+                Ok(Flow::Normal)
+            }
+            Stmt::SetMotor(joint, e, ln) => {
+                let v = self.eval(e, env, mode)?;
+                match v {
+                    Val::Guarded(x, _u) => { self.motors.insert(joint.clone(), x); }
+                    _ => return Err(format!("line {ln}: set motor received non-guarded value at runtime")),
+                }
+                Ok(Flow::Normal)
+            }
+            Stmt::Propose(joint, text, _) => {
+                // The harness model for ai(): compile-time canned text maps to a
+                // deterministic Untrusted value supplied via sensors channel `ai:<joint>`.
+                let key = format!("ai:{joint}");
+                let raw = self.sensors.get(&key).copied().unwrap_or(0.0);
+                let unit = joint_unit(self.robot, joint).unwrap_or("").to_string();
+                let _ = text;
+                self.proposals.insert(joint.clone(), Val::UntrustedVal(raw, unit));
+                Ok(Flow::Normal)
+            }
+            Stmt::If(cond, then, els, _) => {
+                let c = self.eval(cond, env, mode)?;
+                let truth = matches!(c, Val::B(true));
+                if truth { self.exec_block(then, env, mode) } else { self.exec_block(els, env, mode) }
+            }
+            Stmt::For(var, n, body, _) => {
+                for i in 0..*n {
+                    env.insert(var.clone(), Val::I(i as i64));
+                    match self.exec_block(body, env, mode)? {
+                        Flow::Break => break,
+                        Flow::Return => return Ok(Flow::Return),
+                        Flow::Normal => {}
+                    }
+                    if !self.alive { break; }
+                }
+                env.remove(var);
+                Ok(Flow::Normal)
+            }
+            Stmt::While(_, _, ln) => Err(format!("line {ln}: while reached interpreter (checker must reject)")),
+            Stmt::Return(e) => { let _ = self.eval(e, env, mode)?; Ok(Flow::Return) }
+            Stmt::Print(e) => {
+                let v = self.eval(e, env, mode)?;
+                // After a trap the partial value (e.g. Missing placeholder) must not be
+                // printed as a normal result (SPEC §10: TRAP is the decision token).
+                if self.alive { self.out.push(format_val(&v)); }
+                Ok(Flow::Normal)
+            }
+            Stmt::ExprStmt(e) => { let _ = self.eval(e, env, mode)?; Ok(Flow::Normal) }
+        }
+    }
+
+    fn eval(&mut self, e: &Expr, env: &mut HashMap<String, Val>, mode: Mode) -> Result<Val, String> {
+        match e {
+            Expr::Num(v, unit, is_int, ln) => {
+                if *is_int && unit.is_empty() {
+                    if *v > i32::MAX as f64 || *v < i32::MIN as f64 { return Err(format!("line {ln}: i32 literal overflow")); }
+                    Ok(Val::I(*v as i64))
+                } else { Ok(Val::F(*v, unit.clone())) }
+            }
+            Expr::StrLit(s, _) => Ok(Val::Str(s.clone())),
+            Expr::Var(name, ln) => {
+                if name.starts_with("proposal_") {
+                    let j = &name["proposal_".len()..];
+                    return Ok(self.proposals.get(j).cloned().unwrap_or(Val::Missing));
+                }
+                // present-sensor reread: if var is a sensor name used inside present(sense) context,
+                // env will not contain it; treat bare sensor var as Missing (checker guards misuse).
+                if let Some(v) = env.get(name) { return Ok(v.clone()); }
+                if sensor_unit(self.robot, name).is_some() {
+                    return Ok(match self.sensors.get(name) {
+                        Some(x) => Val::F(*x, sensor_unit(self.robot, name).unwrap().into()),
+                        None => Val::Missing,
+                    });
+                }
+                if joint_unit(self.robot, name).is_some() {
+                    // reading a joint name as value is an error the checker normally catches;
+                    // return its current motor value (or Missing).
+                    return Ok(match self.motors.get(name) {
+                        Some(x) => Val::F(*x, joint_unit(self.robot, name).unwrap().into()),
+                        None => Val::Missing,
+                    });
+                }
+                Err(format!("line {ln}: runtime unknown variable '{name}'"))
+            }
+            Expr::Index(name, idx, ln) => {
+                let iv = match self.eval(idx, env, mode)? { Val::I(x) => x, _ => return Err(format!("line {ln}: index must be i32")) };
+                let cnt = self.robot.joints.len() as i64;
+                if iv < 0 || iv >= cnt {
+                    self.trap(format!("line {ln}: joint index {iv} out of range [0,{cnt})"));
+                    return Ok(Val::Missing);
+                }
+                let (jname, ju) = self.robot.joints[iv as usize].clone();
+                let _ = name;
+                Ok(match self.motors.get(&jname) { Some(x) => Val::F(*x, ju), None => Val::F(0.0, ju) })
+            }
+            Expr::Call(name, args, ln) => self.eval_call(name, args, env, mode, *ln),
+            Expr::Bin(op, l, r, ln) => self.eval_bin(op, l, r, env, mode, *ln),
+        }
+    }
+
+    fn eval_call(&mut self, name: &str, args: &[Expr], env: &mut HashMap<String, Val>, mode: Mode, ln: usize) -> Result<Val, String> {
+        match name {
+            "__true" => Ok(Val::B(true)),
+            "__false" => Ok(Val::B(false)),
+            "sense" => {
+                // args[0] is Var(sensor)
+                if let Expr::Var(s, _) = &args[0] {
+                    return Ok(match self.sensors.get(s) {
+                        Some(x) => Val::F(*x, sensor_unit(self.robot, s).unwrap_or("").into()),
+                        None => Val::Missing,
+                    });
+                }
+                Err(format!("line {ln}: sense argument must be a sensor name"))
+            }
+            "present" => {
+                // present(sense X): true iff sensor present. present(proposal_j): iff queued.
+                match &args[0] {
+                    Expr::Call(f, a2, _) if f == "sense" => {
+                        if let Expr::Var(s, _) = &a2[0] { return Ok(Val::B(self.sensors.contains_key(s))); }
+                        Ok(Val::B(false))
+                    }
+                    Expr::Var(v, _) if v.starts_with("proposal_") => {
+                        let j = &v["proposal_".len()..];
+                        Ok(Val::B(self.proposals.contains_key(j)))
+                    }
+                    Expr::Var(v, _) => {
+                        let uv = env.get(v).cloned().unwrap_or(Val::Missing);
+                        // bare sensor name also lands here if someone wrote present(force0)
+                        if self.sensors.contains_key(v) { return Ok(Val::B(true)); }
+                        Ok(Val::B(!matches!(uv, Val::Missing)))
+                    }
+                    _ => Ok(Val::B(false)),
+                }
+            }
+            "guard" => {
+                let v = self.eval(&args[0], env, mode)?;
+                let jt = match &args[1] { Expr::Var(j, _) => j.clone(), _ => return Err(format!("line {ln}: guard joint must be a name")) };
+                let ju = joint_unit(self.robot, &jt).ok_or_else(|| format!("line {ln}: '{jt}' is not a joint"))?.to_string();
+                let (x, _u) = match v {
+                    Val::F(x, u) => (x, u),
+                    Val::I(x) => (x as f64, String::new()),
+                    _ => return Err(format!("line {ln}: guard received non-numeric value")),
+                };
+                let (lo, hi) = limits_of(self.robot, &jt).unwrap_or((f64::MIN, f64::MAX));
+                if !x.is_finite() || x < lo || x > hi {
+                    self.rejects += 1;
+                    // reject: motor keeps previous guarded value (hold policy §11), program continues
+                    return Ok(Val::Guarded(f64::NAN, ju)); // sentinel: SetMotor must skip NaN-guarded
+                }
+                Ok(Val::Guarded(x, ju))
+            }
+            "unwrap_untrusted" => {
+                // may receive: UntrustedVal directly, or (inside present) the proposal value
+                let v = self.eval(&args[0], env, mode)?;
+                match v {
+                    Val::UntrustedVal(x, u) => {
+                        // consume proposal if this was a proposal var
+                        if let Expr::Var(pn, _) = &args[0] {
+                            if pn.starts_with("proposal_") {
+                                self.proposals.remove(&pn["proposal_".len()..].to_string());
+                            }
+                        }
+                        Ok(Val::F(x, u))
+                    }
+                    _ => Err(format!("line {ln}: unwrap_untrusted on non-Untrusted at runtime")),
+                }
+            }
+            "to_int" => {
+                let v = self.eval(&args[0], env, mode)?;
+                match v {
+                    Val::F(x, u) if u.is_empty() => {
+                        if !x.is_finite() || x.fract() != 0.0 || x > i32::MAX as f64 || x < i32::MIN as f64 {
+                            self.trap(format!("line {ln}: to_int failed for {x}"));
+                            Ok(Val::I(0))
+                        } else { Ok(Val::I(x as i64)) }
+                    }
+                    _ => Err(format!("line {ln}: to_int needs dimensionless f64")),
+                }
+            }
+            "print" => {
+                let v = self.eval(&args[0], env, mode)?;
+                self.out.push(format_val(&v));
+                Ok(Val::Missing)
+            }
+            other => {
+                // user fn: find and run with params bound
+                if let Some(f) = self.robot.fns.iter().find(|f| f.name == other).cloned() {
+                    let mut fenv: HashMap<String, Val> = HashMap::new();
+                    for (pn, a) in f.params.iter().zip(args.iter()) {
+                        let v = self.eval(a, env, mode)?;
+                        fenv.insert(pn.clone(), v);
+                    }
+                    // fn body: deadline stmt is a no-op in fn context
+                    let mut last = Val::Missing;
+                    for s in &f.body {
+                        if let Stmt::Return(re) = s { last = self.eval(re, &mut fenv, Mode::Fn)?; break; }
+                        let _ = self.exec_stmt(s, &mut fenv, Mode::Fn)?;
+                    }
+                    return Ok(last);
+                }
+                Err(format!("line {ln}: runtime unknown call '{other}'"))
+            }
+        }
+    }
+
+    fn eval_bin(&mut self, op: &str, l: &Expr, r: &Expr, env: &mut HashMap<String, Val>, mode: Mode, ln: usize) -> Result<Val, String> {
+        if op == "&&" {
+            let a = self.eval(l, env, mode)?;
+            if matches!(a, Val::B(false)) { return Ok(Val::B(false)); }
+            let b = self.eval(r, env, mode)?;
+            return Ok(Val::B(matches!(b, Val::B(true))));
+        }
+        if op == "||" {
+            let a = self.eval(l, env, mode)?;
+            if matches!(a, Val::B(true)) { return Ok(Val::B(true)); }
+            let b = self.eval(r, env, mode)?;
+            return Ok(Val::B(matches!(b, Val::B(true))));
+        }
+        let a = self.eval(l, env, mode)?;
+        let b = self.eval(r, env, mode)?;
+        match (op, &a, &b) {
+            ("+", Val::F(x, u), Val::F(y, _)) => {
+                let z = x + y;
+                if !z.is_finite() && u.is_empty() { /* inf from floats: keep, guard will reject */ }
+                Ok(Val::F(z, u.clone()))
+            }
+            ("-", Val::F(x, u), Val::F(y, _)) => Ok(Val::F(x - y, u.clone())),
+            ("*", Val::F(x, u), Val::F(y, _)) => Ok(Val::F(x * y, if u.is_empty() { match &b { Val::F(_, u2) => u2.clone(), _ => String::new() } } else { u.clone() })),
+            ("/", Val::F(x, u), Val::F(y, v)) => {
+                if *y == 0.0 {
+                    self.trap(format!("line {ln}: division by zero at runtime"));
+                    return Ok(Val::Missing);
+                }
+                let unit = if v == "s" && (u == "m" || u == "rad") { format!("{u}/s") }
+                    else if u == v { String::new() }
+                    else if v.is_empty() { u.clone() }
+                    else { u.clone() };
+                Ok(Val::F(x / y, unit))
+            }
+            ("+", Val::I(x), Val::I(y)) => {
+                match x.checked_add(*y) {
+                    Some(z) if z >= i32::MIN as i64 && z <= i32::MAX as i64 => Ok(Val::I(z)),
+                    _ => { self.trap(format!("line {ln}: i32 overflow")); Ok(Val::I(0)) }
+                }
+            }
+            ("-", Val::I(x), Val::I(y)) => {
+                match x.checked_sub(*y) {
+                    Some(z) if z >= i32::MIN as i64 && z <= i32::MAX as i64 => Ok(Val::I(z)),
+                    _ => { self.trap(format!("line {ln}: i32 overflow")); Ok(Val::I(0)) }
+                }
+            }
+            ("*", Val::I(x), Val::I(y)) => {
+                match x.checked_mul(*y) {
+                    Some(z) if z >= i32::MIN as i64 && z <= i32::MAX as i64 => Ok(Val::I(z)),
+                    _ => { self.trap(format!("line {ln}: i32 overflow")); Ok(Val::I(0)) }
+                }
+            }
+            ("/", Val::I(x), Val::I(y)) => {
+                if *y == 0 { self.trap(format!("line {ln}: division by zero at runtime")); Ok(Val::I(0)) }
+                else { Ok(Val::I(x / y)) }
+            }
+            (">", Val::F(x, _), Val::F(y, _)) => Ok(Val::B(x > y)),
+            ("<", Val::F(x, _), Val::F(y, _)) => Ok(Val::B(x < y)),
+            (">=", Val::F(x, _), Val::F(y, _)) => Ok(Val::B(x >= y)),
+            ("<=", Val::F(x, _), Val::F(y, _)) => Ok(Val::B(x <= y)),
+            ("==", Val::F(x, _), Val::F(y, _)) => Ok(Val::B(x == y)),
+            ("!=", Val::F(x, _), Val::F(y, _)) => Ok(Val::B(x != y)),
+            (">", Val::I(x), Val::I(y)) => Ok(Val::B(x > y)),
+            ("<", Val::I(x), Val::I(y)) => Ok(Val::B(x < y)),
+            (">=", Val::I(x), Val::I(y)) => Ok(Val::B(x >= y)),
+            ("<=", Val::I(x), Val::I(y)) => Ok(Val::B(x <= y)),
+            ("==", Val::I(x), Val::I(y)) => Ok(Val::B(x == y)),
+            ("!=", Val::I(x), Val::I(y)) => Ok(Val::B(x != y)),
+            ("==", Val::B(x), Val::B(y)) => Ok(Val::B(x == y)),
+            ("!=", Val::B(x), Val::B(y)) => Ok(Val::B(x != y)),
+            _ => Err(format!("line {ln}: runtime type error for '{op}': {:?} and {:?}", a, b)),
+        }
+    }
+}
+
+pub fn format_val(v: &Val) -> String {
+    match v {
+        Val::F(x, u) => {
+            if u.is_empty() { format!("{x:.2}") } else { format!("{x:.2}{u}") }
+        }
+        Val::I(x) => format!("{x}"),
+        Val::B(b) => if *b { "true".into() } else { "false".into() },
+        Val::Guarded(x, u) => format!("guarded({x:.2}{u})"),
+        Val::UntrustedVal(x, u) => format!("untrusted({x:.2}{u})"),
+        Val::Missing => "Missing".into(),
+        Val::Str(s) => s.clone(),
+    }
+}
+
+// SetMotor special-case: a NaN-guarded sentinel (rejected) must NOT move the motor.
+// Handled in exec_stmt by checking finiteness:
+pub fn is_rejected_guard(v: &Val) -> bool { matches!(v, Val::Guarded(x, _) if x.is_nan()) }

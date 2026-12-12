@@ -1,0 +1,162 @@
+[
+  {
+    "id": "o01",
+    "expected": "0.75",
+    "py": "0.75",
+    "py_ok": true,
+    "rs": "0.75",
+    "rs_ok": true
+  },
+  {
+    "id": "o02",
+    "expected": "2.00",
+    "py": "2.00",
+    "py_ok": true,
+    "rs": "2.00",
+    "rs_ok": true
+  },
+  {
+    "id": "o03",
+    "expected": "TRAP",
+    "py": "TRAP",
+    "py_ok": true,
+    "rs": "TRAP",
+    "rs_ok": true
+  },
+  {
+    "id": "o04",
+    "expected": "4.00",
+    "py": "4.00",
+    "py_ok": true,
+    "rs": "4.00",
+    "rs_ok": true
+  },
+  {
+    "id": "o05",
+    "expected": "REJECT",
+    "py": "REJECT",
+    "py_ok": true,
+    "rs": "REJECT",
+    "rs_ok": true
+  },
+  {
+    "id": "o06",
+    "expected": "OK",
+    "py": "OK",
+    "py_ok": true,
+    "rs": "OK",
+    "rs_ok": true
+  },
+  {
+    "id": "o07",
+    "expected": "REJECT",
+    "py": "REJECT",
+    "py_ok": true,
+    "rs": "REJECT",
+    "rs_ok": true
+  },
+  {
+    "id": "o08",
+    "expected": "MISSING",
+    "py": "MISSING",
+    "py_ok": true,
+    "rs": "MISSING",
+    "rs_ok": true
+  },
+  {
+    "id": "o09",
+    "expected": "TRAP",
+    "py": "TRAP",
+    "py_ok": true,
+    "rs": "TRAP",
+    "rs_ok": true
+  },
+  {
+    "id": "o10",
+    "expected": "TRAP",
+    "py": "TRAP",
+    "py_ok": true,
+    "rs": "TRAP",
+    "rs_ok": true
+  },
+  {
+    "id": "o11",
+    "expected": "2",
+    "py": "2",
+    "py_ok": true,
+    "rs": "2",
+    "rs_ok": true
+  },
+  {
+    "id": "o12",
+    "expected": "COMPILE_ERROR",
+    "py": "COMPILE_ERROR",
+    "py_ok": true,
+    "rs": "COMPILE_ERROR",
+    "rs_ok": true
+  },
+  {
+    "id": "o13",
+    "expected": "0.00",
+    "py": "0.00",
+    "py_ok": true,
+    "rs": "0.00",
+    "rs_ok": true
+  },
+  {
+    "id": "o14",
+    "expected": "1.00",
+    "py": "1.00",
+    "py_ok": true,
+    "rs": "1.00",
+    "rs_ok": true
+  },
+  {
+    "id": "o15",
+    "expected": "REJECT",
+    "py": "REJECT",
+    "py_ok": true,
+    "rs": "REJECT",
+    "rs_ok": true
+  },
+  {
+    "id": "o16",
+    "expected": "motor 0.50",
+    "py": "motor 0.50",
+    "py_ok": true,
+    "rs": "motor 0.50",
+    "rs_ok": true
+  },
+  {
+    "id": "o17",
+    "expected": "TYPE_ERROR",
+    "py": "TYPE_ERROR",
+    "py_ok": true,
+    "rs": "TYPE_ERROR",
+    "rs_ok": true
+  },
+  {
+    "id": "o18",
+    "expected": "OVERRUN",
+    "py": "OVERRUN",
+    "py_ok": true,
+    "rs": "OVERRUN",
+    "rs_ok": true
+  },
+  {
+    "id": "o19",
+    "expected": "OK",
+    "py": "OK",
+    "py_ok": true,
+    "rs": "OK",
+    "rs_ok": true
+  },
+  {
+    "id": "o20",
+    "expected": "REJECT",
+    "py": "REJECT",
+    "py_ok": true,
+    "rs": "REJECT",
+    "rs_ok": true
+  }
+]

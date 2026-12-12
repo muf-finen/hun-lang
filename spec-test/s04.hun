@@ -1,0 +1,22 @@
+hun 0
+robot arm1 {
+  joints: drive: m/s
+  limits: drive: -1.0m/s..1.0m/s
+
+  reflex control() -> m/s {
+    deadline 0.002s
+    return 0.0m/s
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    return 0.0
+  }
+
+  main {
+    let distance = 1.0m
+    let duration = 2.0s
+    let velocity = distance / duration
+    set drive = guard(velocity, drive)
+  }
+}

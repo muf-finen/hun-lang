@@ -1,0 +1,8 @@
+# toolchains / build artifacts — ห้ามแตะ hidden/ (ไม่มีใน repo นี้ โฟลเดอร์นี้ถูกย้ายออกโดยผู้ใช้)
+.venv/
+.cargo/
+.rustup/
+target/
+tool-dl/
+rustup-init.sh
+tmp-probes/

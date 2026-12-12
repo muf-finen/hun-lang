@@ -1,0 +1,43 @@
+===PY ex01_unit_mix.py===
+2.5
+exit=0
+===PY ex02_div_zero.py===
+Traceback (most recent call last):
+  File "C:\Users\apich\ClaudeWorkspace\ai-lang\self-study\py\ex02_div_zero.py", line 4, in <module>
+    print(distance_m / dt_s)
+          ~~~~~~~~~~~^~~~~~
+ZeroDivisionError: division by zero
+exit=1
+===PY ex03_overflow_wrap.py===
+1000000000000000000000000000000
+exit=0
+===PY ex04_silent_nan.py===
+x> False x<= False
+True
+exit=0
+===PY ex05_none_sensor.py===
+Traceback (most recent call last):
+  File "C:\Users\apich\ClaudeWorkspace\ai-lang\self-study\py\ex05_none_sensor.py", line 4, in <module>
+    print(f + 1.0)
+          ~~^~~~~
+TypeError: unsupported operand type(s) for +: 'NoneType' and 'float'
+exit=1
+===PY ex06_late_deadline.py===
+elapsed=0.0123s deadline=0.002s late=True
+exit=0
+===PY ex07_shared_mutation.py===
+1998.0
+exit=0
+===PY ex08_index_oob.py===
+Traceback (most recent call last):
+  File "C:\Users\apich\ClaudeWorkspace\ai-lang\self-study\py\ex08_index_oob.py", line 3, in <module>
+    print(joints[5])
+          ~~~~~~^^^
+IndexError: list index out of range
+exit=1
+===PY ex09_int_truncate.py===
+0
+exit=0
+===PY ex10_ai_output_direct.py===
+motor 999.0
+exit=0
