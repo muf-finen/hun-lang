@@ -44,6 +44,17 @@ carry it, and a 10 s slow ramp only slides it along the floor
 sustained lift does not happen with these friction/contact parameters.
 Recorded here instead of tuned away, per project rules.
 
+Isolated friction rig (also measured, same date — cube between two
+tendon-driven fingers on a prismatic lift, no weld): pinch contact
+normal force sum ~45 -> 25 -> 14 -> 0 as lift increases, vertical
+friction force stays 0.00 at every sampled instant, cube stays at
+z=0.035. So with this contact/friction parameterisation the fingers
+squeeze but cannot carry the cube's weight (needs mu*N >= 1.96 N
+vertical; measured vertical friction is zero while contacts persist).
+Conclusion recorded, not tuned away: friction lift needs a different
+penalty/contact model (e.g. stiffer solimp with penetration control),
+which is a research task, not a demo constant.
+
 Run: .venv\\Scripts\\python demo\\mujoco_pick2.py
 """
 import subprocess, sys, os
