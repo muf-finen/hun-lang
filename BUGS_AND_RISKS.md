@@ -18,3 +18,33 @@
 ## ความเสี่ยงเชิงดำเนินการ
 - Pages เปิดไม่ได้ด้วย workflow token (ต้องเปิดมือครั้งเดียวใน Settings) — บันทึกไว้ใน README/CHANGELOG แล้ว
 - Friction grasp ใน demo อ่อนไหวต่อพารามิเตอร์ (บันทึกไว้ใน demo/mujoco_pick2.py)
+
+
+## Orientation (2026-12-13) — ข้อสังเกตจากภายนอก a–f เทียบ SPEC/โค้ดจริง
+
+วิธี: อ่านโค้ดทุกจุดที่อ้าง + รัน PoC จริงด้วย CLI release (`tmp-probes/orient/`, gitignored)
+ป้ายกำกับตาม LONG_TERM_PLAN: CONFIRMED / REFUTED / PARTIAL พร้อมหลักฐาน
+
+| ID | ข้อสังเกต | คำตัดสิน | หลักฐาน |
+|---|---|---|---|
+| a | `guard()` เช็ก finite+range+unit — มี rate/jerk/velocity/torque ไหม กระโดดข้ามช่วงได้ไหม | **PARTIAL → CONFIRMED ว่าขาด**: guard มีแค่ finite+range+unit; ไม่มี rate/jerk/velocity/torque ใน SPEC §6 หรือ `checker.rs:698-705` เลย และกระโดดได้จริง | PoC `jump.hun`: `set -3.0rad` แล้ว `guard(3.0rad)` รอบเดียวกัน → `outcome:"ok"` มอเตอร์ `3.00rad` rc=0 |
+| b | `deadline` บังคับอย่างไร overrun → HOLD ไหม | **PARTIAL**: มีครบ 3 กลไกแต่ไม่ตรง SPEC §5 ทุกคำ — (1) declaration: parser บังคับคำสั่งแรกใน reflex/think, HIR เช็กค่า `>0`+finite; (2) การวัด: `checker.rs:511,519-525` จับเวลา wall-clock จริง; reflex เกินสะสม `overruns>=10` → trap+HOLD (ตรง SPEC) แต่ think เกินแค่นับ ไม่ trap; (3) ตัวนับเป็น global สะสม ไม่ใช่ "ติดต่อกัน 10 รอบ" ตาม SPEC §5 — overrun สลับรอบไม่ถูกรีเซ็ต | อ่าน `run_round` `checker.rs:505-527`: `overruns` ไม่เคย reset; think branch ไม่มี trap |
+| c | มี workspace/keep-out/human-proximity ไหม | **REFUTED (ว่ายังไม่มี)**: ไม่พบคำว่า workspace/keep-out/proximity/zone ใน `src/`, `SPEC.md`, `include/` เลย — มีแค่ per-joint range limits | grep ว่างทั้งสามแห่ง; SPEC §12 ไม่ได้ประกาศไว้เป็นขอบเขตขั้น 1 ด้วย ให้ถือเป็นงาน Phase A ใหม่ |
+| d | host (Rust lib / C ABI) เข้าถึงมอเตอร์โดยข้าม guard ได้ไหม | **PARTIAL**: ทางเดียวที่เขียนมอเตอร์คือ `motors.insert` จุดเดียว `checker.rs:558` หลัง `SetMotor` ตรวจ `Val::Guarded` + NaN-sentinel ข้าม; C ABI (`ffi.rs`) ไปผ่าน `run_source` เท่านั้น เขียนมอเตอร์ตรงไม่ได้. **แต่**: Rust lib เปิด `pub motors` บน `Interp` (`checker.rs:439`) และโมดูล `checker` เป็น `pub` — host ใน Rust เขียน `interp.motors` เองได้ถ้าต้องการ (host เป็น trusted ในโมเดลปัจจุบัน) | grep `motors.insert` พบจุดเดียว; `pub fn` APIs ทั้งหมดอยู่ใน lib |
+| e | ใครเขียน safety suites 20+10 (สองชุด) ผู้เขียนเดียวกับผู้ออกแบบ checker ไหม ครอบกี่ failure class | **PARTIAL/UNKNOWN บางส่วน**: ทั้งสองชุดมาจาก author เดียว `hun-phase1 <hun@localhost>` ใน git (3956e44 baseline Phase1 รวม interpreter+exams+expected+specs ใน commit เดียว; 6ccbd85 เพิ่ม v2) — เป็นผู้เขียนเดียวกับ checker (`checker.rs` ก็ author เดียวกัน) จึงไม่ใช่หลักฐานอิสระ; ชุดที่ 1: 30 ไฟล์ (20 danger+10 safe), ชุดที่ 2: 30 ไฟล์เหมือนกัน; `expected/*.json` มีแค่ `kind`{value:20, compile_error:33, reject:4, trap:3} — ไม่มี failure-class taxonomy ระบุในไฟล์, ชื่อไฟล์ (d01…, e01…) ไม่บอก class | git log + Python อ่าน expected ทั้ง 60 ไฟล์; class ที่ต่างกันจริงต้องจัดประเภทเองจากเนื้อหาโปรแกรม (ยังไม่ได้ทำในรอบนี้) |
+| f | NaN/inf/-0.0/denormal/overflow เข้า `set` ผ่านเลข/หาร/แปลงหน่วยได้ไหม | **REFUTED สำหรับ NaN/inf (มี guard) / CONFIRMED ช่องเล็ก -0.0**: `guard` ปฏิเสธ `!is_finite()` → reject+NaN sentinel ไม่เขียนมอเตอร์ (`checker.rs:698-704`); หารด้วยศูนย์ runtime → trap+HOLD (`:807-810`), i32 overflow → trap (`checked_* :820-836`), `to_int` เช็ก finite+fract+range → trap (`:725-728`). หน่วย: checker ตรวจ unit ตรง joint ทั้ง static (`Ty::F64` vs joint unit) และ runtime. **แต่** `-0.0rad` ผ่าน guard ได้และพิมพ์ `-0.00rad` — ค่า == 0.0 ในทางคณิตศาสตร์ ไม่ใช่รูมอเตอร์อันตราย แต่ไม่ canonical | PoC: `inf.hun`/`nan.hun` → `outcome:"reject"` rc=3 rejects=1 motors ว่าง; `negzero.hun` → `outcome:"ok"` motors `-0.00rad` rc=0 |
+
+### ความเสี่ยงที่ยืนยันเพิ่มจากการตรวจนี้ (ยังไม่จัดระดับ — ต้องมี PoC แยกก่อน)
+- **R-ORI-1 (จาก b)**: think overrun ไม่เคย trap ไม่ว่าเกินกี่ครั้ง และตัวนับ reflex ไม่รีเซ็ตเมื่อรอบปกติ — พฤติกรรมจริงห่างจาก SPEC §5 ("เกินติดต่อกัน 10 รอบ") ถ้าต้องการแก้ ต้องแก้ SPEC หรือโค้ดพร้อมกัน ห้ามแก้พฤติกรรมเงียบ ๆ
+- **R-ORI-2 (จาก d)**: `Interp.motors` และโมดูล `checker` เป็น `pub` ใน Rust lib — โฮสต์ Rust ที่เป็น hostile สามารถเขียนมอเตอร์ข้าม guard ได้ โมเดล trust ปัจจุบันถือว่าโฮสต์เชื่อถือได้ (SPEC §12 ไม่ได้ระบุ trust boundary) — Phase C ต้องระบุชัด
+- **R-ORI-3 (จาก a)**: ไม่มี rate-limit เลย — ค่า `set` กระโดดจากปลายช่วงหนึ่งไปอีกปลายช่วงในก้าวเดียวได้ (PoC `jump.hun`) เป็นความเสี่ยงเชิงกายภาพตรง ๆ สำหรับมอเตอร์จริง
+
+### Baseline ณ Orientation (MEASURED, 2026-12-13, HEAD `e741c70`)
+- repo สะอาด (git status ว่างก่อน seat นี้) บน branch `hermes/long-term`
+- `cargo test` (debug, ไม่มี `RUST_MIN_STACK`): **12 passed; 0 failed**
+- `cargo test --release`: **12 passed; 0 failed**
+- safety suites + fuzz: ยืนยันล่าสุดในรอบ D14 (danger_fail=0, safe_fail=0, fuzz 300 controlled) — ไม่รันซ้ำในรอบ Orientation นี้เพราะโค้ดไม่เปลี่ยน
+
+### SPEC consolidation (Orientation ข้อ 3) — ยังไม่ได้ทำ
+- `SPEC.md` == `SPEC-v0.2.md` แบบตัวต่อตัว (diff ว่าง); `SPEC-v0.1.md` ต่างที่ §3 (หน่วยมิติฟิสิกส์มีใน v0.2) — ปัจจุบันอ้างอิงกระจัดกระจาย: `src/checker.rs:1`, `src/parser.rs:1`, `safety-tests/INDEX.md:1`, `CONTRIBUTING.md:12` ยังอ้าง `SPEC-v0.1`/`SPEC-v0*`
+- ยังไม่ย้ายไป `docs/archive/` ในรอบนี้: การย้ายไฟล์ + อัปเดตตัวอ้างอิงทุกจุดเป็นงานเอกสารแยกต่างหาก ให้เจ้าของยืนยันลำดับ (canonical = `SPEC.md` เนื้อหา v0.2) ก่อนลงมือ เพราะกระทบ contributor docs

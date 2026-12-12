@@ -1,5 +1,9 @@
 # DEVELOPMENT_LOG — HUN
 
+## 2026-12-13 — Orientation: ข้อ a–f เทียบ SPEC/โค้ดจริง (อ่านอย่างเดียว + PoC ไม่แก้โค้ด)
+- ตรวจ 6 ข้อตาม LONG_TERM_PLAN ด้วยโค้ด+PoC จริง ผลใน `BUGS_AND_RISKS.md` (หัวข้อ Orientation): a=PARTIAL+ขาด rate-limit ยืนยันด้วย `jump.hun`; b=PARTIAL (think ไม่ trap, ตัวนับไม่รีเซ็ต); c=REFUTED ว่างไม่มี workspace จริง; d=PARTIAL (`motors.insert` จุดเดียว+เราปิดทาง C ABI แต่ Rust lib `pub motors` คือจุดอ่อน); e=PARTIAL (author เดียวทั้งสองชุด+checker, expected ไม่มี class taxonomy); f=REFUTED สำหรับ NaN/inf (reject จริง) ยกเว้น `-0.0` ผ่านได้พิมพ์ `-0.00rad`
+- Baseline หลัง D14: debug/release test 12/12 ทั้งคู่ — ไม่ push
+
 ## 2026-12-13 — Stack-safety ที่ทุกเพดานเอกสาร (D14) — ปิดปัญหา Toolchain ใน AGENTS.md
 - MEASURED (ตารางดิบใน RESULTS.md "Stack-safety probe (2026-12-13)"): debug CLI ล้ม STATUS_STACK_OVERFLOW ตั้งแต่ chain ~300 operands ทั้งที่เพดานคือ 512; release ผ่านถึง 513; nesting 127+ และ call-depth 64/trapless ไม่เคย crash (guard เดิมทำงาน) — จุดพังมีจุดเดียวคือ flat chain บน main-thread stack 1 MiB ของ Windows
 - แก้ที่ต้นเหตุโดยไม่พึ่ง `RUST_MIN_STACK` และไม่ลดเพดาน: `run_source` ใน lib และ `main` ใน CLI รันงานทั้งหมดบน worker thread ขนาด stack 64 MiB ที่โปรแกรมอ้างเอง (มี thread-local guard กัน spawn ซ้ำเมื่อถูกเรียกซ้อน); FFI เดิมเรียก `run_source` จึงครอบคลุมโดยอัตโนมัติ

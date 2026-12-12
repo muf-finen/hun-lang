@@ -4,6 +4,7 @@
 ทุกครั้งที่แก้บั๊กต้องมี regression test • ห้ามแก้ expected เพื่อกลบ bug
 
 ## M0 — Audit จากหลักฐานจริง (เสร็จขั้นนี้)
+- [x] Orientation (2026-12-13): ตรวจข้อ a–f เทียบ SPEC/โค้ดจริง → `BUGS_AND_RISKS.md` หัวข้อ Orientation; ช่องว่างยืนยัน: ไม่มี rate-limit (a), think overrun ไม่ trap (b), ไม่มี workspace (c), Rust-host เขียน `motors` ตรงได้ (d)
 - [x] ตรวจ repo: เอกสาร audit ที่โจทย์อ้างถึงไม่มีอยู่จริง → สร้างใหม่จากโค้ด+PoC
 - [x] Build/test ปัจจุบันผ่าน (1 lib test)
 - [x] PoC ยืนยัน: C-HUN-01 recursion stack overflow, C-HUN-02 deep-nest stack overflow
