@@ -39,10 +39,21 @@ def gen_program(rng: random.Random) -> str:
     joints = rng.sample(JOINTS, rng.randrange(1, 4))
     jdecl = ", ".join(f"{n}: {u}" for n, u, _, _ in joints)
     ldecl = ", ".join(f"{n}: {lo}{u}..{hi}{u}" for n, u, lo, hi in joints)
-    # reflex body: mix of legal guarded sets, raw sets, proposal use
+    # B30: optional user fn with declared param/return (honest or lying)
+    fn_decl = ""
+    fn_name = None
+    if rng.random() < 0.5:
+        fn_name = "f"
+        pt = rng.choice(["rad", "m", "i32"])
+        rt = rng.choice(["rad", "m", "dimensionless"])
+        # body return may lie about the declared return type
+        ret_val = rng.choice(["x", "0.5rad", "0.5m", "0.0"])
+        fn_decl = f"  fn f(x: {pt}) -> {rt} {{ return {ret_val} }}\n"
+    # reflex body: mix of legal guarded sets, raw sets, proposal use,
+    # fn calls, if/else conditions, for loops, sense reads
     stmts = []
-    for _ in range(rng.randrange(1, 5)):
-        pick = rng.randrange(5)
+    for idx in range(rng.randrange(1, 6)):
+        pick = rng.randrange(9)
         n, u, lo, hi = rng.choice(joints)
         val = rng.choice([0.0, 0.5, -0.5, 9.9, 0.01])
         if pick == 0:
@@ -57,8 +68,23 @@ def gen_program(rng: random.Random) -> str:
             stmts.append(
                 f"if present(proposal_{n}) {{\n"
                 f"  set {n} = guard(unwrap_untrusted(proposal_{n}), {n})\n}}")
+        elif pick == 4:
+            stmts.append(f"let v{idx} = {val}{rng.choice(UNITS) or 'rad'}\n    let w{idx} = v{idx} + {val}{u}")
+        elif pick == 5 and fn_name:
+            arg = rng.choice([f"{val}{u}", f"{val}m", f"{val}rad", "3"])
+            stmts.append(f"let y{idx} = f({arg})\n    set {n} = guard(y{idx}, {n})")
+        elif pick == 6:
+            cond = rng.choice([f"{val}{u} > 0.0{u}", f"{val}{u} < 99.0{u}", "__true"])
+            stmts.append(
+                f"if {cond} {{\n      set {n} = guard({val}{u}, {n})\n    }} else {{\n      set {n} = guard(0.0{u}, {n})\n    }}")
+        elif pick == 7:
+            stmts.append(f"for i{idx} in 0..<3 {{\n      set {n} = guard({val}{u}, {n})\n    }}")
         else:
-            stmts.append(f"let v{_} = {val}{rng.choice(UNITS) or 'rad'}\n    let w{_} = v{_} + {val}{u}")
+            # sense: only inside present() is legal; outside must reject
+            if rng.random() < 0.5:
+                stmts.append(f"if present(sense force0) {{\n      let s{idx} = sense force0\n    }}")
+            else:
+                stmts.append(f"let s{idx} = sense force0")
     body = "\n    ".join(stmts)
     think_stmts = "\n    ".join(
         f"propose {n} = ai(\"x\")" for n, _, _, _ in joints[: rng.randrange(0, len(joints) + 1)])
@@ -66,7 +92,9 @@ def gen_program(rng: random.Random) -> str:
         "hun 0\n"
         "robot r {\n"
         f"  joints: {jdecl}\n"
+        "  sensors: force0: N\n"
         f"  limits: {ldecl}\n"
+        f"{fn_decl}"
         "  reflex c() -> rad { deadline 0.002s\n"
         f"    {body}\n"
         "    return 0.0rad }\n"

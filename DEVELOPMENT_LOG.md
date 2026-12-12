@@ -349,3 +349,10 @@
 - ผลวัดจริง: seed 20261213 200 เคส + seed 42 300 เคส + seed 777 300 เคส = **800 เคส, 0 failures** (failures จะพิมพ์ source ที่สร้างเป๊ะ ๆ เพื่อทำซ้ำเป็น regression ได้)
 - ข้อจำกัดที่ honest: generator ครอบเฉพาะโครงสร้างสุ่มที่เขียนไว้ (reflex/think พื้นฐาน) ไม่ใช่ grammar เต็มภาษา และ 800 เคสไม่ใช่การพิสูจน์เชิงรูปแบบ — เป็นหลักฐานเสริมจาก fuzz-smoke (mutate ไบต์) และ mutation (ปิด gate)
 - Gate ประกอบรอบนี้: cargo test --release 35/35, danger 66/66, fuzz-smoke 300 controlled (rc distribution รอบนี้ {2:141, 66:159} เพราะ binary เป็น HIR-only แล้ว)
+
+## 2026-12-13 — B30: property generator ขยายครอบ fn/if/for/sense — 1,200 เคส 0 violations
+
+- ขยาย `scripts/property_smoke.py` (B29): เพิ่ม user fn แบบ declared param/return types (รวมแบบโกหกชนิดใน body/call), if/else condition statements, for loops, และ sense อ่านทั้งใน/นอก present() — generator เดิมครอบแค่ guarded/proposal พื้นฐาน
+- วัดจริง: 4 seeds x 300 = **1,200 เคส, 0 failures** บน invariant เดิม (motor หน่วย/limits/finite, ไม่มี NaN/Inf, outcome ควบคุมได้) ผ่าน pipeline จริง (HIR-only)
+- ข้อจำกัดคงเดิม: ยังไม่ใช่ grammar ฟัซเซอร์เต็มรูปแบบ (เช่น nested blocks ลึก, recursion, ratelimits) และไม่ใช่การพิสูจน์เชิงรูปแบบ
+- Gate ประกอบ: cargo test --release 35/35, danger 66/66, fuzz 300 controlled
