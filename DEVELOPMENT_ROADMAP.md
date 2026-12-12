@@ -23,7 +23,8 @@
 ## M3 — Typed HIR + Effect/Capability (เฉพาะเมื่อ M1/M2 ผ่าน)
 - [x] ขั้น 1: แยก AST → HIR พร้อมชนิดที่ตรวจแล้วแบบไม่เปลี่ยนพฤติกรรม (suites diff เท่าเดิม)
 - [x] ขั้น 2ก: HIR effect checker ควบคู่ (diff suites เท่าเดิม) — ยังไม่แทน checker หลัก
-- [ ] ขั้น 2ข: ให้ HIR เป็นแหล่งตัดสินหลัก หลัง diff ผ่านหลายรอบโดยไม่มี mismatch
+- [x] ขั้น 2ข: HIR เป็นด่านที่สองแบบ fail-closed ใน run_source (diff suites เท่าเดิม)
+- [ ] ขั้น 2ค: ถอด AST checker ออกหลัง diff ผ่านหลายรอบโดยไม่มี mismatch (ยังไม่ทำรอบนี้)
 
 ## M4 — AI Integration จริง
 - [ ] LLM provider ผ่าน proposal path เท่านั้น (Untrusted → guard) + timeout/ไม่มีเงินโดยไม่ได้รับอนุญาต

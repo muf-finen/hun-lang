@@ -85,6 +85,26 @@ pub fn run_source(
             error: Some(e.0),
         };
     }
+    // M3 stage-2b: HIR effect check as a second, fail-closed gate.
+    // The AST checker above runs first (unchanged semantics); HIR must
+    // additionally agree. Any disagreement is a compile error, never a
+    // silent pass — this is what makes HIR authoritative-enough to trust.
+    {
+        let hir = crate::hir::lower(&prog.robot);
+        let violations = crate::hir::effect_violations(&hir);
+        if let Some(first) = violations.first() {
+            return Outcome {
+                outcome: "compile_error".into(),
+                lines: vec![],
+                motors: HashMap::new(),
+                rejects: 0,
+                overruns: 0,
+                trap: None,
+                hold: vec![],
+                error: Some(format!("HIR effect check: {first}")),
+            };
+        }
+    }
 
     let mut interp = Interp::new(&prog.robot);
     for (k, v) in sensors {

@@ -1,5 +1,11 @@
 # DEVELOPMENT_LOG — HUN
 
+## 2026-12-12 — Milestone 3 (ขั้น 2ข: HIR เป็นด่านที่สองแบบ fail-closed)
+- `run_source` เรียก HIR effect checker หลัง AST checker เสมอ: ถ้า HIR ไม่เห็นด้วย
+  → compile_error ทันที (ไม่มีทาง silent-pass) — HIR จึงมีอำนาจยับยั้งจริง ไม่ใช่แค่ตกแต่ง
+- พิสูจน์ไม่เปลี่ยนพฤติกรรม: suites 20/20+10/10×2 (diff ศูนย์), fuzz 120 เคสเท่าเดิม,
+  ตัวอย่างหลักรันเท่าเดิม; AST checker ยังเป็นด่านแรก (ยังไม่ถอดออกจนกว่า diff ผ่านหลายรอบกว่านี้)
+
 ## 2026-12-12 — Milestone 3 (ขั้น 2: HIR effect checker แบบควบคู่)
 - เพิ่ม `hir::effect_violations`: อนุมานกฎ Mode เดิมจาก HIR effect tags
   (sense เฉพาะ reflex, set ห้ามใน think, propose เฉพาะ think, ai ห้ามตรง)
