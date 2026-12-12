@@ -1,5 +1,10 @@
 # DEVELOPMENT_LOG — HUN
 
+## 2026-12-13 — Suites เดิม 60 ไฟล์: outcome ไม่เปลี่ยนเมื่อ inject ครบ (ตรวจอย่างเดียว)
+- รัน `safety-tests`+`safety-tests-v2` ทั้งสองโหมด (plain `--json` เทียบ `--sensor force0=6.0 --ai shoulder=0.5 --ai elbow=0.25 --ai grip=0.01`) ด้วย release binary: outcome kind ตรง `expected/*.json` 60/60 ทั้งสองโหมด, ไม่มีไฟล์ที่ kind เปลี่ยน
+- ต่างเฉพาะค่า motors ใน 2 ไฟล์ safe ที่อ่าน proposal ผ่าน `present(...)`: plain ได้ `0.00rad` (proposal เป็น Missing → ข้าม guard), injected ได้ `0.50rad` แล้วจบ `ok` ทั้งคู่ — พฤติกรรมตรง SPEC §6 ทั้งสองแบบ, ไม่ใช่บั๊ก; แต่แปลว่า suites เดิมไม่ได้ทดสอบเส้นทางที่มี AI input จริงในไฟล์เหล่านั้น
+- ไม่แก้โค้ด/expected ในรอบนี้ (audit อย่างเดียว) — `tmp-probes/suites_injection_audit.py` + `.json`
+
 ## 2026-12-13 — Independent red-team stack3: 28/28 predicted outcomes MEASURED
 - Subagent สร้าง `adversarial/stack3/` (danger 21 + safe 7) จาก SPEC.md อย่างเดียว ไม่ได้อ่าน `src/` หรือ suites เดิม; lead รันครั้งแรกด้วย release binary เทียบ rc กับ `expected/*.json` ที่ subagent พยากรณ์ไว้ — match 28/28 (`RAW_RUNS.md` ในโฟลเดอร์เดียวกัน, ไม่แก้ไฟล์พยากรณ์หลังรัน)
 - เคสที่เกือบ mismatch: `11-div-runtime-zero` รันรอบแรกโดยไม่มี `--sensor` ได้ `ok` เพราะ `present(...)` ข้ามการหาร; ใส่ sensor `force0=6.0` แล้ว trap ตรงพยากรณ์ — เป็นช่องว่างของ runner input ไม่ใช่บั๊กภาษา บันทึกไว้ใน RAW_RUNS
