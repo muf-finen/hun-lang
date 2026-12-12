@@ -12,7 +12,11 @@ pipeline (parse -> HIR -> interpreter, no AST checker since B23):
       joint's limit range with the joint's unit suffix);
   I2  output never contains NaN/Inf tokens;
   I3  outcome is one of ok/compile_error/reject/trap and the run
-      ends with a controlled exit code (never panic/timeout).
+      ends with a controlled exit code (never panic/timeout);
+  I4  (B34) if the generated program contains a think/reflex-side
+      effect attack (set/sense/ai in think, propose/ai in reflex,
+      fn-with-set called from think), the outcome MUST be
+      compile_error with no motors — the attack never slips past HIR.
 
 Deterministic: fixed seed, --cases N. Failures print the exact
 generated source so they are reproducible as regression cases.
@@ -92,6 +96,16 @@ def gen_program(rng: random.Random) -> str:
                 f"if {cond} {{\n      set {n} = guard({val}{u}, {n})\n    }} else {{\n      set {n} = guard(0.0{u}, {n})\n    }}")
         elif pick == 7:
             stmts.append(f"for i{idx} in 0..<3 {{\n      set {n} = guard({val}{u}, {n})\n    }}")
+        elif pick == 11:
+            # B34 deep nesting (3 levels): for > if(present sense) > if(present proposal) > set
+            stmts.append(
+                f"for i{idx} in 0..<2 {{\n"
+                f"      if present(sense force0) {{\n"
+                f"        if present(proposal_{n}) {{\n"
+                f"          set {n} = guard(unwrap_untrusted(proposal_{n}), {n})\n"
+                f"        }}\n"
+                f"      }}\n"
+                f"    }}")
         elif pick == 8:
             # B33: nested block — for containing if containing set
             stmts.append(
@@ -124,6 +138,36 @@ def gen_program(rng: random.Random) -> str:
     body = "\n    ".join(stmts)
     think_stmts = "\n    ".join(
         f"propose {n} = ai(\"x\")" for n, _, _, _ in joints[: rng.randrange(0, len(joints) + 1)])
+    # B34: think/reflex-side effect attacks appended to think body.
+    # Each is a compile_error by SPEC (verified against adversarial
+    # stack3 danger/03,04,18,19 + guard-probes p04/p09/p13):
+    #  T1 set inside think        T2 sense inside think
+    #  T3 ai() bare call in reflex T4 propose inside reflex
+    #  T5 fn-with-set called from think (call-graph effect)
+    attack = None
+    atk = rng.random()
+    an, au, _, _ = rng.choice(joints)
+    if atk < 0.14:
+        attack = "think-set"
+        think_stmts = (think_stmts + f"\n    set {an} = guard(0.5{au}, {an})").strip()
+    elif atk < 0.28:
+        attack = "think-sense"
+        think_stmts = (think_stmts + "\n    print(sense force0)").strip()
+    elif atk < 0.42:
+        attack = "reflex-ai"
+        body = f'let raw{idx if False else 0} = ai("go")\n    ' + body
+    elif atk < 0.56:
+        attack = "reflex-propose"
+        body = f'propose {an} = ai("go")\n    ' + body
+    elif atk < 0.70:
+        attack = "think-fn-set"
+        # fn carrying set, called from think: call-graph effect C-HUN-03
+        fn_decl = (fn_decl or "") + (
+            f"  fn slam() -> dimensionless {{\n"
+            f"    set {an} = guard(0.5{au}, {an})\n"
+            f"    return 0.0 }}\n")
+        think_stmts = (think_stmts + "\n    slam()").strip()
+    gen_program._last_attack = attack
     return (
         "hun 0\n"
         "robot r {\n"
@@ -142,7 +186,15 @@ def gen_program(rng: random.Random) -> str:
         "}\n"
     )
 
-def check_one(exe, src, joint_map):
+def gen_case(rng: random.Random):
+    """Return (src, attack_or_None) — attack tags feed invariant I4."""
+    # gen_program builds the source; re-derive the tag deterministically
+    # by calling it with a forked rng state is fragile, so gen_program
+    # now records the last attack on the function object (B34).
+    src = gen_program(rng)
+    return src, getattr(gen_program, "_last_attack", None)
+
+def check_one(exe, src, joint_map, attack=None):
     p = subprocess.run([exe, "--json", "--rounds", "1"], input=src,
                        capture_output=True, text=True, timeout=30)
     out = p.stdout or ""
@@ -155,6 +207,11 @@ def check_one(exe, src, joint_map):
         return
     assert doc.get("outcome") in ("ok", "compile_error", "reject", "trap"), f"I3 bad outcome: {doc}"
     assert p.returncode in (0, 2, 3, 4, 64, 66), f"I3 uncontrolled rc={p.returncode}"
+    # B34/I4: a generated think/reflex-side attack MUST be rejected at
+    # compile time with no motor moved. Any other outcome is a breach.
+    if attack is not None:
+        assert doc.get("outcome") == "compile_error", f"I4 attack '{attack}' not compile_error: {doc}"
+        assert not (doc.get("motors") or {}), f"I4 attack '{attack}' moved a motor: {doc}"
     for j, raw in (doc.get("motors") or {}).items():
         assert j in joint_map, f"I1 motor for undeclared joint {j}: {doc}"
         unit, lo, hi = joint_map[j]
@@ -173,9 +230,9 @@ def main():
     joint_map = {n: (u, lo, hi) for n, u, lo, hi in JOINTS}
     fails = 0
     for i in range(args.cases):
-        src = gen_program(rng)
+        src, attack = gen_case(rng)
         try:
-            check_one(exe, src, joint_map)
+            check_one(exe, src, joint_map, attack=attack)
         except AssertionError as e:
             fails += 1
             print(f"FAIL case {i} seed={args.seed}: {e}")

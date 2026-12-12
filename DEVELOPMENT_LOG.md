@@ -379,3 +379,12 @@
 - วัดจริง: 5 seeds x 300 = **1,500 เคส, 0 failures** บน invariant เดิม ผ่าน pipeline จริง
 - ข้อจำกัดคงเดิม: ยังไม่ใช่การพิสูจน์เชิงรูปแบบ และ generator ยังไม่ครอบ while (ไม่มีในภาษา), deep nesting หลายชั้น, หรือ think-side set attacks แบบเจาะจง (มี guard-probes แยกอยู่แล้ว)
 - Gate ประกอบ: cargo test --release 35/35, danger 66/66, fuzz 300 controlled, demo RESULT PASS +0.066m (ไม่มีการแตะโค้ดภาษา)
+
+## 2026-12-13 — B34: property generator ครอบ deep nesting + think/reflex-side attacks (invariant I4)
+
+- ขยาย `scripts/property_smoke.py` ต่อจาก B33: (1) deep nesting 3 ชั้น (for > if present(sense) > if present(proposal) > set); (2) think/reflex-side effect attacks 5 แบบที่ generator สุ่มใส่และ tag ไว้: think-set, think-sense, reflex-ai (bare ai call), reflex-propose, think-fn-set (fn มี set ถูกเรียกจาก think — call-graph C-HUN-03)
+- Invariant ใหม่ I4: โปรแกรมที่มี attack tag ต้องจบเป็น `compile_error` และ motors ว่างเสมอ — outcome อื่นถือเป็น breach ทันที (ต่างจากเดิมที่เช็กแค่ invariant ทั่วไปของทุกโปรแกรม)
+- ตรวจ coverage ของ generator: ใน 1,000 โปรแกรมสุ่ม (seed 20261213) attack แจกครบทั้ง 5 แบบอย่างละ 130-161 เคส, deep-3 เกิด 305 เคส — ไม่ใช่โค้ดตาย
+- วัดจริง: 5 seeds x 300 = **1,500 เคส, 0 failures** (รวม I4) ผ่าน pipeline จริง
+- ข้อจำกัดคงเดิม: ยังไม่ใช่การพิสูจน์เชิงรูปแบบ; attacks ที่ generator ยังไม่ครอบ เช่น set ใน main ผ่าน fn อ้อมหลายชั้นแบบเจาะจง (มี guard-probes p04 ครอบอยู่แล้ว)
+- Gate ประกอบ: cargo test --release 35/35, danger 66/66, fuzz 300 controlled, demo RESULT PASS +0.066m (ไม่มีการแตะโค้ดภาษา)
