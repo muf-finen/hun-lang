@@ -384,7 +384,11 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
             _ => {}
         }
     }
-    fn set_guard_violations(joint: &str, e: &HExpr, line: usize, p: &HProgram) -> Vec<String> {
+    fn proposal_unit(name: &str, p: &HProgram) -> Option<String> {
+        let j = name.strip_prefix("proposal_")?;
+        p.joints.iter().find(|(n, _)| n == j).map(|(_, u)| u.clone())
+    }
+    fn set_guard_violations(joint: &str, e: &HExpr, line: usize, p: &HProgram, present: &std::collections::HashMap<String, String>) -> Vec<String> {
         let mut v = Vec::new();
         let ju = match p.joints.iter().find(|(n, _)| n == joint) {
             Some((_, u)) => u.clone(),
@@ -402,14 +406,45 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
             return v;
         }
         if let HExprKind::Call(_, args) = &e.kind {
-            // B7 (REASONED exception to fail-closed): HIR annotates
-            // unwrap_untrusted(...) as Unknown, so inside a present()
-            // branch the unit is not decidable here; the AST checker
-            // still gates it until B8 narrowing lands. Every *known*
-            // non-matching type is rejected exactly like the checker.
+            // B8: `Unknown` is decided structurally, never silently
+            // accepted (B7 fail-open is closed). unwrap_untrusted(x)
+            // yields F64(unit of x): a proposal_<joint> var carries its
+            // joint's unit by name, but only inside a present() branch
+            // for that exact name (walk_stmts threads it via `present`).
+            // Any other Unknown here (user-fn param/return, producer
+            // the checker would already have rejected, or a binop on
+            // Unknown operands) has no decidable unit at this site and
+            // is left to the AST checker, which remains first gate
+            // until B9 (full HIR type env) lands. This is a known,
+            // narrow fail-open residual, not a silent pass of the
+            // proposal chain above (which B8 now decides by name).
             let value_unit: Option<String> = match &args[0].ty {
                 crate::checker::Ty::F64(u) => Some(u.clone()),
-                crate::checker::Ty::Unknown => None,
+                crate::checker::Ty::Untrusted(u) => {
+                    v.push(format!("line {line}: guard cannot take Untrusted directly: unwrap_untrusted first (got Untrusted({u:?})))"));
+                    return v;
+                }
+                crate::checker::Ty::Unknown => match &args[0].kind {
+                    HExprKind::Call(n, inner) if n == "unwrap_untrusted" && inner.len() == 1 => {
+                        match &inner[0].kind {
+                            HExprKind::Var(name) if present.contains_key(name) => {
+                                // B8-alias: `present` maps a name to its
+                                // proposal unit. Direct proposal_<joint>
+                                // names resolve by joint name; a `let`
+                                // alias bound earlier in this same block
+                                // (walk_stmts, sequential) resolves to the
+                                // unit of the proposal it was bound from.
+                                present.get(name).cloned().or_else(|| proposal_unit(name, p))
+                            }
+                            HExprKind::Var(name) => {
+                                v.push(format!("line {line}: unwrap_untrusted({name}) outside present() branch"));
+                                return v;
+                            }
+                            _ => None,
+                        }
+                    }
+                    _ => None,
+                },
                 other => Some(format!("{other:?}")),
             };
             if let Some(u) = value_unit {
@@ -420,14 +455,31 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
         }
         v
     }
-    fn walk_stmts(body: &[HStmt], out: &mut Vec<String>, eff_of: &dyn Fn(&str) -> Option<Eff>, p: &HProgram) {
+    fn present_target_of(cond: &HExpr) -> Option<String> {
+        // B8 narrowing target, mirrors checker present_target():
+        // present(proposal_<joint>) -> Some("proposal_<joint>"),
+        // present(sense <sensor>) -> Some(sensor), present(var) -> Some(var).
+        if let HExprKind::Call(f, a) = &cond.kind {
+            if f == "present" && a.len() == 1 {
+                return match &a[0].kind {
+                    HExprKind::Var(v) => Some(v.clone()),
+                    HExprKind::Call(sf, sa) if sf == "sense" && sa.len() == 1 => {
+                        match &sa[0].kind { HExprKind::Var(v) => Some(v.clone()), _ => None }
+                    }
+                    _ => None,
+                };
+            }
+        }
+        None
+    }
+    fn walk_stmts(body: &[HStmt], out: &mut Vec<String>, eff_of: &dyn Fn(&str) -> Option<Eff>, p: &HProgram, present: &mut std::collections::HashMap<String, String>) {
         for s in body {
             match &s.kind {
                 HStmtKind::SetMotor(joint, e) => {
                     if !s.effect.allows_set() {
                         out.push(format!("line {}: think cannot `set` a motor (effect={})", s.line, s.effect.name()));
                     }
-                    out.extend(set_guard_violations(joint, e, s.line, p));
+                    out.extend(set_guard_violations(joint, e, s.line, p, present));
                     walk_expr(e, s.effect, out, eff_of);
                 }
                 HStmtKind::Propose(_, _) => {
@@ -435,14 +487,45 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                         out.push(format!("line {}: `propose` allowed only in think (effect={})", s.line, s.effect.name()));
                     }
                 }
-                HStmtKind::Let(_, e) | HStmtKind::Assign(_, e) | HStmtKind::Return(e)
-                | HStmtKind::Print(e) | HStmtKind::Expr(e) => walk_expr(e, s.effect, out, eff_of),
+                HStmtKind::Let(name, e) | HStmtKind::Assign(name, e) => {
+                    walk_expr(e, s.effect, out, eff_of);
+                    // B8-alias: sequential binding in this block. Only a
+                    // direct Var bind propagates present-narrowing:
+                    // `let raw = proposal_<joint>` (or another present
+                    // alias) inside the branch makes `raw` present
+                    // afterwards in this block. Any other RHS (binop,
+                    // call, literal) drops the alias: fail-closed.
+                    if let HExprKind::Var(src) = &e.kind {
+                        if let Some(u) = present.get(src).cloned().or_else(|| proposal_unit(src, p)) {
+                            if present.contains_key(src) || src.starts_with("proposal_") {
+                                present.insert(name.clone(), u);
+                            }
+                        }
+                    }
+                }
+                HStmtKind::Return(e) | HStmtKind::Print(e) | HStmtKind::Expr(e) => walk_expr(e, s.effect, out, eff_of),
                 HStmtKind::If(c, t, el) => {
                     walk_expr(c, s.effect, out, eff_of);
-                    walk_stmts(t, out, eff_of, p);
-                    walk_stmts(el, out, eff_of, p);
+                    // B8: present(x) narrows x only in the then-branch
+                    // (checker: removed after then-block; else-branch is
+                    // not narrowed). Nested present() accumulates.
+                    let saved: Vec<String> = present.keys().cloned().collect();
+                    if let Some(name) = present_target_of(c) {
+                        let unit = proposal_unit(&name, p).unwrap_or_default();
+                        present.insert(name, unit);
+                    }
+                    walk_stmts(t, out, eff_of, p, present);
+                    // checker: narrowing removed after then-block; block
+                    // -local aliases must not leak into else/siblings.
+                    present.retain(|k, _| saved.contains(k));
+                    walk_stmts(el, out, eff_of, p, present);
+                    present.retain(|k, _| saved.contains(k));
                 }
-                HStmtKind::For(_, _, b) => walk_stmts(b, out, eff_of, p),
+                HStmtKind::For(_, _, b) => {
+                    let saved: Vec<String> = present.keys().cloned().collect();
+                    walk_stmts(b, out, eff_of, p, present);
+                    present.retain(|k, _| saved.contains(k));
+                }
                 HStmtKind::Deadline(_) | HStmtKind::Break => {}
                 HStmtKind::Unresolved(why) => {
                     // Fail-closed: an unresolved HIR node (e.g. `while`, which
@@ -454,12 +537,12 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
     }
     let mut out = struct_out;
     for f in p.fns.iter().chain(p.reflexes.iter()) {
-        walk_stmts(&f.body, &mut out, &eff_of, p);
+        walk_stmts(&f.body, &mut out, &eff_of, p, &mut std::collections::HashMap::new());
     }
     if let Some(t) = &p.think {
-        walk_stmts(&t.body, &mut out, &eff_of, p);
+        walk_stmts(&t.body, &mut out, &eff_of, p, &mut std::collections::HashMap::new());
     }
-    walk_stmts(&p.main_body, &mut out, &eff_of, p);
+    walk_stmts(&p.main_body, &mut out, &eff_of, p, &mut std::collections::HashMap::new());
     out
 }
 

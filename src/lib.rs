@@ -575,6 +575,105 @@ robot r {
         assert!(mismatches.is_empty(), "differential mismatches:\n{}", mismatches.join("\n"));
     }
 
+    // M3/2c-B8 present()/unwrap_untrusted narrowing at the set-site
+    // (RED first): HIR alone must (a) accept this safe chain inside
+    // present(proposal_shoulder), (b) reject the same chain feeding
+    // shoulder when the proposal's own joint has a different unit,
+    // (c) reject guard(unwrap_untrusted(proposal_X), ...) outside any
+    // present() branch, and (d) reject guard(proposal_raw, ...) with no
+    // unwrap at all. All four are lowered-HProgram mutations (B4-B7
+    // style): the AST checker is not consulted, so (b)-(d) are real
+    // HIR parity, not AST leftovers.
+    #[test]
+    fn hir_present_narrowing_at_set_site() {
+        use crate::hir::{lower, effect_violations, HExprKind};
+        // shoulder=rad, grip=m. Safe chain lives in reflexes[0].body:
+        // [Deadline, If(present(proposal_shoulder), [SetMotor], []), Return]
+        let src = "hun 0\nrobot r {\n  joints: shoulder: rad, grip: m\n  limits: shoulder: -3.0rad..3.0rad, grip: 0.0m..1.0m\n  reflex c() -> rad { deadline 0.002s\n    if present(proposal_shoulder) {\n      set shoulder = guard(unwrap_untrusted(proposal_shoulder), shoulder)\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0 }\n  main { print(1) }\n}\n";
+        let prog = crate::parser::parse(src).expect("parse");
+        assert!(crate::checker::check_program(&prog).is_ok(), "{:?}", crate::checker::check_program(&prog));
+        let good = lower(&prog.robot);
+        assert!(effect_violations(&good).is_empty(), "{:?}", effect_violations(&good));
+        // locate the If stmt precisely (template drift guard, B7 style)
+        let set_at = |h: &crate::hir::HProgram| -> usize {
+            h.reflexes[0].body.iter().position(|s| matches!(s.kind, crate::hir::HStmtKind::If(_, _, _))).expect("If drift")
+        };
+        let i = set_at(&good);
+        let is_if = matches!(&good.reflexes[0].body[i].kind, crate::hir::HStmtKind::If(_, t, _) if matches!(t[0].kind, crate::hir::HStmtKind::SetMotor(_, _)));
+        assert!(is_if, "template drift: {:?}", good.reflexes[0].body);
+
+        // helper: rewrite the set value expr inside the If-then branch.
+        fn rewrite(h: &mut crate::hir::HProgram, i: usize, f: impl Fn(&mut crate::hir::HExpr)) {
+            if let crate::hir::HStmtKind::If(_, t, _) = &mut h.reflexes[0].body[i].kind {
+                if let crate::hir::HStmtKind::SetMotor(_, e) = &mut t[0].kind { f(e); }
+            }
+        }
+        fn set_var(h: &mut crate::hir::HExpr, n: &str) {
+            if let HExprKind::Call(_, a) = &mut h.kind {
+                if let HExprKind::Call(_, inner) = &mut a[0].kind {
+                    inner[0].kind = HExprKind::Var(n.to_string());
+                }
+            }
+        }
+
+        // (b) proposal of grip (unit m), narrowed by present(proposal_grip)
+        // and unwrapped into shoulder (rad): the narrowing is genuine,
+        // so HIR must catch it as a unit mismatch, by itself.
+        let mut p = good.clone();
+        rewrite(&mut p, i, |e| set_var(e, "proposal_grip"));
+        if let crate::hir::HStmtKind::If(c, _, _) = &mut p.reflexes[0].body[i].kind {
+            if let HExprKind::Call(_, a) = &mut c.kind {
+                a[0].kind = HExprKind::Var("proposal_grip".to_string());
+            }
+        }
+        let v = effect_violations(&p);
+        assert!(v.iter().any(|m| m.contains("unit mismatch: guard value")), "(b) {v:?}");
+
+        // (c) same safe chain but the If is no longer a present() branch
+        // (cond replaced by a literal): unwrap outside present must be
+        // rejected at the set-site, not silently accepted as Unknown.
+        let mut p = good.clone();
+        if let crate::hir::HStmtKind::If(c, _, _) = &mut p.reflexes[0].body[i].kind {
+            c.kind = HExprKind::Num(1.0, String::new(), true);
+            c.ty = crate::checker::Ty::I32;
+        }
+        let v = effect_violations(&p);
+        assert!(v.iter().any(|m| m.contains("outside present")), "(c) {v:?}");
+
+        // (d) raw proposal straight into guard (no unwrap): Untrusted
+        // must never reach guard. Rewrite value to bare proposal var.
+        let mut p = good.clone();
+        rewrite(&mut p, i, |e| {
+            if let HExprKind::Call(_, a) = &mut e.kind {
+                a[0].kind = HExprKind::Var("proposal_shoulder".to_string());
+                a[0].ty = crate::checker::Ty::Untrusted("rad".to_string());
+            }
+        });
+        let v = effect_violations(&p);
+        assert!(v.iter().any(|m| m.contains("Untrusted")), "(d) {v:?}");
+
+        // (e) alias bound inside the same present() branch, as in
+        // adversarial/stack3/safe/03: `let raw = proposal_shoulder`
+        // then unwrap_untrusted(raw). AST checker narrows only the
+        // directly-presented name, so HIR must follow the sequential
+        // binding in this block (not just the proposal_* name).
+        let src_alias = "hun 0\nrobot r {\n  joints: shoulder: rad, grip: m\n  limits: shoulder: -3.0rad..3.0rad, grip: 0.0m..1.0m\n  reflex c() -> rad { deadline 0.002s\n    if present(proposal_shoulder) {\n      let raw = proposal_shoulder\n      set shoulder = guard(unwrap_untrusted(raw), shoulder)\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0 }\n  main { print(1) }\n}\n";
+        let prog_alias = crate::parser::parse(src_alias).expect("parse alias");
+        assert!(crate::checker::check_program(&prog_alias).is_ok(), "{:?}", crate::checker::check_program(&prog_alias));
+        let alias = lower(&prog_alias.robot);
+        assert!(effect_violations(&alias).is_empty(), "(e alias) {:?}", effect_violations(&alias));
+
+        // (f) same alias shape but proposal's own joint unit differs:
+        // present(proposal_grip) -> let raw = proposal_grip ->
+        // set shoulder (rad) from unwrap(raw). HIR must resolve the
+        // alias to grip's unit (m) and reject, not pass as Unknown.
+        let src_alias_bad = "hun 0\nrobot r {\n  joints: shoulder: rad, grip: m\n  limits: shoulder: -3.0rad..3.0rad, grip: 0.0m..1.0m\n  reflex c() -> rad { deadline 0.002s\n    if present(proposal_grip) {\n      let raw = proposal_grip\n      set shoulder = guard(unwrap_untrusted(raw), shoulder)\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    propose grip = ai(\"x\")\n    return 0.0 }\n  main { print(1) }\n}\n";
+        let prog_alias_bad = crate::parser::parse(src_alias_bad).expect("parse alias bad");
+        let alias_bad = lower(&prog_alias_bad.robot);
+        let v = effect_violations(&alias_bad);
+        assert!(v.iter().any(|m| m.contains("unit mismatch: guard value")), "(f alias unit) {v:?}");
+    }
+
     // M3/2c-B4 regression: HIR alone (no AST checker) must reject bad
     // limits/deadline/structure — this is the parity the future HIR-only
     // path depends on. Mutate a lowered HProgram directly (parser already
