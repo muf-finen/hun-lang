@@ -300,3 +300,11 @@
 - บันทึกเหตุผล/หลักฐาน/ข้อแลกเปลี่ยนใน DECISIONS.md (D15)
 - Gate เต็มบน pipeline จริงหลังถอด: cargo test + --release 35/35, danger 66/66, safe 27/27, guard-probes 16/16 ตรงพยากรณ์, fuzz 300 controlled, demo RESULT PASS +0.066m
 - ยังเหลือ: think-overrun trap (รอเจ้าของตัดสิน), MuJoCo multi-seed, `.gitignore` __pycache__
+
+## 2026-12-13 — B24: `.gitignore` __pycache__ + MuJoCo วัดหลายตำแหน่ง cube (5x2) จริง
+
+- `.gitignore`: เพิ่ม `__pycache__/` + `*.pyc` (เดิม `demo/__pycache__/` โผล่เป็น untracked ทุกครั้ง)
+- demo: เพิ่ม env override `CUBE_X` แบบ opt-in ใน `demo/mujoco_pick2.py` (ไม่ตั้งค่า = พฤติกรรมเดิมเป๊ะ, ยืนยัน default run ยัง PASS +0.066m) + runner ใหม่ `scripts/mujoco_seeds.py`
+- ผลวัดจริง (`.venv` mujoco 4.1.0, HIR-only pipeline หลัง B23): friction cube_x 0.24..0.36 **PASS 5/5** lift 0.068/0.070/0.066/0.065/0.059 (median +0.066m); weld **PASS 5/5** lift 0.172..0.184 (median +0.183m)
+- Gate ประกอบ: cargo test --release 35/35, danger 66/66, fuzz 300 controlled
+- ข้อจำกัด: วัดเฉพาะแกน x 5 ตำแหน่งบนพื้นเดียวกัน ไม่ใช่การสุ่มตำแหน่งเต็ม workspace และไม่ใช่ hardware จริง (simulation เท่านั้น)

@@ -24,7 +24,7 @@
 
 ## งานถัดไป (ทำตามลำดับใน ROADMAP.md)
 
-1. AST checker ถอดออกจาก pipeline แล้วที่ B23 (HIR เป็น gate เดียว; โค้ด checker ยังอยู่เผื่อ rollback/differential) — งานถัดไป: think-overrun trap (รอเจ้าของตัดสิน), `.gitignore` __pycache__, MuJoCo multi-seed
+1. think-overrun trap รอเจ้าของตัดสิน (SPEC §9 ไม่ระบุ — ห้ามเดาเอง); งานอื่นที่เหลือ: ขยาย MuJoCo seeds (แกน y/หลายความสูง) หรือ M4 property/mutation เต็มรูปแบบ
 2. รอเจ้าของตัดสิน think-overrun trap (R-ORI-1)
 3. เติม `__pycache__/` ใน `.gitignore` + ตรวจ secret/diff แล้ว push `hermes/long-term` (ไม่ force, ไม่ merge main)
 
