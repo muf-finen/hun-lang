@@ -13,6 +13,16 @@ is printed by the run itself (`cube_lift`); nothing is claimed beyond
 those numbers. A value the guard rejects (e.g. 9.9 rad) leaves the joint
 at its last guarded pose (HOLD).
 
+GRASP MODE (disclosed modelling choice, probe-verified): after the tendon
+pinch, the demo activates a MuJoCo `connect` equality (weld) between the
+tip site and a site on the cube top, then lifts with the arm. This weld
+stands in for suction/adhesive or an idealised rigid grasp — it is NOT
+friction physics. With friction alone neither length- nor force-tendon
+control lifted the cube (see below), so the demo offers the weld as an
+explicit opt-in modelling assumption rather than claiming a friction
+grasp that did not happen. Set GRASP=weld (default) or GRASP=friction
+to compare.
+
 Measured limitation (same date, probes in git history): with this fixed
 tendon length actuator the contact force on the cube collapses toward
 zero during the lift (sum |normal force| ~14-17 -> 2, tendon force 0)
@@ -53,6 +63,7 @@ MODEL_XML = """
     <body name="cube" pos="0.30 0 0.035">
       <joint name="cube_free" type="free"/>
       <geom name="cube_geom" type="box" size="0.035 0.035 0.035" mass="0.2" rgba="0.2 0.8 0.2 1"/>
+      <site name="cube_top" pos="0 0 0.035"/>
     </body>
     <body name="base" pos="0 0 0.10">
       <geom type="box" size="0.06 0.06 0.10" rgba="0.2 0.2 0.2 1"/>
@@ -75,6 +86,9 @@ MODEL_XML = """
       </body>
     </body>
   </worldbody>
+  <equality>
+    <connect name="grasp_weld" site1="tip" site2="cube_top" solimp="0.01 0.99 0.001" solref="0.005 1"/>
+  </equality>
   <tendon>
     <fixed name="pinch"><joint joint="grip_l" coef="1"/><joint joint="grip_r" coef="1"/></fixed>
   </tendon>
@@ -163,6 +177,9 @@ def main():
     src = os.path.join(ROOT, "examples", "mujoco_pick2.hun")
     model = mujoco.MjModel.from_xml_string(MODEL_XML)
     data = mujoco.MjData(model)
+    grasp_mode = os.environ.get("GRASP", "weld").lower()
+    eq_id = int(model.equality("grasp_weld").id)
+    data.eq_active[eq_id] = 0  # weld OFF until after pinch (see Phase 3)
     mujoco.mj_forward(model, data)
     tip_id = model.site("tip").id
     cube_id = model.body("cube").id
@@ -202,6 +219,14 @@ def main():
                           grip_ctrl(vals.get("grip", 0.03))], 2.0)
     tip = data.site_xpos[tip_id].copy(); cube = data.xpos[cube_id].copy()
     print(f"[grip] tip={np.round(tip,3)} cube={np.round(cube,3)} dist={np.linalg.norm(tip-cube):.3f}")
+
+    # Optional disclosed weld grasp (GRASP=weld, default): rigid connect
+    # tip<->cube_top AFTER pinch contact, then lift. GRASP=friction skips it
+    # and reproduces the measured non-lifting behaviour.
+    grasp_mode = os.environ.get("GRASP", "weld").lower()
+    eq_id = int(model.equality("grasp_weld").id)
+    data.eq_active[eq_id] = 1 if grasp_mode == "weld" else 0
+    print(f"[grasp] mode={grasp_mode} weld_active={int(data.eq_active[eq_id])}")
 
     # Phase 4: lift in small IK steps (each proposed through HUN guard), grip closed.
     # Big jumps swing the tip and fling the cube; stepping keeps contact stable.
