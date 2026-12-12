@@ -522,3 +522,12 @@
 - Tracking จริงที่ corner (faithful replay ผ่าน run_hun): actual base lag -0.020 rad ตลอด descend, shoulder lag -0.02..-0.03, tip เบี่ยงรัศมี +0.024..0.026m จากเป้า — ขณะที่ finger clearance ข้าง cube มีเพียง 0.0062m (วัดจาก geom: finger inner face ถึง cube face; ที่ (0.30,0) มี 0.0080m) — tracking error เกิน clearance ~4 เท่า finger จึงครูด cube ตอนปลาย descend (cube ขยับที่ f=0.88) แล้วหลุดตอนยก
 - สรุป: เป็นขอบเขตของโมเดล+PD tracking ปัจจุบัน (clearance 6mm vs lag 25mm) ไม่ใช่บั๊ก HUN/checker และไม่ใช่ rounding — การดัน corners ให้ผ่านต้องแก้ที่ controller/feedback (เช่น Cartesian feedback ต่อ waypoint) ซึ่งเป็นงาน M6/M7 ระดับใหม่ ไม่ใช่จูน trajectory; รอบนี้หยุดไว้ตรงนี้และบันทึกเป็นข้อจำกัดที่วัดได้ (friction 11/13, weld 13/13 จาก B48 คงเดิม)
 - Gate: ไม่มีโค้ดใดถูกแก้ในรอบนี้ (probe อย่างเดียว) — cargo/demo ไม่กระทบ
+
+## 2026-12-13 — B50: corners ผ่านด้วย servo gains 2x (ไม่ใช่ Cartesian feedback) — friction 13/13, weld 13/13
+
+- ลองตามแผน B49 option 1 แต่ไม่ใช้: Cartesian feedback (re-IK จาก actual qpos ทุก waypoint) วัดแล้ว tracking error เท่าเดิม (0.0244 vs 0.0244 open-loop) เพราะ PD actuator ตัวเดิมยัง lag — feedback ผ่าน waypoint อย่างเดียวไม่ช่วยเมื่อตัวขับอ่อน
+- ตัวแปรที่ได้ผลจริง (probe dynamics-only): เพิ่ม gains shoulder kp1500->3000 kv150->300 forcerange 1000->2000 และ elbow kp400->800 kv30->60 forcerange 400->800 ลด max tracking error 0.0244->0.0138m (-43%) และ lift ดีขึ้น; joint damping อย่างเดียวไม่ได้ผล (0.0245)
+- นำ gains 2x เข้าโมเดล pick3 จริง (เปิดเผยเป็น modeling choice ใน docstring/log: servo แข็งขึ้น ไม่ใช่การแก้เกณฑ์) — วัดผ่าน HUN: corners (0.34,+-0.08) friction PASS +0.067 ทั้งคู่ (เดิม -0.000)
+- รันชุด 13 ตำแหน่งซ้ำทั้งชุด: friction 13/13 (lift +0.065..+0.072, median 0.071), weld 13/13 (+0.172..+0.194, median 0.176), stops=0 — ทุกตำแหน่งยกได้สูงกว่าเดิมเล็กน้อย (gains แข็งขึ้นติดตามเป้าได้ดีขึ้น)
+- pick2 ไม่แตะไฟล์นั้น ยัง PASS +0.066 เดิม; cargo test --release 37/37 (ไม่มีโค้ดภาษาใดถูกเปลี่ยน)
+- ข้อจำกัดคงเดิม: gains คูณ 2 เป็นค่าจาก probe ชุดเดียว ไม่ได้ sweep; workspace r<~0.23 ยังอยู่นอก (ท่า grasp เกิน elbow 2.40 — B48); feedback-per-waypoint ยังเป็นงานแยกถ้าต้องการ tracking ต่ำกว่า clearance ที่ตำแหน่งอื่น

@@ -17,11 +17,17 @@ oscillated freely under arm-load coupling — measured base qvel
 spikes >100 rad/s during ramps — and pushed the cube during descend
 even though FK geometry matched pick2 exactly).
 
-Honest scope: this file only ADDS the base joint + 3D IK on top of
-the pick2-proven friction grasp. Whether friction lifts at y != 0
+Honest scope: this file ADDS the base joint + 3D IK on top of the
+pick2-proven friction grasp. Whether friction lifts at y != 0
 is printed by the run itself (cube_lift); nothing is claimed beyond
 those numbers. GRASP=friction is the default (as in pick2 since B9);
 GRASP=weld is the disclosed alternative for comparison.
+Servo gains note (B50, disclosed modeling choice): shoulder/elbow
+position actuators run at 2x the pick2 gains (kp 3000/800) — measured
+to cut corner tracking lag 0.024m -> 0.014m; without it the far
+corners (0.34,+-0.08) scrape the cube (6mm finger clearance). This
+changes the simulated servo, not the pass criterion (lift > 0.05m)
+or any waypoint's path through the HUN guard.
 
 Cube start is set by CUBE_X / CUBE_Y env (default 0.30 / 0), same
 override contract as pick2 (scripts/mujoco_seeds.py).
@@ -85,8 +91,8 @@ MODEL_XML = """
   </tendon>
   <actuator>
     <position name="base_pos" joint="base" kp="800" kv="80" ctrlrange="-3 3" forcerange="-400 400"/>
-    <position name="shoulder_pos" joint="shoulder" kp="1500" kv="150" ctrlrange="-3 3" forcerange="-1000 1000"/>
-    <position name="elbow_pos" joint="elbow" kp="400" kv="30" ctrlrange="-2.5 2.5" forcerange="-400 400"/>
+    <position name="shoulder_pos" joint="shoulder" kp="3000" kv="300" ctrlrange="-3 3" forcerange="-2000 2000"/>
+    <position name="elbow_pos" joint="elbow" kp="800" kv="60" ctrlrange="-2.5 2.5" forcerange="-800 800"/>
     <position name="grip_pos" tendon="pinch" kp="800" kv="25" ctrlrange="-0.12 0.12" forcerange="-400 400"/>
   </actuator>
 </mujoco>
