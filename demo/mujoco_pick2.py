@@ -55,6 +55,18 @@ Conclusion recorded, not tuned away: friction lift needs a different
 penalty/contact model (e.g. stiffer solimp with penetration control),
 which is a research task, not a demo constant.
 
+Stiffer-contact follow-up (measured, same date): with
+`solimp="0.005 0.99 0.0005" solref="0.005 1"` on floor/cube/fingers the
+isolated rig DOES lift friction-only (cube z 0.035 -> 0.122, holds,
+lowers and rests at 0.035, finite throughout) — penetration was the
+missing ingredient there. The same parameters in the full arm demo do
+NOT lift: pinch contact is strong (sumN ~77) but the first lift step
+flings the cube in +X (cube x -> ~5.0), and a 10 s slow ramp only
+slides it along the floor (lift -0.000). So the stiff-contact fix is
+verified in the rig and recorded here as NOT yet transferred to the
+arm; the demo default remains the disclosed weld mode. No constant
+was tuned silently to force a pass.
+
 Run: .venv\\Scripts\\python demo\\mujoco_pick2.py
 """
 import subprocess, sys, os
@@ -70,10 +82,10 @@ MODEL_XML = """
 <mujoco model="hun_pick2">
   <option timestep="0.002" gravity="0 0 -9.81"/>
   <worldbody>
-    <geom name="floor" type="plane" size="3 3 0.1" rgba="0.4 0.4 0.4 1"/>
+    <geom name="floor" type="plane" size="3 3 0.1" friction="1 0.005 0.0001" solimp="0.005 0.99 0.0005" solref="0.005 1" rgba="0.4 0.4 0.4 1"/>
     <body name="cube" pos="0.30 0 0.035">
       <joint name="cube_free" type="free"/>
-      <geom name="cube_geom" type="box" size="0.035 0.035 0.035" mass="0.2" rgba="0.2 0.8 0.2 1"/>
+      <geom name="cube_geom" type="box" size="0.035 0.035 0.035" mass="0.2" friction="1.5 0.005 0.0001" solimp="0.005 0.99 0.0005" solref="0.005 1" rgba="0.2 0.8 0.2 1"/>
       <site name="cube_top" pos="0 0 0.035"/>
     </body>
     <body name="base" pos="0 0 0.10">
@@ -87,11 +99,11 @@ MODEL_XML = """
           <site name="tip" pos="0 0 0.4"/>
           <body name="finger_l" pos="0.0 -0.055 0.40">
             <joint name="grip_l" type="slide" axis="0 1 0" limited="true" range="0 0.08"/>
-            <geom type="box" size="0.012 0.012 0.06" pos="0 0 0.06" mass="0.05" friction="3 0.01 0.0001" rgba="0.7 0.7 0.1 1"/>
+            <geom type="box" size="0.012 0.012 0.06" pos="0 0 0.06" mass="0.05" friction="3 0.01 0.0001" solimp="0.005 0.99 0.0005" solref="0.005 1" rgba="0.7 0.7 0.1 1"/>
           </body>
           <body name="finger_r" pos="0.0 0.055 0.40">
             <joint name="grip_r" type="slide" axis="0 -1 0" limited="true" range="0 0.08"/>
-            <geom type="box" size="0.012 0.012 0.06" pos="0 0 0.06" mass="0.05" friction="3 0.01 0.0001" rgba="0.7 0.7 0.1 1"/>
+            <geom type="box" size="0.012 0.012 0.06" pos="0 0 0.06" mass="0.05" friction="3 0.01 0.0001" solimp="0.005 0.99 0.0005" solref="0.005 1" rgba="0.7 0.7 0.1 1"/>
           </body>
         </body>
       </body>
