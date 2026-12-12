@@ -78,7 +78,7 @@ line 19: cannot set motor from Untrusted: go through propose -> present -> unwra
 | Safety test suites: dangerous 20 + safe 10, twice (independent fresh-context sets) | ✅ 20/20 + 10/10 both |
 | Open-task probes (20) vs untouched baselines | ✅ kind-matched per `DECISIONS.md` D10 |
 | Code generation (no LLVM yet) | 🚧 roadmap |
-| Simulator bridge (MuJoCo) — first goal: order a simulated arm to pick an object | 🚧 roadmap |
+| Simulator bridge (MuJoCo) — first goal: order a simulated arm to pick an object | 🚧 slice 1 done: guarded angle reaches MuJoCo joint and moves it in commanded direction (`demo/mujoco_pick.py`); grasp is next |
 | C library calls | 🚧 roadmap |
 
 ## Evidence (real runs, saved in repo)
