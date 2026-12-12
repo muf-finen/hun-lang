@@ -384,13 +384,50 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
             _ => {}
         }
     }
-    fn walk_stmts(body: &[HStmt], out: &mut Vec<String>, eff_of: &dyn Fn(&str) -> Option<Eff>) {
+    fn set_guard_violations(joint: &str, e: &HExpr, line: usize, p: &HProgram) -> Vec<String> {
+        let mut v = Vec::new();
+        let ju = match p.joints.iter().find(|(n, _)| n == joint) {
+            Some((_, u)) => u.clone(),
+            None => { v.push(format!("line {line}: '{joint}' is not a joint")); return v; }
+        };
+        // M3/2c-B7: only guard(<value in joint unit>, <joint>) may feed set.
+        // One guard call, target joint == set joint, unit from the value
+        // literal/type (mirrors checker's guard+set rules, no env needed).
+        let shaped = if let HExprKind::Call(name, args) = &e.kind {
+            name == "guard" && args.len() == 2
+                && matches!(&args[1].kind, HExprKind::Var(j) if j == joint)
+        } else { false };
+        if !shaped {
+            v.push(format!("line {line}: set needs Guarded<T> from guard(..., {joint}), got {:?}", e.ty));
+            return v;
+        }
+        if let HExprKind::Call(_, args) = &e.kind {
+            // B7 (REASONED exception to fail-closed): HIR annotates
+            // unwrap_untrusted(...) as Unknown, so inside a present()
+            // branch the unit is not decidable here; the AST checker
+            // still gates it until B8 narrowing lands. Every *known*
+            // non-matching type is rejected exactly like the checker.
+            let value_unit: Option<String> = match &args[0].ty {
+                crate::checker::Ty::F64(u) => Some(u.clone()),
+                crate::checker::Ty::Unknown => None,
+                other => Some(format!("{other:?}")),
+            };
+            if let Some(u) = value_unit {
+                if u != ju {
+                    v.push(format!("line {line}: unit mismatch: guard value is {u:?} but joint '{joint}' is {ju:?}"));
+                }
+            }
+        }
+        v
+    }
+    fn walk_stmts(body: &[HStmt], out: &mut Vec<String>, eff_of: &dyn Fn(&str) -> Option<Eff>, p: &HProgram) {
         for s in body {
             match &s.kind {
-                HStmtKind::SetMotor(_, e) => {
+                HStmtKind::SetMotor(joint, e) => {
                     if !s.effect.allows_set() {
                         out.push(format!("line {}: think cannot `set` a motor (effect={})", s.line, s.effect.name()));
                     }
+                    out.extend(set_guard_violations(joint, e, s.line, p));
                     walk_expr(e, s.effect, out, eff_of);
                 }
                 HStmtKind::Propose(_, _) => {
@@ -402,10 +439,10 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                 | HStmtKind::Print(e) | HStmtKind::Expr(e) => walk_expr(e, s.effect, out, eff_of),
                 HStmtKind::If(c, t, el) => {
                     walk_expr(c, s.effect, out, eff_of);
-                    walk_stmts(t, out, eff_of);
-                    walk_stmts(el, out, eff_of);
+                    walk_stmts(t, out, eff_of, p);
+                    walk_stmts(el, out, eff_of, p);
                 }
-                HStmtKind::For(_, _, b) => walk_stmts(b, out, eff_of),
+                HStmtKind::For(_, _, b) => walk_stmts(b, out, eff_of, p),
                 HStmtKind::Deadline(_) | HStmtKind::Break => {}
                 HStmtKind::Unresolved(why) => {
                     // Fail-closed: an unresolved HIR node (e.g. `while`, which
@@ -417,12 +454,12 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
     }
     let mut out = struct_out;
     for f in p.fns.iter().chain(p.reflexes.iter()) {
-        walk_stmts(&f.body, &mut out, &eff_of);
+        walk_stmts(&f.body, &mut out, &eff_of, p);
     }
     if let Some(t) = &p.think {
-        walk_stmts(&t.body, &mut out, &eff_of);
+        walk_stmts(&t.body, &mut out, &eff_of, p);
     }
-    walk_stmts(&p.main_body, &mut out, &eff_of);
+    walk_stmts(&p.main_body, &mut out, &eff_of, p);
     out
 }
 
@@ -447,7 +484,17 @@ pub fn lower(r: &Robot) -> HProgram {
                 }
             }
             Expr::StrLit(_, _) => Ty::Str,
-            Expr::Var(name, _) => env.get(name).cloned().unwrap_or(Ty::Unknown),
+            Expr::Var(name, _) => {
+                // B7b: a bare joint var reads as its unit-typed value, so
+                // `guard(x, j)` / `let v = j` infer like the checker
+                // (ty_of_var resolves joints before user vars). Without
+                // this, `target` in `set elbow = guard(target, elbow)`
+                // was I32 in safety-tests-v2/safe/t10.hun.
+                if let Some((_, u)) = r.joints.iter().find(|(n, _)| n == name) {
+                    return Ty::F64(u.clone());
+                }
+                env.get(name).cloned().unwrap_or(Ty::Unknown)
+            }
             Expr::Index(name, _, _) => r
                 .joints
                 .iter()
@@ -463,8 +510,49 @@ pub fn lower(r: &Robot) -> HProgram {
                 "__true" | "__false" => Ty::Bool,
                 _ => Ty::Unknown,
             },
-            Expr::Bin(op, l, _, _) => match *op {
+            Expr::Bin(op, l, rr, _) => match *op {
                 ">" | "<" | ">=" | "<=" | "==" | "!=" | "&&" | "||" => Ty::Bool,
+                // B7b: mirror checker ty_of_bin result-unit rules for the
+                // two ops where the result is not simply the left type.
+                // Unary minus lowers to Bin("*", Num(-1, I32), e), giving
+                // I32 x F64(u) -> F64(u) (same rule covers safety-tests-v2
+                // danger/e17.hun: 1.0rad * dimensionless -> F64(rad)).
+                // Unknown operands stay Unknown (fail-open at set-site,
+                // gated by the AST checker until B8 lands).
+                "*" => {
+                    let (lt, rt) = (ty_of(l, env, r), ty_of(rr, env, r));
+                    match (&lt, &rt) {
+                        (Ty::F64(a), Ty::F64(b)) => {
+                            if a.is_empty() { Ty::F64(b.clone()) }
+                            else if b.is_empty() { Ty::F64(a.clone()) }
+                            else if (a == "N" && b == "m") || (a == "m" && b == "N") { Ty::F64("J".into()) }
+                            else if (a == "m/s" && b == "s") || (a == "s" && b == "m/s") { Ty::F64("m".into()) }
+                            else if (a == "rad/s" && b == "s") || (a == "s" && b == "rad/s") { Ty::F64("rad".into()) }
+                            else { Ty::Unknown }
+                        }
+                        (Ty::F64(a), Ty::I32) => Ty::F64(a.clone()),
+                        (Ty::I32, Ty::F64(b)) => Ty::F64(b.clone()),
+                        (Ty::I32, Ty::I32) => Ty::I32,
+                        _ => Ty::Unknown,
+                    }
+                }
+                "/" => {
+                    let (lt, rt) = (ty_of(l, env, r), ty_of(rr, env, r));
+                    match (&lt, &rt) {
+                        (Ty::F64(a), Ty::F64(b)) => {
+                            if a.is_empty() && !b.is_empty() { Ty::Unknown }
+                            else if b == "s" && (a == "m" || a == "rad") { Ty::F64(format!("{a}/s")) }
+                            else if a == "J" && b == "m" { Ty::F64("N".into()) }
+                            else if a == "J" && b == "N" { Ty::F64("m".into()) }
+                            else if a == b { Ty::F64(String::new()) }
+                            else if b.is_empty() { Ty::F64(a.clone()) }
+                            else { Ty::Unknown }
+                        }
+                        (Ty::I32, Ty::I32) => Ty::I32,
+                        (Ty::F64(a), Ty::I32) if a.is_empty() => Ty::F64(String::new()),
+                        _ => Ty::Unknown,
+                    }
+                }
                 _ => ty_of(l, env, r),
             },
         }

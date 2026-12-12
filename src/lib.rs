@@ -465,6 +465,65 @@ robot r {
         assert!(v.iter().any(|m| m.contains("division by literal zero")), "{v:?}");
     }
 
+    // M3/2c-B7 set-site guard parity (RED first): HIR alone must reject a
+    // set whose RHS is not a guard() for that joint with the joint's unit,
+    // and a set to an unknown joint. Mutation on lowered HProgram (B4-B6
+    // style); a HIR-only path must not accept an unguarded or mismatched set.
+    #[test]
+    fn hir_rejects_unguarded_set() {
+        use crate::hir::{lower, effect_violations, HExprKind};
+        let src = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s\n    set shoulder = guard(0.5rad, shoulder)\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    return 0.0 }\n  main { print(1) }\n}\n";
+        let prog = crate::parser::parse(src).expect("parse");
+        assert!(crate::checker::check_program(&prog).is_ok());
+        let good = lower(&prog.robot);
+        assert!(effect_violations(&good).is_empty(), "{:?}", effect_violations(&good));
+        // legal set lives at reflexes[0].body[1] (after Deadline).
+        let is_set = matches!(good.reflexes[0].body[1].kind, crate::hir::HStmtKind::SetMotor(_, _));
+        assert!(is_set, "template drift: {:?}", good.reflexes[0].body);
+
+        // 1) RHS not a guard() call at all.
+        let mut p = good.clone();
+        if let crate::hir::HStmtKind::SetMotor(_, e) = &mut p.reflexes[0].body[1].kind {
+            e.kind = HExprKind::Num(0.5, "rad".to_string(), false);
+            e.ty = crate::checker::Ty::F64("rad".to_string());
+        }
+        let v = effect_violations(&p);
+        assert!(v.iter().any(|m| m.contains("set needs Guarded")), "{v:?}");
+
+        // 2) guard for a different joint whose unit differs from the target.
+        let mut p = good.clone();
+        p.joints.push(("grip".to_string(), "m".to_string()));
+        p.limits.push(("grip".to_string(), -1.0, 1.0));
+        if let crate::hir::HStmtKind::SetMotor(_, e) = &mut p.reflexes[0].body[1].kind {
+            if let HExprKind::Call(_, args) = &mut e.kind {
+                args[1].kind = HExprKind::Var("grip".to_string());
+            }
+            e.ty = crate::checker::Ty::Guarded("m".to_string());
+        }
+        let v = effect_violations(&p);
+        assert!(v.iter().any(|m| m.contains("set needs Guarded")), "{v:?}");
+
+        // 3) guard whose own target joint disagrees with where the value goes:
+        // value literal has the wrong unit.
+        let mut p = good.clone();
+        if let crate::hir::HStmtKind::SetMotor(_, e) = &mut p.reflexes[0].body[1].kind {
+            if let HExprKind::Call(_, args) = &mut e.kind {
+                args[0].kind = HExprKind::Num(0.5, "m".to_string(), false);
+                args[0].ty = crate::checker::Ty::F64("m".to_string());
+            }
+        }
+        let v = effect_violations(&p);
+        assert!(v.iter().any(|m| m.contains("unit mismatch")), "{v:?}");
+
+        // 4) set to an unknown joint.
+        let mut p = good.clone();
+        if let crate::hir::HStmtKind::SetMotor(j, _) = &mut p.reflexes[0].body[1].kind {
+            *j = "elbow".to_string();
+        }
+        let v = effect_violations(&p);
+        assert!(v.iter().any(|m| m.contains("is not a joint")), "{v:?}");
+    }
+
     // M3/2c differential (RED first): AST checker vs HIR effect checker on
     // the real corpus. HIR must not *miss* a compile error the AST checker
     // catches for effect-class reasons (sense/set/propose/ai/deadline/while),
@@ -505,7 +564,9 @@ robot r {
                 let effectish = msg.contains("sense") || msg.contains("`set`") || msg.contains("propose") || msg.contains("ai(") || msg.contains("while") || msg.contains("deadline")
                     || msg.contains("limits") || msg.contains("exactly one think") || msg.contains("at least one joint") || msg.contains("at least one reflex")
                     || msg.contains("duplicate joint") || msg.contains("ratelimit")
-                    || msg.contains("i32 literal out of range") || msg.contains("division by literal zero");
+                    || msg.contains("i32 literal out of range") || msg.contains("division by literal zero")
+                    || msg.contains("set needs Guarded") || msg.contains("is not a joint")
+                    || msg.contains("unit mismatch: guard value");
                 if effectish {
                     mismatches.push(format!("{}: AST rejects (effect) but HIR ok: {msg}", path.display()));
                 }

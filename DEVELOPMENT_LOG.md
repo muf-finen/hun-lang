@@ -1,5 +1,12 @@
 # DEVELOPMENT_LOG — HUN
 
+## 2026-12-13 — M3/2c-B7: HIR set-site guard parity (+lower ty_of `*`/`/` mirror)
+- RED→GREEN: เพิ่มเทสต์ `hir_rejects_unguarded_set` ก่อน (กด HProgram ที่ lower แล้วโดยตรงแบบ B4–B6): RHS ไม่ใช่ `guard(...)` เลย → `set needs Guarded<T> from guard(..., <joint>)`, guard คนละ joint/คนละหน่วย → ข้อความเดียวกัน, ค่าใน guard หน่วยผิด → `unit mismatch: guard value is ... but joint ...`, set joint ไม่รู้จัก → `'<joint>' is not a joint` — ทั้งสี่เคส HIR เดิมปล่อยผ่าน
+- B7 เดินคู่กับ differential RED สองไฟล์จริง (MEASURED): `safety-tests-v2/safe/t10.hun` (`let target = -1.5rad; set elbow = guard(target, elbow)`) HIR annotate `target` เป็น I32 เพราะ unary `-` ถูก lower เป็น `Bin("*", Num(-1,I32), e)` และ `ty_of` เดิมคืนชนิดฝั่งซ้าย; `safety-tests-v2/danger/e17.hun` (`1.0rad * u6` dimensionless) ได้ `F64("")` ด้วยเหตุเดียวกัน — แก้ต้นเหตุใน `lower().ty_of` ให้กระจกกฎผลลัพธ์ของ checker `ty_of_bin` สำหรับ `*` และ `/` (รวม N×m=J, J÷m=N, J÷N=m, m/s×s=m, rad/s×s=rad) และให้ bare joint var อ่านเป็น `F64(unit)` แบบ `ty_of_var` — ไม่ได้แก้ suites/expected หรือลด invariant ใด ๆ
+- ข้อจำกัดที่เหลือ (REASONED, บันทึกในโค้ด): ค่าที่ HIR annotate เป็น `Unknown` (เช่น `unwrap_untrusted(...)` ภายใน `present(...)`) ยังตัดสินหน่วยที่ set-site ไม่ได้ จึง fail-open เฉพาะกรณีนี้และพึ่ง AST checker เป็นด่านแรกจนกว่า B8 narrowing จะมา; ทุกชนิดที่รู้จักและไม่ตรงถูกปฏิเสธเหมือน checker
+- differential ขยาย keyword `set needs Guarded` / `is not a joint` / `unit mismatch: guard value` ด้วย
+- ผลวัดซ้ำเต็ม: `cargo test` และ `cargo test --release` (ไม่มี `RUST_MIN_STACK`) ผ่าน 19/19 ทั้งคู่, safety suites v1+v2 60/60 ตรง outcome (`value`→`ok` kind-level) ด้วย release binary + inject ครบ, stack3 28/28, fuzz 300 controlled `{0: 1, 2: 148, 4: 1, 66: 150}` `FUZZ SMOKE OK` — พฤติกรรมโปรแกรมไม่เปลี่ยน, HIR เป็นด่านที่สอง fail-closed ตามเดิม ยังไม่ถอด AST checker
+
 ## 2026-12-13 — M3/2c-B6: HIR typed-literal parity (i32 range + literal-zero division)
 - RED→GREEN: เพิ่มเทสต์ `hir_rejects_bad_typed_literals` ก่อน (fail จริงด้วยเหตุผลที่ถูก: HIR ปล่อยผ่าน) แล้วเพิ่มสองกฎใน `walk_expr` ของ HIR โดยใช้ fact `HExprKind::Num(v, unit, is_int)` ที่มีอยู่แล้ว ข้อความกระจก `ty_of_expr`/`ty_of_bin` ของ checker พอดี: i32 literal เกินช่วง → `i32 literal out of range (overflow)`, ตัวหารเป็น literal `0.0` → `division by literal zero` (SPEC §3); literal ที่มีหน่วยเป็น F64 เสมอแม้ตัวเลขเกินช่วง i32 จึงต้องไม่ถูกปฏิเสธ
 - differential `hir_differential_corpus` ขยาย keyword ทั้งสองด้วย; เทสต์กด `HProgram` โดยตรงแบบ B4/B5 (corpus จริงไม่มีไฟล์ที่ชนสองกฎนี้แยกจากสาเหตุอื่น)

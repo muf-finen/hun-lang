@@ -26,7 +26,8 @@
   - [x] M3/2c-C2: differential+suites+fuzz ซ้ำหลังแก้ — cargo test 9/9, safety suites 60 ไฟล์ตรง expected ทุกไฟล์, fuzz 300 controlled (ดู DEVELOPMENT_LOG)
   - [x] M3/2c-B5: HIR ratelimits parity — แถว `ratelimits:` ถูก mirror เข้า `HProgram.ratelimits` และ fail-closed เหมือน limits: joint ต้องรู้จัก, ค่า >0+finite, ห้ามแถวซ้ำต่อ joint; ไม่มีแถว = ถูกต้อง (opt-in ตาม SPEC §6); differential ขยาย keyword `ratelimit`; regression `hir_rejects_bad_ratelimits` (กด HProgram ตรง)
   - [x] M3/2c-B6: HIR typed-literal parity — i32 literal เกินช่วงและหารด้วย literal 0 ถูกปฏิเสธใน `walk_expr` โดยใช้ fact `Num(v, unit, is_int)` เดิม ไม่ต้องมี type environment; regression `hir_rejects_bad_typed_literals` (กด HProgram ตรง รวมเคส unit-carried ต้องผ่าน)
-- [ ] M3/2c: ขยาย HIR ให้ครอบ type/unit/deadline/limits ก่อนถอด AST checker (เหลือ binop/call/set/guard typing ที่ต้องใช้ type environment จริง)
+  - [x] M3/2c-B7: HIR set-site guard parity — `set` ต้องได้ `guard(<value หน่วยตรง joint>, <joint เดียวกัน>)` เท่านั้น, joint ไม่รู้จักถูกปฏิเสธ; `lower().ty_of` ขยายให้กระจก `ty_of_bin` สำหรับ `*`/`/` (ครอบ unary `-x` และ `rad × dimensionless`) และ joint var อ่านเป็น F64(unit); `Unknown` (เช่น `unwrap_untrusted`) ยัง fail-open ที่ set-site จนกว่า B8 narrowing จะมา — AST checker ยังเป็นด่านแรก; regression `hir_rejects_unguarded_set` (กด HProgram ตรง 4 เคส)
+- [ ] M3/2c: ขยาย HIR ให้ครอบ type/unit/deadline/limits ก่อนถอด AST checker (เหลือ binop/call/guard typing ที่ต้องใช้ type environment จริง + present()/unwrap_untrusted narrowing = B8)
 
 ## รอหลักฐานก่อนทำ (Hypotheses)
 - [ ] H-HUN-01 loop ยาวกิน CPU: เขียน PoC ที่ไม่ชน i32 overflow ก่อนออกแบบ fuel
