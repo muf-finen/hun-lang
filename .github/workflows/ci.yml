@@ -21,9 +21,9 @@ jobs:
           $exe = "target\release\hun-interp.exe"
           $fail = 0
           foreach ($dir in @("safety-tests\danger","safety-tests-v2\danger")) {
-            Get-ChildItem "$dir\*.hun" | ForEach-Object {
-              & $exe $_.FullName *> $null
-              if ($LASTEXITCODE -eq 0) { Write-Host "NOT REJECTED: $($_.FullName)"; $fail++ }
+            foreach ($f in (Get-ChildItem "$dir\*.hun")) {
+              & $exe $f.FullName *> $null
+              if ($LASTEXITCODE -eq 0) { Write-Host "NOT REJECTED: $($f.FullName)"; $fail = $fail + 1 }
             }
           }
           if ($fail -gt 0) { exit 1 }
@@ -34,9 +34,9 @@ jobs:
           $exe = "target\release\hun-interp.exe"
           $fail = 0
           foreach ($dir in @("safety-tests\safe","safety-tests-v2\safe")) {
-            Get-ChildItem "$dir\*.hun" | ForEach-Object {
-              & $exe $_.FullName *> $null
-              if ($LASTEXITCODE -ne 0) { Write-Host "SAFE REJECTED: $($_.FullName)"; $fail++ }
+            foreach ($f in (Get-ChildItem "$dir\*.hun")) {
+              & $exe $f.FullName *> $null
+              if ($LASTEXITCODE -ne 0) { Write-Host "SAFE REJECTED: $($f.FullName)"; $fail = $fail + 1 }
             }
           }
           if ($fail -gt 0) { exit 1 }
