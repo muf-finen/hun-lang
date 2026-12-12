@@ -36,10 +36,18 @@ Prerequisites: [Rust](https://rustup.rs) (stable), `cargo build`.
 
 ```bash
 cargo build
+./target/debug/hun-interp examples/hello.hun
+# 6.00J          <- N x m = J (units are types)
+# 2.00m/s        <- m / s
+# OK
 ./target/debug/hun-interp examples/pick.hun --rounds 1 --ai shoulder=0.5
+# shoulder=0.50rad
+# OK
+./target/debug/hun-interp examples/bad_direct_ai.hun
+# COMPILE_ERROR (ai() outside propose in think — see SPEC §6)
 ```
 
-Expected output:
+Expected output for `examples/pick.hun`:
 
 ```
 shoulder=0.50rad
@@ -63,10 +71,10 @@ robot arm1 {
 }
 ```
 
-```
+```bash
 $ hun bad.hun
 COMPILE_ERROR
-line 19: cannot set motor from Untrusted: go through propose -> present -> unwrap_untrusted -> guard (SPEC §6)
+line 15: `ai(...)` allowed only as `propose <joint> = ai(...)` in think (SPEC §6)
 ```
 
 ## Language status
