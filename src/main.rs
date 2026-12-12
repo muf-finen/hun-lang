@@ -1,8 +1,12 @@
-//! HUN v0.1 command-line interpreter (lexer/parser/checker/interpreter only).
-//! Usage: hun <file.hun> [--rounds N] [--sensor NAME=VALUE]... [--ai JOINT=VALUE]...
+//! HUN v0.2 command-line interpreter (lexer/parser/checker/interpreter only).
+//! Usage: hun <file.hun> [--rounds N] [--sensor NAME=VALUE]... [--ai JOINT=VALUE]... [--json]
 //! Exit codes: 0 = ran (value), 2 = compile_error, 3 = reject-only run, 4 = trap.
-//! Final line is always the decision token (SPEC §10): value line(s), then one of
-//! OK / REJECT / TRAP / COMPILE_ERROR. (Tests compare stdout lines exactly.)
+//! Default stdout ends with the decision token (SPEC §10):
+//! value line(s), then one of OK / REJECT / TRAP / COMPILE_ERROR.
+//! With --json, stdout is a single JSON object instead (schema v1, see README):
+//! {"schema":1,"outcome":"ok|reject|trap|compile_error","lines":[...],
+//!  "motors":{joint:"0.50rad",...},"rejects":N,"overruns":N,
+//!  "trap":null|"...","hold":[...],"error":null|"..."} — exit codes unchanged.
 
 mod checker;
 mod lexer;
@@ -12,6 +16,43 @@ use checker::{check_program, Interp};
 use parser::parse;
 use std::collections::HashMap;
 
+fn json_escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+fn print_json(outcome: &str, lines: &[String], motors: &HashMap<String, f64>,
+              prog_ok: Option<&parser::Program>, rejects: u64, overruns: u64,
+              trap: Option<&str>, hold: &[String], error: Option<&str>, rc: i32) -> ! {
+    let mut keys: Vec<&String> = motors.keys().collect();
+    keys.sort();
+    let motor_parts: Vec<String> = keys.iter().map(|k| {
+        let u = prog_ok.and_then(|p| p.robot.joints.iter().find(|(n, _)| n == *k).map(|(_, u)| u.as_str())).unwrap_or("");
+        format!("\"{}\":\"{:.2}{}\"", json_escape(k), motors[*k], json_escape(u))
+    }).collect();
+    let lines_json: Vec<String> = lines.iter().map(|l| format!("\"{}\"", json_escape(l))).collect();
+    let hold_json: Vec<String> = hold.iter().map(|l| format!("\"{}\"", json_escape(l))).collect();
+    let trap_json = trap.map(|t| format!("\"{}\"", json_escape(t))).unwrap_or_else(|| "null".into());
+    let err_json = error.map(|t| format!("\"{}\"", json_escape(t))).unwrap_or_else(|| "null".into());
+    println!(
+        "{{\"schema\":1,\"outcome\":\"{}\",\"lines\":[{}],\"motors\":{{{}}},\"rejects\":{},\"overruns\":{},\"trap\":{},\"hold\":[{}],\"error\":{}}}",
+        outcome, lines_json.join(","), motor_parts.join(","),
+        rejects, overruns, trap_json, hold_json.join(","), err_json
+    );
+    std::process::exit(rc);
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() {
@@ -20,10 +61,12 @@ fn main() {
     }
     let file = &args[0];
     let mut rounds: usize = 1;
+    let mut json_mode = false;
     let mut sensors: HashMap<String, f64> = HashMap::new();
     let mut i = 1;
     while i < args.len() {
         match args[i].as_str() {
+            "--json" => { json_mode = true; i += 1; }
             "--rounds" => {
                 rounds = args.get(i + 1).and_then(|s| s.parse().ok()).unwrap_or(1);
                 i += 2;
@@ -58,9 +101,13 @@ fn main() {
 
     let prog = match parse(&src) {
         Ok(p) => p,
-        Err(e) => { println!("COMPILE_ERROR"); eprintln!("{e}"); std::process::exit(2); }
+        Err(e) => {
+            if json_mode { print_json("compile_error", &[], &HashMap::new(), None, 0, 0, None, &[], Some(&e), 2); }
+            println!("COMPILE_ERROR"); eprintln!("{e}"); std::process::exit(2);
+        }
     };
     if let Err(e) = check_program(&prog) {
+        if json_mode { print_json("compile_error", &[], &HashMap::new(), None, 0, 0, None, &[], Some(&e.0), 2); }
         println!("COMPILE_ERROR");
         eprintln!("{}", e.0);
         std::process::exit(2);
@@ -74,9 +121,11 @@ fn main() {
         interp.run_round();
     }
 
-    for line in &interp.out { println!("{line}"); }
-
     if !interp.alive {
+        if json_mode {
+            print_json("trap", &interp.out, &interp.motors, Some(&prog), interp.rejects, interp.overruns,
+                       interp.trap_msg.as_deref(), &interp.hold_log, None, 4);
+        }
         for h in &interp.hold_log { println!("{h}"); }
         println!("TRAP");
         if let Some(m) = &interp.trap_msg { eprintln!("trap: {m}"); }
@@ -84,10 +133,20 @@ fn main() {
         std::process::exit(4);
     }
     if interp.rejects > 0 {
+        if json_mode {
+            print_json("reject", &interp.out, &interp.motors, Some(&prog), interp.rejects, interp.overruns,
+                       None, &interp.hold_log, None, 3);
+        }
+        for line in &interp.out { println!("{line}"); }
         println!("REJECT");
         eprintln!("rejects={} overruns={}", interp.rejects, interp.overruns);
         std::process::exit(3);
     }
+    if json_mode {
+        print_json("ok", &interp.out, &interp.motors, Some(&prog), interp.rejects, interp.overruns,
+                   None, &interp.hold_log, None, 0);
+    }
+    for line in &interp.out { println!("{line}"); }
     if interp.out.is_empty() {
         // Ran cleanly but printed nothing: motors state is the observable.
         for (j, v) in interp.motors.iter() {

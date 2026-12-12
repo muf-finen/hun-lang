@@ -74,6 +74,12 @@ jobs:
           & (Join-Path $dest "hun-interp.exe") examples\hello.hun *> $null
           if ($LASTEXITCODE -ne 0) { Write-Host "installed exe hello failed"; exit 1 }
           exit 0
+      - name: JSON consumer contract (schema v1)
+        shell: pwsh
+        run: |
+          python examples\json_consumer.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          exit 0
 
   mujoco-friction-demo:
     runs-on: windows-latest

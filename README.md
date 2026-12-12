@@ -128,6 +128,12 @@ line 15: `ai(...)` allowed only as `propose <joint> = ai(...)` in think (SPEC §
 
 ```bash
 cargo build
+./target/debug/hun-interp examples/hello.hun --json
+# {"schema":1,"outcome":"ok","lines":["6.00J","2.00m/s"],...}
+```
+
+```bash
+cargo build
 # dangerous suites must be rejected, safe suites must run:
 for f in safety-tests/danger/*.hun safety-tests-v2/danger/*.hun; do
   ./target/debug/hun-interp "$f" >/dev/null 2>&1; test $? -ne 0 || echo "NOT REJECTED: $f"
