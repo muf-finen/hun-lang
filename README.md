@@ -71,6 +71,8 @@ line 19: cannot set motor from Untrusted: go through propose -> present -> unwra
 
 ## Language status
 
+![HUN MuJoCo pick demo: arm descends under guard, pinches, and lifts the cube (weld grasp mode, disclosed in demo/mujoco_pick2.py)](demo/pick2_sheet.png)
+
 | Phase | Done |
 |---|---|
 | SPEC v0 / v0.1 / v0.2 (`SPEC.md`) | ✅ |
@@ -78,7 +80,7 @@ line 19: cannot set motor from Untrusted: go through propose -> present -> unwra
 | Safety test suites: dangerous 20 + safe 10, twice (independent fresh-context sets) | ✅ 20/20 + 10/10 both |
 | Open-task probes (20) vs untouched baselines | ✅ kind-matched per `DECISIONS.md` D10 |
 | Code generation (no LLVM yet) | 🚧 roadmap |
-| Simulator bridge (MuJoCo) — first goal: order a simulated arm to pick an object | 🚧 slice 1 done: guarded angle reaches MuJoCo joint and moves it in commanded direction (`demo/mujoco_pick.py`); grasp is next |
+| Simulator bridge (MuJoCo) — first goal: order a simulated arm to pick an object | ✅ slice 2: IK descent + tendon pinch + lift (`demo/mujoco_pick2.py`, picture above; weld grasp disclosed, friction-only still fails — see demo notes) |
 | C library calls | 🚧 roadmap |
 
 ## Evidence (real runs, saved in repo)
