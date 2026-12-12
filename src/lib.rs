@@ -318,6 +318,31 @@ robot r {
         assert!(it.overruns - base >= 10, "heavy rounds must count cumulatively (overruns={})", it.overruns);
     }
 
+    // R-ORI-1 think half (owner decision 2026-12-13, DECISIONS D16): think
+    // overruns are counted for analysis only and NEVER trap — neither on a
+    // consecutive streak nor cumulatively. Only reflex streak>=10 traps
+    // (SPEC §5/§9). This test pins that asymmetry so a future "symmetrize
+    // deadlines" refactor cannot silently change think semantics.
+    #[test]
+    fn think_overrun_never_traps_counts_only() {
+        use crate::checker::{check_program, Interp};
+        use crate::parser::parse;
+        // think deadline 1ms with a heavy body (>5ms measured); reflex is
+        // light and well inside its deadline, so any trap could only come
+        // from think. 15 consecutive think-overrun rounds (>10) must leave
+        // the interpreter alive with only the cumulative counter moved.
+        let src = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.1s\n    set shoulder = guard(0.0rad, shoulder)\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.001s\n    for i in 0..<200000 { let x = 0.001 }\n    return 0.0 }\n  main { print(1) }\n}\n";
+        let parsed = parse(src).unwrap();
+        check_program(&parsed).unwrap();
+        let mut it = Interp::new(&parsed.robot);
+        it.run_round(); // warmup
+        let base = it.overruns;
+        for _ in 0..15 { it.run_round(); }
+        assert!(it.alive, "think overrun trapped (D16: think counts only, never traps)");
+        assert!(it.overruns - base >= 10, "heavy think never overran (overruns={})", it.overruns);
+        assert!(it.trap_msg.is_none(), "think overrun must not set trap_msg: {:?}", it.trap_msg);
+    }
+
     // C-HUN-01 regression: unbounded user recursion must end in a controlled
     // trap+HOLD (exit 4), never a host stack overflow.
     #[test]

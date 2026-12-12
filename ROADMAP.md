@@ -28,7 +28,7 @@
 ## งานถัดไปตามความเสี่ยง (จัดลำดับแล้ว)
 
 1. ~~B12 — HIR type env เต็ม~~ — เสร็จแล้ว (B12–B15 + B19/B20/B22; AST ถอดออกจาก pipeline ที่ B23, D15)
-2. **think-overrun trap** (R-ORI-1 ครึ่งหลัง): SPEC §9 ไม่ระบุ — รอเจ้าของตัดสิน ห้ามตัดสินใจเอง
+2. ~~think-overrun trap~~ — ตัดสินแล้ว (D16): think นับอย่างเดียว ไม่ trap; trap คงเฉพาะ reflex streak 10 ตาม SPEC §9
 3. ~~Push `hermes/long-term`~~ — เสร็จแล้ว (push ตั้งแต่ B23 เป็นต้นมา; CI บน branch เริ่มรันที่ B31 และเขียว)
 4. ~~__pycache__ ใน .gitignore~~ — เสร็จแล้วที่ B24
 5. MuJoCo robustness: วัดแล้ว (B24: friction 5/5 median +0.066m, weld 5/5 +0.183m; B25: Y-axis negative control friction 0/4)

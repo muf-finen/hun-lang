@@ -17,7 +17,7 @@
 - [x] Independent red-team stack3 (21 danger + 7 safe, พยากรณ์จาก SPEC อย่างเดียว): first-run match 28/28 MEASURED — `adversarial/stack3/RAW_RUNS.md` (2026-12-13)
 - [x] Suites เดิม 60 ไฟล์ inject-vs-plain audit: kind ไม่เปลี่ยน ไม่มีเคสผ่านเพราะ Missing (motors ต่างเฉพาะ s02/t02 ตาม SPEC) (2026-12-13)
 - [x] Phase A/R-ORI-3: opt-in `ratelimits:` ต่อ joint ใน `guard` (2026-12-13) + regression — jerk/torque ยังไม่มี (อยู่นอกขอบเขตขั้นนี้)
-- [x] Phase A/R-ORI-1 (ครึ่งแรก): reflex overrun streak ติดต่อกัน 10 รอบตรง SPEC §5 + 2 regressions (2026-12-13); think-overrun trap ยังรอเจ้าของตัดสิน
+- [x] Phase A/R-ORI-1 (ครึ่งแรก): reflex overrun streak ติดต่อกัน 10 รอบตรง SPEC §5 + 2 regressions (2026-12-13); think-overrun ตัดสินแล้ว D16: นับอย่างเดียว ไม่ trap (regression `think_overrun_never_traps_counts_only`)
 - [x] M3/2c differential: AST vs HIR บน corpus 66 ไฟล์ (แก้ while/Unresolved fail-closed)
 - [ ] M3/2c-B: ขยาย HIR effect ให้ครอบกฎที่ AST มี (sensor var, Fn set, deadline/while/limits เท่าที่ทำได้)
   - [x] M3/2c-B2 PoC ช่องว่าง user-fn: `think→fn(set)` ตรง/อ้อมหลุดทั้ง AST+HIR+runtime (มอเตอร์ขยับจริง 0.50rad), `sense`/`propose` ใน fn ถูกจับที่ตัว fn เองแล้ว, `main→fn(set)` ถูกกฎ — ดู `poc-userfn/` + KNOWN_ISSUES C-HUN-03 (ครั้งนั้นเปิดอยู่)

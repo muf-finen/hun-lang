@@ -2,7 +2,7 @@
 
 ## งานปัจจุบัน
 1. ปิดงานค้างจากคำสั่งล่าสุดให้ครบลำดับ: Orientation ใน `docs/LONG_TERM_PLAN.md` — orientation a–f เสร็จแล้ว (BUGS_AND_RISKS) เหลือ consolidating SPEC เป็นฉบับเดียว (Phase E) ซึ่งกระทบ v0 โปรแกรม ห้ามทำโดยไม่มี DECISIONS + อนุมัติเจ้าของ
-2. **Blocker รอเจ้าของตัดสิน (R-ORI-1 ครึ่งหลัง):** think overrun — จะ trap+HOLD หลัง streak กี่รอบ หรือคงนับอย่างเดียวตาม SPEC §9 ปัจจุบัน? SPEC ไม่ระบุ trap สำหรับ think ไว้ ห้ามแก้โค้ดหรือ SPEC เองจนกว่าจะได้คำตัดสิน (ดู BUGS_AND_RISKS หัวข้อ b/R-ORI-1)
+2. ~~Blocker R-ORI-1 ครึ่งหลัง~~ — เจ้าของตัดสินแล้ว 2026-12-13 (D16): think overrun นับอย่างเดียว ไม่ trap ใน v0; อ้างอิง BUGS_AND_RISKS หัวข้อ b/R-ORI-1
 3. Red-team แยกอิสระตาม `docs/agents/ROLES.md` (ไม่เห็น `src/`/safety tests เดิม) ก่อนเคลมเฟสใดเสร็จ — ชุดสดถัดไปควรเน้น alias-through-fn-return ของ proposal provenance และ think AST-vs-HIR หลัง B23
 
 ## สถานะล่าสุด (MEASURED)

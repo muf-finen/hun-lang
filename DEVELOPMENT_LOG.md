@@ -460,3 +460,11 @@
 - แก้เฉพาะ SESSION_HANDOFF.md, ROADMAP.md, HERMES_NEXT_GOAL.md + log นี้; ตัวเลข "danger 66/66" ใน log เก่าไม่ได้นิยามชุดในจุดที่อ้าง — เอกสารใหม่แยกชุดเสมอ (v1+v2 danger 40, stack3 danger 21, poc-userfn danger 4) และเลิกอ้าง fuzz distribution เก่าโดยไม่ระบุรอบ
 - ยังไม่ merge `hermes/long-term` (ห่าง origin/main 47 commits) และไม่ release ใหม่: ต้องผ่าน Stable Merge Gate + Public Release Gate ตามโจทย์ §8 แยกกัน และ think-overrun (R-ORI-1 ครึ่งหลัง) ยังรอเจ้าของตัดสิน — รอบนี้ไม่ตัดสินใจแทน
 - ข้อจำกัดคงเดิม: pick3 ยังไม่ PASS, ai() ยัง stub คืน 0.0/inject, demo เป็น planar pick2 เท่านั้น, ไม่ใช่หลักฐาน hard-RT/hardware
+
+## 2026-12-13 — B43: ปิด R-ORI-1 ครึ่งหลังตามคำตัดสินเจ้าของ (D16) + regression pin think-overrun
+
+- คำตัดสินเจ้าของโครงการ: think overrun นับเพื่อวิเคราะห์อย่างเดียว ไม่ trap ใน v0 ไม่ว่าติดต่อกัน/สะสมกี่ครั้ง; reflex streak 10 trap คงเดิมตาม SPEC §9; ห้ามเปลี่ยนโดยไม่แก้ SPEC + backward-compat test
+- ตรวจโค้ดจริงก่อนตัดสินว่ารันแล้ว: `src/checker.rs run_round` think branch แค่นับ overruns, reflex branch มี streak>=10 -> trap อยู่แล้ว จึงไม่มี runtime change รอบนี้
+- เพิ่ม regression `think_overrun_never_traps_counts_only` ใน src/lib.rs (think หนักเกิน deadline 1ms 15 รอบติด ต้อง alive + trap_msg ว่าง + overruns เพิ่ม): รันครั้งแรกเขียวทันทีเพราะล็อกพฤติกรรมเดิม ไม่ใช่แก้บั๊ก — จุดประสงค์คือกัน refactor ในอนาคตเปลี่ยนความหมายเงียบ ๆ
+- บันทึก DECISIONS D16; อัปเดต SESSION_HANDOFF/ROADMAP/HERMES_NEXT_GOAL/TODO/BUGS_AND_RISKS ที่ยังเขียนว่า "รอเจ้าของตัดสิน" ให้ตรงคำตัดสิน
+- Gate หลังแก้: ดูคำสั่งรันจริงใน commit นี้ (cargo test + --release, suites, fuzz, property, demo) — ไม่มีไฟล์ expected/safety ใดถูกแตะ
