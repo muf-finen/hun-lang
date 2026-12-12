@@ -388,3 +388,11 @@
 - วัดจริง: 5 seeds x 300 = **1,500 เคส, 0 failures** (รวม I4) ผ่าน pipeline จริง
 - ข้อจำกัดคงเดิม: ยังไม่ใช่การพิสูจน์เชิงรูปแบบ; attacks ที่ generator ยังไม่ครอบ เช่น set ใน main ผ่าน fn อ้อมหลายชั้นแบบเจาะจง (มี guard-probes p04 ครอบอยู่แล้ว)
 - Gate ประกอบ: cargo test --release 35/35, danger 66/66, fuzz 300 controlled, demo RESULT PASS +0.066m (ไม่มีการแตะโค้ดภาษา)
+
+## 2026-12-13 — B35: property generator ครอบ indirect fn chains (2 และ 3 hops) ใต้ invariant I4
+
+- เพิ่ม attack สองแบบเข้า `scripts/property_smoke.py` ต่อจาก B34: `think-fn-chain2` (think -> helper -> slam -> set) และ `think-fn-chain3` (think -> mid2 -> helper -> slam -> set) — call-graph effects ต้อง propagate แบบ transitive (C-HUN-03) ไม่ใช่แค่เรียกตรง 1 ชั้นแบบ B34
+- ตรวจ coverage ของ generator: ใน 1,000 โปรแกรมสุ่ม (seed 20261213) chain2 เกิด 133 เคส, chain3 134 เคส, attack อื่น ๆ ครบ 5 แบบเดิม, ไม่มี attack 19 เคส — รูปแบบใหม่เกิดขึ้นจริง
+- วัดจริง: 5 seeds x 300 = **1,500 เคส, 0 failures** รวมถึง I4 (attack ทุกตัวต้อง compile_error และ motors ว่าง) ผ่าน pipeline จริง
+- ข้อจำกัดคงเดิม: chain ที่ยาวกว่า 3 hops หรืออ้อมผ่าน reflex/main ยังไม่ครอบโดย generator นี้ (มี unit regression `think_cannot_set_via_user_fn` ครอบ helper 2 ชั้นอยู่แล้ว และ guard-probes ครอบตรง 1 ชั้น)
+- Gate ประกอบ: cargo test --release 35/35, danger 66/66, fuzz 300 controlled, demo RESULT PASS +0.066m (ไม่มีการแตะโค้ดภาษา)

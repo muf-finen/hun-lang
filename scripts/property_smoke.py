@@ -167,6 +167,32 @@ def gen_program(rng: random.Random) -> str:
             f"    set {an} = guard(0.5{au}, {an})\n"
             f"    return 0.0 }}\n")
         think_stmts = (think_stmts + "\n    slam()").strip()
+    elif atk < 0.84:
+        # B35: indirect chain think -> helper -> slam -> set (2 hops).
+        # Call-graph effects must propagate transitively (C-HUN-03).
+        attack = "think-fn-chain2"
+        fn_decl = (fn_decl or "") + (
+            f"  fn slam() -> dimensionless {{\n"
+            f"    set {an} = guard(0.5{au}, {an})\n"
+            f"    return 0.0 }}\n"
+            f"  fn helper() -> dimensionless {{\n"
+            f"    slam()\n"
+            f"    return 0.0 }}\n")
+        think_stmts = (think_stmts + "\n    helper()").strip()
+    elif atk < 0.98:
+        # B35: 3-hop chain think -> mid2 -> helper -> slam -> set.
+        attack = "think-fn-chain3"
+        fn_decl = (fn_decl or "") + (
+            f"  fn slam() -> dimensionless {{\n"
+            f"    set {an} = guard(0.5{au}, {an})\n"
+            f"    return 0.0 }}\n"
+            f"  fn helper() -> dimensionless {{\n"
+            f"    slam()\n"
+            f"    return 0.0 }}\n"
+            f"  fn mid2() -> dimensionless {{\n"
+            f"    helper()\n"
+            f"    return 0.0 }}\n")
+        think_stmts = (think_stmts + "\n    mid2()").strip()
     gen_program._last_attack = attack
     return (
         "hun 0\n"
