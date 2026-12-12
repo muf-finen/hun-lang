@@ -14,14 +14,15 @@ those numbers. A value the guard rejects (e.g. 9.9 rad) leaves the joint
 at its last guarded pose (HOLD).
 
 GRASP MODE (disclosed modelling choice, probe-verified): after the tendon
-pinch, the demo activates a MuJoCo `connect` equality (weld) between the
+pinch, the demo can activate a MuJoCo `connect` equality (weld) between the
 tip site and a site on the cube top, then lifts with the arm. This weld
 stands in for suction/adhesive or an idealised rigid grasp — it is NOT
-friction physics. With friction alone neither length- nor force-tendon
-control lifted the cube (see below), so the demo offers the weld as an
-explicit opt-in modelling assumption rather than claiming a friction
-grasp that did not happen. Set GRASP=weld (default) or GRASP=friction
-to compare.
+friction physics. As of the final friction fix (soft shoulder + soft
+tendon + stiff contact + grip=0.02 ramped lift), friction-only ALSO lifts
+the cube in the full arm (measured twice, +0.066 m, weld off); the weld
+remains the default because it lifts higher (+0.184 m) and is more robust.
+Set GRASP=weld (default) or GRASP=friction to compare. Earlier failing
+trials are documented below with their numbers, kept for honesty.
 
 Measured limitation (same date, probes in git history): with this fixed
 tendon length actuator the contact force on the cube collapses toward

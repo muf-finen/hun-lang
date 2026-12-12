@@ -6,8 +6,10 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 ## [Unreleased]
 
 ### Known limitations (measured, not hidden)
-- Friction-only grasp in `demo/mujoco_pick2.py` does not lift the cube yet;
-  the weld grasp mode is disclosed in that file and in the README picture.
+- Friction grasp is parameter-sensitive (grip 0.02 + ramped lift measured
+  twice at +0.066 m; stronger pinch squeezes the cube out). Weld mode
+  (+0.184 m) remains the robust default; both are disclosed in
+  `demo/mujoco_pick2.py`.
 - GitHub Pages needs a one-time manual enable (Settings → Pages → GitHub
   Actions); the workflow token cannot create the site. See README
   "Documentation & deployment".
