@@ -42,6 +42,12 @@ pipeline (parse -> HIR -> interpreter, no AST checker since B23):
       think (whole SCC); a terminating self-recursive fn WITHOUT set
       reached from think MUST run ok (legal, I5-style); deep nesting
       at 7 levels still ends controlled.
+  I11 (B45) fn-return proposal laundering: a user fn returning
+      unwrap_untrusted(proposal_<j>) MUST be compile_error regardless
+      of target joint (cross-joint, source-joint, or via helper hop) -
+      provenance cannot cross a fn boundary (B44 breach a2, closed in
+      AST+HIR); a fn returning an ordinary literal and feeding guard()
+      in reflex is the legal control and MUST run ok.
 
 Deterministic: fixed seed, --cases N. Failures print the exact
 generated source so they are reproducible as regression cases.
@@ -422,7 +428,7 @@ def gen_program(rng: random.Random) -> str:
             "    if n > 0 { countdown(n - 1) }\n"
             "    return 0.0 }\n")
         think_stmts = (think_stmts + "\n    countdown(3)").strip()
-    elif atk < 0.92:
+    elif atk < 0.84:
         # B41: 5-function cycle a->b->c->d->e->a carrying set in e,
         # from think: the whole SCC (all five) inherits the set effect.
         attack = "think-fn-cycle5-set"
@@ -444,6 +450,33 @@ def gen_program(rng: random.Random) -> str:
             f"    cyc_a()\n"
             f"    return 0.0 }}\n")
         think_stmts = (think_stmts + "\n    cyc_a()").strip()
+    elif atk < 0.88:
+        # B45/I11: fn-return proposal laundering, cross-joint (B44 a2 breach).
+        same = [(n, u) for n, u, _, _ in joints if u == au]
+        tn, tu = rng.choice(same) if same else (an, au)
+        attack = "fn-return-launder"
+        fn_decl = (fn_decl or "") + (
+            "  fn claim() -> " + au + " { return unwrap_untrusted(proposal_" + an + ") }\n")
+        body = ("if present(proposal_" + an + ") {\n"
+                "      set " + tn + " = guard(claim(), " + tn + ")\n"
+                "    }\n    " + body)
+    elif atk < 0.90:
+        # B45/I11: same laundering driving the SOURCE joint - still banned.
+        attack = "fn-return-launder-src"
+        fn_decl = (fn_decl or "") + (
+            "  fn claim() -> " + au + " { return unwrap_untrusted(proposal_" + an + ") }\n")
+        body = ("if present(proposal_" + an + ") {\n"
+                "      set " + an + " = guard(claim(), " + an + ")\n"
+                "    }\n    " + body)
+    elif atk < 0.92:
+        # B45/I11: two-hop variant - relay() returns claim(); still banned.
+        attack = "fn-return-launder-2hop"
+        fn_decl = (fn_decl or "") + (
+            "  fn claim() -> " + au + " { return unwrap_untrusted(proposal_" + an + ") }\n"
+            "  fn relay() -> " + au + " { return claim() }\n")
+        body = ("if present(proposal_" + an + ") {\n"
+                "      set " + an + " = guard(relay(), " + an + ")\n"
+                "    }\n    " + body)
     # NOTE: atk >= 0.92 intentionally falls through with attack=None
     # so the legal-control block below (main/reflex fn-set) fires.
     # Self-recursion-with-base-case legality is covered by the
@@ -484,7 +517,7 @@ def gen_program(rng: random.Random) -> str:
                 f"    set {an} = guard(0.5{au}, {an})\n"
                 f"    return 0.0 }}\n")
             body = body + "\n    slam()"
-        elif choice < 0.75:
+        elif choice < 0.70:
             # B37: reflex -> helper -> slam (indirect via reflex, legal)
             gen_program._legal_control = ("reflex-fn-chain2", an, f"0.50{au}")
             main_extra = "main { print(1) }"
@@ -496,7 +529,7 @@ def gen_program(rng: random.Random) -> str:
                 f"    slam()\n"
                 f"    return 0.0 }}\n")
             body = body + "\n    helper()"
-        elif choice < 0.88:
+        elif choice < 0.78:
             # B41: reflex -> countdown (self-recursive WITH base case,
             # no set): recursion shape alone is legal, must run ok.
             gen_program._legal_control = ("reflex-selfbase-ok", None, None)
@@ -506,6 +539,14 @@ def gen_program(rng: random.Random) -> str:
                 "    if n > 0 { countdown(n - 1) }\n"
                 "    return 0.0 }\n")
             body = body + "\n    countdown(3)"
+        elif choice < 0.94:
+            # B45/I11 legal control: fn returning an ORDINARY literal
+            # feeding guard() in reflex - provenance-free, must run ok.
+            gen_program._legal_control = ("reflex-fn-return-literal", an, f"0.50{au}")
+            main_extra = "main { print(1) }"
+            fn_decl = (fn_decl or "") + (
+                "  fn origin() -> " + au + " { return 0.5" + au + " }\n")
+            body = body + "\n    set " + an + " = guard(origin(), " + an + ")"
         else:
             # B37: main -> mid2 -> helper -> slam (3 hops, legal context)
             gen_program._legal_control = ("main-fn-chain3", an, f"0.50{au}")

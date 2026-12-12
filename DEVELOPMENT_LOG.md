@@ -476,3 +476,12 @@
 - GREEN ขั้นต่ำ: ห้าม unwrap_untrusted ใน Mode::Fn (checker.rs ty_of_call) + HIR walk_expr Effect::Fn structural (hir.rs) — mirror B11; legal control fn คืน literal ยังผ่าน; mutation re-annotate return เป็น F64(rad) ยังถูกจับ
 - Gate หลังแก้ (รันจริง): cargo test + --release 37/37; danger v1+v2 40/40 leak=0; safe 20+stack3 7; stack3 danger 21 (inject sensor); guard-probes 16/16; B44 probes 18/18 ตรงพยากรณ์ (a2 compile_error rc=2); fuzz 300 {2:141,66:159}; property 1,500/0; C ABI OK; demo pick2 RESULT PASS (ท้าย log รอบนี้)
 - ไฟล์ probes + REPORT first-run ไม่ถูกแก้ (หลักฐาน breach เดิม); บันทึก BUGS_AND_RISKS หัว B44
+
+## 2026-12-13 — B45: property generator ครอบ fn-return-unwrap laundering ใต้ I11 (1500 เคส, 0 failures)
+
+- เพิ่ม attack 3 แบบใน scripts/property_smoke.py: fn-return-launder (claim() คืน unwrap_untrusted(proposal_<j>) ขับอีก joint หน่วยเดียวกัน), fn-return-launder-src (ขับ joint ต้นทางเอง — ยังห้าม เพราะห้าม unwrap ใน fn ทุกกรณี mirror B11), fn-return-launder-2hop (relay()->claim()) — ทุกแบบต้อง compile_error + motors ว่าง ภายใต้นิยาม I4 เดิมพร้อมบันทึกเป็น I11 ใน docstring
+- เพิ่ม legal control ใหม่ reflex-fn-return-literal: fn origin() คืน literal ธรรมดาเข้า guard() ใน reflex ต้อง ok + มอเตอร์ 0.50<unit> เป๊ะ (พิสูจน์ว่า fix B44 ไม่ได้ห้าม fn-return โดยรวม)
+- วิธีจัดช่วง atk: บีบ think-fn-cycle5-set จาก <0.92 เหลือ <0.84 เพื่อเปิด [0.84,0.92) ให้ I11 โดยคง attack=None zone [0.92,1.0) ไว้สำหรับ legal controls เดิม (ลอง decoupling วิธีอื่นแล้ววัดเจอ legal+attack ปน 529/1000 จึงไม่ใช้ — บันทึกไว้กันทำซ้ำ)
+- Coverage วัดจริง seed 20261213 ใน 1,000 โปรแกรม: launder 42, launder-src 12, launder-2hop 29, legal-lit 5 (หลัง rebalance choice bands), legal controls เดิมครบทุกแบบ (main-fn-set/chain2/chain3, reflex-fn-set/chain2/selfbase, think-selfbase 63), cross-joint จริงใน launder 22/77 เคส (ที่เหลือ target==source เพราะ sampled joints มี rad คู่เดียวหรือ rng เลือกตัวเดิม)
+- วัดจริงกับ binary ปัจจุบัน: 1,500 เคส, 0 failures (I1-I11); gate ประกอบ: cargo test + --release 37/37, danger 40/40, safe 27/27 รวม stack3, stack3 danger 21 inject, fuzz 300 controlled, C ABI OK, demo PASS +0.066m (ไม่มีการแตะโค้ดภาษา)
+- ข้อจำกัด: generator ยังสุ่ม joints 1-3 ตัวจาก 3 joints ตายตัว; cross-joint launder เกิดเฉพาะเมื่อมี rad คู่ใน sample; ไม่ใช่การพิสูจน์เชิงรูปแบบ
