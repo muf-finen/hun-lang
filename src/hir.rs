@@ -358,6 +358,91 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
     fn walk_expr(e: &HExpr, eff: Effect, out: &mut Vec<String>, eff_of: &dyn Fn(&str) -> Option<Eff>, p: &HProgram) {
         match &e.kind {
             HExprKind::Call(name, args) => {
+                // B15 builtins + unknown-call parity (mirror checker
+                // ty_of_call): every call in HIR must be a known builtin
+                // or a declared user fn; anything else fails closed.
+                // Builtin rules mirror the checker exactly:
+                // sense(1 sensor var) / present(1) / guard(2: value,
+                // joint var) / unwrap_untrusted(1 Untrusted) /
+                // to_int(1 dimensionless F64) / ai(never a bare call) /
+                // print(1). Unannotated-Unknown values stay unchecked
+                // where the checker also leaves them to the next gate.
+                {
+                    use crate::checker::Ty;
+                    const BUILTINS: &[&str] = &["sense", "present", "ai", "guard", "unwrap_untrusted", "to_int", "print", "__true", "__false"];
+                    let is_user_fn = p.fns.iter().any(|f| &f.name == name);
+                    if !BUILTINS.contains(&name.as_str()) && !is_user_fn {
+                        out.push(format!("line {}: unknown call '{name}'", e.line));
+                    }
+                    match name.as_str() {
+                        "sense" => {
+                            if args.len() != 1 {
+                                out.push(format!("line {}: sense needs exactly 1 argument", e.line));
+                            } else if let HExprKind::Var(s) = &args[0].kind {
+                                if !p.sensors.iter().any(|(n, _)| n == s) {
+                                    out.push(format!("line {}: '{s}' is not a declared sensor", e.line));
+                                }
+                            } else {
+                                out.push(format!("line {}: sense argument must be a sensor name", e.line));
+                            }
+                        }
+                        "present" => {
+                            if args.len() != 1 {
+                                out.push(format!("line {}: present needs exactly 1 argument", e.line));
+                            }
+                        }
+                        "guard" => {
+                            if args.len() != 2 {
+                                out.push(format!("line {}: guard needs (value, joint)", e.line));
+                            } else {
+                                match &args[0].ty {
+                                    Ty::Guarded(_, _) => out.push(format!("line {}: guard value already guarded", e.line)),
+                                    Ty::Untrusted(jj, u) => out.push(format!("line {}: guard cannot take Untrusted directly: use unwrap_untrusted first (got Untrusted({jj:?},{u:?}))", e.line)),
+                                    Ty::Missing => out.push(format!("line {}: guard cannot take a possibly-Missing value: check present() first", e.line)),
+                                    _ => {}
+                                }
+                                if !matches!(&args[1].kind, HExprKind::Var(_)) {
+                                    out.push(format!("line {}: guard second argument must be a joint name", e.line));
+                                }
+                            }
+                        }
+                        "unwrap_untrusted" => {
+                            if args.len() != 1 {
+                                out.push(format!("line {}: unwrap_untrusted needs 1 argument", e.line));
+                            } else if !matches!(args[0].ty, Ty::Unknown) && !matches!(args[0].ty, Ty::Untrusted(_, _)) {
+                                // lower() annotates proposal vars in a
+                                // present-branch as Untrusted only via the
+                                // env seed; a concrete non-Untrusted type
+                                // here is a lie the checker would reject.
+                                // (Missing outside present is decided by
+                                // the set-site check in set_guard_violations.)
+                                if !matches!(args[0].ty, Ty::Missing) {
+                                    out.push(format!("line {}: unwrap_untrusted expects Untrusted<T> (from a present proposal), got {:?}", e.line, args[0].ty));
+                                }
+                            }
+                        }
+                        "to_int" => {
+                            if args.len() != 1 {
+                                out.push(format!("line {}: to_int needs 1 argument", e.line));
+                            } else if let Ty::F64(u) = &args[0].ty {
+                                if !u.is_empty() {
+                                    out.push(format!("line {}: to_int expects dimensionless f64, got F64({u:?})", e.line));
+                                }
+                            }
+                        }
+                        "print" => {
+                            if args.len() != 1 {
+                                out.push(format!("line {}: print needs exactly 1 argument", e.line));
+                            }
+                        }
+                        "__true" | "__false" => {
+                            if !args.is_empty() {
+                                out.push(format!("line {}: '{name}' needs 0 arguments", e.line));
+                            }
+                        }
+                        _ => {}
+                    }
+                }
                 if name == "sense" && !eff.allows_sense() {
                     out.push(format!("line {}: `sense` allowed only in reflex (effect={})", e.line, eff.name()));
                 }

@@ -224,3 +224,11 @@
 - differential: เพิ่ม keyword `unit mismatch in` (anti-miss ของ B13/D-x) — corpus ปัจจุบันยัง classify เฉพาะ effectish messages; B14 ไม่ได้เพิ่ม keyword ใหม่เพราะ call-site messages (`does not match declared type`) ยังเป็น AST-only classify อยู่ (ดูข้อจำกัด)
 - ผลวัดซ้ำเต็ม: cargo test + --release 29/29, danger 66/66, safe 27/27, guard-probes 16/16, fuzz 300 controlled, demo RESULT PASS +0.066m
 - ยังไม่ถอด AST checker: เหลือ unknown-call / builtins typing บางจุดที่ HIR ยังไม่ mirror (sense args, to_int, guard arg count นอก set-site) — เป็น B15; เกณฑ์ถอดยังคงเดิม (differential ผ่านหลายรอบ + mutation)
+
+## 2026-12-13 — B15: HIR builtins + unknown-call parity (HIR เกือบเท่า checker แล้ว)
+
+- RED: `hir_rejects_unknown_and_builtin_lies` พังที่ (a) unknown call โกหกชื่อ `guarbd` ได้ violations ว่างบน HProgram ที่ mutate แล้ว — HIR เดิมปล่อย call ที่ไม่รู้จักผ่านเงียบรอ AST
+- GREEN: walk_expr เช็ก builtins ครบ mirror `ty_of_call` — sense(1 sensor var ที่ประกาศจริง)/present(1)/guard(2 + ห้าม Guarded/Untrusted/Missing เป็นค่า)/unwrap_untrusted(1 Untrusted)/to_int(1 dimensionless)/print(1)/__true/__false(0) + unknown call fail-closed ทันทีที่ชื่อไม่อยู่ใน builtins และไม่อยู่ใน p.fns
+- หมายเหตุระหว่างทาง: script แก้ helper ทับ test B14 ไปครั้งหนึ่ง — คืนไฟล์จาก commit 249d64a แล้วเติม B15 ใหม่ (หลักฐาน: B14 test กลับมาเขียวหลัง restore); assertion (d) ปรับให้ตรงข้อความจริง `is not a declared sensor`
+- ผลวัดซ้ำเต็ม: cargo test + --release 30/30, danger 66/66, safe 27/27, guard-probes 16/16, fuzz 300 controlled, demo RESULT PASS +0.066m
+- สถานะ parity: HIR ตอนนี้ mirror checker ใน effect/structure/limits/ratelimits/literals/set-site/binop/call-site/return/builtins/unknown-call — ยังไม่ถอด AST checker ในรอบนี้เพราะเกณฑ์คือ differential ผ่านหลายรอบ + mutation score (ยังไม่ได้วัด mutation อย่างเป็นระบบ) และ HIR ยังพึ่ง `.ty` annotations จาก lower() ที่ derive จาก AST ที่ checker ผ่านแล้ว

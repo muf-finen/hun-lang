@@ -1149,6 +1149,107 @@ robot r {{
         assert!(effect_violations(&p).iter().any(|m| m.contains("return") && m.contains("ident")), "(d) {:?}", effect_violations(&p));
     }
 
+    // B15 RED: HIR alone must reject unknown calls + builtin lies
+    // anywhere (not only at set-sites). Mutate a lowered HProgram
+    // (B4-B14 style), AST checker absent:
+    // (a) rename guard -> guarbd: unknown call must fail closed;
+    // (b) guard() value mutated to Guarded (let-bound): reject;
+    // (c) to_int() on a unit-carrying value: reject;
+    // (d) sense() on an undeclared sensor name: reject.
+    // Control (unmutated) must pass HIR clean.
+    #[test]
+    fn hir_rejects_unknown_and_builtin_lies() {
+        use crate::hir::{effect_violations, HExprKind, HStmtKind};
+        use crate::checker::Ty;
+        let src = "hun 0\nrobot r {\n  joints: shoulder: rad\n  sensors: force0: N\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s\n    if present(sense force0) {\n      let f = sense force0\n    }\n    let g = guard(0.5rad, shoulder)\n    let n = to_int(2.0)\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(1) }\n}\n";
+        let prog = crate::parser::parse(src).expect("parse");
+        assert!(crate::checker::check_program(&prog).is_ok(), "{:?}", crate::checker::check_program(&prog));
+        let good = crate::hir::lower(&prog.robot);
+        assert!(effect_violations(&good).is_empty(), "control must pass: {:?}", effect_violations(&good));
+
+        fn find_call_mut<'a>(body: &'a mut [crate::hir::HStmt], callee: &str) -> Option<&'a mut crate::hir::HExpr> {
+            fn name_of(e: &crate::hir::HExpr) -> Option<String> {
+                match &e.kind { HExprKind::Call(n, _) => Some(n.clone()), _ => None }
+            }
+            fn in_expr<'a>(e: &'a mut crate::hir::HExpr, callee: &str) -> Option<&'a mut crate::hir::HExpr> {
+                if name_of(e).map(|n| n == callee).unwrap_or(false) { return Some(e); }
+                match &mut e.kind {
+                    HExprKind::Call(_, args) => {
+                        for a in args.iter_mut() {
+                            if let Some(x) = in_expr(a, callee) { return Some(x); }
+                        }
+                        None
+                    }
+                    HExprKind::Bin(_, l, r) => match in_expr(l, callee) {
+                        Some(x) => Some(x),
+                        None => in_expr(r, callee),
+                    },
+                    HExprKind::Index(_, i) => in_expr(i, callee),
+                    _ => None,
+                }
+            }
+            fn in_stmts<'a>(body: &'a mut [crate::hir::HStmt], callee: &str) -> Option<&'a mut crate::hir::HExpr> {
+                for s in body.iter_mut() {
+                    match &mut s.kind {
+                        HStmtKind::Let(_, e) | HStmtKind::Assign(_, e) | HStmtKind::SetMotor(_, e)
+                        | HStmtKind::Return(e) | HStmtKind::Print(e) | HStmtKind::Expr(e) => {
+                            if let Some(x) = in_expr(e, callee) { return Some(x); }
+                        }
+                        HStmtKind::If(c, t, el) => {
+                            if let Some(x) = in_expr(c, callee) { return Some(x); }
+                            if let Some(x) = in_stmts(t, callee) { return Some(x); }
+                            if let Some(x) = in_stmts(el, callee) { return Some(x); }
+                        }
+                        HStmtKind::For(_, _, b) => {
+                            if let Some(x) = in_stmts(b, callee) { return Some(x); }
+                        }
+                        _ => {}
+                    }
+                }
+                None
+            }
+            in_stmts(body, callee)
+        }
+
+        // (a) unknown call name
+        let mut p = good.clone();
+        {
+            let e = find_call_mut(&mut p.reflexes[0].body, "guard").expect("guard call");
+            if let HExprKind::Call(n, _) = &mut e.kind { *n = "guarbd".into(); }
+        }
+        assert!(effect_violations(&p).iter().any(|m| m.contains("unknown call") && m.contains("guarbd")), "(a) {:?}", effect_violations(&p));
+
+        // (b) guard() value already Guarded (let-bound, not at set)
+        let mut p = good.clone();
+        {
+            let e = find_call_mut(&mut p.reflexes[0].body, "guard").expect("guard call");
+            if let HExprKind::Call(_, args) = &mut e.kind {
+                args[0].ty = Ty::Guarded("shoulder".into(), "rad".into());
+            }
+        }
+        assert!(effect_violations(&p).iter().any(|m| m.contains("guard") && (m.contains("already guarded") || m.contains("Guarded"))), "(b) {:?}", effect_violations(&p));
+
+        // (c) to_int on a unit-carrying value
+        let mut p = good.clone();
+        {
+            let e = find_call_mut(&mut p.reflexes[0].body, "to_int").expect("to_int call");
+            if let HExprKind::Call(_, args) = &mut e.kind {
+                args[0].ty = Ty::F64("rad".into());
+            }
+        }
+        assert!(effect_violations(&p).iter().any(|m| m.contains("to_int")), "(c) {:?}", effect_violations(&p));
+
+        // (d) sense on an undeclared sensor name
+        let mut p = good.clone();
+        {
+            let e = find_call_mut(&mut p.reflexes[0].body, "sense").expect("sense call");
+            if let HExprKind::Call(_, args) = &mut e.kind {
+                if let HExprKind::Var(v) = &mut args[0].kind { *v = "nosuchsensor".into(); }
+            }
+        }
+        assert!(effect_violations(&p).iter().any(|m| m.contains("is not a declared sensor") && m.contains("nosuchsensor")), "(d) {:?}", effect_violations(&p));
+    }
+
     // C-HUN-03 regression (M3/2c-B3): a user fn carrying `set` must not be
     // callable from think — directly or through another fn. The motor must
     // never move; this must end as compile_error before any execution.
