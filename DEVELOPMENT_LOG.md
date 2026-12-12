@@ -315,3 +315,12 @@
 - โครงสร้างแขนเป็น planar 2-joint (hinge แกน Y, ไม่มี base rotation) จึงอยู่นอก motion plane โดยดีไซน์ ผลวัดจริง: **friction 0/4 PASS, lift -0.000 ทุกเคส** (ไม่มี STOP/fallback — bridge รันจบแบบซื่อสัตย์แต่หยิบไม่ได้); **weld 4/4 PASS, lift +0.185..+0.192** เพราะ weld connect ดึง cube เข้า tip site โดยตรงแม้เยื้องแกน Y — เป็นพฤติกรรมของ disclosed weld modelling ไม่ใช่ friction physics ห้ามอ้างว่า friction ใช้ได้ในแกน Y
 - ข้อสรุป: workspace ที่พิสูจน์แล้วคือระนาบ XZ เท่านั้น (x 0.24..0.36 ที่ y=0 จาก B24); การขยายไป Y ต้องมี base rotation joint + IK 3D เป็นงานใหม่แยกต่างหาก ไม่ใช่การจูนค่าคงที่
 - Gate ประกอบ: cargo test --release 35/35, danger 66/66, fuzz 300 controlled
+
+## 2026-12-13 — B26: base-rotation + 3D IK (demo/mujoco_pick3.py) — HUN pass, MuJoCo trajectory ยังไม่สมบูรณ์
+
+- เพิ่ม `examples/mujoco_pick3.hun` (4 joints: base/shoulder/elbow/grip) ผ่าน HIR-only pipeline ทั้ง no-proposal และ injected — guard ปฏิเสธ NaN/unit ผิดตามปกติ
+- เพิ่ม `demo/mujoco_pick3.py`: base hinge แกน Z, 3D IK (analytic yaw = atan2(y,x) + planar Gauss-Newton ใน rotated frame), same fail-closed bridge, CUBE_X/Y override
+- แก้ bug ระหว่างทาง: (1) yaw_link ไม่มี geom → mass=0 MuJoCo ปฏิเสธ → เพิ่ม geom + `contype=0 conaffinity=0` (ไม่ต้องชน); (2) 3x3 solver ไม่หมุน base (skew shoulder/elbow ชดเชยแทน) → pin yaw analytical แล้ว solve planar 2D
+- สถานะหลังแก้: base หมุนได้แล้ว (tip มี Y component) แต่ phase1→phase2 trajectory เหวี่ยงแขนผ่าน cube ทำให้ cube กระเด็น (ท่าเดียวกับ pick2 ที่จุดปลายไม่มี contact แยกต่างหาก แต่ path ต่างกัน) — pick3 friction ยังไม่ PASS; weld mode ยังไม่ได้ลอง
+- สถานะ pick2 (planar 2-joint): ยังใช้ได้ปกติ ไม่ได้แตะ (B24 PASS 5/5)
+- บทเรียน: เพิ่ม joint เปลี่ยน dynamics ของ trajectory (inertia/เส้นทาง) ไม่ใช่แค่ IK — ต้องออกแบบ trajectory แบบ ramp/interpolate ระหว่าง phase ไม่ใช่ก้าวครั้งเดียวเหมือน pick2 (หรือเพิ่ม collision avoidance)

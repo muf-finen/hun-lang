@@ -24,7 +24,7 @@
 
 ## งานถัดไป (ทำตามลำดับใน ROADMAP.md)
 
-1. think-overrun trap รอเจ้าของตัดสิน (SPEC §9 ไม่ระบุ — ห้ามเดาเอง); Y-axis ต้องมี base-rotation + IK 3D ก่อนจึงจะหยิบได้ (B25 วัดแล้ว friction 0/4 ที่ y!=0) ที่เหลือ: M4 property/mutation เต็มรูปแบบ
+1. think-overrun trap รอเจ้าของตัดสิน (SPEC §9 ไม่ระบุ); 2. demo/mujoco_pick3.py มี base+3D IK แล้วแต่ trajectory ยังชน cube (phase1→phase2 เหวี่ยงผ่าน) ต้องออกแบบ ramp/collision-avoidance เป็นงานต่อ; M4 property/mutation เต็มรูปแบบ
 2. รอเจ้าของตัดสิน think-overrun trap (R-ORI-1)
 3. เติม `__pycache__/` ใน `.gitignore` + ตรวจ secret/diff แล้ว push `hermes/long-term` (ไม่ force, ไม่ merge main)
 
