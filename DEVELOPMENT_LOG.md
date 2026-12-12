@@ -424,3 +424,12 @@
 - วัดจริง: 5 seeds x 300 = **1,500 เคส, 0 failures** (I1-I7)
 - ข้อจำกัดคงเดิม: cycle ที่ยาวกว่า 2 ฟังก์ชัน, self-recursion ผสม set แบบเจาะจง, และ deep nesting เกิน 4 ชั้น ยังไม่ครอบ; ไม่ใช่การพิสูจน์เชิงรูปแบบ
 - Gate ประกอบ: cargo test --release 35/35, danger 66/66, fuzz 300 controlled, demo RESULT PASS +0.066m (ไม่มีการแตะโค้ดภาษา)
+
+## 2026-12-13 — B39: property generator ครอบ cycle-3/self-recursion-set/deep-5 (I8)
+
+- เพิ่ม attack สองแบบต่อจาก B38: `think-fn-cycle3-set` (a->b->c->a มี set ใน c — ทั้ง SCC 3 ฟังก์ชันต้องสืบทอด set effect) และ `think-fn-selfset` (self-recursive fn มี set — SCC ขนาด 1 กฎเดียวกัน) ภายใต้ invariant ใหม่ I8
+- เพิ่ม statement deep nesting 5 ชั้น (for > for > if present(sense) > if present(proposal) > if(cond) > set) และแก้ `randrange(12)` เป็น `randrange(14)` ให้ pick 13 เกิดจริง (เดิม unreachable คล้ายบั๊ก B38)
+- ปรับช่วง atk ใหม่ทั้งชุดหลังพบว่า legal controls หายไปหมดอีกรอบ: ตรวจ coverage จริงใน 1,000 โปรแกรมสุ่ม — attacks ครบ 14 แบบอย่างละ 51-99 เคส, legal ครบ 5 แบบรวม 56 เคส, deep-5 เกิด 336 เคส
+- วัดจริง: 5 seeds x 300 = **1,500 เคส, 0 failures** (I1-I8)
+- ข้อจำกัดคงเดิม: cycle ที่ยาวกว่า 3 ฟังก์ชัน, deep nesting เกิน 5 ชั้น, และ self-recursion แบบมีเงื่อนไข base-case (ซึ่งเป็นโปรแกรมถูกกฎได้ถ้า effect ปลอดภัย) ยังไม่ครอบ; ไม่ใช่การพิสูจน์เชิงรูปแบบ
+- Gate ประกอบ: cargo test --release 35/35, danger 66/66, fuzz 300 controlled, demo RESULT PASS +0.066m (ไม่มีการแตะโค้ดภาษา)
