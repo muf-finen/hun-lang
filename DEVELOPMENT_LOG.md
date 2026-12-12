@@ -232,3 +232,14 @@
 - หมายเหตุระหว่างทาง: script แก้ helper ทับ test B14 ไปครั้งหนึ่ง — คืนไฟล์จาก commit 249d64a แล้วเติม B15 ใหม่ (หลักฐาน: B14 test กลับมาเขียวหลัง restore); assertion (d) ปรับให้ตรงข้อความจริง `is not a declared sensor`
 - ผลวัดซ้ำเต็ม: cargo test + --release 30/30, danger 66/66, safe 27/27, guard-probes 16/16, fuzz 300 controlled, demo RESULT PASS +0.066m
 - สถานะ parity: HIR ตอนนี้ mirror checker ใน effect/structure/limits/ratelimits/literals/set-site/binop/call-site/return/builtins/unknown-call — ยังไม่ถอด AST checker ในรอบนี้เพราะเกณฑ์คือ differential ผ่านหลายรอบ + mutation score (ยังไม่ได้วัด mutation อย่างเป็นระบบ) และ HIR ยังพึ่ง `.ty` annotations จาก lower() ที่ derive จาก AST ที่ checker ผ่านแล้ว
+
+## 2026-12-13 — B16: mutation smoke วัดจริงครั้งแรก — 7/14 killed (survivors วิเคราะห์แล้ว)
+
+- เพิ่ม `scripts/mutation_smoke.py`: คัดลอก src ไป scratch, ปิด safety gate ทีละจุด (14 จุด: checker 9 + HIR 5), รัน `cargo test --release` — KILLED = มี test พัง, SURVIVED = ทุก test เขียวทั้งที่ gate พัง
+- ผลวัดจริง: **7/14 KILLED** (chk_guard_unit, chk_guard_untrusted, chk_assign_type, chk_binop_unit, hir_unknown_call, hir_return_type, hir_guard_wrapper)
+- Survivors แยกสาเหตุ (ตรวจโค้ด + รัน probe ปลายทางซ้ำ):
+  - `chk_set_joint`, `chk_return_type`: checker ถูกปิดแล้วยัง reject ได้เพราะ **HIR ชั้นสองจับซ้ำ** (set_guard_violations cross-joint / return parity B14) — end-to-end pipeline ยังปลอดภัย แต่ test ไม่ได้พิสูจน์ชั้น checker โดยตรง (ต้องแยกชั้นด้วย HProgram mutation แบบ B13/B14)
+  - `chk_guard_guarded`, `chk_call_arg`, `hir_call_arg`, `hir_binop_unit`: มี regression test เฉพาะทางอยู่ (guarded_var_is_bound, fn_param_declared, hir_rejects_call_site/binop) แต่ mutation แบบเปลี่ยนเฉพาะข้อความ/เงื่อนไขในชั้นเดียวอาจถูกชั้นอื่นกลบ — ต้องทำ mutation แบบตัดทั้งสองชั้นพร้อมกันเพื่อนับ score ที่หมายถึง pipeline จริง
+  - `chk_binop_wrapper`: Untrusted ใน arithmetic — pipeline ยังจับผ่าน HIR binop parity (B13) แต่ checker test โดยตรงอาจไม่มีเคสแยกชั้น
+- ข้อสรุปที่ honest: **ยังไม่ถอด AST checker** — mutation score แบบชั้นเดียว 7/14 ไม่ผ่านเกณฑ์ที่ตั้งไว้ (ต้องการพิสูจน์ว่า test กัดทุก gate) และ shipped pipeline ปลอดภัยเพราะสองชั้นทับกัน ไม่ใช่เพราะชั้นเดียวพิสูจน์แล้ว
+- งานต่อ: เพิ่ม regression แยกชั้น (HProgram/AST mutation ตรง) สำหรับ survivors หรือเปลี่ยน mutation เป็นแบบตัดสองชั้น + เก็บ score นี้เป็น baseline ใน RESULTS

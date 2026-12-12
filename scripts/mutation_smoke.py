@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Mutation smoke for HUN checker/HIR safety gates (B16, measured).
+
+For each mutation: copy src/ + Cargo.toml to a scratch dir, apply ONE
+textual mutation that disables a safety check, run `cargo test --release`
+there. KILLED = at least one test fails (the suite bites). SURVIVED =
+all tests pass despite the broken gate (a real coverage hole).
+
+Usage: .venv/Scripts/python.exe scripts/mutation_smoke.py [--only NAME]
+Scratch lives under the repo's tmp dir and is removed afterwards.
+"""
+import argparse, pathlib, shutil, subprocess, sys, tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+CARGO = str(pathlib.Path.home() / ".cargo" / "bin" / "cargo.exe")
+
+# (name, file, old, new) — old must occur exactly once in the file.
+MUTATIONS = [
+    # checker.rs gates
+    ("chk_guard_unit", "src/checker.rs",
+     'if *u != ju { return Err(ce(ln, format!("unit mismatch: value is {u:?} but joint \'{jt}\' is {ju:?}"))); }\n                        Ok(Ty::Guarded(jt.clone(), ju))',
+     'if false { return Err(ce(ln, format!("unit mismatch: value is {u:?} but joint \'{jt}\' is {ju:?}"))); }\n                        Ok(Ty::Guarded(jt.clone(), ju))'),
+    ("chk_guard_untrusted", "src/checker.rs",
+     'Ty::Untrusted(_, _) => Err(ce(ln, "guard cannot take Untrusted directly: use unwrap_untrusted first (SPEC §6)")),',
+     'Ty::Untrusted(_, _) => Ok(Ty::Guarded(jt.clone(), ju)),'),
+    ("chk_guard_guarded", "src/checker.rs",
+     'Ty::Guarded(_, _) => Err(ce(ln, "value already guarded")),',
+     'Ty::Guarded(_, _) => Ok(Ty::Guarded(jt.clone(), ju)),'),
+    ("chk_assign_type", "src/checker.rs",
+     'if old != t && old != Ty::Unknown && t != Ty::Unknown {',
+     'if false && old != t && old != Ty::Unknown && t != Ty::Unknown {'),
+    ("chk_set_joint", "src/checker.rs",
+     'if gj != *joint {',
+     'if false && gj != *joint {'),
+    ("chk_return_type", "src/checker.rs",
+     'if *want != Ty::Unknown && t != Ty::Unknown && *want != t {',
+     'if false && *want != Ty::Unknown && t != Ty::Unknown && *want != t {'),
+    ("chk_binop_wrapper", "src/checker.rs",
+     'Ty::Untrusted(_, _) => return Err(ce(ln, format!("Untrusted value on {what} of \'{op}\': unwrap with unwrap_untrusted inside present() first"))),',
+     'Ty::Untrusted(_, _) => {},'),
+    ("chk_binop_unit", "src/checker.rs",
+     'if a != b { return Err(ce(ln, format!("unit mismatch in \'{op}\': {a:?} vs {b:?}"))); }',
+     'if false && a != b { return Err(ce(ln, format!("unit mismatch in \'{op}\': {a:?} vs {b:?}"))); }'),
+    ("chk_call_arg", "src/checker.rs",
+     'if want != at {',
+     'if false && want != at {'),
+    # hir.rs gates
+    ("hir_binop_unit", "src/hir.rs",
+     'out.push(format!("line {line}: unit mismatch in \'{op}\': {a:?} vs {b:?}"));',
+     'out.push(format!("line {line}: unit mismatch MUTATED"));'),
+    ("hir_unknown_call", "src/hir.rs",
+     'out.push(format!("line {}: unknown call \'{name}\'", e.line));',
+     'out.push(format!("line {}: unknown call MUTATED", e.line));'),
+    ("hir_call_arg", "src/hir.rs",
+     'out.push(format!("line {}: call to \'{name}\': argument {} does not match declared type {:?}, got {:?}", e.line, i + 1, want, got));',
+     'out.push(format!("line {}: call to \'{name}\': argument {} does not match declared type MUTATED", e.line, i + 1));'),
+    ("hir_return_type", "src/hir.rs",
+     'out.push(format!("line {}: return type mismatch in \'{fname}\': declared {:?}, got {:?}", e.line, want, e.ty));',
+     'out.push(format!("line {}: return type mismatch MUTATED", e.line));'),
+    ("hir_guard_wrapper", "src/hir.rs",
+     'Ty::Guarded(_, _) => out.push(format!("line {}: guard value already guarded", e.line)),',
+     'Ty::Guarded(_, _) => {},'),
+]
+
+def run_one(name, rel, old, new, scratch_root: pathlib.Path) -> str:
+    work = scratch_root / name
+    (work / "src").mkdir(parents=True)
+    for f in (ROOT / "src").glob("*.rs"):
+        shutil.copy2(f, work / "src" / f.name)
+    shutil.copy2(ROOT / "Cargo.toml", work / "Cargo.toml")
+    if (ROOT / "Cargo.lock").exists():
+        shutil.copy2(ROOT / "Cargo.lock", work / "Cargo.lock")
+    for d in ("examples", "safety-tests", "safety-tests-v2", "adversarial", "hun-poc"):
+        src = ROOT / d
+        if src.exists():
+            shutil.copytree(src, work / d, ignore=shutil.ignore_patterns("__pycache__"))
+    target = work / rel
+    text = target.read_text(encoding="utf-8")
+    n = text.count(old)
+    assert n >= 1, f"{name}: pattern not found"
+    target.write_text(text.replace(old, new), encoding="utf-8")
+    env = dict(**{k: v for k, v in __import__("os").environ.items() if k != "RUST_MIN_STACK"})
+    r = subprocess.run([CARGO, "test", "--release", "--quiet"], cwd=work,
+                       capture_output=True, text=True, timeout=600, env=env)
+    out = (r.stdout or "") + (r.stderr or "")
+    if r.returncode != 0:
+        # killed by failing tests (not by compile error of the mutation itself)
+        if "error[E" in out or "could not compile" in out:
+            return "MUTATION-BROKEN (compile)"
+        return "KILLED"
+    return "SURVIVED"
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--only", default=None)
+    args = ap.parse_args()
+    muts = [m for m in MUTATIONS if args.only is None or m[0] == args.only]
+    results = {}
+    with tempfile.TemporaryDirectory(dir=str(ROOT / "tmp-probes"), prefix="mut-") as td:
+        for name, rel, old, new in muts:
+            verdict = run_one(name, rel, old, new, pathlib.Path(td))
+            results[name] = verdict
+            print(f"{name:22s} {verdict}", flush=True)
+    killed = sum(1 for v in results.values() if v == "KILLED")
+    print(f"mutation score: {killed}/{len(results)} killed (survivors: {[k for k,v in results.items() if v!='KILLED']})")
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())

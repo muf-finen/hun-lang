@@ -24,7 +24,7 @@
 
 ## งานถัดไป (ทำตามลำดับใน ROADMAP.md)
 
-1. ตัดสินเรื่องถอด AST checker: HIR parity เกือบครบแล้ว (effect/structure/limits/binop/call/return/builtins/unknown) แต่ยังพึ่ง `.ty` จาก lower() — ต้องทำ mutation score + differential หลายรอบก่อน หรือแยก HIR type inference อิสระจาก AST; ห้ามถอดจนกว่าเกณฑ์ครบ
+1. เพิ่ม mutation แบบตัดสองชั้น (checker+HIR พร้อมกัน) + regression แยกชั้นสำหรับ survivors ของ B16 (7/14 ชั้นเดียว) — เกณฑ์ถอด AST ยังไม่ผ่าน: ต้องการ score ที่กัดทุก gate ของ pipeline จริง + differential หลายรอบ
 2. รอเจ้าของตัดสิน think-overrun trap (R-ORI-1)
 3. เติม `__pycache__/` ใน `.gitignore` + ตรวจ secret/diff แล้ว push `hermes/long-term` (ไม่ force, ไม่ merge main)
 
