@@ -41,6 +41,10 @@ does not install Rust or modify PATH):
 powershell -ExecutionPolicy Bypass -File scripts\quickstart.ps1
 ```
 
+Prefer a installed binary? `scripts\install-windows.ps1` copies the
+release build (plus examples) into `%LOCALAPPDATA%\Programs\HUN` —
+no admin, no PATH/registry changes, smoke-tested on install.
+
 ```bash
 cargo build
 ./target/debug/hun-interp examples/hello.hun

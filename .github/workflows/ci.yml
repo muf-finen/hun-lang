@@ -65,6 +65,15 @@ jobs:
           & powershell -ExecutionPolicy Bypass -File scripts\quickstart.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           exit 0
+      - name: install-windows.ps1 to temp dest (smoke test)
+        shell: pwsh
+        run: |
+          $dest = Join-Path $env:RUNNER_TEMP "HUN-test"
+          & powershell -ExecutionPolicy Bypass -File scripts\install-windows.ps1 -Dest $dest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & (Join-Path $dest "hun-interp.exe") examples\hello.hun *> $null
+          if ($LASTEXITCODE -ne 0) { Write-Host "installed exe hello failed"; exit 1 }
+          exit 0
 
   mujoco-friction-demo:
     runs-on: windows-latest
