@@ -49,3 +49,30 @@ jobs:
           $out = & target\release\hun-interp.exe examples\pick.hun --rounds 1 --ai shoulder=0.5
           if ($LASTEXITCODE -ne 0) { Write-Host $out; exit 1 }
           Write-Host $out
+          exit 0
+
+  mujoco-friction-demo:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust (stable, MSVC)
+        uses: dtolnay/rust-toolchain@stable
+      - name: Build interpreter (release)
+        run: cargo build --release
+      - name: Install Python deps (project venv, mujoco + pillow)
+        shell: pwsh
+        run: |
+          python -m venv .venv-ci
+          .\.venv-ci\Scripts\python -m pip install --upgrade pip
+          .\.venv-ci\Scripts\python -m pip install mujoco pillow
+          .\.venv-ci\Scripts\python -c "import mujoco; print('mujoco', mujoco.__version__)"
+      - name: Friction-only pick must lift (headless, GRASP=friction)
+        shell: pwsh
+        run: |
+          $env:GRASP = "friction"
+          $env:MUJOCO_GL = "egl"
+          $out = & .\.venv-ci\Scripts\python demo\mujoco_pick2.py 2>&1 | Out-String
+          Write-Host $out
+          if ($out -notmatch "RESULT: PASS") { exit 1 }
+          if ($out -notmatch "cube_lift=\+0\.0") { Write-Host "no positive lift measured"; exit 1 }
+          exit 0
