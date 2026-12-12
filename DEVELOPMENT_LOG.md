@@ -1,5 +1,12 @@
 # DEVELOPMENT_LOG — HUN
 
+## 2026-12-12 — Milestone 2 (fuzz smoke)
+- เพิ่ม `fuzz-smoke.py` (seeded 20261212, 300 เคสจาก examples+safety suites):
+  ผล {0:1, 2:148, 4:1, 66:150} — ไม่มี panic/timeout เลย
+- ตรวจสาเหตุ rc=66: คือไฟล์ mutate เป็น UTF-8 ไม่ถูกต้องที่ `read_to_string` อ่านไม่ได้
+  (พิสูจน์ด้วยไฟล์ไบต์เสียเฉพาะ) — เป็นผลควบคุมได้ ไม่ใช่ crash
+- ใส่ fuzz smoke 300 เคสเข้า CI เป็น regression; ยังเหลือ H-HUN-02/H-HUN-03 ที่ยังเป็น hypothesis
+
 ## 2026-12-12 — Milestone 2 (ขั้นแรก: พิสูจน์และปิด H-HUN-01)
 - PoC แยก (float loop ไม่ชน i32 overflow): n=10^7 ใช้ 1.39s, n=2×10^8 และ 2×10^9
   เกิน timeout 10s โดยไม่มีงบจำกัด → ยืนยัน H-HUN-01 เป็น confirmed
