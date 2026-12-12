@@ -681,7 +681,15 @@ pub fn lower(r: &Robot) -> HProgram {
                 "unwrap_untrusted" => Ty::Unknown,
                 "to_int" => Ty::I32,
                 "__true" | "__false" => Ty::Bool,
-                _ => Ty::Unknown,
+                // B12: a user-fn call carries its DECLARED return type
+                // (mirror of the checker; the body returns were already
+                // verified against it). Undeclared stays Unknown.
+                other => r
+                    .fns
+                    .iter()
+                    .find(|f| f.name == other)
+                    .map(|f| crate::checker::ty_of_annotation(&f.ret))
+                    .unwrap_or(Ty::Unknown),
             },
             Expr::Bin(op, l, rr, _) => match *op {
                 ">" | "<" | ">=" | "<=" | "==" | "!=" | "&&" | "||" => Ty::Bool,

@@ -200,3 +200,11 @@
 - ขอบเขตคงเหลือ (REASONED): return type ของ user fn ยัง Unknown (`guard(ident(x),...)` ยัง fail-closed) — เป็นงาน B12 พร้อม HIR type env เต็ม; ยังไม่ถอด AST checker
 - ผลวัดซ้ำเต็ม (ไม่มี RUST_MIN_STACK): cargo test + --release 26/26, danger 61/61 (stack3/11 inject sensor), safe 27/27, guard-probes 16/16 ตรงพยากรณ์ (p00/p14 legal ok), fuzz 300 controlled, MuJoCo demo RESULT PASS cube_lift=+0.066m — ไม่ push branch นี้ในรอบนี้
 - เพิ่ม ROADMAP.md + SESSION_HANDOFF.md สะท้อนสถานะจริง (เดิมไม่มีไฟล์เหล่านี้)
+
+## 2026-12-13 — B12: declared fn return type ตรวจสองทาง (ปิด Unknown จาก return)
+
+- RED: `fn_return_declared_type_decides_both_ways` พังที่ (a) body lie `fn liar(x: m) -> rad { return x }` ไม่ถูกจับที่ return เลย (ตายแค่ Unknown ที่ guard) และ (b) legal control `ident(x: rad) -> rad` ถูกปฏิเสธเป็น Unknown ทั้งที่ถูกกฎ
+- GREEN: `Ctx.ret_ty` เก็บ declared return type ของ fn/reflex/think ที่กำลังตรวจ; ทุก `return e` ต้องตรง declared เป๊ะ (Unknown ฝั่งใดฝั่งหนึ่งยังผ่านแบบเดิม -> guard ยัง fail-closed); call result คืน declared return type แทน Unknown เสมอ; HIR `ty_of` mirror แบบเดียวกันให้ set-site ตัดสินหน่วยจากผล call
+- พบ root-cause ระหว่าง GREEN: `dimensionless` ใน annotation ไม่ได้ normalize เป็น unit ว่าง -> think returns ทุกตัวพัง; แก้ที่ `ty_of_annotation` จุดเดียว ไม่ผ่อนกฎ return check
+- ขอบเขต: mutation มาตรฐานคือเอา return check ออกแล้ว (a) ต้องหลุด — ไม่ได้รัน mutation ในรอบนี้ (REASONED จาก RED ที่พังด้วยเหตุผลเดียวกันก่อนแก้); Unknown residual ที่เหลือคือ unannotated param/return เท่านั้น (fail-closed) ไม่ใช่ fn return แบบ declared อีกต่อไป
+- ผลวัดซ้ำเต็ม (ไม่มี RUST_MIN_STACK): cargo test + --release 27/27, danger 66/66 (รวม hun-poc 5/5), safe 27/27, guard-probes 16/16 ตรงพยากรณ์, fuzz 300 controlled, demo RESULT PASS +0.066m

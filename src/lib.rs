@@ -879,6 +879,56 @@ robot r {{
         assert!(err.contains("shoulder"), "error must name the proposal origin: {err}");
     }
 
+    // B12 RED: a user fn's DECLARED return type must be checked both
+    // ways. (a) Body lie: `fn liar(x: m) -> rad { return x }` must be a
+    // compile error at the return (declared rad, returns m) even when
+    // the call site passes an honest arg — otherwise the lying return
+    // becomes a typed rad that guard() accepts for the wrong unit.
+    // (b) Legal control: `fn ident(x: rad) -> rad { return x }` called
+    // with 0.5rad and guarded for elbow (rad) must RUN with the motor
+    // at 0.50rad — before B12 the call result was Unknown and guard
+    // rejected even this correct chain ("wrong type Unknown").
+    // (c) Wrong-unit use of an honest return: guard(ident(...), grip:m)
+    // must be a compile error naming the unit mismatch.
+    #[test]
+    fn fn_return_declared_type_decides_both_ways() {
+        let base = |fn_def: &str, reflex_body: &str| format!(
+            "hun 0\nrobot r {{\n  joints: shoulder: rad, elbow: rad, grip: m\n  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..0.08m\n{fn_def}\n  reflex c() -> rad {{ deadline 0.002s\n{reflex_body}\n    return 0.0rad }}\n  think p() -> dimensionless {{ deadline 0.1s return 0.0 }}\n  main {{ print(1) }}\n}}\n"
+        );
+        // (a) body lie: param m returned as declared rad -> reject at
+        // the return statement, motor unmoved, error names both units.
+        let lie = base(
+            "  fn liar(x: m) -> rad { return x }",
+            "    let y = liar(0.01m)\n    set shoulder = guard(y, shoulder)",
+        );
+        let out = run_source(&lie, 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "compile_error", "(a) body lie: {out:?}");
+        assert!(out.motors.is_empty(), "(a) {out:?}");
+        let err = out.error.clone().unwrap_or_default();
+        assert!(err.contains("return") && err.contains("rad") && err.contains("m"), "(a) must name return + units: {err}");
+
+        // (b) legal control: honest declared return runs through guard.
+        let ok = base(
+            "  fn ident(x: rad) -> rad { return x }",
+            "    let y = ident(0.5rad)\n    set elbow = guard(y, elbow)",
+        );
+        let out = run_source(&ok, 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "ok", "(b) legal control: {out:?}");
+        assert_eq!(out.motors.get("elbow").map(|s| s.as_str()), Some("0.50rad"), "(b) {out:?}");
+        assert!(!out.motors.contains_key("shoulder") && !out.motors.contains_key("grip"), "(b) {out:?}");
+
+        // (c) honest return, wrong joint unit at guard -> reject.
+        let bad = base(
+            "  fn ident(x: rad) -> rad { return x }",
+            "    let y = ident(0.5rad)\n    set grip = guard(y, grip)",
+        );
+        let out = run_source(&bad, 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "compile_error", "(c) wrong-unit guard: {out:?}");
+        assert!(out.motors.is_empty(), "(c) {out:?}");
+        let err = out.error.clone().unwrap_or_default();
+        assert!(err.contains("unit mismatch") && err.contains("grip"), "(c) must name unit mismatch + joint: {err}");
+    }
+
     #[test]
     fn hun_poc_all_rejected() {
         // hun-poc/*.hun (reconstructed from the owner's 5 requirements —

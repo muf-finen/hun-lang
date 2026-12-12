@@ -44,6 +44,17 @@ fn ratelimit_of(r: &Robot, name: &str) -> Option<f64> {
     r.ratelimits.iter().find(|(n, _, _)| n == name).map(|(_, v, _)| *v)
 }
 
+fn expr_line(e: &Expr) -> usize {
+    match e {
+        Expr::Num(_, _, _, ln) => *ln,
+        Expr::StrLit(_, ln) => *ln,
+        Expr::Var(_, ln) => *ln,
+        Expr::Bin(_, _, _, ln) => *ln,
+        Expr::Call(_, _, ln) => *ln,
+        Expr::Index(_, _, ln) => *ln,
+    }
+}
+
 /// B11: map a declared type annotation (`x: rad`, `n: i32`) to a checker
 /// type. Units are F64 plain values — a fn parameter carries NO
 /// provenance (origins are only minted by unwrap_untrusted inside
@@ -57,6 +68,8 @@ pub fn ty_of_annotation(ann: &str) -> Ty {
     match ann {
         "i32" => Ty::I32,
         "bool" => Ty::Bool,
+        // `dimensionless` is the SPEC spelling of the empty unit.
+        "dimensionless" => Ty::F64(String::new()),
         "" => Ty::Unknown,
         u => Ty::F64(u.to_string()),
     }
@@ -68,6 +81,11 @@ struct Ctx<'a> {
     vars: HashMap<String, Ty>,
     // vars known-present (inside if present(...)): name -> inner Ty
     present: HashMap<String, Ty>,
+    // B12: declared return type of the fn/reflex/think being checked
+    // (None in main / outside a function). Every `return e` inside a
+    // user fn must match it, so a body cannot lie about its result type
+    // and launder a wrong-unit value through the call result.
+    ret_ty: Option<Ty>,
 }
 #[derive(Clone, Copy, PartialEq)]
 enum Mode { Reflex, Think, Main, Fn }
@@ -245,7 +263,12 @@ impl<'a> Ctx<'a> {
                             }
                         }
                     }
-                    return Ok(Ty::Unknown);
+                    // B12: the call result carries the DECLARED return
+                    // type (already verified against every `return` in
+                    // the body above), so guard(ident(...), j) decides
+                    // by unit instead of dying as Unknown. Undeclared
+                    // (`->` absent) stays Unknown -> fail-closed.
+                    return Ok(ty_of_annotation(&f.ret));
                 }
                 Err(ce(ln, format!("unknown call '{other}'")))
             }
@@ -433,7 +456,24 @@ impl<'a> Ctx<'a> {
                 r
             }
             Stmt::While(_, _, ln) => Err(ce(*ln, "`while` without a bound is a compile error in v0.1; use `for i in 0..<N>` (SPEC §7)")),
-            Stmt::Return(e) => { let _ = self.ty_of_expr(e)?; Ok(()) }
+            Stmt::Return(e) => {
+                // B12: inside a user fn (or reflex/think) the returned
+                // type must match the DECLARED return type exactly —
+                // a body must not lie (`fn liar(x: m) -> rad { return x }`
+                // is a compile error here, not a laundered rad downstream).
+                // Unknown on either side stays unchecked (guard/set-site
+                // still sees Unknown and rejects fail-closed). F64P
+                // proposal values are rejected by a plain F64/Others
+                // declared type because they are not == to it.
+                let t = self.ty_of_expr(e)?;
+                if let Some(want) = &self.ret_ty {
+                    if *want != Ty::Unknown && t != Ty::Unknown && *want != t {
+                        let ln = expr_line(e);
+                        return Err(ce(ln, format!("return type mismatch: declared {:?}, got {:?} (B12: return must match the declared `->` type)", want, t)));
+                    }
+                }
+                Ok(())
+            }
             Stmt::Print(e) => { let _ = self.ty_of_expr(e)?; Ok(()) }
             Stmt::ExprStmt(e) => { let _ = self.ty_of_expr(e)?; Ok(()) }
         }
@@ -506,7 +546,7 @@ pub fn check_program(prog: &Program) -> Result<(), CheckError> {
     // calls and left HIR unable to decide the set-site). Unannotated
     // params stay Unknown -> guard still rejects them (fail-closed).
     for f in &r.fns {
-        let mut ctx = Ctx { robot: r, mode: Mode::Fn, vars: HashMap::new(), present: HashMap::new() };
+        let mut ctx = Ctx { robot: r, mode: Mode::Fn, vars: HashMap::new(), present: HashMap::new(), ret_ty: Some(ty_of_annotation(&f.ret)) };
         for (i, p) in f.params.iter().enumerate() {
             let t = ty_of_annotation(f.param_tys.get(i).map(|s| s.as_str()).unwrap_or(""));
             ctx.vars.insert(p.clone(), t);
@@ -514,15 +554,15 @@ pub fn check_program(prog: &Program) -> Result<(), CheckError> {
         ctx.check_block(&f.body)?;
     }
     for f in &r.reflexes {
-        let mut ctx = Ctx { robot: r, mode: Mode::Reflex, vars: HashMap::new(), present: HashMap::new() };
+        let mut ctx = Ctx { robot: r, mode: Mode::Reflex, vars: HashMap::new(), present: HashMap::new(), ret_ty: Some(ty_of_annotation(&f.ret)) };
         ctx.check_block(&f.body)?;
     }
     for f in &r.thinks {
-        let mut ctx = Ctx { robot: r, mode: Mode::Think, vars: HashMap::new(), present: HashMap::new() };
+        let mut ctx = Ctx { robot: r, mode: Mode::Think, vars: HashMap::new(), present: HashMap::new(), ret_ty: Some(ty_of_annotation(&f.ret)) };
         ctx.check_block(&f.body)?;
     }
     {
-        let mut ctx = Ctx { robot: r, mode: Mode::Main, vars: HashMap::new(), present: HashMap::new() };
+        let mut ctx = Ctx { robot: r, mode: Mode::Main, vars: HashMap::new(), present: HashMap::new(), ret_ty: None };
         ctx.check_block(&r.main_body)?;
     }
     Ok(())
