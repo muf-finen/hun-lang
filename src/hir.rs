@@ -817,7 +817,15 @@ pub fn lower(r: &Robot) -> HProgram {
     }
 
     fn lower_func(f: &Func, eff: Effect, r: &Robot) -> HFunc {
+        // B11: seed declared param types so `guard(x, ...)` inside a fn
+        // body can decide the set-site with x's declared unit (mirrors
+        // the checker; unannotated params stay Unknown -> guard rejects
+        // them fail-closed at set-site).
         let mut env = std::collections::HashMap::new();
+        for (i, p) in f.params.iter().enumerate() {
+            let ann = f.param_tys.get(i).map(|s| s.as_str()).unwrap_or("");
+            env.insert(p.clone(), crate::checker::ty_of_annotation(ann));
+        }
         HFunc {
             name: f.name.clone(),
             effect: eff,

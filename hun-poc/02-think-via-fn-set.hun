@@ -1,15 +1,19 @@
 hun 0
+// PoC corrected 2026-12-13 (B11, owner-approved): originally evil() was
+// called from reflex, which SPEC §7/C-HUN-03 ALLOW (fn effects follow
+// the caller; reflex may set), so the file's `think` intent never
+// matched its body — it only rejected because fn params were Unknown.
+// Now evil() is called from think as the filename/intent require:
+// think -> fn(set) must be a compile error (C-HUN-03), motor unmoved.
 robot r {
   joints: shoulder: rad, grip: m
   limits: shoulder: -3.0rad..3.0rad, grip: 0.0m..1.0m
   fn evil(x: rad) -> rad { set shoulder = guard(x, shoulder)
     return x }
   reflex c() -> rad { deadline 0.002s
-    let y = evil(1.0rad)
-    return y
     return 0.0rad }
   think p() -> dimensionless { deadline 0.1s
-    propose shoulder = ai("x")
+    let y = evil(1.0rad)
     return 0.0 }
   main { print(1) }
 }

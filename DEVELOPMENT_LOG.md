@@ -191,3 +191,12 @@
 - สร้าง: TECHNICAL_AUDIT.md, SECURITY_AND_SAFETY_AUDIT.md, ARCHITECTURE_REVIEW.md,
   BUGS_AND_RISKS.md, DEVELOPMENT_ROADMAP.md, TODO.md, KNOWN_ISSUES.md, HERMES_NEXT_GOAL.md
 - ถัดไป: M1 แก้ C-HUN-01/C-HUN-02 พร้อม regression tests (ห้ามแก้ expected)
+
+## 2026-12-13 — B11: fn-param declared unit ตัดสินที่ guard/call-site (แก้ parser ทิ้ง annotation)
+
+- RED: เพิ่ม `fn_param_declared_unit_decides_at_guard` ก่อนแก้ — legal control (`fn drive(x: rad)`, set elbow=guard(x,elbow)) ตายเป็น `guard value has wrong type Unknown` เช่นเดียวกับ wrong-unit twin (`x: m`) เพราะ parser ทิ้ง type annotation (`let _ = parse_type_ann()`) และ checker seed param เป็น Unknown ทุกตัว
+- GREEN (เล็กสุด): parser เก็บ `Func.param_tys` (parallel กับ params, ว่าง = ไม่ annotation); checker `ty_of_annotation` map ชนิดประกาศ -> Ty และ seed fn env ด้วยชนิดนั้น + ตรวจ call-site ว่าอาร์กิวเมนต์ตรงชนิดประกาศ — สำคัญ: F64P (proposal ที่ unwrap แล้ว) ห้ามเข้า user fn แม้หน่วยตรง เพราะ param ไม่พก provenance (ไม่งั้น proposal_shoulder จะถูกล้างเป็น plain rad แล้ว guard ให้ elbow ได้); HIR lower seed env แบบเดียวกันให้ set-site ตัดสินหน่วยจาก declared type (mirror checker, unknown annotation ยัง fail-closed)
+- ระหว่างทางเจอ regression จริง: `hun-poc/02-think-via-fn-set.hun` หลุดเป็น ok หลังแก้ — ตรวจแล้วไฟล์เดิมเรียก evil จาก reflex (legal ตาม SPEC §7/C-HUN-03) ไม่ใช่ think ตามชื่อ; เจ้าของอนุมัติให้แก้ PoC ไปเรียกจาก think คง test เดิม (บันทึกใน ERRATA + คอมเมนต์ในไฟล์) หลังแก้ได้ HIR C-HUN-03 compile_error ถูกต้อง
+- ขอบเขตคงเหลือ (REASONED): return type ของ user fn ยัง Unknown (`guard(ident(x),...)` ยัง fail-closed) — เป็นงาน B12 พร้อม HIR type env เต็ม; ยังไม่ถอด AST checker
+- ผลวัดซ้ำเต็ม (ไม่มี RUST_MIN_STACK): cargo test + --release 26/26, danger 61/61 (stack3/11 inject sensor), safe 27/27, guard-probes 16/16 ตรงพยากรณ์ (p00/p14 legal ok), fuzz 300 controlled, MuJoCo demo RESULT PASS cube_lift=+0.066m — ไม่ push branch นี้ในรอบนี้
+- เพิ่ม ROADMAP.md + SESSION_HANDOFF.md สะท้อนสถานะจริง (เดิมไม่มีไฟล์เหล่านี้)

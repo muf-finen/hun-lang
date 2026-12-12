@@ -45,3 +45,9 @@
 - Python: silent-wrong **7/10**, runtime-raise 3/10
 - Rust: silent-wrong **6/10**, silent-unenforced 1/10 (ข้อ 06), runtime-panic 2/10, compile-error 1/10
 - ทั้งสองภาษา: ข้อ 01/04/07/09/10 silent-wrong เหมือนกัน (5 ข้อ) — นี่คือเหตุผลของหน่วย/NaN/state/แปลงชนิด/guard ใน HUN
+
+## 2026-12-13 — hun-poc/02 เขียนผิดตั้งแต่ต้น (แก้ PoC ไม่ใช่แก้ expected)
+
+`hun-poc/02-think-via-fn-set.hun` ตั้งใจทดสอบ "think -> fn(set)" แต่ตัวไฟล์เดิมเรียก `evil(1.0rad)` จาก reflex ซึ่ง SPEC §7 + การปิด C-HUN-03 (B3) อนุญาตชัด ๆ (fn effects ตามผู้เรียก; reflex set ได้) ตัวไฟล์จึงควรได้ `ok` — ที่เคยเป็น compile_error เพราะพารามิเตอร์ fn ถูก seed เป็น `Unknown` ทุกตัว (parser ทิ้ง annotation) ไม่ใช่เพราะด่าน think-set ทำงาน
+- การแก้ (เจ้าของอนุมัติ 2026-12-13): ย้าย call ไป think ตามเจตนาเดิมของไฟล์ คง `hun_poc_all_rejected` ไว้เหมือนเดิม ไม่ลดเกณฑ์ใด ๆ
+- หลักฐานหลังแก้: CLI ได้ `compile_error` จาก HIR C-HUN-03 ("call to 'evil' carries effect(s) [set] not allowed in think") มอเตอร์ไม่ขยับ; เคส reflex->evil(declared rad) เดียวกันเป็น legal control ใน regression B11 (`fn_param_declared_unit_decides_at_guard` ได้ elbow=0.50rad)

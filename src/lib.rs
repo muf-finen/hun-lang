@@ -844,6 +844,41 @@ robot r {{
         assert!(out.motors.is_empty(), "{out:?}");
     }
 
+    // B11 RED: a typed user-fn parameter must be usable at the guard
+    // set-site with its DECLARED unit (SPEC §7). The legal control
+    // (x: rad -> guard(x, elbow:rad)) must run; the wrong-unit twin
+    // (x: m -> guard(x, elbow)) must be a compile error naming the
+    // unit mismatch, and the motor must not move. Before B11 both
+    // died as `guard value has wrong type Unknown` (annotations were
+    // discarded by the parser and params seeded as Unknown).
+    #[test]
+    fn fn_param_declared_unit_decides_at_guard() {
+        let tmpl = |param_ty: &str, arg: &str| format!(
+            "hun 0\nrobot r {{\n  joints: shoulder: rad, elbow: rad, grip: m\n  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..0.08m\n  fn drive(x: {param_ty}) -> rad {{ set elbow = guard(x, elbow) return 0.0rad }}\n  reflex c() -> rad {{ deadline 0.002s let d = drive({arg}) return 0.0rad }}\n  think p() -> dimensionless {{ deadline 0.1s return 0.0 }}\n  main {{ print(1) }}\n}}\n"
+        );
+        let ok = run_source(&tmpl("rad", "0.5rad"), 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(ok.outcome, "ok", "{ok:?}");
+        assert_eq!(ok.motors.get("elbow").map(|s| s.as_str()), Some("0.50rad"), "{ok:?}");
+        assert!(!ok.motors.contains_key("shoulder") && !ok.motors.contains_key("grip"), "{ok:?}");
+
+        let bad = run_source(&tmpl("m", "0.01m"), 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(bad.outcome, "compile_error", "{bad:?}");
+        assert!(bad.motors.is_empty(), "{bad:?}");
+        let err = bad.error.clone().unwrap_or_default();
+        assert!(err.contains("unit mismatch") && err.contains("m") && err.contains("elbow"), "must name unit mismatch + joint: {err}");
+
+        // B11 provenance: an unwrapped proposal must NOT enter a user fn
+        // with a matching declared unit either — the parameter carries
+        // no origin, so accepting it would launder proposal_shoulder
+        // into a plain rad that drive() then guards for elbow.
+        let launder = "hun 0\nrobot r {\n  joints: shoulder: rad, elbow: rad, grip: m\n  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..0.08m\n  fn drive(x: rad) -> rad { set elbow = guard(x, elbow) return 0.0rad }\n  reflex c() -> rad { deadline 0.002s\n    if present(proposal_shoulder) {\n      let raw = unwrap_untrusted(proposal_shoulder)\n      let d = drive(raw)\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0 }\n  main { print(1) }\n}\n";
+        let out = run_source(launder, 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "compile_error", "fn-arg provenance launder must stay closed: {out:?}");
+        assert!(out.motors.is_empty(), "{out:?}");
+        let err = out.error.clone().unwrap_or_default();
+        assert!(err.contains("shoulder"), "error must name the proposal origin: {err}");
+    }
+
     #[test]
     fn hun_poc_all_rejected() {
         // hun-poc/*.hun (reconstructed from the owner's 5 requirements —

@@ -44,6 +44,24 @@ fn ratelimit_of(r: &Robot, name: &str) -> Option<f64> {
     r.ratelimits.iter().find(|(n, _, _)| n == name).map(|(_, v, _)| *v)
 }
 
+/// B11: map a declared type annotation (`x: rad`, `n: i32`) to a checker
+/// type. Units are F64 plain values — a fn parameter carries NO
+/// provenance (origins are only minted by unwrap_untrusted inside
+/// present()), so F64P provenance laundering through a parameter stays
+/// impossible: an unwrapped proposal passed as an argument arrives as
+/// F64P at the call site, which the call-site check below rejects for
+/// unit/type mismatch against the declared parameter type... except
+/// same-unit F64P, which is checked explicitly there. Empty/unknown
+/// annotations stay Unknown (fail-closed `wrong type Unknown` at guard).
+pub fn ty_of_annotation(ann: &str) -> Ty {
+    match ann {
+        "i32" => Ty::I32,
+        "bool" => Ty::Bool,
+        "" => Ty::Unknown,
+        u => Ty::F64(u.to_string()),
+    }
+}
+
 struct Ctx<'a> {
     robot: &'a Robot,
     mode: Mode, // where we are checking
@@ -196,9 +214,37 @@ impl<'a> Ctx<'a> {
             }
             "print" => { let _ = self.ty_of_expr(&args[0])?; Ok(Ty::Unknown) }
             other => {
-                // user fn?
-                if self.robot.fns.iter().any(|f| f.name == other) {
-                    for a in args { let _ = self.ty_of_expr(a)?; }
+                // user fn? (B11 call-site check: an argument must fit the
+                // callee's DECLARED parameter type. In particular an
+                // F64P proposal value (same unit included) is rejected
+                // here — parameters carry no provenance, so accepting it
+                // would launder proposal_<J> into a plain value that can
+                // guard() for a different joint K. Unknown annotations
+                // stay unchecked (the value still faces guard Unknown
+                // fail-closed inside the body).
+                if let Some(f) = self.robot.fns.iter().find(|f| f.name == other) {
+                    if args.len() != f.params.len() {
+                        return Err(ce(ln, format!("call to '{other}' needs {} argument(s), got {}", f.params.len(), args.len())));
+                    }
+                    for (i, a) in args.iter().enumerate() {
+                        let at = self.ty_of_expr(a)?;
+                        let want = ty_of_annotation(f.param_tys.get(i).map(|s| s.as_str()).unwrap_or(""));
+                        match (&want, &at) {
+                            (Ty::Unknown, _) => {}
+                            (Ty::F64P(_, _), _) => return Err(ce(ln, format!("call to '{other}': argument {} has wrapper type {:?} (B11)", i + 1, at))),
+                            (_, Ty::F64P(u, origin)) => {
+                                if matches!(&want, Ty::F64(wu) if wu == u) {
+                                    return Err(ce(ln, format!("call to '{other}': argument {} is an unwrapped proposal for '{origin}' — proposal values cannot enter a user fn (provenance would be lost; SPEC §6)", i + 1)));
+                                }
+                                return Err(ce(ln, format!("call to '{other}': argument {} does not match declared type {:?}, got {:?}", i + 1, want, at)));
+                            }
+                            _ => {
+                                if want != at {
+                                    return Err(ce(ln, format!("call to '{other}': argument {} does not match declared type {:?}, got {:?}", i + 1, want, at)));
+                                }
+                            }
+                        }
+                    }
                     return Ok(Ty::Unknown);
                 }
                 Err(ce(ln, format!("unknown call '{other}'")))
@@ -455,9 +501,16 @@ pub fn check_program(prog: &Program) -> Result<(), CheckError> {
         if r.ratelimits.iter().filter(|(m, _, _)| m == n).count() > 1 { return Err(CheckError(format!("duplicate ratelimit for joint '{n}'"))); }
     }
     // functions (no deadline required, but body checked in Fn mode)
+    // B11: seed parameters with their DECLARED types (was: all Unknown,
+    // which made guard(x, ...) fail-closed-reject even correct-unit
+    // calls and left HIR unable to decide the set-site). Unannotated
+    // params stay Unknown -> guard still rejects them (fail-closed).
     for f in &r.fns {
         let mut ctx = Ctx { robot: r, mode: Mode::Fn, vars: HashMap::new(), present: HashMap::new() };
-        for p in &f.params { ctx.vars.insert(p.clone(), Ty::Unknown); }
+        for (i, p) in f.params.iter().enumerate() {
+            let t = ty_of_annotation(f.param_tys.get(i).map(|s| s.as_str()).unwrap_or(""));
+            ctx.vars.insert(p.clone(), t);
+        }
         ctx.check_block(&f.body)?;
     }
     for f in &r.reflexes {

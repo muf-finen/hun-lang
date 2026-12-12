@@ -47,6 +47,11 @@ pub struct Robot {
 pub struct Func {
     pub name: String,
     pub params: Vec<String>,
+    // B11: declared parameter types parallel to `params` (empty string =
+    // unannotated). Previously discarded, which forced every param to
+    // `Unknown` in the checker and made guard(x, ...) reject even
+    // correct-unit calls.
+    pub param_tys: Vec<String>,
     pub ret: String,
     pub deadline_s: f64,
     pub body: Vec<Stmt>,
@@ -368,11 +373,13 @@ impl<'a> P<'a> {
         let (name, _) = self.ident()?;
         self.expect_sym("(")?;
         let mut params = Vec::new();
+        let mut param_tys = Vec::new();
         if !self.is_sym(")") {
             loop {
                 let (pn, _) = self.ident()?;
-                if self.eat_sym(":") { let _ = self.parse_type_ann()?; }
+                let pt = if self.eat_sym(":") { self.parse_type_ann()? } else { String::new() };
                 params.push(pn);
+                param_tys.push(pt);
                 if !self.eat_sym(",") { break; }
             }
         }
@@ -388,7 +395,7 @@ impl<'a> P<'a> {
         if !found {
             return Err(format!("line {ln}: {kind} '{name}' must start with `deadline <value>s` (SPEC §5)"));
         }
-        Ok(Func { name, params, ret, deadline_s, body, line: ln })
+        Ok(Func { name, params, param_tys, ret, deadline_s, body, line: ln })
     }
 }
 
@@ -481,11 +488,13 @@ pub fn parse(src: &str) -> Result<Program, String> {
             let (name, _) = p.ident()?;
             p.expect_sym("(")?;
             let mut params = Vec::new();
+            let mut param_tys = Vec::new();
             if !p.is_sym(")") {
                 loop {
                     let (pn, _) = p.ident()?;
-                    if p.eat_sym(":") { let _ = p.parse_type_ann()?; }
+                    let pt = if p.eat_sym(":") { p.parse_type_ann()? } else { String::new() };
                     params.push(pn);
+                    param_tys.push(pt);
                     if !p.eat_sym(",") { break; }
                 }
             }
@@ -493,7 +502,7 @@ pub fn parse(src: &str) -> Result<Program, String> {
             let mut ret = String::new();
             if p.eat_sym("->") { ret = p.parse_type_ann()?; }
             let body = p.parse_block()?;
-            robot.fns.push(Func { name, params, ret, deadline_s: 0.0, body, line: ln });
+            robot.fns.push(Func { name, params, param_tys, ret, deadline_s: 0.0, body, line: ln });
         } else if p.is_id("reflex") {
             if stage < 3 { return Err(format!("line {}: 'reflex' needs joints/limits first (SPEC §2)", p.line())); }
             if stage > 5 { return Err(format!("line {}: 'reflex' after think/main (SPEC §2)", p.line())); }
