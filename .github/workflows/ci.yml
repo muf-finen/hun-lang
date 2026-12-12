@@ -54,6 +54,10 @@ jobs:
           Write-Host $hello
           & target\release\hun-interp.exe examples\bad_direct_ai.hun *> $null
           if ($LASTEXITCODE -eq 0) { Write-Host "EXPECTED COMPILE_ERROR for bad_direct_ai.hun"; exit 1 }
+          .\target\release\hun-interp.exe examples\pick_phases.hun --rounds 2 --ai shoulder=0.61 --ai elbow=2.35 --ai grip=0.02 *> $null
+          if ($LASTEXITCODE -ne 0) { Write-Host "pick_phases in-range should pass"; exit 1 }
+          .\target\release\hun-interp.exe examples\pick_phases.hun --rounds 1 --ai shoulder=9.9 *> $null
+          if ($LASTEXITCODE -ne 3) { Write-Host "pick_phases out-of-range should REJECT (rc=3)"; exit 1 }
           exit 0
 
   mujoco-friction-demo:

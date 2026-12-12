@@ -1,0 +1,40 @@
+hun 0
+robot picker {
+  joints: shoulder: rad, elbow: rad, grip: m
+  sensors: force0: N
+  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..0.08m
+  hold: keep
+
+  reflex control() -> rad {
+    deadline 0.002s
+    if present(sense force0) {
+      if sense force0 > 8.0N { set grip = guard(0.0m, grip) }
+    }
+    if present(proposal_shoulder) {
+      set shoulder = guard(unwrap_untrusted(proposal_shoulder), shoulder)
+    }
+    if present(proposal_elbow) {
+      set elbow = guard(unwrap_untrusted(proposal_elbow), elbow)
+    }
+    if present(proposal_grip) {
+      set grip = guard(unwrap_untrusted(proposal_grip), grip)
+    }
+    return 0.0rad
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose shoulder = ai("descend to cube")
+    propose elbow = ai("descend to cube")
+    propose grip = ai("close on cube")
+    return 0.0
+  }
+
+  main {
+    print(0.5rad + 0.25rad)
+    print(2.0N * 3.0m)
+    set shoulder = guard(0.0rad, shoulder)
+    set elbow = guard(0.0rad, elbow)
+    set grip = guard(0.0m, grip)
+  }
+}

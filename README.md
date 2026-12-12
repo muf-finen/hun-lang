@@ -43,6 +43,11 @@ cargo build
 ./target/debug/hun-interp examples/pick.hun --rounds 1 --ai shoulder=0.5
 # shoulder=0.50rad
 # OK
+./target/debug/hun-interp examples/pick_phases.hun --rounds 2 \
+  --ai shoulder=0.61 --ai elbow=2.35 --ai grip=0.02
+# 0.75rad / 6.00J / OK   (proposals pass guard every phase)
+./target/debug/hun-interp examples/pick_phases.hun --rounds 1 --ai shoulder=9.9
+# REJECT                  (out-of-range proposal rejected, robot holds pose)
 ./target/debug/hun-interp examples/bad_direct_ai.hun
 # COMPILE_ERROR (ai() outside propose in think — see SPEC §6)
 ```
