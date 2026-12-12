@@ -1,5 +1,11 @@
 # DEVELOPMENT_LOG — HUN
 
+## 2026-12-13 — Stack-safety ที่ทุกเพดานเอกสาร (D14) — ปิดปัญหา Toolchain ใน AGENTS.md
+- MEASURED (ตารางดิบใน RESULTS.md "Stack-safety probe (2026-12-13)"): debug CLI ล้ม STATUS_STACK_OVERFLOW ตั้งแต่ chain ~300 operands ทั้งที่เพดานคือ 512; release ผ่านถึง 513; nesting 127+ และ call-depth 64/trapless ไม่เคย crash (guard เดิมทำงาน) — จุดพังมีจุดเดียวคือ flat chain บน main-thread stack 1 MiB ของ Windows
+- แก้ที่ต้นเหตุโดยไม่พึ่ง `RUST_MIN_STACK` และไม่ลดเพดาน: `run_source` ใน lib และ `main` ใน CLI รันงานทั้งหมดบน worker thread ขนาด stack 64 MiB ที่โปรแกรมอ้างเอง (มี thread-local guard กัน spawn ซ้ำเมื่อถูกเรียกซ้อน); FFI เดิมเรียก `run_source` จึงครอบคลุมโดยอัตโนมัติ
+- regression ใหม่ 3 ตัว (`chain|nesting|call_depth_at_limit_safe_on_small_stack`): รันที่เพดาน (511 operands, nesting 127, call 63/64 และ recursion ไม่รู้จบ) บนเธรดโฮสต์ 512 KiB ต้องได้ clean Outcome ทุกเคส
+- หลักฐานหลังแก้: `cargo test` 12/12 ผ่านแบบไม่มี `RUST_MIN_STACK` (เดิมพัง), `cargo test --release` 12/12, ตาราง probe ไม่มี overflow ทั้งสอง build, safety suites debug danger_fail=0/safe_fail=0 เทียบ expected ทุกไฟล์, fuzz 300 controlled — ไม่ push
+
 ## 2026-12-13 — Milestone 3 (ขั้น 2คข4: HIR structure/limits/deadline parity)
 - `hir::effect_violations` เพิ่มด่านโครงสร้างแบบ fail-closed: joints ว่าง/reflex ว่าง/think ขาด → violation, duplicate joint, limits ไม่ครบทุก joint, lo>=hi (รวม NaN เพราะใช้ `!(lo<hi)`), limits ของ joint ไม่รู้จัก, แถว limits ซ้ำ, deadline ของ reflex/think ต้อง >0 และ finite, fn ต้อง deadline=0
 - differential ใน lib ขยาย keyword ให้ครอบ `limits`/`exactly one think`/`at least one joint|reflex`/`duplicate joint` — AST reject ด้วยสาเหตุเหล่านี้แล้ว HIR ปล่อยผ่าน = mismatch ทันที

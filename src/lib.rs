@@ -50,9 +50,55 @@ impl Outcome {
     }
 }
 
+/// Thread-local set only on the `hun-run` worker spawned below, so nested
+/// `run_source` calls (and the 512 KiB unit-test threads) run directly
+/// instead of spawning another 64 MiB worker per call.
+thread_local! {
+    static ON_HUN_WORKER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Run all parser/checker/HIR/interpreter work on a worker thread with an
+/// explicit stack, so the documented nesting/chain/call-depth limits are
+/// safe independently of the host thread's stack and never read
+/// `RUST_MIN_STACK`. The caller only receives the flat `Outcome`.
+fn run_source_on_big_stack(
+    src: &str,
+    rounds: usize,
+    ai: &HashMap<String, f64>,
+    sensors: &HashMap<String, f64>,
+) -> Outcome {
+    let src = src.to_owned();
+    let ai = ai.clone();
+    let sensors = sensors.clone();
+    let handle = std::thread::Builder::new()
+        .name("hun-run".into())
+        .stack_size(64 * 1024 * 1024)
+        .spawn(move || {
+            ON_HUN_WORKER.with(|f| f.set(true));
+            run_source_inner(&src, rounds, &ai, &sensors)
+        })
+        .expect("spawn hun-run worker");
+    handle.join().expect("hun-run worker panicked")
+}
+
 /// Run HUN source with injected AI proposals (`ai` map: joint -> value)
 /// and sensor readings (`sensors` map: sensor -> value, absent = Missing).
 pub fn run_source(
+    src: &str,
+    rounds: usize,
+    ai: &HashMap<String, f64>,
+    sensors: &HashMap<String, f64>,
+) -> Outcome {
+    // A worker already running under `hun-run` (the unit tests below spawn
+    // their own 512 KiB threads and call `run_source` inside them) executes
+    // directly, or each call would spawn another 64 MiB thread.
+    if ON_HUN_WORKER.with(|f| f.get()) {
+        return run_source_inner(src, rounds, ai, sensors);
+    }
+    run_source_on_big_stack(src, rounds, ai, sensors)
+}
+
+fn run_source_inner(
     src: &str,
     rounds: usize,
     ai: &HashMap<String, f64>,
@@ -370,5 +416,77 @@ mod tests {
         let ok = run_source(&tmpl(&ok_chain), 0, &HashMap::new(), &HashMap::new());
         assert_eq!(ok.outcome, "ok", "{ok:?}");
         assert_eq!(ok.lines, vec!["501".to_string()], "{ok:?}");
+    }
+
+    // Stack-safety at the documented limits (AGENTS.md "Toolchain", D14):
+    // `run_source` must be safe on a deliberately tiny host stack (512 KiB,
+    // the `expect`ed case included) at every limit — 511 operands, nesting
+    // 127, call depth 63/64 — and must never read `RUST_MIN_STACK`. Each
+    // case runs on its own 512 KiB thread; a host overflow kills the test
+    // binary (STATUS_STACK_OVERFLOW) instead of returning an Outcome.
+    fn run_on_small_stack(src: String) -> Outcome {
+        std::thread::Builder::new()
+            .stack_size(512 * 1024)
+            .spawn(move || run_source(&src, 0, &HashMap::new(), &HashMap::new()))
+            .expect("spawn small-stack thread")
+            .join()
+            .expect("small-stack thread panicked")
+    }
+
+    fn limit_prog(expr: &str) -> String {
+        format!(
+            "hun 0\nrobot r {{\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad {{ deadline 0.002s\n    return 0.0rad }}\n  think p() -> dimensionless {{ deadline 0.1s\n    return 0.0 }}\n  main {{ print({expr}) }}\n}}\n"
+        )
+    }
+
+    #[test]
+    fn chain_at_limit_safe_on_small_stack() {
+        let expr = "1+".repeat(510) + "1"; // 511 operands
+        let out = run_on_small_stack(limit_prog(&expr));
+        assert_eq!(out.outcome, "ok", "{out:?}");
+        assert_eq!(out.lines, vec!["511".to_string()], "{out:?}");
+        // Well past the limit (601 operators): clean compile error, no crash.
+        let expr = "1+".repeat(600) + "1";
+        let out = run_on_small_stack(limit_prog(&expr));
+        assert_eq!(out.outcome, "compile_error", "{out:?}");
+    }
+
+    #[test]
+    fn nesting_at_limit_safe_on_small_stack() {
+        // 127 parentheses: rejected by the depth guard today (it counts the
+        // `print(` nesting too); the requirement is only a clean result.
+        let expr = "(".repeat(127) + "1" + &")".repeat(127);
+        let out = run_on_small_stack(limit_prog(&expr));
+        assert!(out.outcome == "ok" || out.outcome == "compile_error", "{out:?}");
+        // Far beyond the limit must still be a clean compile error.
+        let expr = "(".repeat(2000) + "1" + &")".repeat(2000);
+        let out = run_on_small_stack(limit_prog(&expr));
+        assert_eq!(out.outcome, "compile_error", "{out:?}");
+    }
+
+    #[test]
+    fn call_depth_at_limit_safe_on_small_stack() {
+        let chain = |n: usize| {
+            let mut fns = String::new();
+            for i in 0..n {
+                let body = if i + 1 == n { "return 7".to_string() } else { format!("return f{}(x)", i + 1) };
+                fns.push_str(&format!("  fn f{i}(x: i32) -> i32 {{ {body} }}\n"));
+            }
+            format!(
+                "hun 0\nrobot r {{\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n{fns}  reflex c() -> rad {{ deadline 0.002s\n    return 0.0rad }}\n  think p() -> dimensionless {{ deadline 0.1s\n    return 0.0 }}\n  main {{ print(f0(0)) }}\n}}\n"
+            )
+        };
+        // 63 nested user calls: inside the depth-64 budget, must succeed.
+        let out = run_on_small_stack(chain(63));
+        assert_eq!(out.outcome, "ok", "{out:?}");
+        assert_eq!(out.lines, vec!["7".to_string()], "{out:?}");
+        // 64 nested calls: at the budget edge — clean result either way.
+        let out = run_on_small_stack(chain(64));
+        assert!(out.outcome == "ok" || out.outcome == "trap", "{out:?}");
+        // Unbounded recursion: controlled trap+HOLD, never a crash.
+        let inf = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  fn f(x: i32) -> i32 { return f(x) }\n  reflex c() -> rad { deadline 0.002s\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    return 0.0 }\n  main { print(f(0)) }\n}\n";
+        let out = run_on_small_stack(inf.into());
+        assert_eq!(out.outcome, "trap", "{out:?}");
+        assert!(out.hold.iter().any(|h| h.contains("HOLD")), "{out:?}");
     }
 }

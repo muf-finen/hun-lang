@@ -90,3 +90,27 @@ reject ก็คงค่าล่าสุดเช่นกัน (NaN sentine
 ไม่ push; `.gitignore` กัน toolchain/build และไม่มี `hidden/` ใน repo (โฟลเดอร์ถูกย้ายออกโดยผู้ใช้)
 ตรวจได้ด้วย `git log`/`git diff` ว่าไม่มีการแก้ข้อสอบหลัง baseline นี้
 
+## D14 — Stack ของงาน parser/checker/interpreter เป็นของเราเอง (2026-12-13)
+ปัญหา (MEASURED): โค้ดที่ขนาดอนุญาต (chain 512 operands, nesting 128, call depth 64)
+ใช้ host stack แบบ recursive ทั้ง parse/check/eval/HIR-lower (left-spine ของ chain คือ
+ความลึกเท่าจำนวน operands) — debug บน main thread 1 MiB ของ Windows ล้มตั้งแต่ ~300
+operands ส่วน release (frame เล็กกว่า) ผ่าน; `RUST_MIN_STACK` แค่ซ่อนอาการตามที่
+`AGENTS.md` ห้าม และค่าก็ขึ้นกับ env ของโฮสต์ ไม่ใช่ค่าคงที่ของโปรแกรม
+การตัดสินใจ: งานทั้งหมดรันบน worker thread ที่โปรแกรมอ้างขนาด stack เองชัด ๆ
+`stack_size = 64 MiB` — ใน library ผ่าน `run_source` (มี thread-local guard กันการ
+spawn ซ้ำเมื่อเรียกซ้อนจาก worker/tests) และใน CLI ผ่านการห่อ `main` ทั้งก้อน
+เพดานเอกสาร (512/128/64) ไม่เปลี่ยน — ไม่ลดเพดานเพราะผู้ใช้เดิมพึ่ง chain 500 ได้ใน release,
+ไม่ทำ chain เป็น iterative ในรอบนี้เพราะต้องไล่ทุก pass (parser ผลิต left spine,
+checker/eval/HIR/drop เดินซ้ำตาม spine นั้น) ซึ่งเสี่ยงกว่าและใหญ่กว่าที่จำเป็น
+ข้อแลกเปลี่ยน: ทุก `run_source` มีต้นทุน spawn thread หนึ่งครั้ง (วัดได้ใน RESULTS:
+full test suite debug ~1.6s — ยอมรับได้สำหรับ interpreter host-facing ปัจจุบัน);
+เพดานความปลอดภัยจริงคือ 64 MiB ที่เราตั้งเอง ไม่ใช่ stack ของโฮสต์
+ผลวัด: ตาราง pre/post ใน RESULTS.md "Stack-safety probe (2026-12-13)";
+เทสต์ `*_at_limit_safe_on_small_stack` พิสูจน์ว่าจากเธรดโฮสต์ 512 KiB ก็ได้ clean result ทุก limit
+ถ้าเฟรมต่อชั้นโตขึ้นจนใกล้ 64 MiB ในอนาคต ให้ทำ iterative ตามลำดับ: chain eval/checker ก่อน แล้ว AST drop
+
+
+หมายเหตุติดตามผล (2026-12-13): การเติมบรรทัด FIXED ในหัวข้อ Toolchain ของ `AGENTS.md`
+ถูกปฏิเสธโดย approval gate ของเครื่องมือ (timeout, ไม่ใช่ consent) — รอบนี้ไม่ลองซ้ำ
+และไม่แก้ไฟล์นั้นต่อ เนื้อหาเดียวกันอยู่ใน D14 + RESULTS.md แทน; ถ้าต้องการให้บรรทัดนั้น
+อยู่ใน `AGENTS.md` ด้วย ให้ผู้ใช้อนุมัติเองในรอบถัดไป

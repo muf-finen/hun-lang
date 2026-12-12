@@ -76,6 +76,18 @@ fn print_help() {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // All work runs on a worker with an explicit 64 MiB stack: the main
+    // thread's stack (1 MiB on Windows) overflows on allowed-size operator
+    // chains in debug builds. See `run_source` in the library (D14).
+    let handle = std::thread::Builder::new()
+        .name("hun-main".into())
+        .stack_size(64 * 1024 * 1024)
+        .spawn(move || main_inner(args))
+        .expect("spawn hun-main worker");
+    handle.join().expect("hun-main worker panicked");
+}
+
+fn main_inner(args: Vec<String>) {
     if args.len() == 1 && (args[0] == "--help" || args[0] == "-h") {
         print_help();
         return;

@@ -33,3 +33,36 @@
 - หัวหน้าโครงการ: ประมาณ 55,000–70,000 โทเคน (อ่าน/เขียนเอกสาร + รันเครื่องมือหลายรอบ)
 - subagent: ทดสอบ SPEC 5 api calls, สร้างโจทย์ลับ 4 api calls (ตัวเลขจากระบบ delegation)
 - ไม่มีตัวเลขโทเคนจริงจากระบบในขั้นนี้ — เป็นค่าประมาณ และทุกการอ้างผลรันใช้ไฟล์ผลจริงในโปรเจกต์
+
+## Stack-safety probe (2026-12-13) — แก้ D14 (MEASURED)
+
+วิธี: รัน CLI จริงแบบไม่ pipe ตัดหัว (subprocess capture, อ่าน returncode ตรง),
+ลบ `RUST_MIN_STACK` ออกจาก env, โปรบอยู่ใน `tmp-probes/stack/` (gitignored;
+สคริปต์ `probe.py` + `table.csv` + `prefix-run.txt`/`postfix-run.txt` เป็นหลักฐานดิบ)
+
+| เคส | ก่อนแก้ debug | ก่อนแก้ release | หลังแก้ debug | หลังแก้ release |
+|---|---|---|---|---|
+| chain 100/200/250 | rc=0 | rc=0 | rc=0 | rc=0 |
+| chain 300/400/500/511/513 | **rc=3221225725 (STATUS_STACK_OVERFLOW), stderr "thread 'main' … has overflowed its stack"** | rc=0 | rc=0 ค่าตรง | rc=0 |
+| nest 32/64/100 | rc=0 | rc=0 | rc=0 | rc=0 |
+| nest 127 (นับรวม `print(` แล้วเกิน 128) | rc=2 COMPILE_ERROR สะอาด | rc=2 | rc=2 | rc=2 |
+| nest 129/200 | rc=2 สะอาด | rc=2 | rc=2 | rc=2 |
+| นิยาม recursion ด้วย param `x > 0 / x - 1` | COMPILE_ERROR (param เป็น `Ty::Unknown` ใน AST checker — ข้อจำกัดเดิม ไม่ใช่ crash) | เหมือนกัน | เหมือนกัน | เหมือนกัน |
+| call chain 60/63/64 fn (`f0->...->f63`) | rc=0 ค่า 7 | rc=0 | rc=0 | rc=0 |
+| call chain 70/100 fn, recursion ไม่รู้จบ | rc=4 TRAP+HOLD สะอาด (call-depth 64) | rc=4 | rc=4 | rc=4 |
+
+ข้อสรุป (MEASURED): จุดพังมีจุดเดียวคือ flat operator chain ใน debug บน main thread
+(1 MiB) เริ่มล้มที่ ~300 operands ทั้งที่เพดานเอกสารคือ 512; release frame เล็กกว่าจึงผ่าน
+nesting และ call-depth มี guard ทำงานอยู่แล้วและไม่เคย crash ในตารางนี้
+หมายเหตุการนับ: เพดาน parser นับ *เฉพาะตัวดำเนินการ* ต่อ chain (511 operands จากสคริปต์
+คือ 510 ตัวดำเนินการ — ยังอยู่ในเพดาน) และ depth guard นับรวม call/paren ที่ล้อมอยู่
+จึงปฏิเสธ nest 127 ใน `print(...)` — พฤติกรรมเดิม ไม่เปลี่ยนในรอบนี้
+
+หลังแก้ (D14: worker stack 64 MiB อ้างเองใน `run_source` และ CLI `main`):
+- `cargo test` (debug, ไม่มี `RUST_MIN_STACK`): **12 passed; 0 failed** (เดิมพัง STATUS_STACK_OVERFLOW)
+- `cargo test --release`: **12 passed; 0 failed**
+- ตาราง probe ใหม่: ไม่มี `3221225725` เลยทั้งสอง build (debug chain 511 = rc=0 ค่า 511)
+- safety suites (debug CLI): danger_fail=0, safe_fail=0 เทียบ `expected/*.json` ทุกไฟล์
+- fuzz: `cases=300 seed=20261212 rc_distribution={0: 1, 2: 148, 4: 1, 66: 150}` — FUZZ SMOKE OK
+- เทสต์ใหม่ `chain|nesting|call_depth_at_limit_safe_on_small_stack` รันทุกเคสบนเธรดโฮสต์
+  512 KiB และต้องได้ clean Outcome — เป็นตัวล็อกว่าใคร caller ก็เล็กแค่ไหนก็ไม่ crash
