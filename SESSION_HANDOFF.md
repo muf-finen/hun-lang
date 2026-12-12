@@ -11,7 +11,8 @@
 - **B11 (รอบนี้, รอ commit): fn-param declared unit** — parser เก็บ type annotation ของพารามิเตอร์ (`Func.param_tys`), checker seed param env ด้วย declared type + ตรวจ call-site (รวมปฏิเสธ F64P proposal value ที่หน่วยตรงก็ห้ามเข้า fn เพราะ provenance จะหาย), HIR lower mirror ให้ set-site ตัดสินด้วย declared unit. Regression `fn_param_declared_unit_decides_at_guard` (legal x:rad→ok 0.50rad, wrong-unit x:m→compile_error unit mismatch, provenance launder→compile_error)
   - ขอบเขตที่เหลือ (REASONED): **return type ของ user fn ยังเป็น Unknown** — `guard(ident(x), ...)` ยัง fail-closed ที่ Unknown (B12); param ที่ไม่ annotation ยัง Unknown → guard ปฏิเสธ fail-closed
 - **B12 (ต่อจาก B11, commit นี้): declared fn return type ตรวจสองทาง** — `Ctx.ret_ty` + เช็กทุก `return` ตรง declared เป๊ะ + call คืน declared type (mirror ใน HIR); `dimensionless` normalize เป็น unit ว่างที่ `ty_of_annotation`; regression `fn_return_declared_type_decides_both_ways` (body-lie reject, legal ok 0.50rad, wrong-unit guard reject)
-- Gate หลัง B12: `cargo test` 27/27, `cargo test --release` 27/27, danger 66/66 (รวม hun-poc), safe 27/27, guard-probes 16/16, fuzz 300 controlled, demo `RESULT: PASS cube_lift=+0.066 m`
+- **B13 (commit นี้): HIR binop parity** — `binop_violations` mirror ty_of_bin (wrapper ห้าม arithmetic, +-/มิติ/comparison) + แก้ lower ให้ thread present-narrowing (root cause ของ false-reject ระหว่าง GREEN); regression `hir_rejects_binop_type_lies`
+- Gate หลัง B13: `cargo test` 28/28, `cargo test --release` 28/28, danger 66/66, safe 27/27, guard-probes 16/16, fuzz 300 controlled, demo `RESULT: PASS cube_lift=+0.066 m`
 - หมายเหตุ runner: `cargo` ไม่อยู่ใน PATH ของ bash session นี้ — ใช้ `export PATH="$HOME/.cargo/bin:$PATH"` (system rustup, toolchain msvc default ตรง AGENTS.md; ห้ามสลับไปใช้ `.rustup` gnu ในโฟลเดอร์โปรเจกต์ปนกัน)
 - `demo/__pycache__/` ยัง untracked (`.gitignore` ยังขาด pattern นี้ — งานถัดไปข้อ 4 ใน ROADMAP)
 
@@ -21,7 +22,7 @@
 
 ## งานถัดไป (ทำตามลำดับใน ROADMAP.md)
 
-1. B13: HIR type env เต็มที่เหลือ (binop/call/guard typing ใน HIR เอง + differential) — RED test ก่อนเสมอ, ยังไม่ถอด AST checker จนกว่า differential ผ่านหลายรอบ; Unknown residual ตอนนี้เหลือแค่ unannotated param/return (fail-closed)
+1. B14: HIR call-site typing (arg vs declared param type, call result vs declared return) + เพิ่ม keyword `unit mismatch in` ใน differential; ยังไม่ถอด AST checker จนกว่า differential ผ่านหลายรอบ; Unknown residual เหลือแค่ unannotated param/return (fail-closed)
 2. รอเจ้าของตัดสิน think-overrun trap (R-ORI-1)
 3. เติม `__pycache__/` ใน `.gitignore` + ตรวจ secret/diff แล้ว push `hermes/long-term` (ไม่ force, ไม่ merge main)
 

@@ -390,10 +390,101 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                         out.push(format!("line {}: division by literal zero", e.line));
                     }
                 }
+                // B13 binop parity (mirror checker ty_of_bin): wrapper
+                // types (Untrusted/Guarded/Missing) never enter
+                // arithmetic; '+'/'-' need same-unit numeric operands
+                // (F64P provenance mixes rejected); '*'/'/' follow the
+                // SPEC §3 dimension table; comparisons need matching
+                // types. Decisions use the operands' annotated `.ty`
+                // (lower() derives them from the checked AST), so a
+                // mutated/lying annotation is still caught here.
+                // Unknown operands stay unchecked (unannotated
+                // param/return producers are fail-closed at guard).
+                binop_violations(op, l, r, e.line, out);
                 walk_expr(l, eff, out, eff_of);
                 walk_expr(r, eff, out, eff_of);
             }
             HExprKind::Index(_, i) => walk_expr(i, eff, out, eff_of),
+            _ => {}
+        }
+    }
+    fn binop_violations(op: &str, l: &HExpr, r: &HExpr, line: usize, out: &mut Vec<String>) {
+        use crate::checker::Ty;
+        let (lt, rt) = (&l.ty, &r.ty);
+        // Wrapper types never enter arithmetic (SPEC §6/§4), any op.
+        for (t, what) in [(lt, "left"), (rt, "right")] {
+            match t {
+                Ty::Untrusted(_, _) => out.push(format!("line {line}: Untrusted value on {what} of '{op}': unwrap with unwrap_untrusted inside present() first")),
+                Ty::Guarded(_, _) => out.push(format!("line {line}: Guarded value on {what} of '{op}': guarded values go only to set")),
+                Ty::Missing => out.push(format!("line {line}: possibly-Missing value on {what} of '{op}': check present() first")),
+                _ => {}
+            }
+        }
+        fn unit_of(t: &Ty) -> Option<&str> {
+            match t { Ty::F64(u) => Some(u.as_str()), Ty::F64P(u, _) => Some(u.as_str()), _ => None }
+        }
+        fn origin_of(t: &Ty) -> Option<&str> {
+            match t { Ty::F64P(_, o) => Some(o.as_str()), _ => None }
+        }
+        match op {
+            "+" | "-" => {
+                if matches!(lt, Ty::Unknown) || matches!(rt, Ty::Unknown) { return; }
+                if matches!((lt, rt), (Ty::I32, Ty::I32)) { return; }
+                match (unit_of(lt), unit_of(rt)) {
+                    (Some(a), Some(b)) => {
+                        if a != b {
+                            out.push(format!("line {line}: unit mismatch in '{op}': {a:?} vs {b:?}"));
+                        } else if let (Some(o1), Some(o2)) = (origin_of(lt), origin_of(rt)) {
+                            if o1 != o2 {
+                                out.push(format!("line {line}: cannot mix proposals for '{o1}' and '{o2}' in '{op}': origins differ"));
+                            }
+                        }
+                    }
+                    _ => out.push(format!("line {line}: '{op}' needs matching numeric operands, got {lt:?} and {rt:?}")),
+                }
+            }
+            "*" => {
+                if matches!(lt, Ty::Unknown) || matches!(rt, Ty::Unknown) { return; }
+                let ok = match (lt, rt) {
+                    (Ty::F64(a), Ty::F64(b)) => {
+                        a.is_empty() || b.is_empty()
+                            || (a == "N" && b == "m") || (a == "m" && b == "N")
+                            || (a == "m/s" && b == "s") || (a == "s" && b == "m/s")
+                            || (a == "rad/s" && b == "s") || (a == "s" && b == "rad/s")
+                    }
+                    (Ty::I32, Ty::I32) => true,
+                    (Ty::F64(_), Ty::I32) | (Ty::I32, Ty::F64(_)) => true,
+                    _ => false,
+                };
+                if !ok {
+                    out.push(format!("line {line}: '*' operand types {lt:?} and {rt:?} do not form a physical product (SPEC §3 v0.2)"));
+                }
+            }
+            "/" => {
+                if matches!(lt, Ty::Unknown) || matches!(rt, Ty::Unknown) { return; }
+                let ok = match (lt, rt) {
+                    (Ty::F64(a), Ty::F64(b)) => {
+                        !(a.is_empty() && !b.is_empty())
+                            && ((b == "s" && (a == "m" || a == "rad"))
+                                || (a == "J" && b == "m") || (a == "J" && b == "N")
+                                || a == b || b.is_empty())
+                    }
+                    (Ty::I32, Ty::I32) => true,
+                    (Ty::F64(a), Ty::I32) if a.is_empty() => true,
+                    _ => false,
+                };
+                if !ok {
+                    out.push(format!("line {line}: '/' operand types {lt:?} and {rt:?} do not form an allowed quotient (SPEC §3 v0.2)"));
+                }
+            }
+            ">" | "<" | ">=" | "<=" | "==" | "!=" => {
+                if matches!(lt, Ty::Unknown) || matches!(rt, Ty::Unknown) { return; }
+                let ok = (matches!((lt, rt), (Ty::F64(a), Ty::F64(b)) if a == b))
+                    || matches!((lt, rt), (Ty::I32, Ty::I32) | (Ty::Bool, Ty::Bool));
+                if !ok {
+                    out.push(format!("line {line}: comparison '{op}' needs matching types, got {lt:?} and {rt:?}"));
+                }
+            }
             _ => {}
         }
     }
@@ -674,8 +765,21 @@ pub fn lower(r: &Robot) -> HProgram {
                 .find(|(n, _)| n == name)
                 .map(|(_, u)| Ty::F64(u.clone()))
                 .unwrap_or(Ty::Unknown),
-            Expr::Call(name, _, _) => match name.as_str() {
-                "sense" => Ty::Missing,
+            Expr::Call(name, args, _) => match name.as_str() {
+                "sense" => {
+                    // B13: inside present(sense X) the checker narrows
+                    // `sense X` to F64(unit) (checker `present` map);
+                    // lower_stmts seeds env[X] in the then-branch, so
+                    // mirror that here instead of always Missing.
+                    let narrowed = match args.first() {
+                        Some(Expr::Var(s, _)) => match env.get(s) {
+                            Some(t) if !matches!(t, Ty::Unknown | Ty::Missing) => Some(t.clone()),
+                            _ => None,
+                        },
+                        _ => None,
+                    };
+                    narrowed.unwrap_or(Ty::Missing)
+                }
                 "present" => Ty::Bool,
                 "guard" => Ty::Unknown, // unreachable: handled in Call-kind branch below
                 "unwrap_untrusted" => Ty::Unknown,
@@ -795,14 +899,56 @@ pub fn lower(r: &Robot) -> HProgram {
                 }
                 Stmt::SetMotor(j, e, ln) => (HStmtKind::SetMotor(j.clone(), lower_expr(e, env, r)), *ln),
                 Stmt::Propose(j, t, ln) => (HStmtKind::Propose(j.clone(), t.clone()), *ln),
-                Stmt::If(c, t, el, ln) => (
-                    HStmtKind::If(
-                        lower_expr(c, env, r),
-                        lower_stmts(t, eff, env, r),
-                        lower_stmts(el, eff, env, r),
-                    ),
-                    *ln,
-                ),
+                Stmt::If(c, t, el, ln) => {
+                    // B13: mirror checker present() narrowing in lower:
+                    // inside the then-branch of present(sense X) /
+                    // present(proposal_<j>) / present(var), env[X]
+                    // carries the narrowed type so `sense X` and
+                    // proposal vars annotate concretely (was: always
+                    // Missing/Unknown, which B13 binop parity then
+                    // false-rejected). Removed after the then-block.
+                    let cond_ty = lower_expr(c, env, r);
+                    let mut added: Vec<String> = Vec::new();
+                    let mut saved: Vec<(String, Ty)> = Vec::new();
+                    if let Expr::Call(f, a, _) = c {
+                        if f == "present" && a.len() == 1 {
+                            let target: Option<String> = match &a[0] {
+                                Expr::Call(sf, sa, _) if sf == "sense" && sa.len() == 1 => match &sa[0] {
+                                    Expr::Var(v, _) => Some(v.clone()),
+                                    _ => None,
+                                },
+                                Expr::Var(v, _) => Some(v.clone()),
+                                _ => None,
+                            };
+                            if let Some(name) = target {
+                                let inner = if let Some(j) = name.strip_prefix("proposal_") {
+                                    r.joints.iter().find(|(n, _)| n == j).map(|(_, u)| Ty::Untrusted(j.to_string(), u.clone()))
+                                } else if let Some((_, u)) = r.sensors.iter().find(|(n, _)| n == &name) {
+                                    Some(Ty::F64(u.clone()))
+                                } else {
+                                    env.get(&name).cloned()
+                                };
+                                if let Some(inner) = inner {
+                                    match env.get(&name).cloned() {
+                                        Some(old) => saved.push((name.clone(), old)),
+                                        None => added.push(name.clone()),
+                                    }
+                                    env.insert(name, inner);
+                                }
+                            }
+                        }
+                    }
+                    let then_body = lower_stmts(t, eff, env, r);
+                    for n in &added { env.remove(n); }
+                    for (n, old) in &saved { env.insert(n.clone(), old.clone()); }
+                    // B13: a narrowed name that pre-existed in env must
+                    // also be restored (present(x) on a plain var) —
+                    // checker removes it from `present` but vars keep
+                    // the original entry; env holds the narrowed type
+                    // only for the then-block.
+                    let else_body = lower_stmts(el, eff, env, r);
+                    (HStmtKind::If(cond_ty, then_body, else_body), *ln)
+                }
                 Stmt::For(v, n, b, ln) => {
                     env.insert(v.clone(), Ty::I32);
                     let body = lower_stmts(b, eff, env, r);

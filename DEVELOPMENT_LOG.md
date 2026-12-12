@@ -208,3 +208,11 @@
 - พบ root-cause ระหว่าง GREEN: `dimensionless` ใน annotation ไม่ได้ normalize เป็น unit ว่าง -> think returns ทุกตัวพัง; แก้ที่ `ty_of_annotation` จุดเดียว ไม่ผ่อนกฎ return check
 - ขอบเขต: mutation มาตรฐานคือเอา return check ออกแล้ว (a) ต้องหลุด — ไม่ได้รัน mutation ในรอบนี้ (REASONED จาก RED ที่พังด้วยเหตุผลเดียวกันก่อนแก้); Unknown residual ที่เหลือคือ unannotated param/return เท่านั้น (fail-closed) ไม่ใช่ fn return แบบ declared อีกต่อไป
 - ผลวัดซ้ำเต็ม (ไม่มี RUST_MIN_STACK): cargo test + --release 27/27, danger 66/66 (รวม hun-poc 5/5), safe 27/27, guard-probes 16/16 ตรงพยากรณ์, fuzz 300 controlled, demo RESULT PASS +0.066m
+
+## 2026-12-13 — B13: HIR binop parity + present-narrowing ใน lower (ปิดช่อง binop/call ฝั่ง HIR)
+
+- RED: `hir_rejects_binop_type_lies` (mutation บน HProgram โดยตรงแบบ B4-B8) พังที่ (a) `rad + m` ได้ violations ว่าง — HIR เดิมไม่เช็ก binop เลยแม้แต่ wrapper ใน arithmetic
+- GREEN: `binop_violations` ใน HIR walk_expr mirror checker `ty_of_bin` จาก `.ty` ของ operand — Untrusted/Guarded/Missing ห้ามเข้า arithmetic ทุก op; `+`/`-` หน่วยต้องตรง + ห้าม mix proposal origins; `*`/`/` ตารางมิติ SPEC §3; comparison ชนิดต้องตรง; Unknown ยังไม่เช็ก (unannotated -> fail-closed ที่ guard)
+- False-reject ที่เจอระหว่าง GREEN (root cause, ไม่ใช่ผ่อนกฎ): `lower()` ไม่เคย thread present-narrowing — `sense X` ใน then-branch ได้ Missing เสมอทั้งที่ checker narrow เป็น F64(unit) แล้ว ทำให้ binop ใหม่จับโปรแกรมถูกกฎ; แก้ที่ lower ให้ mirror checker (seed env ใน then-branch ของ present(sense/proposal/var) + restore ค่าเดิมหลัง block + `sense` อ่าน narrowed type จาก env)
+- ผลวัดซ้ำเต็ม (ไม่มี RUST_MIN_STACK): cargo test + --release 28/28 (รวม hir_lowering/differential เขียวกลับ), danger 66/66, safe 27/27, guard-probes 16/16, fuzz 300 controlled, demo RESULT PASS +0.066m
+- ยังไม่ถอด AST checker: เหลือ call-site typing ฝั่ง HIR (arg vs declared param/return) เป็น B14; differential corpus ปัจจุบันยัง classify เฉพาะ effect keywords — B13 เพิ่ม keyword `unit mismatch in` ควรทำพร้อม B14

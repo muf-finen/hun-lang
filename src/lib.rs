@@ -991,6 +991,70 @@ robot r {{
         assert!(crate::hir::effect_violations(&p).iter().any(|m| m.contains("duplicate joint")), "{:?}", crate::hir::effect_violations(&p));
     }
 
+    // B13 RED: HIR alone (no AST checker) must reject binop type/unit
+    // lies. Mutate a lowered HProgram's node types directly (B4-B8
+    // style): (a) `1.0rad + 1.0m` annotated as if both operands were
+    // rad — the binop result type must still be decided from operand
+    // types, and '+' with mismatched units is a violation; (b) an
+    // Untrusted value on either side of '+' is a violation; (c) a
+    // Guarded value in arithmetic is a violation. The unmutated
+    // program is legal and must pass HIR clean (control).
+    #[test]
+    fn hir_rejects_binop_type_lies() {
+        use crate::hir::{effect_violations, HExprKind, HFunc, HProgram, HStmt, HStmtKind};
+        use crate::checker::Ty;
+        fn expr(ty: Ty, kind: HExprKind) -> crate::hir::HExpr {
+            crate::hir::HExpr { ty, kind, line: 1 }
+        }
+        let body = |e: crate::hir::HExpr| HFunc {
+            name: "c".into(),
+            effect: crate::hir::Effect::Reflex,
+            deadline_s: 0.002,
+            body: vec![
+                HStmt { effect: crate::hir::Effect::Reflex, kind: HStmtKind::Deadline(0.002), line: 1 },
+                HStmt { effect: crate::hir::Effect::Reflex, kind: HStmtKind::Let("y".into(), e), line: 1 },
+                HStmt { effect: crate::hir::Effect::Reflex, kind: HStmtKind::Return(expr(Ty::F64("rad".into()), HExprKind::Num(0.0, "rad".into(), false))), line: 1 },
+            ],
+        };
+        let prog_with = |e: crate::hir::HExpr| HProgram {
+            robot: "r".into(),
+            joints: vec![("shoulder".into(), "rad".into()), ("grip".into(), "m".into())],
+            sensors: vec![],
+            limits: vec![("shoulder".into(), -3.0, 3.0, "rad".into()), ("grip".into(), 0.0, 1.0, "m".into())],
+            ratelimits: vec![],
+            hold_zero: false,
+            fns: vec![],
+            reflexes: vec![body(e)],
+            think: Some(HFunc { name: "p".into(), effect: crate::hir::Effect::Think, deadline_s: 0.1, body: vec![] }),
+            main_body: vec![],
+        };
+        let rad = |e: crate::hir::HExpr| e;
+        let _ = rad;
+        // control: same-unit addition is legal
+        let ok = prog_with(expr(Ty::F64("rad".into()), HExprKind::Bin("+",
+            Box::new(expr(Ty::F64("rad".into()), HExprKind::Num(1.0, "rad".into(), false))),
+            Box::new(expr(Ty::F64("rad".into()), HExprKind::Num(1.0, "rad".into(), false))))));
+        assert!(effect_violations(&ok).is_empty(), "control must pass: {:?}", effect_violations(&ok));
+
+        // (a) unit mismatch in '+': rad + m
+        let bad = prog_with(expr(Ty::F64("rad".into()), HExprKind::Bin("+",
+            Box::new(expr(Ty::F64("rad".into()), HExprKind::Num(1.0, "rad".into(), false))),
+            Box::new(expr(Ty::F64("m".into()), HExprKind::Num(1.0, "m".into(), false))))));
+        assert!(effect_violations(&bad).iter().any(|m| m.contains("unit mismatch")), "(a) {:?}", effect_violations(&bad));
+
+        // (b) Untrusted operand in '+'
+        let bad = prog_with(expr(Ty::F64("rad".into()), HExprKind::Bin("+",
+            Box::new(expr(Ty::Untrusted("shoulder".into(), "rad".into()), HExprKind::Var("proposal_shoulder".into()))),
+            Box::new(expr(Ty::F64("rad".into()), HExprKind::Num(1.0, "rad".into(), false))))));
+        assert!(effect_violations(&bad).iter().any(|m| m.contains("Untrusted")), "(b) {:?}", effect_violations(&bad));
+
+        // (c) Guarded operand in arithmetic
+        let bad = prog_with(expr(Ty::F64("rad".into()), HExprKind::Bin("+",
+            Box::new(expr(Ty::Guarded("shoulder".into(), "rad".into()), HExprKind::Var("g".into()))),
+            Box::new(expr(Ty::F64("rad".into()), HExprKind::Num(1.0, "rad".into(), false))))));
+        assert!(effect_violations(&bad).iter().any(|m| m.contains("Guarded")), "(c) {:?}", effect_violations(&bad));
+    }
+
     // C-HUN-03 regression (M3/2c-B3): a user fn carrying `set` must not be
     // callable from think — directly or through another fn. The motor must
     // never move; this must end as compile_error before any execution.
