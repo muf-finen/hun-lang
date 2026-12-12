@@ -738,6 +738,13 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                 if u != ju {
                     v.push(format!("line {line}: unit mismatch: guard value is {u:?} but joint '{joint}' is {ju:?}"));
                 }
+            } else if matches!(args[0].ty, crate::checker::Ty::Unknown) {
+                // B20 fail-closed: an Unknown guard value with no
+                // decidable unit (not an unwrap-in-present) must not
+                // silently pass to the AST checker — HIR alone now
+                // rejects it, which is required before the AST checker
+                // can ever be removed (B19 left this residual open).
+                v.push(format!("line {line}: guard value has wrong type Unknown (fail-closed at set-site: no decidable unit for joint '{joint}')"));
             }
         }
         v

@@ -267,3 +267,10 @@
 - Regression ที่เจอระหว่าง GREEN แล้วแก้ที่ต้นเหตุ: (a) เคส (c) unwrap นอก present หลุดเพราะอ่านแค่ type — เพิ่มเงื่อนไขว่า unwrap call ต้องอยู่ใน present-branch ของแหล่งมัน (B19b, mirror checker); (b) test helper ของ B8 mutation เปลี่ยนแค่ชื่อ var ไม่ย้าย `.ty` — แก้ helper ให้ mutation ย้าย origin ด้วย (mutation ต้องโกหกให้ครบมิฉะนั้นวัดผิดจุด)
 - ผลวัดซ้ำเต็ม: cargo test + --release 33/33, danger 66/66, safe 27/27, fuzz 300 controlled, demo RESULT PASS +0.066m
 - ยังไม่ถอด AST checker: เหลือวงกลมที่ `*`/`/` บางคู่ยัง Unknown และ `sense` นอก present ยัง Missing ตามดีไซน์; ต้อง differential หลายรอบ + dual mutation ซ้ำหลัง B19 ก่อนตัดสิน
+
+## 2026-12-13 — B20: HIR set-site Unknown = fail-closed (ปิด residual สุดท้ายของ B19)
+
+- RED: `hir_set_site_unknown_fails_closed` พัง (a) `[]` — guard value ที่ `.ty` เป็น Unknown และไม่ใช่ unwrap ที่ตัดสินได้ ถูกปล่อยผ่านเงียบไปที่ AST checker
+- GREEN: ใน `set_guard_violations` ถ้า `value_unit` ตัดสินไม่ได้และ `.ty` เป็น Unknown ให้ push violation `guard value has wrong type Unknown (fail-closed at set-site)` ทันที (unwrap-in-present ที่ตัดสินได้ยังใช้ทางเดิม)
+- ผลวัดซ้ำเต็ม: cargo test + --release 34/34, danger 66/66, safe 27/27, guard-probes 16/16 ตรงพยากรณ์, fuzz 300 controlled, demo RESULT PASS +0.066m
+- ยังไม่ถอด AST checker: เหลือวงกลมที่ `lower()` ยัง derive เองแบบ conservative ในบางคู่ `*`/`/` (Unknown) แต่ตอนนี้ Unknown ที่ set-site ไม่เงียบอีกต่อไป; ต้องรัน dual mutation ซ้ำหลัง B20 + differential หลายรอบเป็นหลักฐานก่อนตัดสิน

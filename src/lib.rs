@@ -1004,6 +1004,60 @@ robot r {{
         assert_eq!(bumped.ty, Ty::F64P("rad".into(), "shoulder".into()), "raw + 0.5rad must keep provenance, got {:?}", bumped.ty);
     }
 
+    // B20 RED: at the HIR set-site, an `Unknown`-typed guard value
+    // that is NOT a decidable unwrap_in_present must fail closed
+    // (violation), not silently pass to the AST checker. Mutate a
+    // lowered program's guard value .ty to Unknown (checker absent):
+    // a plain literal value with Unknown type, and a user-fn call
+    // result with Unknown declared return. Both must be rejected by
+    // HIR alone. Control (unmutated) must pass.
+    #[test]
+    fn hir_set_site_unknown_fails_closed() {
+        use crate::hir::{effect_violations, HExprKind, HStmtKind};
+        use crate::checker::Ty;
+        let src = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s\n    set shoulder = guard(0.5rad, shoulder)\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(1) }\n}\n";
+        let prog = crate::parser::parse(src).expect("parse");
+        assert!(crate::checker::check_program(&prog).is_ok());
+        let good = crate::hir::lower(&prog.robot);
+        assert!(effect_violations(&good).is_empty(), "control must pass: {:?}", effect_violations(&good));
+
+        fn guard_arg_mut(body: &mut [crate::hir::HStmt]) -> bool {
+            for s in body.iter_mut() {
+                let e = match &mut s.kind {
+                    HStmtKind::SetMotor(_, e) => e,
+                    HStmtKind::If(_, t, _) => {
+                        if guard_arg_mut(t) { return true; }
+                        continue;
+                    }
+                    _ => continue,
+                };
+                if let HExprKind::Call(n, args) = &mut e.kind {
+                    if n == "guard" && !args.is_empty() {
+                        args[0].ty = Ty::Unknown;
+                        return true;
+                    }
+                }
+            }
+            false
+        }
+
+        let mut p = good.clone();
+        assert!(guard_arg_mut(&mut p.reflexes[0].body), "guard call not found");
+        let v = effect_violations(&p);
+        assert!(v.iter().any(|m| m.contains("Unknown") && m.contains("guard")), "(a) Unknown guard value must fail closed: {v:?}");
+
+        // (b) user-fn call with undeclared (Unknown) return feeding guard:
+        // mutate the call expr .ty to Unknown — same fail-closed rule.
+        let src2 = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  fn ident(x: rad) -> rad { return x }\n  reflex c() -> rad { deadline 0.002s\n    set shoulder = guard(ident(0.5rad), shoulder)\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(1) }\n}\n";
+        let prog2 = crate::parser::parse(src2).expect("parse2");
+        assert!(crate::checker::check_program(&prog2).is_ok());
+        let mut good2 = crate::hir::lower(&prog2.robot);
+        assert!(effect_violations(&good2).is_empty(), "control2 must pass: {:?}", effect_violations(&good2));
+        assert!(guard_arg_mut(&mut good2.reflexes[0].body));
+        let v = effect_violations(&good2);
+        assert!(v.iter().any(|m| m.contains("Unknown")), "(b) Unknown call-result guard value must fail closed: {v:?}");
+    }
+
     #[test]
     fn hun_poc_all_rejected() {
         // hun-poc/*.hun (reconstructed from the owner's 5 requirements —
