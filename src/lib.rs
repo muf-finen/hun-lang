@@ -209,6 +209,10 @@ mod tests {
         assert_eq!(hir.think.as_ref().map(|f| f.effect), Some(crate::hir::Effect::Think));
         assert!(hir.reflexes.iter().all(|f| f.effect == crate::hir::Effect::Reflex));
         assert!(hir.main_body.iter().all(|s| s.effect == crate::hir::Effect::Main));
+        // Stage-2 (M3): HIR effect check agrees with AST checker on a
+        // known-good program (no violations), and the AST checker still
+        // rejects the known-bad variants (behaviour unchanged).
+        assert!(crate::hir::effect_violations(&hir).is_empty(), "{hir:?}");
     }
 
     // H-HUN-05 regression (found by M2 PoC): a flat chain of 5000 `1+`

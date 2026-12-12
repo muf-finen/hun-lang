@@ -139,6 +139,71 @@ pub fn count_nodes(p: &HProgram) -> usize {
         + p.main_body.iter().map(cs).sum::<usize>()
 }
 
+/// Stage-2 effect check over HIR (M3): re-derives the checker's Mode rules
+/// from HIR effect tags + call nodes. Returns one message per violation
+/// (empty = agrees with the AST checker). This runs *alongside* the AST
+/// checker in tests/CI diffing; it does not replace it yet — any mismatch
+/// found by the suites is a bug in one of the two and must be fixed before
+/// HIR becomes authoritative.
+pub fn effect_violations(p: &HProgram) -> Vec<String> {
+    fn walk_expr(e: &HExpr, eff: Effect, out: &mut Vec<String>) {
+        match &e.kind {
+            HExprKind::Call(name, args) => {
+                if name == "sense" && !eff.allows_sense() {
+                    out.push(format!("line {}: `sense` allowed only in reflex (effect={})", e.line, eff.name()));
+                }
+                if name == "ai" {
+                    out.push(format!("line {}: `ai(...)` only via propose in think (effect={})", e.line, eff.name()));
+                }
+                for a in args {
+                    walk_expr(a, eff, out);
+                }
+            }
+            HExprKind::Bin(_, l, r) => {
+                walk_expr(l, eff, out);
+                walk_expr(r, eff, out);
+            }
+            HExprKind::Index(_, i) => walk_expr(i, eff, out),
+            _ => {}
+        }
+    }
+    fn walk_stmts(body: &[HStmt], out: &mut Vec<String>) {
+        for s in body {
+            match &s.kind {
+                HStmtKind::SetMotor(_, e) => {
+                    if !s.effect.allows_set() {
+                        out.push(format!("line {}: think cannot `set` a motor (effect={})", s.line, s.effect.name()));
+                    }
+                    walk_expr(e, s.effect, out);
+                }
+                HStmtKind::Propose(_, _) => {
+                    if !s.effect.allows_propose() {
+                        out.push(format!("line {}: `propose` allowed only in think (effect={})", s.line, s.effect.name()));
+                    }
+                }
+                HStmtKind::Let(_, e) | HStmtKind::Assign(_, e) | HStmtKind::Return(e)
+                | HStmtKind::Print(e) | HStmtKind::Expr(e) => walk_expr(e, s.effect, out),
+                HStmtKind::If(c, t, el) => {
+                    walk_expr(c, s.effect, out);
+                    walk_stmts(t, out);
+                    walk_stmts(el, out);
+                }
+                HStmtKind::For(_, _, b) => walk_stmts(b, out),
+                HStmtKind::Deadline(_) | HStmtKind::Break | HStmtKind::Unresolved(_) => {}
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for f in p.fns.iter().chain(p.reflexes.iter()) {
+        walk_stmts(&f.body, &mut out);
+    }
+    if let Some(t) = &p.think {
+        walk_stmts(&t.body, &mut out);
+    }
+    walk_stmts(&p.main_body, &mut out);
+    out
+}
+
 /// Lower a *checked* robot (checker already passed) into typed HIR.
 /// Type annotation re-runs the checker's own type inference read-only:
 /// nodes the checker would reject never reach here in the CLI/lib flow

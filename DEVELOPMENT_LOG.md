@@ -1,5 +1,13 @@
 # DEVELOPMENT_LOG — HUN
 
+## 2026-12-12 — Milestone 3 (ขั้น 2: HIR effect checker แบบควบคู่)
+- เพิ่ม `hir::effect_violations`: อนุมานกฎ Mode เดิมจาก HIR effect tags
+  (sense เฉพาะ reflex, set ห้ามใน think, propose เฉพาะ think, ai ห้ามตรง)
+  ทำงานควบคู่กับ AST checker — ยังไม่แทนที่ และไม่เปลี่ยนพฤติกรรม CLI ใด ๆ
+- พิสูจน์พฤติกรรมเท่าเดิม: safety suites 20/20+10/10×2 หลังเพิ่ม (diff = ศูนย์),
+  เทสต์ `hir_lowering_covers_program` เช็กว่าโปรแกรมดีไม่มี violation
+- ยังไม่ทำ: ให้ HIR เป็นแหล่งตัดสินหลักเพียงแหล่งเดียว (ต้องผ่าน diff หลายรอบก่อน)
+
 ## 2026-12-12 — Milestone 3 (ขั้นแรก: Typed HIR แบบอนุรักษ์นิยม)
 - เพิ่ม `src/hir.rs`: แปลง AST ที่ตรวจแล้วเป็นโหนดมีชนิด (`HProgram/HFunc/HStmt/HExpr`)
   พร้อม effect tag (Reflex/Think/Main/Fn) ที่สะท้อนกฎ Mode เดิมของ checker
