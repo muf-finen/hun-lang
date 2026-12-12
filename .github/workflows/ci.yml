@@ -59,6 +59,12 @@ jobs:
           .\target\release\hun-interp.exe examples\pick_phases.hun --rounds 1 --ai shoulder=9.9 *> $null
           if ($LASTEXITCODE -ne 3) { Write-Host "pick_phases out-of-range should REJECT (rc=3)"; exit 1 }
           exit 0
+      - name: quickstart.ps1 end-to-end (Windows)
+        shell: pwsh
+        run: |
+          & powershell -ExecutionPolicy Bypass -File scripts\quickstart.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          exit 0
 
   mujoco-friction-demo:
     runs-on: windows-latest

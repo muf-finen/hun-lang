@@ -34,6 +34,13 @@ than Python/Rust without numbers — the numbers are in the repo.
 
 Prerequisites: [Rust](https://rustup.rs) (stable), `cargo build`.
 
+Windows one-command quickstart (builds + runs all verified examples,
+does not install Rust or modify PATH):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\quickstart.ps1
+```
+
 ```bash
 cargo build
 ./target/debug/hun-interp examples/hello.hun
