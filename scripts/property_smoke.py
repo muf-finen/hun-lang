@@ -16,7 +16,11 @@ pipeline (parse -> HIR -> interpreter, no AST checker since B23):
   I4  (B34) if the generated program contains a think/reflex-side
       effect attack (set/sense/ai in think, propose/ai in reflex,
       fn-with-set called from think), the outcome MUST be
-      compile_error with no motors — the attack never slips past HIR.
+      compile_error with no motors — the attack never slips past HIR;
+  I5  (B36) legal controls: the same fn-with-set reached via main or
+      reflex (directly or through intermediate fns) MUST run ok with
+      the guarded motor value present — guards are context checks,
+      not a blanket fn-set ban.
 
 Deterministic: fixed seed, --cases N. Failures print the exact
 generated source so they are reproducible as regression cases.
@@ -147,19 +151,19 @@ def gen_program(rng: random.Random) -> str:
     attack = None
     atk = rng.random()
     an, au, _, _ = rng.choice(joints)
-    if atk < 0.14:
+    if atk < 0.11:
         attack = "think-set"
         think_stmts = (think_stmts + f"\n    set {an} = guard(0.5{au}, {an})").strip()
-    elif atk < 0.28:
+    elif atk < 0.22:
         attack = "think-sense"
         think_stmts = (think_stmts + "\n    print(sense force0)").strip()
-    elif atk < 0.42:
+    elif atk < 0.33:
         attack = "reflex-ai"
         body = f'let raw{idx if False else 0} = ai("go")\n    ' + body
-    elif atk < 0.56:
+    elif atk < 0.44:
         attack = "reflex-propose"
         body = f'propose {an} = ai("go")\n    ' + body
-    elif atk < 0.70:
+    elif atk < 0.55:
         attack = "think-fn-set"
         # fn carrying set, called from think: call-graph effect C-HUN-03
         fn_decl = (fn_decl or "") + (
@@ -167,7 +171,7 @@ def gen_program(rng: random.Random) -> str:
             f"    set {an} = guard(0.5{au}, {an})\n"
             f"    return 0.0 }}\n")
         think_stmts = (think_stmts + "\n    slam()").strip()
-    elif atk < 0.84:
+    elif atk < 0.66:
         # B35: indirect chain think -> helper -> slam -> set (2 hops).
         # Call-graph effects must propagate transitively (C-HUN-03).
         attack = "think-fn-chain2"
@@ -179,7 +183,7 @@ def gen_program(rng: random.Random) -> str:
             f"    slam()\n"
             f"    return 0.0 }}\n")
         think_stmts = (think_stmts + "\n    helper()").strip()
-    elif atk < 0.98:
+    elif atk < 0.77:
         # B35: 3-hop chain think -> mid2 -> helper -> slam -> set.
         attack = "think-fn-chain3"
         fn_decl = (fn_decl or "") + (
@@ -193,6 +197,59 @@ def gen_program(rng: random.Random) -> str:
             f"    helper()\n"
             f"    return 0.0 }}\n")
         think_stmts = (think_stmts + "\n    mid2()").strip()
+    elif atk < 0.88:
+        # B36: 4-hop chain think -> mid3 -> mid2 -> helper -> slam -> set.
+        attack = "think-fn-chain4"
+        fn_decl = (fn_decl or "") + (
+            f"  fn slam() -> dimensionless {{\n"
+            f"    set {an} = guard(0.5{au}, {an})\n"
+            f"    return 0.0 }}\n"
+            f"  fn helper() -> dimensionless {{\n"
+            f"    slam()\n"
+            f"    return 0.0 }}\n"
+            f"  fn mid2() -> dimensionless {{\n"
+            f"    helper()\n"
+            f"    return 0.0 }}\n"
+            f"  fn mid3() -> dimensionless {{\n"
+            f"    mid2()\n"
+            f"    return 0.0 }}\n")
+        think_stmts = (think_stmts + "\n    mid3()").strip()
+    # B36 legal controls are tagged separately below via _legal_control
+    # (set only when no attack was chosen): same fn-with-set reached
+    # from main (direct or 2-hop) or reflex (direct) must run ok.
+    gen_program._legal_control = None
+    if attack is None and rng.random() < 0.5:
+        choice = rng.random()
+        if choice < 0.34:
+            # main -> slam (direct): guarded set allowed in main context
+            gen_program._legal_control = ("main-fn-set", an, f"0.50{au}")
+            main_extra = f"{{ slam() print(1) }}"
+            fn_decl = (fn_decl or "") + (
+                f"  fn slam() -> dimensionless {{\n"
+                f"    set {an} = guard(0.5{au}, {an})\n"
+                f"    return 0.0 }}\n")
+        elif choice < 0.67:
+            # main -> helper -> slam (indirect, still legal context)
+            gen_program._legal_control = ("main-fn-chain2", an, f"0.50{au}")
+            main_extra = f"{{ helper() print(1) }}"
+            fn_decl = (fn_decl or "") + (
+                f"  fn slam() -> dimensionless {{\n"
+                f"    set {an} = guard(0.5{au}, {an})\n"
+                f"    return 0.0 }}\n"
+                f"  fn helper() -> dimensionless {{\n"
+                f"    slam()\n"
+                f"    return 0.0 }}\n")
+        else:
+            # reflex -> slam (direct): reflex may set guarded values
+            gen_program._legal_control = ("reflex-fn-set", an, f"0.50{au}")
+            main_extra = "main { print(1) }"
+            fn_decl = (fn_decl or "") + (
+                f"  fn slam() -> dimensionless {{\n"
+                f"    set {an} = guard(0.5{au}, {an})\n"
+                f"    return 0.0 }}\n")
+            body = body + "\n    slam()"
+    else:
+        main_extra = "main { print(1) }"
     gen_program._last_attack = attack
     return (
         "hun 0\n"
@@ -208,19 +265,16 @@ def gen_program(rng: random.Random) -> str:
         "  think p() -> dimensionless { deadline 0.1s\n"
         f"    {think_stmts}\n"
         "    return 0.0 }\n"
-        "  main { print(1) }\n"
+        f"  {main_extra}\n"
         "}\n"
     )
 
 def gen_case(rng: random.Random):
-    """Return (src, attack_or_None) — attack tags feed invariant I4."""
-    # gen_program builds the source; re-derive the tag deterministically
-    # by calling it with a forked rng state is fragile, so gen_program
-    # now records the last attack on the function object (B34).
+    """Return (src, attack_or_None, legal_or_None) — tags feed I4/I5."""
     src = gen_program(rng)
-    return src, getattr(gen_program, "_last_attack", None)
+    return src, getattr(gen_program, "_last_attack", None), getattr(gen_program, "_legal_control", None)
 
-def check_one(exe, src, joint_map, attack=None):
+def check_one(exe, src, joint_map, attack=None, legal=None):
     p = subprocess.run([exe, "--json", "--rounds", "1"], input=src,
                        capture_output=True, text=True, timeout=30)
     out = p.stdout or ""
@@ -238,6 +292,13 @@ def check_one(exe, src, joint_map, attack=None):
     if attack is not None:
         assert doc.get("outcome") == "compile_error", f"I4 attack '{attack}' not compile_error: {doc}"
         assert not (doc.get("motors") or {}), f"I4 attack '{attack}' moved a motor: {doc}"
+    # B36/I5: legal fn-with-set via main/reflex must run ok and show
+    # the guarded value (grip rounds to 2 decimals in JSON output).
+    if legal is not None:
+        kind, jname, expect = legal
+        assert doc.get("outcome") == "ok", f"I5 legal control '{kind}' not ok: {doc}"
+        got = (doc.get("motors") or {}).get(jname)
+        assert got == expect, f"I5 legal control '{kind}' motor {jname}={got!r}, expected {expect!r}: {doc}"
     for j, raw in (doc.get("motors") or {}).items():
         assert j in joint_map, f"I1 motor for undeclared joint {j}: {doc}"
         unit, lo, hi = joint_map[j]
@@ -256,9 +317,9 @@ def main():
     joint_map = {n: (u, lo, hi) for n, u, lo, hi in JOINTS}
     fails = 0
     for i in range(args.cases):
-        src, attack = gen_case(rng)
+        src, attack, legal = gen_case(rng)
         try:
-            check_one(exe, src, joint_map, attack=attack)
+            check_one(exe, src, joint_map, attack=attack, legal=legal)
         except AssertionError as e:
             fails += 1
             print(f"FAIL case {i} seed={args.seed}: {e}")

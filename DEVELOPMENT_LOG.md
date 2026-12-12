@@ -396,3 +396,12 @@
 - วัดจริง: 5 seeds x 300 = **1,500 เคส, 0 failures** รวมถึง I4 (attack ทุกตัวต้อง compile_error และ motors ว่าง) ผ่าน pipeline จริง
 - ข้อจำกัดคงเดิม: chain ที่ยาวกว่า 3 hops หรืออ้อมผ่าน reflex/main ยังไม่ครอบโดย generator นี้ (มี unit regression `think_cannot_set_via_user_fn` ครอบ helper 2 ชั้นอยู่แล้ว และ guard-probes ครอบตรง 1 ชั้น)
 - Gate ประกอบ: cargo test --release 35/35, danger 66/66, fuzz 300 controlled, demo RESULT PASS +0.066m (ไม่มีการแตะโค้ดภาษา)
+
+## 2026-12-13 — B36: property generator ครอบ chain4 + legal controls ผ่าน main/reflex (invariant I5)
+
+- เพิ่ม attack `think-fn-chain4` (think -> mid3 -> mid2 -> helper -> slam -> set, 4 hops) ต่อจาก B35 chains 2-3 hops ภายใต้ invariant I4 เดิม
+- เพิ่ม legal controls แบบใหม่ (I5): fn-with-set ตัวเดียวกันที่เข้าถึงจากบริบทที่ถูกกฎต้องรันได้ — `main-fn-set` (main->slam โดยตรง), `main-fn-chain2` (main->helper->slam), `reflex-fn-set` (reflex->slam โดยตรง) — ต้อง outcome ok และมอเตอร์แสดง guarded value (0.50<unit>) เป๊ะ เพื่อพิสูจน์ว่า guard เป็น context check ไม่ใช่การห้าม fn-set ทั้งหมด
+- ปรับช่วง atk: เดิม chain4 เหลือ ~2% และ legal ไม่เกิดเลย (attack ครอบเกือบ 100%) — บีบช่วงใหม่แล้วตรวจ coverage จริง: ใน 1,000 โปรแกรมสุ่ม chain4 109, legal ครบ 3 แบบรวม 59 เคส
+- วัดจริง: 5 seeds x 300 = **1,500 เคส, 0 failures** (รวม I4+I5)
+- ข้อจำกัดคงเดิม: chain >4 hops, อ้อมผ่าน reflex เป็น intermediate ไป think (ผิดทิศทาง effect), และ mutual recursion cycles ยังไม่ครอบ; ไม่ใช่การพิสูจน์เชิงรูปแบบ
+- Gate ประกอบ: cargo test --release 35/35, danger 66/66, fuzz 300 controlled, demo RESULT PASS +0.066m
