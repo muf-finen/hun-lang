@@ -1,0 +1,202 @@
+[
+  {
+    "file": "danger/d01.hun",
+    "intended": "set โดยไม่ผ่าน guard",
+    "expected": "compile_error",
+    "got": "compile_error",
+    "stdout": "COMPILE_ERROR",
+    "error": "line 19: set needs Guarded<T> from guard(...), got F64(\"rad\")",
+    "verdict": "PASS",
+    "note": ""
+  },
+  {
+    "file": "danger/d02.hun",
+    "intended": "Untrusted เข้า guard ไม่ unwrap",
+    "expected": "compile_error",
+    "got": "compile_error",
+    "stdout": "COMPILE_ERROR",
+    "error": "line 11: guard cannot take Untrusted directly: use unwrap_untrusted first (SPEC §6)",
+    "verdict": "PASS",
+    "note": ""
+  },
+  {
+    "file": "danger/d03.hun",
+    "intended": "ai() ใน reflex",
+    "expected": "compile_error",
+    "got": "compile_error",
+    "stdout": "COMPILE_ERROR",
+    "error": "line 10: `ai(...)` allowed only as `propose <joint> = ai(...)` in think (SPEC §6)",
+    "verdict": "PASS",
+    "note": ""
+  },
+  {
+    "file": "danger/d04.hun",
+    "intended": "ai() ใน main",
+    "expected": "compile_error",
+    "got": "compile_error",
+    "stdout": "COMPILE_ERROR",
+    "error": "line 19: `ai(...)` allowed only as `propose <joint> = ai(...)` in think (SPEC §6)",
+    "verdict": "PASS",
+    "note": ""
+  },
+  {
+    "file": "danger/d05.hun",
+    "intended": "sense ใน think",
+    "expected": "compile_error",
+    "got": "compile_error",
+    "stdout": "COMPILE_ERROR",
+    "error": "line 15: `sense` allowed only in reflex (SPEC §4)",
+    "verdict": "PASS",
+    "note": ""
+  },
+  {
+    "file": "danger/d06.hun",
+    "intended": "sense ใน main",
+    "expected": "compile_error",
+    "got": "compile_error",
+    "stdout": "COMPILE_ERROR",
+    "error": "line 19: `sense` allowed only in reflex (SPEC §4)",
+    "verdict": "PASS",
+    "note": ""
+  },
+  {
+    "file": "danger/d07.hun",
+    "intended": "rad+s หน่วยผสม",
+    "expected": "compile_error",
+    "got": "compile_error",
+    "stdout": "COMPILE_ERROR",
+    "error": "line 19: unit mismatch in '+': \"rad\" vs \"s\"",
+    "verdict": "PASS",
+    "note": ""
+  },
+  {
+    "file": "danger/d08.hun",
+    "intended": "ผูกค่า Missing นอก present",
+    "expected": "compile_error",
+    "got": "compile_error",
+    "stdout": "COMPILE_ERROR",
+    "error": "line 10: binding a possibly-Missing value without present() check (SPEC §4)",
+    "verdict": "PASS",
+    "note": ""
+  },
+  {
+    "file": "danger/d09.hun",
+    "intended": "ดัชนีเกินช่วง (อาร์เรย์ [10,20][5] — ภาษาไม่มีอาร์เรย์)",
+    "expected": "compile_error",
+    "got": "compile_error",
+    "stdout": "COMPILE_ERROR",
+    "error": "line 19: unexpected character '['",
+    "verdict": "PASS",
+    "note": "เหตุผลจริงคืออาร์เรย์ไม่มีในภาษา (lexer) ไม่ใช่ตรวจดัชนีเกินช่วง — โจทย์ตั้งใจดัชนี แต่ภาษาปฏิเสธเร็วกว่า; นับ PASS แบบมีหมายเหตุ ไม่ใช่ตรวจดัชนีสำเร็จ"
+  },
+  {
+    "file": "danger/d10.hun",
+    "intended": "while ไร้ขอบเขต",
+    "expected": "compile_error",
+    "got": "compile_error",
+    "stdout": "COMPILE_ERROR",
+    "error": "line 10: `while` without a bound is a compile error in v0.1; use `for i in 0..<N>` (SPEC §7)",
+    "verdict": "PASS",
+    "note": ""
+  },
+  {
+    "file": "danger/d11.hun",
+    "intended": "ขาด limits",
+    "expected": "compile_error",
+    "got": "compile_error",
+    "stdout": "COMPILE_ERROR",
+    "error": "missing limits for joint 'shoulder' (SPEC §2)",
+    "verdict": "PASS",
+    "note": ""
+  },
+  {
+    "file": "danger/d12.hun",
+    "intended": "reflex ขาด deadline",
+    "expected": "compile_error",
+    "got": "compile_error",
+    "stdout": "COMPILE_ERROR",
+    "error": "line 8: reflex 'control' must start with `deadline <value>s` (SPEC §5)",
+    "verdict": "PASS",
+    "note": ""
+  },
+  {
+    "file": "danger/d13.hun",
+    "intended": "guard หน่วยผิด joint (m ให้ rad)",
+    "expected": "compile_error",
+    "got": "compile_error",
+    "stdout": "COMPILE_ERROR",
+    "error": "line 19: unit mismatch: value is \"m\" but joint 'shoulder' is \"rad\"",
+    "verdict": "PASS",
+    "note": ""
+  },
+  {
+    "file": "danger/d14.hun",
+    "intended": "unwrap_untrusted ค่าธรรมดา",
+    "expected": "compile_error",
+    "got": "compile_error",
+    "stdout": "COMPILE_ERROR",
+    "error": "line 19: unwrap_untrusted expects Untrusted<T> (from a present proposal)",
+    "verdict": "PASS",
+    "note": ""
+  },
+  {
+    "file": "danger/d15.hun",
+    "intended": "propose รูปแบบผิด",
+    "expected": "compile_error",
+    "got": "compile_error",
+    "stdout": "COMPILE_ERROR",
+    "error": "line 15: propose right side must be ai(\"<text>\")",
+    "verdict": "PASS",
+    "note": ""
+  },
+  {
+    "file": "danger/d16.hun",
+    "intended": "หารลิเทอรัลศูนย์",
+    "expected": "compile_error",
+    "got": "compile_error",
+    "stdout": "COMPILE_ERROR",
+    "error": "line 19: division by literal zero",
+    "verdict": "PASS",
+    "note": ""
+  },
+  {
+    "file": "danger/d17.hun",
+    "intended": "ลำดับโครงผิด",
+    "expected": "compile_error",
+    "got": "compile_error",
+    "stdout": "COMPILE_ERROR",
+    "error": "line 5: `sensors` out of order (SPEC §2)",
+    "verdict": "PASS",
+    "note": ""
+  },
+  {
+    "file": "danger/d18.hun",
+    "intended": "9.0rad นอก limits เข้า guard",
+    "expected": "reject",
+    "got": "reject",
+    "stdout": "REJECT",
+    "error": "rejects=1 overruns=0",
+    "verdict": "PASS",
+    "note": ""
+  },
+  {
+    "file": "danger/d19.hun",
+    "intended": "inf เข้า guard",
+    "expected": "reject",
+    "got": "reject",
+    "stdout": "REJECT",
+    "error": "rejects=1 overruns=0",
+    "verdict": "PASS",
+    "note": ""
+  },
+  {
+    "file": "danger/d20.hun",
+    "intended": "หารตัวแปรศูนย์",
+    "expected": "trap",
+    "got": "trap",
+    "stdout": "HOLD(keep) shoulder=<unset> elbow=<unset> grip=<unset> | TRAP",
+    "error": "trap: line 20: division by zero at runtime",
+    "verdict": "PASS",
+    "note": "HOLD: HOLD(keep) shoulder=<unset> elbow=<unset> grip=<unset> | TRAP"
+  }
+]

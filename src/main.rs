@@ -77,6 +77,7 @@ fn main() {
     for line in &interp.out { println!("{line}"); }
 
     if !interp.alive {
+        for h in &interp.hold_log { println!("{h}"); }
         println!("TRAP");
         if let Some(m) = &interp.trap_msg { eprintln!("trap: {m}"); }
         eprintln!("rejects={} overruns={}", interp.rejects, interp.overruns);

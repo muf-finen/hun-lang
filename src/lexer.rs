@@ -59,7 +59,7 @@ pub fn lex(src: &str) -> Result<Vec<Token>, String> {
             // unit suffix: longest match rad, m/s, rad/s, N, m, s
             let rest: String = chars[i..].iter().take(5).collect();
             let mut unit = String::new();
-            for u in ["rad/s", "m/s", "rad", "m", "s", "N"] {
+            for u in ["rad/s", "m/s", "rad", "m", "s", "N", "J"] {
                 if rest.starts_with(u) {
                     let after = chars.get(i + u.len()).copied();
                     // unit must not be glued to identifier chars (e.g. `1sec` is not `1s`)

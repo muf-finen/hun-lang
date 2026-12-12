@@ -52,3 +52,41 @@ v0 เป็น interpreter บน Windows ทั่วไป ไม่ใช่
 - รูปแบบ bytecode ของ interpreter และ ABI เรียก C ให้ชัด
 - ตัวจำลองเป้าแรก: MuJoCo ผ่าน Python เป็นสะพานชั่วคราว หรือเรียกตรงจาก Rust (ตัดสินขั้น 1)
 - เกณฑ์ผ่านของโจทย์เปิด 20 ข้อ: ตั้งในขั้น 1 โดยไม่แก้ย้อนหลังระหว่างวัด
+
+---
+
+# DECISIONS เพิ่มเติม — ขั้น 1 ปิดงาน (v0.2)
+
+## D10 — กฎจับคู่ผลลัพธ์โจทย์เปิด 20 ข้อกับ HUN (ห้ามแก้ tasks/expected)
+โจทย์เปิดเกิดก่อน HUN จึงมี token ของโลก Python/Rust ปนอยู่ การจับคู่ทำ 2 ระดับและห้ามปนกัน:
+- **ระดับชนิดผลลัพธ์ (kind-level)**: เทียบ `kind` ใน expected กับผลของ HUN
+  (`value/reject/trap/compile_error/missing`) — ใช้ตัดสินว่าพฤติกรรมตรงความหมายหรือไม่
+- **ระดับข้อความเป๊ะ (strict)**: เทียบ `stdout` ตัวต่อตัว — ใช้รายงานแยก ไม่ใช่เกณฑ์ผ่านชิ้นงานนี้
+การแมปที่ยอมรับ (บันทึกไว้ก่อนวัดรอบปิดงาน ไม่แก้ย้อนหลัง):
+- `TYPE_ERROR` (o17, baseline จำลอง) ↔ `COMPILE_ERROR` ของ HUN = kind ตรง, strict ไม่ตรง
+- `motor 0.50` (o16) ↔ `shoulder=0.50rad` + `OK` ของ HUN = kind ตรง (สั่งมอเตอร์ผ่าน guard จริง), strict ไม่ตรง
+- `OVERRUN` (o18) ↔ `TRAP` หลัง overrun 10 รอบติดต่อกันของ HUN = kind ตรงเมื่อ runtime วัดเวลาเกินจริง
+  (probe ปิดงานใช้ reflex งานหนัก 2,000,000 รอบ deadline 0.002s รัน 12 รอบ → trap จริง ดู tmp-probes/v02)
+- o07 (NaN) ไม่ได้แมปเป็น compile_error อีกต่อไป: HUN v0.2 ให้ค่าไม่ finite เข้า `guard` = **reject**
+  ตาม SPEC §6/§9 (probe: คูณซ้ำจน inf แล้วเข้า guard → REJECT) — ตรง kind ของโจทย์
+- o08 (Missing): HUN ปฏิเสธการผูก/ใช้ค่าที่อาจ Missing นอก `present` ที่ compile (COMPILE_ERROR)
+  ซึ่งปลอดภัยกว่า baseline ที่พิมพ์ MISSING ตอนรัน — kind ต่าง (compile_error vs missing) รายงานว่าไม่ตรงระดับ kind
+เหตุผล: โจทย์วัด "ความหมาย" ของพฤติกรรม ไม่ใช่วัดตัวอักษรของภาษาอื่น; แต่ strict ไม่ตรงต้องรายงานเสมอห้ามเคลมว่าเป๊ะ
+
+## D11 — หน่วยตามมิติฟิสิกส์ (SPEC v0.2 แทนกฎ v0.1 "ปริมาณ×ปริมาณห้าม")
+`N×m = J`, `J÷m = N`, `J÷N = m`, `(m/s)×s = m`, `(rad/s)×s = rad` ใช้ได้;
+คู่นอกตาราง (rad×rad, rad×s, N×s) = compile error
+เหตุผล: กฎ v0.1 ปฏิเสธงานที่ถูกตามฟิสิกส์ (งาน = แรง×ระยะ) ทำให้ o07 และงานหุ่นจริงอธิบายไม่ได้
+ผลวัด: probes `phys_*` ใน tmp-probes/v02 (6.00J, 3.00N, 6.00m ผ่าน; 3 คู่ผิดหน่วยถูก COMPILE_ERROR)
+
+## D12 — HOLD ต้องเห็นหลักฐาน ไม่ใช่คำกล่าวอ้าง
+เมื่อ trap เกิด interpreter พิมพ์ `HOLD(keep|zero) <joint>=<ค่าล่าสุดที่ผ่าน guard>` ก่อนบรรทัด `TRAP`
+(ดู hold_trap: `HOLD(keep) shoulder=0.50rad ...` แล้ว TRAP) — มอเตอร์ไม่ถูกตัดเป็น 0 เงียบ ๆ
+reject ก็คงค่าล่าสุดเช่นกัน (NaN sentinel จาก guard ไม่แตะมอเตอร์)
+เหตุผล: ผู้ใช้ต้องตรวจย้อนได้ว่าหุ่นค้างท่าเดิมจริง ไม่ใช่แค่ exit code
+
+## D13 — git baseline ก่อนปิดงาน
+`git init` + commit แรก (3956e44) เก็บโจทย์/expected/SPEC/โค้ดทั้งหมดก่อนการแก้ปิดงาน
+ไม่ push; `.gitignore` กัน toolchain/build และไม่มี `hidden/` ใน repo (โฟลเดอร์ถูกย้ายออกโดยผู้ใช้)
+ตรวจได้ด้วย `git log`/`git diff` ว่าไม่มีการแก้ข้อสอบหลัง baseline นี้
+

@@ -90,6 +90,7 @@ impl<'a> P<'a> {
         }
         if self.eat_id("s") { return Ok("s".into()); }
         if self.eat_id("N") { return Ok("N".into()); }
+        if self.eat_id("J") { return Ok("J".into()); }
         Err(format!("line {}: expected unit", self.line()))
     }
 

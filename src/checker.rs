@@ -215,7 +215,12 @@ impl<'a> Ctx<'a> {
                     (Ty::F64(a), Ty::F64(b)) => {
                         if a.is_empty() { Ok(Ty::F64(b.clone())) }
                         else if b.is_empty() { Ok(Ty::F64(a.clone())) }
-                        else { Err(ce(ln, format!("'*' of two quantities ({a:?} × {b:?}) not allowed in v0.1"))) }
+                        else if (a == "N" && b == "m") || (a == "m" && b == "N") { Ok(Ty::F64("J".into())) }
+                        else if (a == "m/s" && b == "s") { Ok(Ty::F64("m".into())) }
+                        else if (a == "rad/s" && b == "s") { Ok(Ty::F64("rad".into())) }
+                        else if (a == "s" && b == "m/s") { Ok(Ty::F64("m".into())) }
+                        else if (a == "s" && b == "rad/s") { Ok(Ty::F64("rad".into())) }
+                        else { Err(ce(ln, format!("'*' dimension error (SPEC §3 v0.2): {a:?} × {b:?} is not a physical product"))) }
                     }
                     (Ty::I32, Ty::I32) => Ok(Ty::I32),
                     (Ty::F64(a), Ty::I32) if a.is_empty() => Ok(Ty::F64(String::new())),
@@ -230,7 +235,10 @@ impl<'a> Ctx<'a> {
                 }
                 match (&lt, &rt) {
                     (Ty::F64(a), Ty::F64(b)) => {
-                        if b == "s" && (a == "m" || a == "rad") { Ok(Ty::F64(format!("{a}/s"))) }
+                        if a.is_empty() && !b.is_empty() { Err(ce(ln, format!("dimensionless ÷ {b:?} not allowed"))) }
+                        else if b == "s" && (a == "m" || a == "rad") { Ok(Ty::F64(format!("{a}/s"))) }
+                        else if a == "J" && b == "m" { Ok(Ty::F64("N".into())) }
+                        else if a == "J" && b == "N" { Ok(Ty::F64("m".into())) }
                         else if a == b { Ok(Ty::F64(String::new())) }
                         else if b.is_empty() { Ok(Ty::F64(a.clone())) }
                         else { Err(ce(ln, format!("division {a:?} ÷ {b:?} not allowed"))) }
@@ -432,6 +440,7 @@ pub struct Interp<'a> {
     pub sensors: HashMap<String, f64>,   // sensor -> reading (harness-filled; absent = Missing)
     pub alive: bool,
     pub trap_msg: Option<String>,
+    pub hold_log: Vec<String>, // observable HOLD evidence: motor state kept on trap/reject (SPEC §11)
     rounds: u64,
 }
 
@@ -441,10 +450,23 @@ pub enum Flow { Normal, Return, Break }
 impl<'a> Interp<'a> {
     pub fn new(robot: &'a Robot) -> Self {
         Interp { robot, out: Vec::new(), rejects: 0, overruns: 0, proposals: HashMap::new(),
-                 motors: HashMap::new(), sensors: HashMap::new(), alive: true, trap_msg: None, rounds: 0 }
+                 motors: HashMap::new(), sensors: HashMap::new(), alive: true, trap_msg: None, hold_log: Vec::new(), rounds: 0 }
     }
 
-    fn trap(&mut self, msg: String) { self.alive = false; self.trap_msg = Some(msg); }
+    fn trap(&mut self, msg: String) {
+        if self.alive {
+            // HOLD evidence (SPEC §11): record held motor state instead of cutting to zero.
+            let held: Vec<String> = self.robot.joints.iter().map(|(n, u)| {
+                match self.motors.get(n) {
+                    Some(x) => format!("{n}={x:.2}{u}"),
+                    None => format!("{n}=<unset>"),
+                }
+            }).collect();
+            let policy = if self.robot.hold_zero { "zero" } else { "keep" };
+            self.hold_log.push(format!("HOLD({policy}) {}", held.join(" ")));
+        }
+        self.alive = false; self.trap_msg = Some(msg);
+    }
 
     pub fn run_main(&mut self) {
         let mut env: HashMap<String, Val> = HashMap::new();
@@ -506,6 +528,8 @@ impl<'a> Interp<'a> {
             Stmt::SetMotor(joint, e, ln) => {
                 let v = self.eval(e, env, mode)?;
                 match v {
+                    // Rejected guard = NaN sentinel: motor keeps its last guarded value (HOLD, SPEC §11).
+                    Val::Guarded(x, _u) if x.is_nan() => {}
                     Val::Guarded(x, _u) => { self.motors.insert(joint.clone(), x); }
                     _ => return Err(format!("line {ln}: set motor received non-guarded value at runtime")),
                 }
@@ -728,13 +752,25 @@ impl<'a> Interp<'a> {
                 Ok(Val::F(z, u.clone()))
             }
             ("-", Val::F(x, u), Val::F(y, _)) => Ok(Val::F(x - y, u.clone())),
-            ("*", Val::F(x, u), Val::F(y, _)) => Ok(Val::F(x * y, if u.is_empty() { match &b { Val::F(_, u2) => u2.clone(), _ => String::new() } } else { u.clone() })),
+            ("*", Val::F(x, u), Val::F(y, v)) => {
+                let unit = if u.is_empty() { v.clone() }
+                    else if v.is_empty() { u.clone() }
+                    else if (u == "N" && v == "m") || (u == "m" && v == "N") { "J".into() }
+                    else if u == "m/s" && v == "s" { "m".into() }
+                    else if u == "rad/s" && v == "s" { "rad".into() }
+                    else if u == "s" && v == "m/s" { "m".into() }
+                    else if u == "s" && v == "rad/s" { "rad".into() }
+                    else { u.clone() };
+                Ok(Val::F(x * y, unit))
+            }
             ("/", Val::F(x, u), Val::F(y, v)) => {
                 if *y == 0.0 {
                     self.trap(format!("line {ln}: division by zero at runtime"));
                     return Ok(Val::Missing);
                 }
                 let unit = if v == "s" && (u == "m" || u == "rad") { format!("{u}/s") }
+                    else if u == "J" && v == "m" { "N".into() }
+                    else if u == "J" && v == "N" { "m".into() }
                     else if u == v { String::new() }
                     else if v.is_empty() { u.clone() }
                     else { u.clone() };

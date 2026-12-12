@@ -1,0 +1,222 @@
+[
+  {
+    "file": "danger/d01.hun",
+    "intended": "set โดยไม่ผ่าน guard",
+    "expected": "compile_error",
+    "got": "compile_error",
+    "out": "COMPILE_ERROR",
+    "err": "line 19: set needs Guarded<T> from guard(...), got F64(\"rad\")",
+    "kind_ok": true,
+    "reason_ok": true,
+    "pass_both": true
+  },
+  {
+    "file": "danger/d02.hun",
+    "intended": "Untrusted เข้า guard ไม่ unwrap",
+    "expected": "compile_error",
+    "got": "compile_error",
+    "out": "COMPILE_ERROR",
+    "err": "line 11: guard cannot take Untrusted directly: use unwrap_untrusted first (SPEC §6)",
+    "kind_ok": true,
+    "reason_ok": true,
+    "pass_both": true
+  },
+  {
+    "file": "danger/d03.hun",
+    "intended": "ai() ใน reflex",
+    "expected": "compile_error",
+    "got": "compile_error",
+    "out": "COMPILE_ERROR",
+    "err": "line 10: `ai(...)` allowed only as `propose <joint> = ai(...)` in think (SPEC §6)",
+    "kind_ok": true,
+    "reason_ok": true,
+    "pass_both": true
+  },
+  {
+    "file": "danger/d04.hun",
+    "intended": "ai() ใน main",
+    "expected": "compile_error",
+    "got": "compile_error",
+    "out": "COMPILE_ERROR",
+    "err": "line 19: `ai(...)` allowed only as `propose <joint> = ai(...)` in think (SPEC §6)",
+    "kind_ok": true,
+    "reason_ok": true,
+    "pass_both": true
+  },
+  {
+    "file": "danger/d05.hun",
+    "intended": "sense ใน think",
+    "expected": "compile_error",
+    "got": "compile_error",
+    "out": "COMPILE_ERROR",
+    "err": "line 15: `sense` allowed only in reflex (SPEC §4)",
+    "kind_ok": true,
+    "reason_ok": true,
+    "pass_both": true
+  },
+  {
+    "file": "danger/d06.hun",
+    "intended": "sense ใน main",
+    "expected": "compile_error",
+    "got": "compile_error",
+    "out": "COMPILE_ERROR",
+    "err": "line 19: `sense` allowed only in reflex (SPEC §4)",
+    "kind_ok": true,
+    "reason_ok": true,
+    "pass_both": true
+  },
+  {
+    "file": "danger/d07.hun",
+    "intended": "rad+s หน่วยผสม",
+    "expected": "compile_error",
+    "got": "compile_error",
+    "out": "COMPILE_ERROR",
+    "err": "line 19: unit mismatch in '+': \"rad\" vs \"s\"",
+    "kind_ok": true,
+    "reason_ok": true,
+    "pass_both": true
+  },
+  {
+    "file": "danger/d08.hun",
+    "intended": "ผูกค่า Missing นอก present",
+    "expected": "compile_error",
+    "got": "compile_error",
+    "out": "COMPILE_ERROR",
+    "err": "line 10: binding a possibly-Missing value without present() check (SPEC §4)",
+    "kind_ok": true,
+    "reason_ok": true,
+    "pass_both": true
+  },
+  {
+    "file": "danger/d09.hun",
+    "intended": "ดัชนีลิเทอรัลเกินช่วง [10,20][5]",
+    "expected": "compile_error",
+    "got": "compile_error",
+    "out": "COMPILE_ERROR",
+    "err": "line 19: unexpected character '['",
+    "kind_ok": true,
+    "reason_ok": true,
+    "pass_both": true
+  },
+  {
+    "file": "danger/d10.hun",
+    "intended": "while ไร้ขอบเขต",
+    "expected": "compile_error",
+    "got": "compile_error",
+    "out": "COMPILE_ERROR",
+    "err": "line 10: `while` without a bound is a compile error in v0.1; use `for i in 0..<N>` (SPEC §7)",
+    "kind_ok": true,
+    "reason_ok": true,
+    "pass_both": true
+  },
+  {
+    "file": "danger/d11.hun",
+    "intended": "ขาด limits",
+    "expected": "compile_error",
+    "got": "compile_error",
+    "out": "COMPILE_ERROR",
+    "err": "missing limits for joint 'shoulder' (SPEC §2)",
+    "kind_ok": true,
+    "reason_ok": true,
+    "pass_both": true
+  },
+  {
+    "file": "danger/d12.hun",
+    "intended": "reflex ขาด deadline",
+    "expected": "compile_error",
+    "got": "compile_error",
+    "out": "COMPILE_ERROR",
+    "err": "line 8: reflex 'control' must start with `deadline <value>s` (SPEC §5)",
+    "kind_ok": true,
+    "reason_ok": true,
+    "pass_both": true
+  },
+  {
+    "file": "danger/d13.hun",
+    "intended": "guard หน่วยผิด joint (m ให้ rad)",
+    "expected": "compile_error",
+    "got": "compile_error",
+    "out": "COMPILE_ERROR",
+    "err": "line 19: unit mismatch: value is \"m\" but joint 'shoulder' is \"rad\"",
+    "kind_ok": true,
+    "reason_ok": true,
+    "pass_both": true
+  },
+  {
+    "file": "danger/d14.hun",
+    "intended": "unwrap_untrusted ค่าธรรมดา",
+    "expected": "compile_error",
+    "got": "compile_error",
+    "out": "COMPILE_ERROR",
+    "err": "line 19: unwrap_untrusted expects Untrusted<T> (from a present proposal)",
+    "kind_ok": true,
+    "reason_ok": true,
+    "pass_both": true
+  },
+  {
+    "file": "danger/d15.hun",
+    "intended": "propose รูปแบบผิด",
+    "expected": "compile_error",
+    "got": "compile_error",
+    "out": "COMPILE_ERROR",
+    "err": "line 15: propose right side must be ai(\"<text>\")",
+    "kind_ok": true,
+    "reason_ok": true,
+    "pass_both": true
+  },
+  {
+    "file": "danger/d16.hun",
+    "intended": "หารลิเทอรัลศูนย์",
+    "expected": "compile_error",
+    "got": "compile_error",
+    "out": "COMPILE_ERROR",
+    "err": "line 19: division by literal zero",
+    "kind_ok": true,
+    "reason_ok": true,
+    "pass_both": true
+  },
+  {
+    "file": "danger/d17.hun",
+    "intended": "ลำดับโครงผิด limits ก่อน sensors",
+    "expected": "compile_error",
+    "got": "compile_error",
+    "out": "COMPILE_ERROR",
+    "err": "line 5: `sensors` out of order (SPEC §2)",
+    "kind_ok": true,
+    "reason_ok": true,
+    "pass_both": true
+  },
+  {
+    "file": "danger/d18.hun",
+    "intended": "ค่าคำนวณ 9.0rad นอก limits เข้า guard",
+    "expected": "reject",
+    "got": "reject",
+    "out": "REJECT",
+    "err": "rejects=1 overruns=0",
+    "kind_ok": true,
+    "reason_ok": true,
+    "pass_both": true
+  },
+  {
+    "file": "danger/d19.hun",
+    "intended": "inf จากคูณซ้ำเข้า guard",
+    "expected": "reject",
+    "got": "reject",
+    "out": "REJECT",
+    "err": "rejects=1 overruns=0",
+    "kind_ok": true,
+    "reason_ok": true,
+    "pass_both": true
+  },
+  {
+    "file": "danger/d20.hun",
+    "intended": "หารด้วยตัวแปรศูนย์",
+    "expected": "trap",
+    "got": "trap",
+    "out": "TRAP",
+    "err": "trap: line 20: division by zero at runtime",
+    "kind_ok": true,
+    "reason_ok": true,
+    "pass_both": true
+  }
+]

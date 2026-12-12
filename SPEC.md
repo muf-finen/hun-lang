@@ -26,15 +26,20 @@ robot <ชื่อ> {
 ```
 ลำดับ `joints < sensors < limits < hold < reflex* < think < main` บังคับ ผิดลำดับ = compile error
 
-## 3. ชนิด หน่วย และการคำนวณ (แก้เพิ่ม: มีชื่อชนิด float)
-หน่วย: `rad m s m/s rad/s N` + dimensionless
+## 3. ชนิด หน่วย และการคำนวณ (v0.2: หน่วยเป็นมิติฟิสิกส์ — คูณหน่วยที่ถูกได้)
+หน่วยพื้นฐาน: `rad m s N` + dimensionless; หน่วยประกอบที่พิมพ์ได้: `m/s rad/s J` (J = N·m, งาน/พลังงาน)
 - ชนิด: `f64` (เลขทศนิยม มีหน่วยกำกับ), `i32`, `bool`, `Value<T>`, `Missing`, `Untrusted<T>`, `Guarded<T>`
-- ลิเทอรัลมีหน่วย: `0.5rad 2.0s 1.0m 0.3m/s 1.5rad/s 4.0N`; ตัวเลขเปล่า = dimensionless f64; ตัวเลขไม่มีทศนิยม = i32
-- `let` ไม่บังคับประกาศชนิด: อนุมานจากค่าขวามือ — ประกาศได้ `let x: f64rad = ...` ไม่บังคับใน v0.1 (ใช้การอนุมานเป็นหลัก)
+- ลิเทอรัลมีหน่วย: `0.5rad 2.0s 1.0m 0.3m/s 1.5rad/s 4.0N 3.0J`; ตัวเลขเปล่า = dimensionless f64; ตัวเลขไม่มีทศนิยม = i32
+- `let` ไม่บังคับประกาศชนิด: อนุมานจากค่าขวามือ (ใช้การอนุมานเป็นหลัก)
 - บวก/ลบ: หน่วยเดียวกันเท่านั้น ไม่งั้น compile error
-- คูณ: ปริมาณ × dimensionless (หน่วยคงเดิม) หรือ dimensionless × dimensionless; ปริมาณ×ปริมาณ = compile error (ครอบคลุม)
-- หาร: `m/s`, `rad/s` = ปริมาณ÷เวลา; ปริมาณ÷ปริมาณหน่วยเดียวกัน = dimensionless; dimensionless÷ปริมาณ = compile error
-- ตัวแปร÷ตัวแปรใช้กฎเดียวกันกับลิเทอรัล (อนุมานหน่วยจากชนิด)
+- คูณ/หารตามมิติ (v0.2 แทนกฎ "ปริมาณ×ปริมาณห้าม" ของ v0.1):
+  - ปริมาณ × dimensionless และ dimensionless × ปริมาณ: หน่วยคงเดิม
+  - `N × m = J`, `m × N = J` (งานจากแรง×ระยะ); `J ÷ m = N`, `J ÷ N = m`
+  - `m ÷ s = m/s`, `rad ÷ s = rad/s`; ปริมาณ ÷ ปริมาณหน่วยเดียวกัน = dimensionless
+  - `m/s × s = m`, `rad/s × s = rad` (ระยะ = ความเร็ว×เวลา)
+  - dimensionless ÷ ปริมาณ = compile error
+  - คู่นอกเหนือตารางนี้ (เช่น `rad × rad`, `rad × s`, `N × s`) = **compile error** (หน่วยผิดตามฟิสิกส์)
+  - ตัวแปรใช้กฎเดียวกันกับลิเทอรัล (หน่วยอนุมานจากชนิด)
 - หารด้วยศูนย์: รู้ตอน compile (ลิเทอรัล 0 หรือค่าคงที่คำนวณได้)=compile error; ไม่รู้ตอน compile=**trap+HOLD** (หัวข้อ 9/11) ห้าม inf/NaN
 - `i32` overflow = trap+HOLD ห้าม wrap (checked arithmetic)
 - `to_int(x)`: trap+HOLD ถ้า x ไม่ finite หรือเศษ≠0 หรือเกิน i32; อัตโนมัติ float→int ห้ามใช้
