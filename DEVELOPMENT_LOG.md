@@ -442,3 +442,13 @@
 - วัดจริง: 5 seeds x 300 = **1,500 เคส, 0 failures** (I1-I9)
 - ข้อจำกัดคงเดิม: cycle >4 ฟังก์ชัน, deep nesting เกิน 6 ชั้น (parser จำกัดที่ 128 อยู่แล้ว), ไม่ใช่การพิสูจน์เชิงรูปแบบ
 - Gate ประกอบ: cargo test --release 35/35, danger 66/66, fuzz 300 controlled, demo RESULT PASS +0.066m (ไม่มีการแตะโค้ดภาษา)
+
+## 2026-12-13 — B41: property generator ครอบ cycle-5/selfbase สองทาง/deep-7 (I10)
+
+- เพิ่ม attack `think-fn-cycle5-set` (a->b->c->d->e->a มี set ใน e — ทั้ง SCC 5 ฟังก์ชันต้องสืบทอด set effect) ภายใต้ invariant ใหม่ I10
+- เพิ่ม legal control `reflex-selfbase-ok` (reflex -> countdown self-recursive มี base-case ไม่มี set ต้อง ok) ควบคู่กับ `think-selfbase-ok` เดิม — recursion shape อย่างเดียวไม่ใช่เหตุห้าม ไม่ว่าต้นทางจะเป็น think หรือ reflex ตราบใดที่ไม่มี set
+- เพิ่ม statement deep nesting 7 ชั้น (for > for > for > for > if(sense) > if(proposal) > if(cond) > set) แก้ `randrange(15)` เป็น `randrange(16)` ให้ pick 15 เกิดจริง (pattern เดียวกับ B38/B40 ที่ pick สูงสุด unreachable)
+- ปรับช่วง atk ใหม่ทั้งชุดหลังพบ legal หายหมดอีกรอบ (attack ครอบเกือบเต็ม + selfbase tag ถูกทับ): ตรวจ coverage จริงใน 1,000 โปรแกรมสุ่ม — attacks ครบ 17 แบบอย่างละ 39-99 เคส, legal ครบ 7 แบบ (รวม selfbase สองทาง 79 เคส), deep-7 เกิด 169 เคส
+- วัดจริง: 5 seeds x 300 = **1,500 เคส, 0 failures** (I1-I10)
+- ข้อจำกัดคงเดิม: cycle >5 ฟังก์ชัน, deep nesting เกิน 7 ชั้น (parser จำกัด 128 อยู่แล้ว), ไม่ใช่การพิสูจน์เชิงรูปแบบ
+- Gate ประกอบ: cargo test --release 35/35, danger 66/66, fuzz 300 controlled, demo RESULT PASS +0.066m (ไม่มีการแตะโค้ดภาษา)

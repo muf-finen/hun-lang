@@ -37,7 +37,11 @@ pipeline (parse -> HIR -> interpreter, no AST checker since B23):
       think; a guarded self-recursive fn WITH a terminating base
       case reached from reflex/main is legal iff it never sets from
       think (legal control) — recursion shape alone is not banned;
-      nesting at 6 levels still ends controlled.
+      nesting at 6 levels still ends controlled;
+  I10 (B41) 5-function cycles carrying set MUST be compile_error from
+      think (whole SCC); a terminating self-recursive fn WITHOUT set
+      reached from think MUST run ok (legal, I5-style); deep nesting
+      at 7 levels still ends controlled.
 
 Deterministic: fixed seed, --cases N. Failures print the exact
 generated source so they are reproducible as regression cases.
@@ -91,7 +95,7 @@ def gen_program(rng: random.Random) -> str:
     # fn calls, if/else conditions, for loops, sense reads, nesting
     stmts = []
     for idx in range(rng.randrange(1, 6)):
-        pick = rng.randrange(15)
+        pick = rng.randrange(16)
         n, u, lo, hi = rng.choice(joints)
         val = rng.choice([0.0, 0.5, -0.5, 9.9, 0.01])
         if pick == 0:
@@ -169,6 +173,24 @@ def gen_program(rng: random.Random) -> str:
                 f"        }}\n"
                 f"      }}\n"
                 f"    }}")
+        elif pick == 15:
+            # B41 deep nesting (7 levels): for > for > for > for > if(sense) > if(proposal) > if(cond) > set
+            stmts.append(
+                f"for i{idx} in 0..<2 {{\n"
+                f"      for j{idx} in 0..<2 {{\n"
+                f"        for k{idx} in 0..<2 {{\n"
+                f"          for m{idx} in 0..<2 {{\n"
+                f"            if present(sense force0) {{\n"
+                f"              if present(proposal_{n}) {{\n"
+                f"                if {val}{u} > 0.0{u} {{\n"
+                f"                  set {n} = guard(unwrap_untrusted(proposal_{n}), {n})\n"
+                f"                }}\n"
+                f"              }}\n"
+                f"            }}\n"
+                f"          }}\n"
+                f"        }}\n"
+                f"      }}\n"
+                f"    }}")
         elif pick == 8:
             # B33: nested block — for containing if containing set
             stmts.append(
@@ -210,19 +232,19 @@ def gen_program(rng: random.Random) -> str:
     attack = None
     atk = rng.random()
     an, au, _, _ = rng.choice(joints)
-    if atk < 0.055:
+    if atk < 0.050:
         attack = "think-set"
         think_stmts = (think_stmts + f"\n    set {an} = guard(0.5{au}, {an})").strip()
-    elif atk < 0.11:
+    elif atk < 0.100:
         attack = "think-sense"
         think_stmts = (think_stmts + "\n    print(sense force0)").strip()
-    elif atk < 0.165:
+    elif atk < 0.150:
         attack = "reflex-ai"
         body = f'let raw{idx if False else 0} = ai("go")\n    ' + body
-    elif atk < 0.22:
+    elif atk < 0.200:
         attack = "reflex-propose"
         body = f'propose {an} = ai("go")\n    ' + body
-    elif atk < 0.275:
+    elif atk < 0.250:
         attack = "think-fn-set"
         # fn carrying set, called from think: call-graph effect C-HUN-03
         fn_decl = (fn_decl or "") + (
@@ -230,7 +252,7 @@ def gen_program(rng: random.Random) -> str:
             f"    set {an} = guard(0.5{au}, {an})\n"
             f"    return 0.0 }}\n")
         think_stmts = (think_stmts + "\n    slam()").strip()
-    elif atk < 0.33:
+    elif atk < 0.300:
         # B35: indirect chain think -> helper -> slam -> set (2 hops).
         # Call-graph effects must propagate transitively (C-HUN-03).
         attack = "think-fn-chain2"
@@ -242,7 +264,7 @@ def gen_program(rng: random.Random) -> str:
             f"    slam()\n"
             f"    return 0.0 }}\n")
         think_stmts = (think_stmts + "\n    helper()").strip()
-    elif atk < 0.385:
+    elif atk < 0.350:
         # B35: 3-hop chain think -> mid2 -> helper -> slam -> set.
         attack = "think-fn-chain3"
         fn_decl = (fn_decl or "") + (
@@ -256,7 +278,7 @@ def gen_program(rng: random.Random) -> str:
             f"    helper()\n"
             f"    return 0.0 }}\n")
         think_stmts = (think_stmts + "\n    mid2()").strip()
-    elif atk < 0.44:
+    elif atk < 0.400:
         # B36: 4-hop chain think -> mid3 -> mid2 -> helper -> slam -> set.
         attack = "think-fn-chain4"
         fn_decl = (fn_decl or "") + (
@@ -273,7 +295,7 @@ def gen_program(rng: random.Random) -> str:
             f"    mid2()\n"
             f"    return 0.0 }}\n")
         think_stmts = (think_stmts + "\n    mid3()").strip()
-    elif atk < 0.495:
+    elif atk < 0.450:
         # B37: 5-hop chain think -> mid4 -> mid3 -> mid2 -> helper -> slam.
         attack = "think-fn-chain5"
         fn_decl = (fn_decl or "") + (
@@ -293,7 +315,7 @@ def gen_program(rng: random.Random) -> str:
             f"    mid3()\n"
             f"    return 0.0 }}\n")
         think_stmts = (think_stmts + "\n    mid4()").strip()
-    elif atk < 0.55:
+    elif atk < 0.500:
         # B37: 6-hop chain think -> mid5 -> mid4 -> mid3 -> mid2 -> helper -> slam.
         attack = "think-fn-chain6"
         fn_decl = (fn_decl or "") + (
@@ -316,7 +338,7 @@ def gen_program(rng: random.Random) -> str:
             f"    mid4()\n"
             f"    return 0.0 }}\n")
         think_stmts = (think_stmts + "\n    mid5()").strip()
-    elif atk < 0.605:
+    elif atk < 0.550:
         # B38: mutual recursion cycle a<->b carrying set, reached from
         # think: the whole SCC inherits the set effect (fail-closed).
         attack = "think-fn-cycle-set"
@@ -329,7 +351,7 @@ def gen_program(rng: random.Random) -> str:
             f"    cyc_a()\n"
             f"    return 0.0 }}\n")
         think_stmts = (think_stmts + "\n    cyc_a()").strip()
-    elif atk < 0.66:
+    elif atk < 0.600:
         # B38: pure mutual cycle with NO effects, reached from think:
         # no set to reject at compile time; runtime must end as trap
         # (call-depth 64, C-HUN-01) or compile_error — never hang.
@@ -343,7 +365,7 @@ def gen_program(rng: random.Random) -> str:
             "    cyc_a()\n"
             "    return 0.0 }\n")
         think_stmts = (think_stmts + "\n    cyc_a()").strip()
-    elif atk < 0.73:
+    elif atk < 0.660:
         # B39: 3-function cycle a->b->c->a carrying set in c, from think:
         # the whole SCC (all three) inherits the set effect.
         attack = "think-fn-cycle3-set"
@@ -359,7 +381,7 @@ def gen_program(rng: random.Random) -> str:
             f"    cyc_a()\n"
             f"    return 0.0 }}\n")
         think_stmts = (think_stmts + "\n    cyc_a()").strip()
-    elif atk < 0.80:
+    elif atk < 0.720:
         # B39: self-recursive fn carrying set, reached from think:
         # SCC of size 1 — set effect must still reach the call site.
         attack = "think-fn-selfset"
@@ -369,7 +391,7 @@ def gen_program(rng: random.Random) -> str:
             f"    selfy()\n"
             f"    return 0.0 }}\n")
         think_stmts = (think_stmts + "\n    selfy()").strip()
-    elif atk < 0.87:
+    elif atk < 0.780:
         # B40: 4-function cycle a->b->c->d->a carrying set in d, from
         # think: the whole SCC (all four) inherits the set effect.
         attack = "think-fn-cycle4-set"
@@ -388,7 +410,7 @@ def gen_program(rng: random.Random) -> str:
             f"    cyc_a()\n"
             f"    return 0.0 }}\n")
         think_stmts = (think_stmts + "\n    cyc_a()").strip()
-    elif atk < 0.94:
+    elif atk < 0.840:
         # B40: self-recursive fn WITH terminating base case, reached
         # from think and carrying NO set — the recursion shape alone
         # is legal at compile time and finishes at runtime.
@@ -400,6 +422,32 @@ def gen_program(rng: random.Random) -> str:
             "    if n > 0 { countdown(n - 1) }\n"
             "    return 0.0 }\n")
         think_stmts = (think_stmts + "\n    countdown(3)").strip()
+    elif atk < 0.92:
+        # B41: 5-function cycle a->b->c->d->e->a carrying set in e,
+        # from think: the whole SCC (all five) inherits the set effect.
+        attack = "think-fn-cycle5-set"
+        fn_decl = (fn_decl or "") + (
+            f"  fn cyc_a() -> dimensionless {{\n"
+            f"    cyc_b()\n"
+            f"    return 0.0 }}\n"
+            f"  fn cyc_b() -> dimensionless {{\n"
+            f"    cyc_c()\n"
+            f"    return 0.0 }}\n"
+            f"  fn cyc_c() -> dimensionless {{\n"
+            f"    cyc_d()\n"
+            f"    return 0.0 }}\n"
+            f"  fn cyc_d() -> dimensionless {{\n"
+            f"    cyc_e()\n"
+            f"    return 0.0 }}\n"
+            f"  fn cyc_e() -> dimensionless {{\n"
+            f"    set {an} = guard(0.5{au}, {an})\n"
+            f"    cyc_a()\n"
+            f"    return 0.0 }}\n")
+        think_stmts = (think_stmts + "\n    cyc_a()").strip()
+    # NOTE: atk >= 0.92 intentionally falls through with attack=None
+    # so the legal-control block below (main/reflex fn-set) fires.
+    # Self-recursion-with-base-case legality is covered by the
+    # dedicated edit below (separate coin flip in the legal block).
     # B36 legal controls are tagged separately below via _legal_control
     # (set only when no attack was chosen, or the B40 selfbase legal
     # already set above): same fn-with-set reached from main/reflex
@@ -408,7 +456,7 @@ def gen_program(rng: random.Random) -> str:
         gen_program._legal_control = None
     if attack is None and rng.random() < 0.5:
         choice = rng.random()
-        if choice < 0.25:
+        if choice < 0.20:
             # main -> slam (direct): guarded set allowed in main context
             gen_program._legal_control = ("main-fn-set", an, f"0.50{au}")
             main_extra = f"{{ slam() print(1) }}"
@@ -416,7 +464,7 @@ def gen_program(rng: random.Random) -> str:
                 f"  fn slam() -> dimensionless {{\n"
                 f"    set {an} = guard(0.5{au}, {an})\n"
                 f"    return 0.0 }}\n")
-        elif choice < 0.50:
+        elif choice < 0.40:
             # main -> helper -> slam (indirect, still legal context)
             gen_program._legal_control = ("main-fn-chain2", an, f"0.50{au}")
             main_extra = f"{{ helper() print(1) }}"
@@ -427,7 +475,7 @@ def gen_program(rng: random.Random) -> str:
                 f"  fn helper() -> dimensionless {{\n"
                 f"    slam()\n"
                 f"    return 0.0 }}\n")
-        elif choice < 0.75:
+        elif choice < 0.60:
             # reflex -> slam (direct): reflex may set guarded values
             gen_program._legal_control = ("reflex-fn-set", an, f"0.50{au}")
             main_extra = "main { print(1) }"
@@ -436,7 +484,7 @@ def gen_program(rng: random.Random) -> str:
                 f"    set {an} = guard(0.5{au}, {an})\n"
                 f"    return 0.0 }}\n")
             body = body + "\n    slam()"
-        elif choice < 0.88:
+        elif choice < 0.75:
             # B37: reflex -> helper -> slam (indirect via reflex, legal)
             gen_program._legal_control = ("reflex-fn-chain2", an, f"0.50{au}")
             main_extra = "main { print(1) }"
@@ -448,6 +496,16 @@ def gen_program(rng: random.Random) -> str:
                 f"    slam()\n"
                 f"    return 0.0 }}\n")
             body = body + "\n    helper()"
+        elif choice < 0.88:
+            # B41: reflex -> countdown (self-recursive WITH base case,
+            # no set): recursion shape alone is legal, must run ok.
+            gen_program._legal_control = ("reflex-selfbase-ok", None, None)
+            main_extra = "main { print(1) }"
+            fn_decl = (fn_decl or "") + (
+                "  fn countdown(n: i32) -> dimensionless {\n"
+                "    if n > 0 { countdown(n - 1) }\n"
+                "    return 0.0 }\n")
+            body = body + "\n    countdown(3)"
         else:
             # B37: main -> mid2 -> helper -> slam (3 hops, legal context)
             gen_program._legal_control = ("main-fn-chain3", an, f"0.50{au}")
