@@ -445,9 +445,18 @@ pub struct Interp<'a> {
     /// User-function call depth guard (C-HUN-01): recursion past this limit
     /// is a controlled trap+HOLD, never a host stack overflow.
     call_depth: usize,
+    /// Deterministic execution budget (H-HUN-01): counts executed
+    /// statements + evaluated expressions. Exhaustion is a controlled
+    /// trap+HOLD, independent of wall-clock timing.
+    fuel: u64,
 }
 
 const MAX_CALL_DEPTH: usize = 64;
+/// Total statement/expression budget per run (all rounds combined).
+/// Generous for normal programs (safety suites use << this); a tight
+/// float loop of 1e8 iterations needs ~3e8 units and traps instead of
+/// running unbounded. See SPEC §9 (fuel) once landed.
+const MAX_FUEL: u64 = 10_000_000;
 
 #[derive(Debug)]
 pub enum Flow { Normal, Return, Break }
@@ -455,7 +464,17 @@ pub enum Flow { Normal, Return, Break }
 impl<'a> Interp<'a> {
     pub fn new(robot: &'a Robot) -> Self {
         Interp { robot, out: Vec::new(), rejects: 0, overruns: 0, proposals: HashMap::new(),
-                 motors: HashMap::new(), sensors: HashMap::new(), alive: true, trap_msg: None, hold_log: Vec::new(), rounds: 0, call_depth: 0 }
+                 motors: HashMap::new(), sensors: HashMap::new(), alive: true, trap_msg: None, hold_log: Vec::new(), rounds: 0, call_depth: 0, fuel: MAX_FUEL }
+    }
+
+    /// Spend one unit of deterministic budget; trap+HOLD when exhausted.
+    fn burn(&mut self) -> bool {
+        if self.fuel == 0 {
+            self.trap("fuel exhausted: deterministic execution budget (H-HUN-01)".into());
+            return false;
+        }
+        self.fuel -= 1;
+        true
     }
 
     fn trap(&mut self, msg: String) {
@@ -518,6 +537,7 @@ impl<'a> Interp<'a> {
     }
 
     fn exec_stmt(&mut self, s: &Stmt, env: &mut HashMap<String, Val>, mode: Mode) -> Result<Flow, String> {
+        if !self.burn() { return Ok(Flow::Normal); }
         match s {
             Stmt::Deadline(_, _) | Stmt::Break => Ok(if matches!(s, Stmt::Break) { Flow::Break } else { Flow::Normal }),
             Stmt::Let(name, e, _) => {
@@ -582,6 +602,7 @@ impl<'a> Interp<'a> {
     }
 
     fn eval(&mut self, e: &Expr, env: &mut HashMap<String, Val>, mode: Mode) -> Result<Val, String> {
+        if !self.burn() { return Ok(Val::Missing); }
         match e {
             Expr::Num(v, unit, is_int, ln) => {
                 if *is_int && unit.is_empty() {

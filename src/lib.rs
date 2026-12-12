@@ -179,4 +179,20 @@ mod tests {
         assert_eq!(out.outcome, "compile_error", "{out:?}");
         assert_eq!(out.exit_code(), 2);
     }
+
+    // H-HUN-01 regression: a huge float loop (no overflow trap to save us)
+    // must end in a controlled fuel trap, quickly and deterministically;
+    // a small loop must still complete normally.
+    #[test]
+    fn huge_loop_traps_on_fuel_not_hang() {
+        let big = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    return 0.0 }\n  main { let a = 0.0\n    for i in 0..<200000000 { a = a + 0.0 }\n    print(a) }\n}\n";
+        let out = run_source(big, 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "trap", "{out:?}");
+        assert_eq!(out.exit_code(), 4);
+        assert!(out.trap.as_deref().unwrap_or("").contains("fuel"), "{out:?}");
+
+        let small = big.replace("200000000", "1000");
+        let ok = run_source(&small, 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(ok.outcome, "ok", "{ok:?}");
+    }
 }

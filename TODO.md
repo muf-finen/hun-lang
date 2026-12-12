@@ -6,7 +6,8 @@
 - [x] แก้ C-HUN-02: จำกัดความลึก parser (compile error ที่ระบุบรรทัด)
   + regression test (นิพจน์ซ้อน 2000 ชั้นต้องเป็น COMPILE_ERROR)
 - [x] รัน safety-tests + safety-tests-v2 + friction demo หลังแก้ (ต้องเขียวเหมือนเดิม)
-- [ ] พิสูจน์ H-HUN-01: loop ยาวโดยไม่มี overflow แทรก (เขียน PoC แยกก่อนออกแบบ fuel)
+- [x] พิสูจน์ H-HUN-01 + แก้ด้วย fuel deterministic (PoC loop 2×10^8 เกิน 10s → TRAP ≤0.99s)
+- [ ] Fuzz smoke: lexer/parser/interpreter ไม่ panic บนอินพุตมั่ว (seeded corpus)
 
 ## รอหลักฐานก่อนทำ (Hypotheses)
 - [ ] H-HUN-01 loop ยาวกิน CPU: เขียน PoC ที่ไม่ชน i32 overflow ก่อนออกแบบ fuel

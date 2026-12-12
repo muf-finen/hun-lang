@@ -1,5 +1,14 @@
 # DEVELOPMENT_LOG — HUN
 
+## 2026-12-12 — Milestone 2 (ขั้นแรก: พิสูจน์และปิด H-HUN-01)
+- PoC แยก (float loop ไม่ชน i32 overflow): n=10^7 ใช้ 1.39s, n=2×10^8 และ 2×10^9
+  เกิน timeout 10s โดยไม่มีงบจำกัด → ยืนยัน H-HUN-01 เป็น confirmed
+- แก้: งบปฏิบัติการแบบ deterministic (fuel นับ statement+expression, เพดาน 10,000,000)
+  หมดแล้ว trap+HOLD ทันที ไม่พึ่ง wall-clock; regression `huge_loop_traps_on_fuel_not_hang`
+- ผลหลังแก้: PoC loop ทุกขนาดจบ TRAP ใน ≤0.99s, control เล็กจบ OK,
+  safety suites 20/20+10/10×2, JSON/C-ABI consumers ผ่าน — ไม่มี regression
+- ยังเหลือใน M2: fuzz smoke (lexer/parser ไม่ panic), H-HUN-02 memory growth ยังเป็น hypothesis
+
 ## 2026-12-12 — Milestone 1 (แก้ Critical ที่ยืนยันแล้ว)
 - C-HUN-01: interpreter จำกัด call depth ที่ 64 → recursion จบเป็น TRAP+HOLD (rc=4)
   แทน stack overflow ของโฮสต์; เพิ่ม regression `recursion_is_bounded_trap_not_crash`
