@@ -64,6 +64,11 @@ pub struct P<'a> {
 }
 
 const MAX_PARSE_DEPTH: usize = 128;
+/// Max operands in one flat binary chain (e.g. `1+1+...+1`). Left-assoc
+/// chains build a deep left spine; past this the AST itself overflows the
+/// host stack on drop/eval even though parsing is iterative (H-HUN-05,
+/// found by the M2 memory/unwrap PoC). Exceeding it is a compile error.
+const MAX_CHAIN_OPERANDS: usize = 512;
 
 impl<'a> P<'a> {
     fn cur(&self) -> &Tok { &self.toks[self.pos.min(self.toks.len() - 1)].tok }
@@ -235,16 +240,27 @@ impl<'a> P<'a> {
     fn parse_expr(&mut self) -> Result<Expr, String> { self.parse_or() }
     fn parse_or(&mut self) -> Result<Expr, String> {
         let mut l = self.parse_and()?;
-        while self.eat_sym("||") { let ln = self.line(); let r = self.parse_and()?; l = Expr::Bin("||", Box::new(l), Box::new(r), ln); }
+        let mut n = 0usize;
+        while self.eat_sym("||") {
+            n += 1;
+            if n > MAX_CHAIN_OPERANDS { return Err(format!("line {}: operator chain too long (limit {MAX_CHAIN_OPERANDS} operands)", self.line())); }
+            let ln = self.line(); let r = self.parse_and()?; l = Expr::Bin("||", Box::new(l), Box::new(r), ln);
+        }
         Ok(l)
     }
     fn parse_and(&mut self) -> Result<Expr, String> {
         let mut l = self.parse_cmp()?;
-        while self.eat_sym("&&") { let ln = self.line(); let r = self.parse_cmp()?; l = Expr::Bin("&&", Box::new(l), Box::new(r), ln); }
+        let mut n = 0usize;
+        while self.eat_sym("&&") {
+            n += 1;
+            if n > MAX_CHAIN_OPERANDS { return Err(format!("line {}: operator chain too long (limit {MAX_CHAIN_OPERANDS} operands)", self.line())); }
+            let ln = self.line(); let r = self.parse_cmp()?; l = Expr::Bin("&&", Box::new(l), Box::new(r), ln);
+        }
         Ok(l)
     }
     fn parse_cmp(&mut self) -> Result<Expr, String> {
         let mut l = self.parse_add()?;
+        let mut n = 0usize;
         loop {
             let (op, ln): (&'static str, usize) = if self.is_sym(">") { (">", self.line()) }
                 else if self.is_sym("<") { ("<", self.line()) }
@@ -254,6 +270,8 @@ impl<'a> P<'a> {
                 else if self.is_sym("!=") { ("!=", self.line()) }
                 else { break; };
             self.bump();
+            n += 1;
+            if n > MAX_CHAIN_OPERANDS { return Err(format!("line {ln}: operator chain too long (limit {MAX_CHAIN_OPERANDS} operands)")); }
             let r = self.parse_add()?;
             l = Expr::Bin(op, Box::new(l), Box::new(r), ln);
         }
@@ -261,18 +279,20 @@ impl<'a> P<'a> {
     }
     fn parse_add(&mut self) -> Result<Expr, String> {
         let mut l = self.parse_mul()?;
+        let mut n = 0usize;
         loop {
-            if self.is_sym("+") { let ln = self.line(); self.bump(); let r = self.parse_mul()?; l = Expr::Bin("+", Box::new(l), Box::new(r), ln); }
-            else if self.is_sym("-") { let ln = self.line(); self.bump(); let r = self.parse_mul()?; l = Expr::Bin("-", Box::new(l), Box::new(r), ln); }
+            if self.is_sym("+") { n += 1; if n > MAX_CHAIN_OPERANDS { return Err(format!("line {}: operator chain too long (limit {MAX_CHAIN_OPERANDS} operands)", self.line())); } let ln = self.line(); self.bump(); let r = self.parse_mul()?; l = Expr::Bin("+", Box::new(l), Box::new(r), ln); }
+            else if self.is_sym("-") { n += 1; if n > MAX_CHAIN_OPERANDS { return Err(format!("line {}: operator chain too long (limit {MAX_CHAIN_OPERANDS} operands)", self.line())); } let ln = self.line(); self.bump(); let r = self.parse_mul()?; l = Expr::Bin("-", Box::new(l), Box::new(r), ln); }
             else { break; }
         }
         Ok(l)
     }
     fn parse_mul(&mut self) -> Result<Expr, String> {
         let mut l = self.parse_unary()?;
+        let mut n = 0usize;
         loop {
-            if self.is_sym("*") { let ln = self.line(); self.bump(); let r = self.parse_unary()?; l = Expr::Bin("*", Box::new(l), Box::new(r), ln); }
-            else if self.is_sym("/") { let ln = self.line(); self.bump(); let r = self.parse_unary()?; l = Expr::Bin("/", Box::new(l), Box::new(r), ln); }
+            if self.is_sym("*") { n += 1; if n > MAX_CHAIN_OPERANDS { return Err(format!("line {}: operator chain too long (limit {MAX_CHAIN_OPERANDS} operands)", self.line())); } let ln = self.line(); self.bump(); let r = self.parse_unary()?; l = Expr::Bin("*", Box::new(l), Box::new(r), ln); }
+            else if self.is_sym("/") { n += 1; if n > MAX_CHAIN_OPERANDS { return Err(format!("line {}: operator chain too long (limit {MAX_CHAIN_OPERANDS} operands)", self.line())); } let ln = self.line(); self.bump(); let r = self.parse_unary()?; l = Expr::Bin("/", Box::new(l), Box::new(r), ln); }
             else { break; }
         }
         Ok(l)

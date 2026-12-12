@@ -1,5 +1,14 @@
 # DEVELOPMENT_LOG — HUN
 
+## 2026-12-12 — Milestone 2 (ปิด H-HUN-02/03/05 ด้วย PoC)
+- H-HUN-03: อ่านโค้ดทั้ง 3 จุดอยู่หลัง guard `is_joint/is_sensor` + PoC ใกล้เคียง 4 เคส
+  จบ COMPILE_ERROR หมด → ปิดเป็นไม่ใช่ช่องโหว่
+- H-HUN-02: วัดด้วยเวลา/output (Windows ไม่มี ru_maxrss ใน stdlib): loop ถูก fuel จำกัด,
+  print 100k บรรทัดจบ 0.32s — ไม่พบการเติบโตไม่จำกัดในขอบเขตที่วัดได้ → ปิดตามขอบเขตนั้น
+- H-HUN-05 (ใหม่, ยืนยันแล้ว): สาย `1+1+...` ยาว ~5000 operand ทำให้ stack overflow
+  ตอน drop/eval AST ทั้งที่ parse แบบวนซ้ำ → แก้ด้วยเพดานสาย 512 operand ทุกชั้นใน parser
+  + regression (5000=COMPILE_ERROR, 500=OK); suites+fuzz 300 เคสซ้ำผ่านหลังแก้
+
 ## 2026-12-12 — Milestone 2 (fuzz smoke)
 - เพิ่ม `fuzz-smoke.py` (seeded 20261212, 300 เคสจาก examples+safety suites):
   ผล {0:1, 2:148, 4:1, 66:150} — ไม่มี panic/timeout เลย

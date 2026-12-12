@@ -195,4 +195,24 @@ mod tests {
         let ok = run_source(&small, 0, &HashMap::new(), &HashMap::new());
         assert_eq!(ok.outcome, "ok", "{ok:?}");
     }
+
+    // H-HUN-05 regression (found by M2 PoC): a flat chain of 5000 `1+`
+    // survived the depth guard (iterative parse) but overflowed the host
+    // stack on AST drop/eval. It must now be a controlled compile error,
+    // while a 500-operand chain still works.
+    #[test]
+    fn long_flat_chain_is_compile_error_not_crash() {
+        let tmpl = |expr: &str| {
+            format!(
+                "hun 0\nrobot r {{\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad {{ deadline 0.002s\n    return 0.0rad }}\n  think p() -> dimensionless {{ deadline 0.1s\n    return 0.0 }}\n  main {{ print({expr}) }}\n}}\n"
+            )
+        };
+        let long = "1+".repeat(5000) + "1";
+        let out = run_source(&tmpl(&long), 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "compile_error", "{out:?}");
+        let ok_chain = "1+".repeat(500) + "1";
+        let ok = run_source(&tmpl(&ok_chain), 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(ok.outcome, "ok", "{ok:?}");
+        assert_eq!(ok.lines, vec!["501".to_string()], "{ok:?}");
+    }
 }

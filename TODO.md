@@ -8,6 +8,9 @@
 - [x] รัน safety-tests + safety-tests-v2 + friction demo หลังแก้ (ต้องเขียวเหมือนเดิม)
 - [x] พิสูจน์ H-HUN-01 + แก้ด้วย fuel deterministic (PoC loop 2×10^8 เกิน 10s → TRAP ≤0.99s)
 - [ ] Fuzz smoke: lexer/parser/interpreter ไม่ panic บนอินพุตมั่ว (seeded corpus)
+- [x] พิสูจน์ H-HUN-02 (memory: วัดเวลา/output แทน RSS บน Windows — ไม่พบการเติบโตไม่จำกัด)
+- [x] พิสูจน์ H-HUN-03 (unwrap: อยู่หลัง guard ทุกจุด + PoC ใกล้เคียงไม่พัง → ปิดไม่ใช่ช่องโหว่)
+- [x] แก้ H-HUN-05 ที่เจอจาก PoC: สายนิพจน์ยาว → เพดาน 512 operand ใน parser + regression
 
 ## รอหลักฐานก่อนทำ (Hypotheses)
 - [ ] H-HUN-01 loop ยาวกิน CPU: เขียน PoC ที่ไม่ชน i32 overflow ก่อนออกแบบ fuel
