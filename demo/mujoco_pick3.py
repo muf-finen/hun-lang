@@ -225,20 +225,29 @@ def main():
                 print(f"[{label} {f:.2f}] tip={np.round(tip,3)} cube={np.round(cube,3)}")
         return vals
 
-    # Phase 1: above the cube (tip target = cube centre + 0.25 z, fingers open)
-    target1 = (float(cube0[0]), float(cube0[1]), float(cube0[2] + 0.25))
-    q = ik3(model, target1)
-    vals = hun_ramp((0.0, 0.0, 0.0), q, 0.0, steps=20, step_seconds=0.5, label="phase1-ramp")
-    print(f"[phase1] tip={np.round(data.site_xpos[tip_id],3)} cube={np.round(data.xpos[cube_id],3)}")
-    seed = (vals["base"], vals["shoulder"], vals["elbow"])
-
-    # Phase 2: descend so finger geometry straddles the cube sides (tip z=0.16)
-    # B27: slower+finer ramp than phase1 — the added base inertia makes
-    # the single-step descend swing through the cube (measured B26);
-    # interpolate in joint space through HUN at every waypoint.
-    target2 = (float(cube0[0]), float(cube0[1]), 0.16)
-    q = ik3(model, target2, seed=seed)
-    vals = hun_ramp(seed, q, 0.0, steps=40, step_seconds=0.75, label="phase2-ramp")
+    # B28 collision-aware path (Cartesian via-points, still HUN-guarded):
+    # joint-space ramps arc through the cube (measured B26/B27), and a
+    # too-high via (cube z + 0.35) forces an elbow-flipped IK pose that
+    # swings through the cube on the way back (measured). Use only
+    # via-points in the SAME elbow branch as the proven pick2 grasp:
+    #  V1: phase1 height (cube z + 0.25, proven in pick2) above cube
+    #  V2: descend to grasp height (tip z = 0.16), vertical in Cartesian
+    # Each via-point is IK'd (seeded from previous), then joint-
+    # interpolated via HUN waypoints (ctrl only from guarded values).
+    q_home = (0.0, 0.0, 0.0)
+    via = [
+        ((float(cube0[0]), float(cube0[1]), float(cube0[2] + 0.25)), "via-high"),
+        ((float(cube0[0]), float(cube0[1]), 0.16), "descend"),
+    ]
+    cur_q = q_home
+    vals = None
+    for target, label in via:
+        q = ik3(model, target, seed=cur_q)
+        vals = hun_ramp(cur_q, q, 0.0, steps=20, step_seconds=0.5, label=label)
+        cur_q = (vals["base"], vals["shoulder"], vals["elbow"])
+        tip = data.site_xpos[tip_id].copy(); cube = data.xpos[cube_id].copy()
+        print(f"[{label}] tip={np.round(tip,3)} cube={np.round(cube,3)} dist={np.linalg.norm(tip-cube):.3f}")
+    seed = cur_q
     tip = data.site_xpos[tip_id].copy(); cube = data.xpos[cube_id].copy()
     print(f"[phase2] tip={np.round(tip,3)} cube={np.round(cube,3)} dist={np.linalg.norm(tip-cube):.3f}")
     hold = (vals["base"], vals["shoulder"], vals["elbow"])

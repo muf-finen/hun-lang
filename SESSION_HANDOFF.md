@@ -24,7 +24,7 @@
 
 ## งานถัดไป (ทำตามลำดับใน ROADMAP.md)
 
-1. think-overrun trap รอเจ้าของตัดสิน (SPEC §9 ไม่ระบุ); 2. demo/mujoco_pick3.py มี base+3D IK แล้วแต่ trajectory ยังชน cube แม้ ramp 2 รอบ (B27) — ต้องทำ via-point/collision-aware path ไม่ใช่ ramp ธรรมดา; pick2 ยังเป็น demo หลักที่ PASS; M4 property/mutation เต็มรูปแบบ
+1. think-overrun trap รอเจ้าของตัดสิน (SPEC §9 ไม่ระบุ); 2. demo/mujoco_pick3.py: ลอง ramp (B27) + Cartesian via-point (B28) แล้วยังไม่ PASS — dynamics ของ base joint ทำให้ arm lag/เหวี่ยงต่างจาก pick2 โดยสิ้นเชิง ต้องรื้อ dynamics/trajectory ใหม่ทั้งระบบ ไม่ใช่จูน path; pick2 ยังเป็น demo หลักที่ PASS; M4 property/mutation เต็มรูปแบบ
 2. รอเจ้าของตัดสิน think-overrun trap (R-ORI-1)
 3. เติม `__pycache__/` ใน `.gitignore` + ตรวจ secret/diff แล้ว push `hermes/long-term` (ไม่ force, ไม่ merge main)
 

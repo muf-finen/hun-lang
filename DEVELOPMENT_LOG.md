@@ -333,3 +333,11 @@
 - สาเหตุที่เหลือ (ยังไม่พิสูจน์): geometry ของ pick3 เหมือน pick2 ทุกจุด (diff แล้ว) ความต่างเดียวคือ base joint + geom ตกแต่ง (`contype=0`) และ dynamics ที่เปลี่ยน — ท่า phase2 ปลายทางไม่มี contact แยกต่างหากใน FK test แต่ path ระหว่างทางยังชน
 - การตัดสินใจรอบนี้: **หยุดจูน trajectory แบบลองผิดถูก** — บันทึกว่า pick3 friction ยังไม่ PASS (HUN side ผ่านครบ, IK yaw ถูกแล้ว) และ pick2 planar ยังเป็น demo หลักที่ PASS; งานต่อที่ถูกต้องคือ collision-aware path (via-point เหนือ cube ก่อน descend แนวดิ่ง) ไม่ใช่ ramp ธรรมดา
 - Gate ประกอบ: cargo test --release (ดูรอบ commit), danger suites ผ่านตามปกติ (ไม่มีการแตะโค้ดภาษาในรอบนี้ยกเว้น demo)
+
+## 2026-12-13 — B28: Cartesian via-points สำหรับ pick3 — อีกหนึ่งความพยายามที่ยังไม่สำเร็จ (บันทึก)
+
+- เปลี่ยน phase1/phase2 เป็น Cartesian via-points (V1 สูงเหนือ cube -> V2 descend แนวดิ่ง) โดยทุก waypoint ยังผ่าน HUN guard
+- ความพยายาม 1 (via z=+0.35 สูงเกิน): IK เลือก elbow-flip (elbow -2.37rad) แขนเหวี่ยงผ่าน cube, cube กระเด็นไกล (0.727,-0.551)
+- ความพยายาม 2 (via เฉพาะกิ่งเดียวกับ pick2 ที่พิสูจน์แล้ว, z=+0.25): tip ไม่ลงถึง grasp height (ค้าง ~0.41) และ y=-0.06 แขนเหวี่ยงแรง cube กระเด็น (2.001,0.514) — arm lag ตาม ctrl มากกว่า pick2 อย่างชัดเจน (dynamics ของ base joint เปลี่ยนพฤติกรรมทั้งหมด)
+- สรุป: ปัญหา pick3 ไม่ใช่แค่ path planning แต่เป็น dynamics/เสถียรภาพของโมเดลใหม่เทียบ pick2 ที่ settle ได้ใน 6s; การจูน ramp/via แบบลองผิดถูก 3 รอบ (B26/B27/B28) ไม่คืบหน้า — หยุดไว้ตรงนี้เป็นข้อจำกัดที่วัดได้และ pick2 ยังเป็น demo หลักที่ PASS
+- Gate หลักไม่กระทบท: cargo test --release 35/35 (ไม่มีการแตะโค้ดภาษา), danger suites ปกติ
