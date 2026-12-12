@@ -324,3 +324,12 @@
 - สถานะหลังแก้: base หมุนได้แล้ว (tip มี Y component) แต่ phase1→phase2 trajectory เหวี่ยงแขนผ่าน cube ทำให้ cube กระเด็น (ท่าเดียวกับ pick2 ที่จุดปลายไม่มี contact แยกต่างหาก แต่ path ต่างกัน) — pick3 friction ยังไม่ PASS; weld mode ยังไม่ได้ลอง
 - สถานะ pick2 (planar 2-joint): ยังใช้ได้ปกติ ไม่ได้แตะ (B24 PASS 5/5)
 - บทเรียน: เพิ่ม joint เปลี่ยน dynamics ของ trajectory (inertia/เส้นทาง) ไม่ใช่แค่ IK — ต้องออกแบบ trajectory แบบ ramp/interpolate ระหว่าง phase ไม่ใช่ก้าวครั้งเดียวเหมือน pick2 (หรือเพิ่ม collision avoidance)
+
+## 2026-12-13 — B27: pick3 trajectory ramp ความพยายาม 2 รอบ — ยังชน cube (บันทึกอย่างซื่อสัตย์)
+
+- เปลี่ยน phase1/phase2 ของ demo/mujoco_pick3.py จากก้าวครั้งเดียวเป็น `hun_ramp` interpolate ใน joint space ผ่าน HUN ทุก waypoint (ctrl ทุกค่ามาจาก guarded เท่านั้น)
+- รอบ 1 (20x0.5s): cube ขยับ 0.30->0.267 (y=0), 0.264 (y=0.06), 0.088 (y=-0.06) — ชนทุกเคสแต่เบากว่า B26
+- รอบ 2 (phase2 40x0.75s ช้าลง): cube ยังกระเด็น (y=0 -> 0.294,-0.172) — แย่ลง ไม่ใช่เรื่องความเร็วอย่างเดียว
+- สาเหตุที่เหลือ (ยังไม่พิสูจน์): geometry ของ pick3 เหมือน pick2 ทุกจุด (diff แล้ว) ความต่างเดียวคือ base joint + geom ตกแต่ง (`contype=0`) และ dynamics ที่เปลี่ยน — ท่า phase2 ปลายทางไม่มี contact แยกต่างหากใน FK test แต่ path ระหว่างทางยังชน
+- การตัดสินใจรอบนี้: **หยุดจูน trajectory แบบลองผิดถูก** — บันทึกว่า pick3 friction ยังไม่ PASS (HUN side ผ่านครบ, IK yaw ถูกแล้ว) และ pick2 planar ยังเป็น demo หลักที่ PASS; งานต่อที่ถูกต้องคือ collision-aware path (via-point เหนือ cube ก่อน descend แนวดิ่ง) ไม่ใช่ ramp ธรรมดา
+- Gate ประกอบ: cargo test --release (ดูรอบ commit), danger suites ผ่านตามปกติ (ไม่มีการแตะโค้ดภาษาในรอบนี้ยกเว้น demo)

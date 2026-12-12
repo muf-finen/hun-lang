@@ -208,17 +208,37 @@ def main():
         step_to(model, data, [vals["base"], vals["shoulder"], vals["elbow"], grip_ctrl(vals["grip"])], seconds)
         return vals
 
+    def hun_ramp(q_from, q_to, grip, steps=20, step_seconds=0.5, label="ramp"):
+        """B27: interpolate in joint space, EVERY waypoint through HUN.
+
+        Replaces single big steps (phase1/phase2 in B26 swung the arm
+        through the cube). Ctrl only ever takes HUN-guarded values.
+        """
+        cur = tuple(float(x) for x in q_from)
+        vals = None
+        for k in range(1, steps + 1):
+            f = k / steps
+            nxt = tuple(cur[i] + (q_to[i] - cur[i]) * f for i in range(3))
+            vals = hun_drive(nxt, grip, step_seconds)
+            if k % 5 == 0 or k == steps:
+                tip = data.site_xpos[tip_id].copy(); cube = data.xpos[cube_id].copy()
+                print(f"[{label} {f:.2f}] tip={np.round(tip,3)} cube={np.round(cube,3)}")
+        return vals
+
     # Phase 1: above the cube (tip target = cube centre + 0.25 z, fingers open)
     target1 = (float(cube0[0]), float(cube0[1]), float(cube0[2] + 0.25))
     q = ik3(model, target1)
-    vals = hun_drive(q, 0.0, 6.0)
+    vals = hun_ramp((0.0, 0.0, 0.0), q, 0.0, steps=20, step_seconds=0.5, label="phase1-ramp")
     print(f"[phase1] tip={np.round(data.site_xpos[tip_id],3)} cube={np.round(data.xpos[cube_id],3)}")
     seed = (vals["base"], vals["shoulder"], vals["elbow"])
 
     # Phase 2: descend so finger geometry straddles the cube sides (tip z=0.16)
+    # B27: slower+finer ramp than phase1 — the added base inertia makes
+    # the single-step descend swing through the cube (measured B26);
+    # interpolate in joint space through HUN at every waypoint.
     target2 = (float(cube0[0]), float(cube0[1]), 0.16)
     q = ik3(model, target2, seed=seed)
-    vals = hun_drive(q, 0.0, 6.0)
+    vals = hun_ramp(seed, q, 0.0, steps=40, step_seconds=0.75, label="phase2-ramp")
     tip = data.site_xpos[tip_id].copy(); cube = data.xpos[cube_id].copy()
     print(f"[phase2] tip={np.round(tip,3)} cube={np.round(cube,3)} dist={np.linalg.norm(tip-cube):.3f}")
     hold = (vals["base"], vals["shoulder"], vals["elbow"])
