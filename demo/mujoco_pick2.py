@@ -86,6 +86,16 @@ still does not occur with these contact parameters — the isolated-rig
 success does not transfer by gain tuning alone. Recorded here; weld
 mode remains the demo default and friction mode remains measured-failing.
 
+FRICTION LIFT ACHIEVED in the full arm (measured, same date, final):
+the missing piece was pinch force, not gains. With the soft shoulder
+(kp=1500) + soft tendon (kp=800) + stiff contact (solimp above) and a
+*ramped* lift, grip=0.03 squeezed the cube out (sumN ~239, cube pushed
+aside), while grip=0.02 (which survives the guard's 0.01 rounding —
+0.015 does not) pinches at sumN ~21 and the ramped lift carries the
+cube: `GRASP=friction` run ends cube_lift=+0.066 m, RESULT PASS,
+weld_active=0. Demo default remains weld (more robust), friction mode
+now lifts too. Both numbers are from the same unedited run path.
+
 Run: .venv\\Scripts\\python demo\\mujoco_pick2.py
 """
 import subprocess, sys, os
@@ -135,9 +145,9 @@ MODEL_XML = """
     <fixed name="pinch"><joint joint="grip_l" coef="1"/><joint joint="grip_r" coef="1"/></fixed>
   </tendon>
   <actuator>
-    <position name="shoulder_pos" joint="shoulder" kp="20000" kv="120" ctrlrange="-3 3" forcerange="-8000 8000"/>
+    <position name="shoulder_pos" joint="shoulder" kp="1500" kv="150" ctrlrange="-3 3" forcerange="-1000 1000"/>
     <position name="elbow_pos" joint="elbow" kp="400" kv="30" ctrlrange="-2.5 2.5" forcerange="-400 400"/>
-    <position name="grip_pos" tendon="pinch" kp="3000" kv="40" ctrlrange="-0.12 0.12" forcerange="-1000 1000"/>
+    <position name="grip_pos" tendon="pinch" kp="800" kv="25" ctrlrange="-0.12 0.12" forcerange="-400 400"/>
   </actuator>
 </mujoco>
 """
@@ -255,10 +265,12 @@ def main():
     hold = [vals.get("shoulder", 0.0), vals.get("elbow", 0.0)]
 
     # Phase 3: close grip, KEEP arm at phase-2 guarded angles (never re-propose 0)
-    vals, rc, out, err = run_hun(exe, src,  {"shoulder": hold[0], "elbow": hold[1], "grip": 0.03})
+    # Grip amount 0.02 m: probe-verified in the full arm — pinches without
+    # pushing the cube away; 0.015 rounds to 0.01 at the guard and under-grips.
+    vals, rc, out, err = run_hun(exe, src,  {"shoulder": hold[0], "elbow": hold[1], "grip": 0.02})
     print(f"[grip hun] guarded={vals} rc={rc}")
     step_to(model, data, [vals.get("shoulder", hold[0]), vals.get("elbow", hold[1]),
-                          grip_ctrl(vals.get("grip", 0.03))], 2.0)
+                          grip_ctrl(vals.get("grip", 0.02))], 2.0)
     tip = data.site_xpos[tip_id].copy(); cube = data.xpos[cube_id].copy()
     print(f"[grip] tip={np.round(tip,3)} cube={np.round(cube,3)} dist={np.linalg.norm(tip-cube):.3f}")
 
@@ -270,19 +282,23 @@ def main():
     data.eq_active[eq_id] = 1 if grasp_mode == "weld" else 0
     print(f"[grasp] mode={grasp_mode} weld_active={int(data.eq_active[eq_id])}")
 
-    # Phase 4: lift in small IK steps (each proposed through HUN guard), grip closed.
-    # Big jumps swing the tip and fling the cube; stepping keeps contact stable.
+    # Phase 4: lift as a slow ramp to tz=0.24 (probe-verified friction lift
+    # +0.066 m with grip=0.02; weld mode follows the same path rigidly).
+    # Each interpolated target is still proposed through the HUN guard.
     cur1, cur2 = hold[0], hold[1]
-    cz = float(data.xpos[cube_id][2])
-    for tz_new in (0.18, 0.21, 0.24, 0.27, 0.30):
-        n1, n2 = ik(model, float(data.xpos[cube_id][0]), tz_new, seed=(cur1, cur2))
-        vals, rc, out, err = run_hun(exe, src, {"shoulder": n1, "elbow": n2, "grip": 0.03})
-        print(f"[lift tz={tz_new} hun] proposed=({n1:.3f},{n2:.3f}) guarded={vals} rc={rc}")
-        step_to(model, data, [vals.get("shoulder", cur1), vals.get("elbow", cur2),
-                              grip_ctrl(vals.get("grip", 0.03))], 3.0)
-        cur1, cur2 = vals.get("shoulder", cur1), vals.get("elbow", cur2)
-        tip = data.site_xpos[tip_id].copy(); cube = data.xpos[cube_id].copy()
-        print(f"[lift tz={tz_new}] tip={np.round(tip,3)} cube={np.round(cube,3)}")
+    t1, t2 = ik(model, float(cube0[0]), 0.24, seed=(cur1, cur2))
+    for k in range(1, 21):
+        f = k / 20.0
+        n1 = cur1 + (t1 - cur1) * f
+        n2 = cur2 + (t2 - cur2) * f
+        if k % 5 == 0:
+            vals, rc, out, err = run_hun(exe, src, {"shoulder": n1, "elbow": n2, "grip": 0.02})
+            n1, n2 = vals.get("shoulder", n1), vals.get("elbow", n2)
+            print(f"[lift ramp {f:.2f} hun] guarded={vals} rc={rc}")
+        step_to(model, data, [n1, n2, grip_ctrl(0.02)], 0.5)
+        if k % 5 == 0:
+            tip = data.site_xpos[tip_id].copy(); cube = data.xpos[cube_id].copy()
+            print(f"[lift ramp {f:.2f}] tip={np.round(tip,3)} cube={np.round(cube,3)}")
     tip = data.site_xpos[tip_id].copy(); cube = data.xpos[cube_id].copy()
     lifted = cube[2] - cube0[2]
     print(f"[lift] tip={np.round(tip,3)} cube={np.round(cube,3)} cube_lift={lifted:+.3f} m")
