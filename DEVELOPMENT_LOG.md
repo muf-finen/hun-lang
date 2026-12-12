@@ -1,5 +1,10 @@
 # DEVELOPMENT_LOG — HUN
 
+## 2026-12-13 — M3/2c-B5: HIR ratelimits parity (mirror + fail-closed)
+- RED→GREEN: เพิ่มเทสต์ `hir_rejects_bad_ratelimits` ก่อน (คอมไพล์ไม่ผ่าน: ไม่มีฟิลด์ `ratelimits` ใน `HProgram`) แล้วเพิ่ม `HProgram.ratelimits: Vec<(String, f64)>` เติมใน `lower()` จาก `Robot.ratelimits` และด่านตรวจโครงสร้างแบบเดียวกับ limits: joint ไม่รู้จัก → `ratelimit for unknown joint '...'`, ค่า ≤0 หรือ non-finite → `ratelimit for '...': must be > 0`, แถวซ้ำ → `duplicate ratelimit for joint '...'` (กระจกข้อความของ `check_program` ที่ `checker.rs:404-407` พอดี; ไม่มีแถว cap เป็นของถูกต้องเพราะ opt-in ตาม SPEC §6)
+- differential `hir_differential_corpus` ขยาย keyword `ratelimit` ด้วย; suites/corpus จริงไม่มีไฟล์ที่ประกาศ `ratelimits:` นอกจาก stack3 (danger 15/safe 05) และเทสต์ rate_limit เดิมใน `lib.rs` จึงเทสต์กด `HProgram` โดยตรงแบบ B4
+- ผลวัดซ้ำเต็ม: `cargo test` และ `cargo test --release` ผ่าน 17/17 ทั้งคู่ (ไม่มี `RUST_MIN_STACK`), safety suites v1+v2+stack3 เทียบ outcome ไฟล์ต่อไฟล์ 88/88 ตรง `expected/*.json` ด้วย release binary + inject ครบ, fuzz 300 controlled `{0: 1, 2: 148, 4: 1, 66: 150}` `FUZZ SMOKE OK` — พฤติกรรมโปรแกรมอ้างอิงไม่เปลี่ยน, HIR เป็นเพียงด่านที่สองตามเดิม ยังไม่ถอด AST checker (เหลือ type/unit)
+
 ## 2026-12-13 — Suites เดิม 60 ไฟล์: outcome ไม่เปลี่ยนเมื่อ inject ครบ (ตรวจอย่างเดียว)
 - รัน `safety-tests`+`safety-tests-v2` ทั้งสองโหมด (plain `--json` เทียบ `--sensor force0=6.0 --ai shoulder=0.5 --ai elbow=0.25 --ai grip=0.01`) ด้วย release binary: outcome kind ตรง `expected/*.json` 60/60 ทั้งสองโหมด, ไม่มีไฟล์ที่ kind เปลี่ยน
 - ต่างเฉพาะค่า motors ใน 2 ไฟล์ safe ที่อ่าน proposal ผ่าน `present(...)`: plain ได้ `0.00rad` (proposal เป็น Missing → ข้าม guard), injected ได้ `0.50rad` แล้วจบ `ok` ทั้งคู่ — พฤติกรรมตรง SPEC §6 ทั้งสองแบบ, ไม่ใช่บั๊ก; แต่แปลว่า suites เดิมไม่ได้ทดสอบเส้นทางที่มี AI input จริงในไฟล์เหล่านั้น

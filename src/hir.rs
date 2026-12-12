@@ -104,6 +104,7 @@ pub struct HProgram {
     pub joints: Vec<(String, String)>,
     pub sensors: Vec<(String, String)>,
     pub limits: Vec<(String, f64, f64)>,
+    pub ratelimits: Vec<(String, f64)>,
     pub hold_zero: bool,
     pub fns: Vec<HFunc>,
     pub reflexes: Vec<HFunc>,
@@ -165,9 +166,12 @@ pub fn count_nodes(p: &HProgram) -> usize {
 /// re-asserts the *value* so a future HIR-only path cannot run a
 /// zero/NaN deadline). Missing-think is represented as `think: None`
 /// (lower keeps only the first think) so "found 0" and "found 2" are
-/// both violations here. Unit *values* of limits are not stored in HIR
-/// (lo/hi are f64 in the joint's unit by construction) — unit checking
-/// stays with the AST checker until the type layer lands.
+/// M3/2c-B5 ratelimits parity: `ratelimits` rows are mirrored into HIR and
+/// checked fail-closed like limits (known joint, >0 finite, no duplicates;
+/// absent rows are valid because the declaration is opt-in). Unit values
+/// of limits/ratelimits are not stored in HIR (lo/hi are f64 in the joint's
+/// unit by construction) — expression unit checking stays with the AST
+/// checker until the type layer lands.
 pub fn effect_violations(p: &HProgram) -> Vec<String> {
     let mut struct_out: Vec<String> = Vec::new();
     if p.joints.is_empty() {
@@ -202,6 +206,20 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
         }
         if !(lo < hi) {
             struct_out.push(format!("limits for '{n}': lo must be < hi"));
+        }
+    }
+    // M3/2c-B5: ratelimits parity — mirror check_program exactly:
+    // known joint, value > 0 and finite, at most one row per joint.
+    // A missing ratelimit is valid (opt-in per SPEC §6).
+    for (i, (n, v)) in p.ratelimits.iter().enumerate() {
+        if !p.joints.iter().any(|(j, _)| j == n) {
+            struct_out.push(format!("ratelimit for unknown joint '{n}'"));
+        }
+        if !v.is_finite() || *v <= 0.0 {
+            struct_out.push(format!("ratelimit for '{n}': must be > 0"));
+        }
+        if p.ratelimits[..i].iter().any(|(m, _)| m == n) {
+            struct_out.push(format!("duplicate ratelimit for joint '{n}'"));
         }
     }
     let deadline_ok = |f: &HFunc| f.deadline_s.is_finite() && f.deadline_s > 0.0;
@@ -526,6 +544,7 @@ pub fn lower(r: &Robot) -> HProgram {
         joints: r.joints.clone(),
         sensors: r.sensors.clone(),
         limits: r.limits.clone(),
+        ratelimits: r.ratelimits.clone(),
         hold_zero: r.hold_zero,
         fns: r.fns.iter().map(|f| lower_func(f, Effect::Fn, r)).collect(),
         reflexes: r.reflexes.iter().map(|f| lower_func(f, Effect::Reflex, r)).collect(),

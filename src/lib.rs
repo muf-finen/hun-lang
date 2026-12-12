@@ -387,6 +387,45 @@ robot r {
     }
 
 
+    // M3/2c-B5 ratelimits parity (RED first): HProgram must carry ratelimits
+    // and flag the exact structural faults the AST checker rejects in
+    // check_program (unknown joint, <=0/non-finite, duplicate row).
+    // Mutating HProgram directly so a HIR-only path cannot hide them.
+    #[test]
+    fn hir_rejects_bad_ratelimits() {
+        use crate::hir::{lower, effect_violations};
+        use crate::parser::parse;
+        use crate::checker::check_program;
+
+        let src = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  ratelimits: shoulder: 1.0rad/s\n  reflex c() -> rad { deadline 0.002s\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    return 0.0 }\n  main { print(1) }\n}\n";
+        let prog = parse(src).expect("parse");
+        check_program(&prog).expect("check");
+        let base = lower(&prog.robot);
+        assert_eq!(base.ratelimits, vec![("shoulder".to_string(), 1.0)]);
+        assert!(effect_violations(&base).is_empty(), "{:?}", effect_violations(&base));
+
+        let mut no_cap = base.clone();
+        no_cap.ratelimits.clear();
+        assert!(effect_violations(&no_cap).is_empty(), "absent cap is valid: {:?}", effect_violations(&no_cap));
+
+        let mut unknown = base.clone();
+        unknown.ratelimits = vec![("elbow".to_string(), 1.0)];
+        let v = effect_violations(&unknown);
+        assert!(v.iter().any(|m| m.contains("ratelimit") && m.contains("unknown joint")), "{v:?}");
+
+        for bad in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            let mut p = base.clone();
+            p.ratelimits = vec![("shoulder".to_string(), bad)];
+            let v = effect_violations(&p);
+            assert!(v.iter().any(|m| m.contains("ratelimit") && m.contains("must be > 0")), "value {bad}: {v:?}");
+        }
+
+        let mut dup = base.clone();
+        dup.ratelimits.push(("shoulder".to_string(), 2.0));
+        let v = effect_violations(&dup);
+        assert!(v.iter().any(|m| m.contains("duplicate ratelimit")), "{v:?}");
+    }
+
     // M3/2c differential (RED first): AST checker vs HIR effect checker on
     // the real corpus. HIR must not *miss* a compile error the AST checker
     // catches for effect-class reasons (sense/set/propose/ai/deadline/while),
@@ -426,7 +465,7 @@ robot r {
                 let msg = crate::checker::check_program(&prog).err().map(|e| e.0).unwrap_or_default();
                 let effectish = msg.contains("sense") || msg.contains("`set`") || msg.contains("propose") || msg.contains("ai(") || msg.contains("while") || msg.contains("deadline")
                     || msg.contains("limits") || msg.contains("exactly one think") || msg.contains("at least one joint") || msg.contains("at least one reflex")
-                    || msg.contains("duplicate joint");
+                    || msg.contains("duplicate joint") || msg.contains("ratelimit");
                 if effectish {
                     mismatches.push(format!("{}: AST rejects (effect) but HIR ok: {msg}", path.display()));
                 }

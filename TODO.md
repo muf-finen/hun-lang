@@ -24,6 +24,7 @@
   - [x] M3/2c-B3: HIR effect ตาม call graph ของ user-fn แบบ fail-closed — think→fn(set) ตรง/อ้อมเป็น COMPILE_ERROR มอเตอร์ไม่ขยับ, main→fn(set) ยังถูกกฎ; regression `think_cannot_set_via_user_fn`; CLI มีด่าน HIR เดียวกับ lib แล้ว (ยังไม่ถอด AST checker)
   - [x] M3/2c-B4: HIR structure/limits/deadline parity — exactly-one-think, ≥1 joint/reflex, duplicate joint, limits ครบ lo<hi ไม่มีแถวซ้ำ/unknown, deadline reflex/think >0+finite (fn ต้อง 0); differential ขยาย keyword limits/think/joint/reflex; regression `hir_rejects_bad_limits_and_deadlines` (กด HProgram ตรง ไม่ผ่าน AST)
   - [x] M3/2c-C2: differential+suites+fuzz ซ้ำหลังแก้ — cargo test 9/9, safety suites 60 ไฟล์ตรง expected ทุกไฟล์, fuzz 300 controlled (ดู DEVELOPMENT_LOG)
+  - [x] M3/2c-B5: HIR ratelimits parity — แถว `ratelimits:` ถูก mirror เข้า `HProgram.ratelimits` และ fail-closed เหมือน limits: joint ต้องรู้จัก, ค่า >0+finite, ห้ามแถวซ้ำต่อ joint; ไม่มีแถว = ถูกต้อง (opt-in ตาม SPEC §6); differential ขยาย keyword `ratelimit`; regression `hir_rejects_bad_ratelimits` (กด HProgram ตรง)
 - [ ] M3/2c: ขยาย HIR ให้ครอบ type/unit/deadline/limits ก่อนถอด AST checker (เหลือ type/unit เท่านั้น)
 
 ## รอหลักฐานก่อนทำ (Hypotheses)
