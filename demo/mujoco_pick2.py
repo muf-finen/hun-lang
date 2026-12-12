@@ -67,6 +67,15 @@ verified in the rig and recorded here as NOT yet transferred to the
 arm; the demo default remains the disclosed weld mode. No constant
 was tuned silently to force a pass.
 
+Arm-transfer root cause (measured, same date): one IK lift step
+(delta shoulder -0.052 rad, elbow +0.082 rad) makes the shoulder joint
+velocity jump to 4.19 rad/s within 10 ms (stiff position actuator,
+kp=20000), flinging the cube in +X before friction can carry it —
+even with a vertical (x-locked) lift target and even under a 20 s
+quasi-static ramp the cube only slides (lift -0.000). The remaining
+work is arm trajectory/actuator softening, not contact parameters.
+Recorded here; demo default stays weld mode.
+
 Run: .venv\\Scripts\\python demo\\mujoco_pick2.py
 """
 import subprocess, sys, os
