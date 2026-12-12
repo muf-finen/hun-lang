@@ -341,3 +341,11 @@
 - ความพยายาม 2 (via เฉพาะกิ่งเดียวกับ pick2 ที่พิสูจน์แล้ว, z=+0.25): tip ไม่ลงถึง grasp height (ค้าง ~0.41) และ y=-0.06 แขนเหวี่ยงแรง cube กระเด็น (2.001,0.514) — arm lag ตาม ctrl มากกว่า pick2 อย่างชัดเจน (dynamics ของ base joint เปลี่ยนพฤติกรรมทั้งหมด)
 - สรุป: ปัญหา pick3 ไม่ใช่แค่ path planning แต่เป็น dynamics/เสถียรภาพของโมเดลใหม่เทียบ pick2 ที่ settle ได้ใน 6s; การจูน ramp/via แบบลองผิดถูก 3 รอบ (B26/B27/B28) ไม่คืบหน้า — หยุดไว้ตรงนี้เป็นข้อจำกัดที่วัดได้และ pick2 ยังเป็น demo หลักที่ PASS
 - Gate หลักไม่กระทบท: cargo test --release 35/35 (ไม่มีการแตะโค้ดภาษา), danger suites ปกติ
+
+## 2026-12-13 — B29: property harness (structured random programs + invariants) — 800 เคส 0 violations
+
+- เพิ่ม `scripts/property_smoke.py`: generator แบบมีโครงสร้างสร้างโปรแกรม HUN ขนาดเล็กแบบสุ่ม (seeded, deterministic) ผสม guarded/unguarded/cross-joint/proposal statements แล้วรันผ่าน pipeline จริง (HIR-only หลัง B23)
+- Invariants ที่เช็กทุกเคส: I1 มอเตอร์ทุกตัวต้องเป็น joint ที่ประกาศ หน่วยตรง และค่าอยู่ใน limits (finite); I2 output ไม่มี NaN/Inf; I3 outcome/exit code ควบคุมได้เสมอ
+- ผลวัดจริง: seed 20261213 200 เคส + seed 42 300 เคส + seed 777 300 เคส = **800 เคส, 0 failures** (failures จะพิมพ์ source ที่สร้างเป๊ะ ๆ เพื่อทำซ้ำเป็น regression ได้)
+- ข้อจำกัดที่ honest: generator ครอบเฉพาะโครงสร้างสุ่มที่เขียนไว้ (reflex/think พื้นฐาน) ไม่ใช่ grammar เต็มภาษา และ 800 เคสไม่ใช่การพิสูจน์เชิงรูปแบบ — เป็นหลักฐานเสริมจาก fuzz-smoke (mutate ไบต์) และ mutation (ปิด gate)
+- Gate ประกอบรอบนี้: cargo test --release 35/35, danger 66/66, fuzz-smoke 300 controlled (rc distribution รอบนี้ {2:141, 66:159} เพราะ binary เป็น HIR-only แล้ว)

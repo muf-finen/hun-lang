@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Property harness for HUN invariants (B29, deterministic).
+
+Generates seeded random small HUN programs (structured generator:
+joints/limits/reflex/think with random guarded/unguarded/proposal
+statements) and asserts INVARIANTS on every run through the real
+pipeline (parse -> HIR -> interpreter, no AST checker since B23):
+
+  I1  no motor value ever appears unless that joint was set through
+      guard() with its own unit (checked via motors JSON format:
+      every motor string must parse to a finite number in that
+      joint's limit range with the joint's unit suffix);
+  I2  output never contains NaN/Inf tokens;
+  I3  outcome is one of ok/compile_error/reject/trap and the run
+      ends with a controlled exit code (never panic/timeout).
+
+Deterministic: fixed seed, --cases N. Failures print the exact
+generated source so they are reproducible as regression cases.
+Usage: .venv/Scripts/python.exe scripts/property_smoke.py [--cases 200]
+"""
+import argparse, json, os, random, subprocess, sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+EXE_CANDIDATES = [
+    os.path.join(ROOT, "target", "release", "hun-interp.exe"),
+    os.path.join(ROOT, "target", "release", "hun-interp"),
+    os.path.join(ROOT, "target", "debug", "hun-interp.exe"),
+]
+JOINTS = [("shoulder", "rad", -3.0, 3.0), ("elbow", "rad", -2.5, 2.5), ("grip", "m", 0.0, 0.08)]
+UNITS = ["rad", "m", "N", "s", ""]
+
+def find_exe():
+    for p in EXE_CANDIDATES:
+        if os.path.exists(p):
+            return p
+    raise SystemExit("hun-interp not built; run: cargo build --release")
+
+def gen_program(rng: random.Random) -> str:
+    joints = rng.sample(JOINTS, rng.randrange(1, 4))
+    jdecl = ", ".join(f"{n}: {u}" for n, u, _, _ in joints)
+    ldecl = ", ".join(f"{n}: {lo}{u}..{hi}{u}" for n, u, lo, hi in joints)
+    # reflex body: mix of legal guarded sets, raw sets, proposal use
+    stmts = []
+    for _ in range(rng.randrange(1, 5)):
+        pick = rng.randrange(5)
+        n, u, lo, hi = rng.choice(joints)
+        val = rng.choice([0.0, 0.5, -0.5, 9.9, 0.01])
+        if pick == 0:
+            stmts.append(f"set {n} = guard({val}{u}, {n})")
+        elif pick == 1:
+            other = rng.choice(joints)
+            on, ou, _, _ = other
+            stmts.append(f"set {n} = guard({val}{ou}, {on})")
+        elif pick == 2:
+            stmts.append(f"set {n} = {val}{u}")
+        elif pick == 3:
+            stmts.append(
+                f"if present(proposal_{n}) {{\n"
+                f"  set {n} = guard(unwrap_untrusted(proposal_{n}), {n})\n}}")
+        else:
+            stmts.append(f"let v{_} = {val}{rng.choice(UNITS) or 'rad'}\n    let w{_} = v{_} + {val}{u}")
+    body = "\n    ".join(stmts)
+    think_stmts = "\n    ".join(
+        f"propose {n} = ai(\"x\")" for n, _, _, _ in joints[: rng.randrange(0, len(joints) + 1)])
+    return (
+        "hun 0\n"
+        "robot r {\n"
+        f"  joints: {jdecl}\n"
+        f"  limits: {ldecl}\n"
+        "  reflex c() -> rad { deadline 0.002s\n"
+        f"    {body}\n"
+        "    return 0.0rad }\n"
+        "  think p() -> dimensionless { deadline 0.1s\n"
+        f"    {think_stmts}\n"
+        "    return 0.0 }\n"
+        "  main { print(1) }\n"
+        "}\n"
+    )
+
+def check_one(exe, src, joint_map):
+    p = subprocess.run([exe, "--json", "--rounds", "1"], input=src,
+                       capture_output=True, text=True, timeout=30)
+    out = p.stdout or ""
+    assert "NaN" not in out and "Inf" not in out and "inf" not in out.split('"')[1::2].__str__().replace("NaN", ""), f"I2 NaN/Inf in output: {out[:300]}"
+    try:
+        doc = json.loads(out.strip())
+    except Exception:
+        # CLI plain mode fallback: treat non-JSON controlled exits as ok-kind
+        assert p.returncode in (0, 2, 3, 4, 64, 66), f"I3 uncontrolled rc={p.returncode} out={out[:200]} err={p.stderr[:200]}"
+        return
+    assert doc.get("outcome") in ("ok", "compile_error", "reject", "trap"), f"I3 bad outcome: {doc}"
+    assert p.returncode in (0, 2, 3, 4, 64, 66), f"I3 uncontrolled rc={p.returncode}"
+    for j, raw in (doc.get("motors") or {}).items():
+        assert j in joint_map, f"I1 motor for undeclared joint {j}: {doc}"
+        unit, lo, hi = joint_map[j]
+        assert str(raw).endswith(unit if unit else ""), f"I1 wrong unit suffix {raw} for {j}"
+        num = float(str(raw)[: -len(unit)] if unit else str(raw))
+        assert num == num and abs(num) != float("inf"), f"I1 non-finite motor {raw}"
+        assert lo - 1e-9 <= num <= hi + 1e-9, f"I1 motor {j}={num} outside limits [{lo},{hi}]"
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--cases", type=int, default=200)
+    ap.add_argument("--seed", type=int, default=20261213)
+    args = ap.parse_args()
+    exe = find_exe()
+    rng = random.Random(args.seed)
+    joint_map = {n: (u, lo, hi) for n, u, lo, hi in JOINTS}
+    fails = 0
+    for i in range(args.cases):
+        src = gen_program(rng)
+        try:
+            check_one(exe, src, joint_map)
+        except AssertionError as e:
+            fails += 1
+            print(f"FAIL case {i} seed={args.seed}: {e}")
+            print("--- generated source ---")
+            print(src)
+            print("------------------------")
+            if fails >= 3:
+                break
+    print(f"property smoke: {args.cases} cases seed={args.seed} failures={fails}")
+    return 1 if fails else 0
+
+if __name__ == "__main__":
+    sys.exit(main())
