@@ -8,7 +8,7 @@
 | รายการ | สถานะ | หลักฐาน |
 |---|---|---|
 | Branch/HEAD | `hermes/long-term` @ `65affab` (B10), นำ origin/main (`5b3db76`) 16 commits, ยังไม่ push branch นี้ | `git log origin/main..HEAD` |
-| cargo test (debug+release, ไม่มี `RUST_MIN_STACK`) | 30/30 หลัง B15 (29/29 ที่ B14) | รันจริงรอบนี้ |
+| cargo test (debug+release, ไม่มี `RUST_MIN_STACK`) | 32/32 หลัง B18 (30/30 ที่ B15, +1 restored B17, +1 B18) | รันจริงรอบนี้ |
 | Safety suites v1+v2+stack3 danger / safe | danger 61/61 ไม่หลุด (stack3/11 ต้อง inject sensor), safe 27/27 | รันจริงรอบนี้ |
 | Independent guard probes (16 ไฟล์) | ตรงพยากรณ์ทุกไฟล์: p00/p14 ok (legal), อื่น ๆ compile_error | `adversarial/guard-probes/REPORT.md` + รันซ้ำ |
 | Fuzz smoke | 300 controlled `{0:1, 2:148, 4:1, 66:150}` | `fuzz-smoke.py` |

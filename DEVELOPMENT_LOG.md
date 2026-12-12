@@ -252,3 +252,10 @@
 - หลังแก้: dual_set_joint, dual_return_type, dual_call_arg, dual_binop_unit = **KILLED 4/5**; dual_binop_wrapper ยัง SURVIVED แต่ probe ปลายทางยืนยัน pipeline ยัง reject ได้ด้วยสาเหตุอื่น (`'+' needs matching numeric operands, got Untrusted...`) — เป็น coverage gap ของข้อความเฉพาะ ไม่ใช่ช่องโหว่ (ต้องเพิ่ม end-to-end assertion ให้ข้อความนั้นถ้าต้องการคะแนนเต็ม)
 - บทเรียน: mutation แบบข้อความ (เปลี่ยนข้อความ error) วัด test ที่เช็ก substring ไม่ใช่วัด gate — ต้องปิดเงื่อนไข (condition) เสมอ; pattern ตัดกลาง string literal ทำให้ compile พัง ต้องแทนทั้งบรรทัด
 - ยังไม่ถอด AST checker: dual score 4/5 + ช่องว่างข้อความ binop_wrapper 1 จุด; เกณฑ์เดิม (ทุก gate ถูกกัด) ยังไม่ครบ
+
+## 2026-12-13 — B18: ปิด coverage gap binop_wrapper — dual mutation ครบ 5/5
+
+- เพิ่ม regression ปลายทาง `untrusted_in_arithmetic_names_the_wrapper` (proposal ตรง ๆ ใน arithmetic ทั้งสองฝั่ง ต้อง compile_error และข้อความต้องระบุ `Untrusted value on` + op) — ก่อนหน้านี้ pipeline reject ได้แต่ผ่านข้อความ generic และไม่มี test ไหน pin ข้อความ wrapper ในระดับ end-to-end
+- วัดซ้ำ: `dual_binop_wrapper` กลายเป็น KILLED (จาก SURVIVED ใน B17) — dual-layer score ปัจจุบัน **5/5** (set_joint, return_type, call_arg, binop_unit, binop_wrapper)
+- Gate เต็ม: cargo test + --release 32/32, danger 66/66, safe 27/27, fuzz 300 controlled, demo RESULT PASS +0.066m
+- ยังไม่ถอด AST checker ในรอบนี้: เกณฑ์ที่ตั้งไว้รวม differential หลายรอบ + HIR inference อิสระจาก AST (ตอนนี้ HIR ยังอ่าน `.ty` จาก lower() ที่ derive จาก AST ผ่าน checker) — 5/5 dual เป็นเงื่อนไขจำเป็น ไม่ใช่เงื่อนไขพอ

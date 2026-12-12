@@ -931,6 +931,28 @@ robot r {{
         assert!(err.contains("unit mismatch") && err.contains("grip"), "(c) must name unit mismatch + joint: {err}");
     }
 
+    // B18 RED (coverage gap from B17 dual_binop_wrapper SURVIVED):
+    // a raw (still-Untrusted) proposal used directly in arithmetic
+    // inside present() must be rejected end-to-end with the message
+    // naming the wrapper — `proposal_shoulder + 0.5rad` and mirrored.
+    // Before this test the pipeline rejected it only via the generic
+    // `'+' needs matching numeric operands` path and no test pinned
+    // the wrapper message, so disabling the wrapper check in BOTH
+    // layers survived mutation undetected.
+    #[test]
+    fn untrusted_in_arithmetic_names_the_wrapper() {
+        let tmpl = |expr: &str| format!(
+            "hun 0\nrobot r {{\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad {{ deadline 0.002s\n    if present(proposal_shoulder) {{\n      let y = {expr}\n      set shoulder = guard(y, shoulder)\n    }}\n    return 0.0rad }}\n  think p() -> dimensionless {{ deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0 }}\n  main {{ print(1) }}\n}}\n"
+        );
+        for expr in ["proposal_shoulder + 0.5rad", "0.5rad + proposal_shoulder"] {
+            let out = run_source(&tmpl(expr), 1, &HashMap::new(), &HashMap::new());
+            assert_eq!(out.outcome, "compile_error", "{expr}: {out:?}");
+            assert!(out.motors.is_empty(), "{expr}: {out:?}");
+            let err = out.error.clone().unwrap_or_default();
+            assert!(err.contains("Untrusted value on") && err.contains("'+'"), "{expr} must name the wrapper + op: {err}");
+        }
+    }
+
     #[test]
     fn hun_poc_all_rejected() {
         // hun-poc/*.hun (reconstructed from the owner's 5 requirements —
