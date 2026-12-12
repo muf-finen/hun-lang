@@ -505,3 +505,12 @@
 - ตก 3 แบบแยกสาเหตุ (วัดแล้ว ไม่ใช่บั๊ก HUN): (1) x=0.24 ทั้งสองโหมด STOP ที่ FK self-check — IK ชนเพดาน elbow clip 2.45rad (fk_err 0.024 > เกณฑ์ 0.01 ที่ตั้งไว้แบบ fail-closed ตั้งแต่ B46) — พฤติกรรมถูกต้องตามออกแบบ ไม่ขับท่าผิด; (2) corners (0.34,+-0.08) friction อย่างเดียว: tip เบี่ยง +0.025x ตลอด descend (tracking lag ที่ระยะไกล+มี yaw) finger ครูด cube ตอน f=0.88 (cube ขยับ 0.34->0.331) แล้วหลุดตอนยก — weld ผ่านเพราะ weld ยึดหลัง pinch
 - ข้อจำกัด: ยังไม่ sweep damping/step timing เพื่อดัน corners ให้ผ่าน — ทำเมื่อมีเหตุผล (ตอนนี้บันทึกเป็นขอบเขต workspace ที่วัดได้); ตำแหน่ง x<0.27 ต้องการ IK ที่ไม่ชน elbow clip (multi-seed IK เป็นงานแยก)
 - Gate ประกอบรอบนี้: ไม่แตะโค้ดภาษา; demo pick3 default + pick2 ยัง PASS ตาม B46
+
+## 2026-12-13 — B48: adaptive via/lift สำหรับระยะใกล้ฐาน (x=0.24) — friction 11/13, weld 13/13, stops=0
+
+- วิเคราะห์ขอบเขต workspace ด้วย analytic 2-link (pivot z=0.35, links 0.4+0.4, elbow = acos((r^2-0.32)/0.32)): ที่ r=0.24 ท่า grasp ต้องการ elbow 2.356 (ทำได้) แต่ via default (cube_z+0.25) ต้องการ 2.510 และ straight lift ต้องการ 2.469 — เกินทั้ง ik3 clip 2.45 และเข้าใกล้ joint limit 2.5; Gauss-Newton ทุก seed จึงจบที่ clip (ไม่ใช่ multi-seed ที่แก้ได้ — เป้า via นั้นไม่มีคำตอบใต้ลิมิต)
+- แก้ที่ path ไม่ใช่เกณฑ์: via height ปรับตามเรขาคณิต (default cube_z+0.25 เมื่อ elbow<=2.40 ไม่งั้นใช้ความสูงใต้ pivot ที่ elbow=2.40, finger ยังพ้น cube top — probe FK ยืนยัน) และ lift ที่ r เล็กใช้ diagonal retract ออกตาม azimuth ไป r=0.28 พร้อมขึ้นถึง z=0.24 (dynamics-only probe: cube ไม่ขยับก่อน grasp, lift +0.073) — เกณฑ์ PASS (lift>0.05) คงเดิมทุกตำแหน่ง
+- วัดผ่าน HUN จริง: x=0.24 friction +0.072 PASS, weld +0.175 PASS; ตำแหน่งปกติไม่เปลี่ยน (0.30,0: +0.066)
+- สถิติชุดเดิมรันซ้ำ (scripts/mujoco_pick3_seeds.py): friction 11/13 median 0.066, weld 13/13 median 0.184, stops=0 ทั้งสองโหมด (เดิม 1 stop ที่ x=0.24)
+- ยังเหลือ: corners (0.34,+-0.08) friction อย่างเดียว (tracking lag +0.025x ตอน descend, finger ครูด cube) — บันทึกเป็นขอบเขตที่วัดได้ ไม่ได้จูนรอบนี้; ที่ r<~0.23 ท่า grasp เองจะเกิน elbow 2.40 (x=0.20 ต้องการ 2.437) จึงยังอยู่นอก workspace ที่รองรับ
+- Gate ประกอบ: cargo test --release 37/37 (ไม่มีโค้ดภาษาใดถูกแตะ)

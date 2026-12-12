@@ -251,8 +251,26 @@ def main():
     # ramp home->via-high directly in joint space through HUN.
     q_home = (0.0, 0.0, 0.0)
     BRANCH_SEED = (0.0, 1.2, 0.8)
+    # B48 (measured workspace boundary): at radial distance r <= ~0.27
+    # the default via height (cube z + 0.25) needs elbow > 2.40 rad
+    # (analytic 2-link: elbow = acos((r^2-0.32)/0.32) in the yawed
+    # plane, pivot z=0.35, links 0.4+0.4) — beyond the ik3 clip 2.45
+    # and even the joint limit 2.5 at r=0.24 (needs 2.510). The grasp
+    # height itself is fine (2.356). So pick the via height
+    # adaptively: default cube_z+0.25 when its elbow <= 2.40, else the
+    # below-pivot height at the same radial distance with elbow=2.40
+    # (finger z there still clears the cube top — probe-verified).
+    # This changes the PATH, not the PASS criterion (lift > 0.05 m).
+    _r0 = float(np.hypot(cube0[0], cube0[1]))
+    def _elbow_needed(r, z):
+        return float(np.arccos(np.clip(((r * r + (z - 0.35) ** 2) - 0.32) / 0.32, -1, 1)))
+    _via_z = float(cube0[2] + 0.25)
+    if _elbow_needed(_r0, _via_z) > 2.40:
+        _rr = float(np.sqrt(0.32 + 0.32 * np.cos(2.40)))
+        _via_z = 0.35 - float(np.sqrt(max(_rr * _rr - _r0 * _r0, 0.0)))
+        print(f"[via-adapt] r={_r0:.3f}: default via needs elbow={_elbow_needed(_r0, float(cube0[2] + 0.25)):.3f} > 2.40 -> via_z={_via_z:.3f}")
     via = [
-        ((float(cube0[0]), float(cube0[1]), float(cube0[2] + 0.25)), "via-high"),
+        ((float(cube0[0]), float(cube0[1]), _via_z), "via-high"),
         ((float(cube0[0]), float(cube0[1]), 0.16), "descend"),
     ]
     cur_q = q_home
@@ -296,7 +314,18 @@ def main():
 
     # Phase 4: lift ramp to tip z=0.24 (same disclosed path as pick2),
     # every interpolated waypoint still through the HUN guard.
-    target4 = (float(cube0[0]), float(cube0[1]), 0.24)
+    # B48: straight-up lift at small radial distance needs elbow>2.40
+    # (same analytic boundary as the via) — then retract diagonally
+    # outward along the yaw azimuth to r=0.28 while rising to 0.24
+    # (probe-verified elbow<=2.40 en route, cube unmoved pre-lift).
+    _r_now = float(np.hypot(cube0[0], cube0[1]))
+    if _elbow_needed(_r_now, 0.24) > 2.40:
+        _az = float(np.arctan2(cube0[1], cube0[0]))
+        _rt = max(_r_now, 0.28)
+        target4 = (_rt * float(np.cos(_az)), _rt * float(np.sin(_az)), 0.24)
+        print(f"[lift-adapt] r={_r_now:.3f}: straight lift needs elbow={_elbow_needed(_r_now, 0.24):.3f} > 2.40 -> retract to r={_rt:.3f}")
+    else:
+        target4 = (float(cube0[0]), float(cube0[1]), 0.24)
     t = ik3(model, target4, seed=hold)
     grip_hold = vals["grip"]
     cur = hold
