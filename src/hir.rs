@@ -362,7 +362,21 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                     walk_expr(a, eff, out, eff_of);
                 }
             }
-            HExprKind::Bin(_, l, r) => {
+            HExprKind::Num(v, unit, is_int) => {
+                // M3/2c-B6 literal parity (ty_of_expr): an integer literal
+                // must fit i32. A unit-carrying literal is F64, never i32.
+                if *is_int && unit.is_empty() && (*v > i32::MAX as f64 || *v < i32::MIN as f64) {
+                    out.push(format!("line {}: i32 literal out of range (overflow)", e.line));
+                }
+            }
+            HExprKind::Bin(op, l, r) => {
+                // M3/2c-B6 literal parity (ty_of_bin): literal zero divisor
+                // is a compile error (SPEC §3).
+                if *op == "/" {
+                    if let HExprKind::Num(0.0, _, _) = r.kind {
+                        out.push(format!("line {}: division by literal zero", e.line));
+                    }
+                }
                 walk_expr(l, eff, out, eff_of);
                 walk_expr(r, eff, out, eff_of);
             }

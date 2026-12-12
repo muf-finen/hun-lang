@@ -1,5 +1,11 @@
 # DEVELOPMENT_LOG — HUN
 
+## 2026-12-13 — M3/2c-B6: HIR typed-literal parity (i32 range + literal-zero division)
+- RED→GREEN: เพิ่มเทสต์ `hir_rejects_bad_typed_literals` ก่อน (fail จริงด้วยเหตุผลที่ถูก: HIR ปล่อยผ่าน) แล้วเพิ่มสองกฎใน `walk_expr` ของ HIR โดยใช้ fact `HExprKind::Num(v, unit, is_int)` ที่มีอยู่แล้ว ข้อความกระจก `ty_of_expr`/`ty_of_bin` ของ checker พอดี: i32 literal เกินช่วง → `i32 literal out of range (overflow)`, ตัวหารเป็น literal `0.0` → `division by literal zero` (SPEC §3); literal ที่มีหน่วยเป็น F64 เสมอแม้ตัวเลขเกินช่วง i32 จึงต้องไม่ถูกปฏิเสธ
+- differential `hir_differential_corpus` ขยาย keyword ทั้งสองด้วย; เทสต์กด `HProgram` โดยตรงแบบ B4/B5 (corpus จริงไม่มีไฟล์ที่ชนสองกฎนี้แยกจากสาเหตุอื่น)
+- ผลวัดซ้ำเต็ม: `cargo test` และ `cargo test --release` (ไม่มี `RUST_MIN_STACK`) ผ่าน 18/18 ทั้งคู่, safety suites v1+v2+stack3 เทียบ outcome ไฟล์ต่อไฟล์ 88/88 ตรง `expected/*.json` ด้วย release binary + inject ครบ, fuzz 300 controlled `{0: 1, 2: 148, 4: 1, 66: 150}` `FUZZ SMOKE OK` — พฤติกรรมโปรแกรมไม่เปลี่ยน, HIR เป็นด่านที่สองตามเดิม
+- ข้อสังเกตโครงสร้าง (MEASURED จากโค้ด): `print(42)` ถูก lower เป็น `HStmtKind::Print` ไม่ใช่ `Expr(Call(print,...))` — การ mutation ในเทสต์ต้องอ้าง `Print` ให้ตรง
+
 ## 2026-12-13 — M3/2c-B5: HIR ratelimits parity (mirror + fail-closed)
 - RED→GREEN: เพิ่มเทสต์ `hir_rejects_bad_ratelimits` ก่อน (คอมไพล์ไม่ผ่าน: ไม่มีฟิลด์ `ratelimits` ใน `HProgram`) แล้วเพิ่ม `HProgram.ratelimits: Vec<(String, f64)>` เติมใน `lower()` จาก `Robot.ratelimits` และด่านตรวจโครงสร้างแบบเดียวกับ limits: joint ไม่รู้จัก → `ratelimit for unknown joint '...'`, ค่า ≤0 หรือ non-finite → `ratelimit for '...': must be > 0`, แถวซ้ำ → `duplicate ratelimit for joint '...'` (กระจกข้อความของ `check_program` ที่ `checker.rs:404-407` พอดี; ไม่มีแถว cap เป็นของถูกต้องเพราะ opt-in ตาม SPEC §6)
 - differential `hir_differential_corpus` ขยาย keyword `ratelimit` ด้วย; suites/corpus จริงไม่มีไฟล์ที่ประกาศ `ratelimits:` นอกจาก stack3 (danger 15/safe 05) และเทสต์ rate_limit เดิมใน `lib.rs` จึงเทสต์กด `HProgram` โดยตรงแบบ B4

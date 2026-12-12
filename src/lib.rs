@@ -426,6 +426,45 @@ robot r {
         assert!(v.iter().any(|m| m.contains("duplicate ratelimit")), "{v:?}");
     }
 
+    // M3/2c-B6 typed-literal parity (RED first): HIR alone must reject an
+    // i32 literal outside range and division by a literal zero — the two
+    // literal rules in ty_of_expr/ty_of_bin whose facts HExprKind::Num
+    // already carries (value, is_int). Mutate a lowered HProgram directly.
+    #[test]
+    fn hir_rejects_bad_typed_literals() {
+        use crate::hir::{lower, effect_violations, HExprKind};
+        let src = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    return 0.0 }\n  main { print(42); print(1.0 / 2.0) }\n}\n";
+        let prog = crate::parser::parse(src).expect("parse");
+        assert!(crate::checker::check_program(&prog).is_ok());
+        let good = lower(&prog.robot);
+        assert!(effect_violations(&good).is_empty(), "{:?}", effect_violations(&good));
+
+        // i32 literal out of range: main_body[0] is Print(<lit>).
+        let mut p = good.clone();
+        if let crate::hir::HStmtKind::Print(e) = &mut p.main_body[0].kind {
+            e.kind = HExprKind::Num(3_000_000_000.0, String::new(), true);
+        }
+        let v = effect_violations(&p);
+        assert!(v.iter().any(|m| m.contains("i32 literal out of range")), "{v:?}");
+
+        // unit-carrying literal is an f64 even when numeral exceeds i32 range.
+        let mut p = good.clone();
+        if let crate::hir::HStmtKind::Print(e) = &mut p.main_body[0].kind {
+            e.kind = HExprKind::Num(3_000_000_000.0, "rad".to_string(), true);
+        }
+        assert!(effect_violations(&p).is_empty(), "unit literal is F64: {:?}", effect_violations(&p));
+
+        // division by literal zero: main_body[1] is Print(Bin(/, 1.0, 2.0)).
+        let mut p = good.clone();
+        if let crate::hir::HStmtKind::Print(e) = &mut p.main_body[1].kind {
+            if let HExprKind::Bin(_, _, r) = &mut e.kind {
+                r.kind = HExprKind::Num(0.0, String::new(), false);
+            }
+        }
+        let v = effect_violations(&p);
+        assert!(v.iter().any(|m| m.contains("division by literal zero")), "{v:?}");
+    }
+
     // M3/2c differential (RED first): AST checker vs HIR effect checker on
     // the real corpus. HIR must not *miss* a compile error the AST checker
     // catches for effect-class reasons (sense/set/propose/ai/deadline/while),
@@ -465,7 +504,8 @@ robot r {
                 let msg = crate::checker::check_program(&prog).err().map(|e| e.0).unwrap_or_default();
                 let effectish = msg.contains("sense") || msg.contains("`set`") || msg.contains("propose") || msg.contains("ai(") || msg.contains("while") || msg.contains("deadline")
                     || msg.contains("limits") || msg.contains("exactly one think") || msg.contains("at least one joint") || msg.contains("at least one reflex")
-                    || msg.contains("duplicate joint") || msg.contains("ratelimit");
+                    || msg.contains("duplicate joint") || msg.contains("ratelimit")
+                    || msg.contains("i32 literal out of range") || msg.contains("division by literal zero");
                 if effectish {
                     mismatches.push(format!("{}: AST rejects (effect) but HIR ok: {msg}", path.display()));
                 }
