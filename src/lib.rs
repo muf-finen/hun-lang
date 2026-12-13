@@ -242,6 +242,63 @@ mod tests {
         assert_eq!(out3.outcome, "ok", "bare NaN literal in main must run, got {:?}", out3);
     }
 
+    // B67 (measured gap from B66): a program must be able to OBSERVE whether
+    // its own last set/guard for a joint succeeded, without gaining any new
+    // write path. `guarded_ok(<joint>)` is a read-only builtin (bool):
+    // true iff that joint has been commanded through a successful guard in
+    // this run and has not been rejected since. It cannot write motors.
+    #[test]
+    fn guarded_ok_observes_last_guard_outcome() {
+        let base = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s\n    if guarded_ok(shoulder) { print(1) } else { print(0) }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(0) }\n}\n";
+        // before any successful guard: false
+        let out0 = run_source(base, 1, &HashMap::new(), &HashMap::new());
+        assert!(out0.lines.contains(&"0".to_string()), "no guard yet must read false, got {:?}", out0.lines);
+        assert!(out0.outcome == "ok", "guarded_ok itself must run ok, got {:?}", out0);
+        // after a successful guarded set: true
+        let ok_src = base.replace("if guarded_ok(shoulder)", "set shoulder = guard(0.5rad, shoulder)\n    if guarded_ok(shoulder)");
+        let out1 = run_source(&ok_src, 1, &HashMap::new(), &HashMap::new());
+        assert!(out1.lines.contains(&"1".to_string()), "after successful guard must read true, got {:?}", out1.lines);
+        assert_eq!(out1.motors.get("shoulder").map(|s| s.as_str()), Some("0.50rad"));
+        // after a rejected guard: false again (last outcome wins)
+        let bad_src = base.replace("if guarded_ok(shoulder)", "set shoulder = guard(999.0rad, shoulder)\n    if guarded_ok(shoulder)");
+        let out2 = run_source(&bad_src, 1, &HashMap::new(), &HashMap::new());
+        assert!(out2.lines.contains(&"0".to_string()), "after rejected guard must read false, got {:?}", out2.lines);
+        // unknown joint must fail closed (compile_error), never silently false
+        let bad_joint = base.replace("guarded_ok(shoulder)", "guarded_ok(nosuchjoint)");
+        let out3 = run_source(&bad_joint, 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(out3.outcome, "compile_error", "unknown joint must fail closed, got {:?}", out3);
+        // HIR alone (no AST checker in this path) must also reject the
+        // unknown-joint lie: lower a checked-good program, then rename the
+        // guarded_ok argument to an undeclared joint in HIR only.
+        let prog = crate::parser::parse(base).expect("parse");
+        assert!(crate::checker::check_program(&prog).is_ok());
+        let mut hir = crate::hir::lower(&prog.robot);
+        assert!(crate::hir::effect_violations(&hir).is_empty(), "control must pass HIR: {:?}", crate::hir::effect_violations(&hir));
+        fn rename_guarded_ok_arg(body: &mut [crate::hir::HStmt], to: &str) -> bool {
+            for s in body.iter_mut() {
+                let exprs: Vec<&mut crate::hir::HExpr> = match &mut s.kind {
+                    crate::hir::HStmtKind::If(c, t, el) => {
+                        if rename_guarded_ok_arg(t, to) || rename_guarded_ok_arg(el, to) { return true; }
+                        vec![c]
+                    }
+                    crate::hir::HStmtKind::Let(_, e) | crate::hir::HStmtKind::Return(e) | crate::hir::HStmtKind::Print(e) => vec![e],
+                    _ => vec![],
+                };
+                for e in exprs {
+                    if let crate::hir::HExprKind::Call(n, args) = &mut e.kind {
+                        if n == "guarded_ok" {
+                            if let crate::hir::HExprKind::Var(v) = &mut args[0].kind { *v = to.to_string(); return true; }
+                        }
+                    }
+                }
+            }
+            false
+        }
+        assert!(rename_guarded_ok_arg(&mut hir.reflexes[0].body, "nosuchjoint"));
+        assert!(crate::hir::effect_violations(&hir).iter().any(|m| m.contains("nosuchjoint")),
+            "HIR alone must reject unknown joint in guarded_ok: {:?}", crate::hir::effect_violations(&hir));
+    }
+
     #[test]
     fn guarded_set_passes_and_reject_out_of_range() {
         let src = std::fs::read_to_string("examples/pick.hun").expect("pick.hun");

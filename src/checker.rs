@@ -178,6 +178,17 @@ impl<'a> Ctx<'a> {
                 }
             }
             "ai" => Err(ce(ln, "`ai(...)` allowed only as `propose <joint> = ai(...)` in think (SPEC §6)")),
+            // B67: read-only observation of the last guard outcome for a joint.
+            // Returns Bool; argument must be a declared joint name (fail-closed
+            // compile error otherwise). Writes nothing.
+            "guarded_ok" => {
+                if args.len() != 1 { return Err(ce(ln, "guarded_ok needs exactly 1 argument (a joint name)")); }
+                match &args[0] {
+                    Expr::Var(j, _) if self.is_joint(j) => Ok(Ty::Bool),
+                    Expr::Var(j, _) => Err(ce(ln, format!("'{j}' is not a joint"))),
+                    _ => Err(ce(ln, "guarded_ok argument must be a joint name")),
+                }
+            }
             "guard" => {
                 if args.len() != 2 { return Err(ce(ln, "guard needs (value, joint)")); }
                 let vt = self.ty_of_expr(&args[0])?;
@@ -603,6 +614,9 @@ pub struct Interp<'a> {
     reflex_overrun_streak: u32, // R-ORI-1: consecutive reflex overruns (SPEC §5)
     pub proposals: HashMap<String, Val>, // joint -> UntrustedVal
     motors: HashMap<String, f64>,        // joint -> last guarded value (private: R-ORI-2)
+    // B67: per-joint outcome of the most recent guard evaluation in this
+    // run (true = approved, false = rejected). Read-only via guarded_ok().
+    guard_last_ok: HashMap<String, bool>,
     pub sensors: HashMap<String, f64>,   // sensor -> reading (harness-filled; absent = Missing)
     pub alive: bool,
     pub trap_msg: Option<String>,
@@ -643,7 +657,7 @@ impl<'a> Interp<'a> {
 
     pub fn new(robot: &'a Robot) -> Self {
         Interp { robot, out: Vec::new(), rejects: 0, overruns: 0, reflex_overrun_streak: 0, proposals: HashMap::new(),
-                 motors: HashMap::new(), sensors: HashMap::new(), alive: true, trap_msg: None, hold_log: Vec::new(), rounds: 0, call_depth: 0, fuel: MAX_FUEL }
+                 motors: HashMap::new(), guard_last_ok: HashMap::new(), sensors: HashMap::new(), alive: true, trap_msg: None, hold_log: Vec::new(), rounds: 0, call_depth: 0, fuel: MAX_FUEL }
     }
 
     /// Spend one unit of deterministic budget; trap+HOLD when exhausted.
@@ -890,10 +904,20 @@ impl<'a> Interp<'a> {
                     .unwrap_or(false);
                 if !x.is_finite() || x < lo || x > hi || rate_bad {
                     self.rejects += 1;
+                    self.guard_last_ok.insert(jt.clone(), false);
                     // reject: motor keeps previous guarded value (hold policy §11), program continues
                     return Ok(Val::Guarded(f64::NAN, jt.clone(), ju)); // sentinel: SetMotor must skip NaN-guarded
                 }
+                self.guard_last_ok.insert(jt.clone(), true);
                 Ok(Val::Guarded(x, jt.clone(), ju))
+            }
+            "guarded_ok" => {
+                // B67: read-only — true iff the most recent guard evaluation
+                // for this joint in this run approved. Never writes state.
+                match &args[0] {
+                    Expr::Var(j, _) => Ok(Val::B(self.guard_last_ok.get(j).copied().unwrap_or(false))),
+                    _ => Err(format!("line {ln}: guarded_ok argument must be a joint name")),
+                }
             }
             "unwrap_untrusted" => {
                 // may receive: UntrustedVal directly, or (inside present) the proposal value

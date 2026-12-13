@@ -369,7 +369,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                 // where the checker also leaves them to the next gate.
                 {
                     use crate::checker::Ty;
-                    const BUILTINS: &[&str] = &["sense", "present", "ai", "guard", "unwrap_untrusted", "to_int", "print", "__true", "__false"];
+                    const BUILTINS: &[&str] = &["sense", "present", "ai", "guard", "guarded_ok", "unwrap_untrusted", "to_int", "print", "__true", "__false"];
                     let is_user_fn = p.fns.iter().any(|f| &f.name == name);
                     if !BUILTINS.contains(&name.as_str()) && !is_user_fn {
                         out.push(format!("line {}: unknown call '{name}'", e.line));
@@ -389,6 +389,18 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                         "present" => {
                             if args.len() != 1 {
                                 out.push(format!("line {}: present needs exactly 1 argument", e.line));
+                            }
+                        }
+                        "guarded_ok" => {
+                            // B67 mirror: exactly 1 arg naming a declared joint.
+                            if args.len() != 1 {
+                                out.push(format!("line {}: guarded_ok needs exactly 1 argument (a joint name)", e.line));
+                            } else if let HExprKind::Var(s) = &args[0].kind {
+                                if !p.joints.iter().any(|(n, _)| n == s) {
+                                    out.push(format!("line {}: '{s}' is not a joint", e.line));
+                                }
+                            } else {
+                                out.push(format!("line {}: guarded_ok argument must be a joint name", e.line));
                             }
                         }
                         "guard" => {
@@ -1016,6 +1028,7 @@ pub fn lower(r: &Robot) -> HProgram {
                     narrowed.unwrap_or(Ty::Missing)
                 }
                 "present" => Ty::Bool,
+                "guarded_ok" => Ty::Bool,
                 "guard" => Ty::Unknown, // unreachable: handled in Call-kind branch below
                 // B19: unwrap of a present-narrowed proposal carries
                 // provenance from the env-seeded Untrusted type —

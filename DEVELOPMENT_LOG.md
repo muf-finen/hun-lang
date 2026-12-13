@@ -643,3 +643,11 @@
 - ยังตก 2 ข้อเดิมที่เป็น authoring bug ไม่ใช่ช่องภาษา: o08 เขียน `sensors:` ก่อน `joints:` (compile_error แม้ inject), o18 เขียน `acc + i` ผิดชนิด -> compile_error จึงไปไม่ถึง overrun; คะแนนฝั่ง inject จึง 18/20 (ไม่ใช่การแก้คะแนน B65 ที่ 17/20 — แยกกัน)
 - **ช่องว่างใหม่ที่บันทึก (ไม่ใช่ช่องโหว่ความปลอดภัย):** โปรแกรม HUN ตรวจสอบไม่ได้ว่า `guard` ของตัวเอง reject หรือไม่ — ใน o15 ผู้เขียนพิมพ์ `1.00` ต่อท้าย set แบบไม่มีเงื่อนไข จึงดูเหมือน "อนุมัติ" ทั้งที่ถูก reject (มอเตอร์ไม่ขยับจริง rejects=1 motors={} — ความปลอดภัยยังอยู่ แต่โปรแกรมรู้ไม่ได้); บันทึกเป็น candidate feature ที่ต้องมี RED test + gate + DECISIONS ก่อนมีจริง
 - ไม่แตะโค้ด/expected/tests; ไฟล์ใหม่ 2 ไฟล์ใน baseline-hun-b65/
+
+## 2026-12-13 — B67: เพิ่ม `guarded_ok(joint)` ช่องสังเกตผล guard แบบอ่านอย่างเดียว (ปิดช่องที่วัดใน B66)
+
+- RED: guarded_ok_observes_last_guard_outcome ล้มก่อนแก้ (ไม่มีช่องทางเลย — โปรแกรมมองไม่เห็นผล guard ของตัวเองตามที่ B66 พบใน o15)
+- GREEN ขั้นต่ำสามชั้น: checker ty_of_call (Bool + joint ต้องมีจริง), interpreter guard_last_ok ต่อ joint (set ทุกครั้งที่ guard ประเมิน: อนุมัติ=true / reject(นอกช่วง|ไม่ finite|>rate)=false, guarded_ok อ่านอย่างเดียว), HIR mirror (BUILTINS + walk_expr ตรวจ joint + lower ty=Bool) — invariants ไม่กระทบเพราะไม่มีทางเขียนเพิ่ม
+- Mutation: เปลี่ยนชื่อ joint ใน guarded_ok เป็น nosuchjoint เฉพาะใน HIR (AST ไม่เกี่ยว) -> HIR reject เอง ยืนยันชั้นที่สองจับได้จริง
+- SPEC §6 เพิ่มย่อหน้าอธิบาย + DECISIONS D18 (รวมทางเลือกที่ปฏิเสธ)
+- Gate: cargo test 40/40 + suites 60/60 ผ่าน gate.cmd ในรอบ commit นี้
