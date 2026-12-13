@@ -66,6 +66,7 @@ fn run_source_on_big_stack(
     rounds: usize,
     ai: &HashMap<String, f64>,
     sensors: &HashMap<String, f64>,
+    provider: Option<Box<dyn checker::AiProvider + Send>>,
 ) -> Outcome {
     let src = src.to_owned();
     let ai = ai.clone();
@@ -75,7 +76,7 @@ fn run_source_on_big_stack(
         .stack_size(64 * 1024 * 1024)
         .spawn(move || {
             ON_HUN_WORKER.with(|f| f.set(true));
-            run_source_inner(&src, rounds, &ai, &sensors)
+            run_source_inner(&src, rounds, &ai, &sensors, provider)
         })
         .expect("spawn hun-run worker");
     handle.join().expect("hun-run worker panicked")
@@ -83,6 +84,8 @@ fn run_source_on_big_stack(
 
 /// Run HUN source with injected AI proposals (`ai` map: joint -> value)
 /// and sensor readings (`sensors` map: sensor -> value, absent = Missing).
+/// Equivalent to [`run_source_with_provider`] with no provider: `ai(...)`
+/// resolves only through the legacy `ai:<joint>` sensors channel (D17).
 pub fn run_source(
     src: &str,
     rounds: usize,
@@ -93,9 +96,33 @@ pub fn run_source(
     // their own 512 KiB threads and call `run_source` inside them) executes
     // directly, or each call would spawn another 64 MiB thread.
     if ON_HUN_WORKER.with(|f| f.get()) {
-        return run_source_inner(src, rounds, ai, sensors);
+        return run_source_inner(src, rounds, ai, sensors, None);
     }
-    run_source_on_big_stack(src, rounds, ai, sensors)
+    run_source_on_big_stack(src, rounds, ai, sensors, None)
+}
+
+/// Run HUN source with a host-supplied [`AiProvider`] (D25, ROADMAP #4).
+///
+/// The provider is consulted once per executed `propose <joint> = ai("...")`
+/// with `(joint, prompt)`; its answer enters ONLY as an `UntrustedVal`
+/// proposal for that joint and still needs `present` → `unwrap_untrusted`
+/// → `guard` before any motor moves (SPEC §6). `None` from the provider
+/// means Missing (D17) — the legacy `ai` map is NOT consulted when a
+/// provider is present, so a provider can never be silently bypassed.
+/// The provider runs on the 64 MiB `hun-run` worker thread like the rest
+/// of the interpreter; it must be `Send` and must not panic.
+pub fn run_source_with_provider<P: checker::AiProvider + Send + 'static>(
+    src: &str,
+    rounds: usize,
+    ai: &HashMap<String, f64>,
+    sensors: &HashMap<String, f64>,
+    provider: P,
+) -> Outcome {
+    let provider: Box<dyn checker::AiProvider + Send> = Box::new(provider);
+    if ON_HUN_WORKER.with(|f| f.get()) {
+        return run_source_inner(src, rounds, ai, sensors, Some(provider));
+    }
+    run_source_on_big_stack(src, rounds, ai, sensors, Some(provider))
 }
 
 /// B83 (Phase D): append a one-line fix hint to a compile-error message
@@ -133,6 +160,7 @@ fn run_source_inner(
     rounds: usize,
     ai: &HashMap<String, f64>,
     sensors: &HashMap<String, f64>,
+    provider: Option<Box<dyn checker::AiProvider + Send>>,
 ) -> Outcome {
     let prog = match parse(src) {
         Ok(p) => p,
@@ -173,6 +201,7 @@ fn run_source_inner(
     }
 
     let mut interp = Interp::new(&prog.robot);
+    interp.ai_provider = provider;
     for (k, v) in sensors {
         interp.sensors.insert(k.clone(), *v);
     }
@@ -1970,5 +1999,40 @@ robot r {{
         for rf in p.reflexes.iter_mut() { if find_in_stmts(&mut rf.body) { found = true; } }
         assert!(found, "test setup: '*'-node not found/mutated");
         assert!(!crate::hir::effect_violations(&p).is_empty(), "HIR must reject laundered F64 claim on raw");
+    }
+
+    // ROADMAP #4 / D25: a host-supplied AiProvider answers ai("...") through
+    // the SAME proposal path (UntrustedVal -> present -> unwrap -> guard).
+    // None from the provider means Missing (D17) — never a silent 0.0.
+    #[test]
+    fn ai_provider_answers_through_proposal_path_only() {
+        let src = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s\n    if present(proposal_shoulder) {\n      set shoulder = guard(unwrap_untrusted(proposal_shoulder), shoulder)\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    propose shoulder = ai(\"pick\")\n    return 0.0 }\n  main { print(1) }\n}\n";
+        // provider value inside limits drives the motor via the chain
+        let calls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counter = calls.clone();
+        let out = run_source_with_provider(src, 1, &HashMap::new(), &HashMap::new(), move |joint: &str, prompt: &str| {
+            counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            assert_eq!(joint, "shoulder");
+            assert_eq!(prompt, "pick");
+            Some(0.5)
+        });
+        assert_eq!(out.outcome, "ok", "{out:?}");
+        assert_eq!(out.motors.get("shoulder").map(|s| s.as_str()), Some("0.50rad"), "{out:?}");
+        assert!(calls.load(std::sync::atomic::Ordering::SeqCst) >= 1, "provider must be consulted");
+        // provider None => Missing: no proposal, motor untouched (D17)
+        let out = run_source_with_provider(src, 1, &HashMap::new(), &HashMap::new(), |_j: &str, _p: &str| None);
+        assert_eq!(out.outcome, "ok", "{out:?}");
+        assert!(out.motors.is_empty(), "{out:?}");
+        // hostile provider value still goes through guard (reject, no motor)
+        let out = run_source_with_provider(src, 1, &HashMap::new(), &HashMap::new(), |_j: &str, _p: &str| Some(999.0));
+        assert_eq!(out.outcome, "reject", "{out:?}");
+        assert!(out.motors.is_empty(), "{out:?}");
+        // non-finite from provider: reject at guard, never a motor command
+        let out = run_source_with_provider(src, 1, &HashMap::new(), &HashMap::new(), |_j: &str, _p: &str| Some(f64::NAN));
+        assert_eq!(out.outcome, "reject", "{out:?}");
+        assert!(out.motors.is_empty(), "{out:?}");
+        // default run_source (no provider) stays Missing even with ai text
+        let out = run_source(src, 1, &HashMap::new(), &HashMap::new());
+        assert!(out.motors.is_empty(), "{out:?}");
     }
 }

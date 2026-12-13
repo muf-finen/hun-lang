@@ -23,6 +23,7 @@
 | D22 | สิทธิ์จัดการ GitHub | ใช้อยู่ |
 | D23 | ขอบเขตของ repo สาธารณะ | ใช้อยู่ |
 | D24 | ค่า AI สเกลด้วย dimensionless ได้ (K-02) | ใช้อยู่ |
+| D25 | AiProvider ผ่าน proposal path เท่านั้น (ROADMAP #4) | ใช้อยู่ |
 
 หัวข้อ "สิ่งที่ยังไม่ตัดสิน" ด้านล่างล้าสมัยแล้ว งานที่ค้างดู `ROADMAP.md`
 
@@ -208,3 +209,16 @@ log, audit, ผลการทดลองดิบ, บันทึก session 
 เหตุผล: การสเกลเป็นงานจริงของโปรแกรมควบคุม (ลดทอน/ขยายข้อเสนอ เช่น `raw * 0.5`) และ dimensionless ไม่เปลี่ยนมิติหรือข้อต่อปลายทาง จึงไม่ขยายพื้นผิวความปลอดภัย — ค่าที่สเกลแล้วยังต้องผ่าน `guard` ของข้อต่อต้นทางและตรวจ finite/limits/ratelimit เหมือนเดิมทุกกรณี
 ขอบเขต: ไม่เปลี่ยนความหมายของโปรแกรมเดิมใด ๆ ที่ถูกต้องอยู่แล้ว (เดิมเป็น compile error อยู่แล้ว); โปรแกรมที่เคย compile error เพราะสเกล proposal จะเริ่มรันได้ — เป็นการขยายแบบ additive ไม่ใช่การทำลาย invariant ใด ๆ ใน AGENTS.md
 หลักฐาน: test `proposal_dimensionless_scale_keeps_origin` (RED ยืนยันก่อนแก้: compile_error Unknown ที่ set-site) ครอบ ×/÷ dimensionless ถูก, ขับผิดข้อต่อผิด, สเกลด้วยหน่วยผิด, proposal×proposal ผิด และ mutation อ้าง `.ty` เป็น F64 ธรรมดาให้ HIR — HIR ต้องปฏิเสธ claim นั้นผ่าน structural `scale_walk` ที่ set-site (ใบ proposal ต้องพก `F64P` จริง ไม่ใช่แค่ `.ty` ชั้นบน)
+
+## D25 — `ai()` provider จริงต้องผ่านช่อง proposal เท่านั้น (2026-12-13, ROADMAP #4)
+
+การตัดสินใจ: เพิ่ม trait `AiProvider { fn propose(&mut self, joint, prompt) -> Option<f64> }` ใน `checker.rs` และ API `run_source_with_provider` ใน `lib.rs` — โฮสต์ (Rust) เสียบ implementation ของตัวเอง (closure ใช้ได้เลยผ่าน blanket impl) และ interpreter เรียกมันครั้งละหนึ่งครั้งต่อ `propose <joint> = ai("<text>")` ที่ถูก execute จริง ด้วย `(joint, prompt)` ตามตรง
+ลำดับการแก้ที่จุด `Stmt::Propose` (fail-closed ตามเดิม):
+1. มี provider → ใช้คำตอบของ provider (legacy `ai:<joint>` sensors channel ไม่ถูกอ่านเมื่อมี provider — provider ข้ามไม่ได้เงียบ ๆ)
+2. ไม่มี provider → พฤติกรรมเดิมเป๊ะ (อ่าน `ai:<joint>` จาก sensors map; ไม่มีค่า = Missing)
+ขอบเขตความปลอดภัย (ไม่เปลี่ยน invariant ใด ๆ):
+- ค่าที่ provider คืนเข้าโปรแกรมได้เฉพาะเป็น `UntrustedVal` ของข้อต่อนั้น — ยังต้อง `present` → `unwrap_untrusted` → `guard` (ตรวจ finite/limits/หน่วย/ratelimit) ก่อนมอเตอร์ขยับ ค่า 999 หรือ NaN จาก provider จึงเป็น reject ที่ guard ไม่ใช่มอเตอร์คำสั่ง (พิสูจน์ใน test)
+- `None` จาก provider = Missing ตาม D17 (ไม่มี proposal) ไม่ใช่ 0.0
+- provider รันบนเธรด `hun-run` 64MiB เดียวกับ interpreter ต้อง `Send` และห้าม panic (contract ใน doc comment) — ไม่มีช่องใหม่ที่เขียนมอเตอร์/สถานะโดยตรง
+- CLI และ C ABI ไม่เปลี่ยน (ไม่มี provider → พฤติกรรมเดิมทุกประการ); ไม่มี HTTP/LLM/key ใด ๆ ใน repo — provider จริง (เช่นเรียกโมเดลภายนอก) เป็นโค้ดของโฮสต์เองนอก repo นี้
+หลักฐาน: test `ai_provider_answers_through_proposal_path_only` (RED ยืนยันก่อน implement) ครอบ ค่าดีขับมอเตอร์ผ่านสายเต็ม, None = Missing มอเตอร์ไม่แตะ, 999/NaN = reject มอเตอร์ว่าง, และ `run_source` เดิมยัง Missing
