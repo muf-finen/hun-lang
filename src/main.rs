@@ -9,7 +9,7 @@
 //!  "motors":{joint:"0.50rad",...},"rejects":N,"overruns":N,
 //!  "trap":null|"...","hold":[...],"error":null|"..."} — exit codes unchanged.
 
-use hun_interp::checker::{check_program, Interp};
+use hun_interp::checker::Interp;
 use hun_interp::parser::{self, parse};
 use std::collections::HashMap;
 

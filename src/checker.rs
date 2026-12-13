@@ -1008,13 +1008,18 @@ impl<'a> Interp<'a> {
                 let v = self.eval(&args[0], env, mode)?;
                 match v {
                     Val::UntrustedVal(x, sj, u) => {
-                        // consume proposal if this was a proposal var
-                        if let Expr::Var(pn, _) = &args[0] {
-                            if pn.starts_with("proposal_") {
-                                self.proposals.remove(&pn["proposal_".len()..].to_string());
-                            }
+                        // SPEC §6 use-once: clear the proposal this value came
+                        // from, decided by its origin joint — not by the
+                        // spelling of the argument. Keying off `proposal_*`
+                        // names left the queue entry alive when the value was
+                        // reached through an alias (`let raw = proposal_j`),
+                        // so present() stayed true after the joint had already
+                        // been commanded and the same answer could move it
+                        // twice. Removing by origin closes both spellings.
+                        if !sj.is_empty() {
+                            self.proposals.remove(&sj);
                         }
-                        Ok(Val::F(x, u)) // origin enforced at compile time; runtime mirror below
+                        Ok(Val::F(x, u))
                     }
                     _ => Err(format!("line {ln}: unwrap_untrusted on non-Untrusted at runtime")),
                 }

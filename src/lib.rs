@@ -14,7 +14,7 @@ pub mod hir;
 pub mod lexer;
 pub mod parser;
 
-use checker::{check_program, Interp};
+use checker::Interp;
 use parser::parse;
 use std::collections::HashMap;
 
@@ -50,9 +50,9 @@ impl Outcome {
     }
 }
 
-/// Thread-local set only on the `hun-run` worker spawned below, so nested
-/// `run_source` calls (and the 512 KiB unit-test threads) run directly
-/// instead of spawning another 64 MiB worker per call.
+// Thread-local set only on the `hun-run` worker spawned below, so nested
+// `run_source` calls (and the 512 KiB unit-test threads) run directly
+// instead of spawning another 64 MiB worker per call.
 thread_local! {
     static ON_HUN_WORKER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
@@ -1166,6 +1166,43 @@ robot r {{
         assert_eq!(out.outcome, "ok", "{out:?}");
     }
 
+    // SPEC §6 "use once": a proposal is consumed the first time it is
+    // unwrapped, through either spelling. unwrap_untrusted consumed only
+    // when spelled `proposal_<joint>` directly; the SPEC-legal alias
+    // (`let raw = proposal_shoulder`, §6 example) kept the queue entry, so
+    // present() stayed true after the joint was commanded and a second
+    // motor command could follow. The decision must come from the value's
+    // origin joint, not the shape of the argument expression.
+    #[test]
+    fn proposal_is_consumed_once_even_through_an_alias() {
+        let prog = |body: &str| format!(
+            "hun 0\nrobot r {{\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad {{ deadline 0.002s\n{body}\n    return 0.0rad }}\n  think p() -> dimensionless {{ deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0 }}\n  main {{ print(1) }}\n}}\n"
+        );
+        let mut ai = HashMap::new();
+        ai.insert("shoulder".to_string(), 1.5);
+        // alias form: unwrap via `raw`, then read present() again in the
+        // same round — it must report the proposal is gone.
+        let alias = "    if present(proposal_shoulder) {\n      let raw = proposal_shoulder\n      set shoulder = guard(unwrap_untrusted(raw), shoulder)\n      if guarded_ok(shoulder) { print(\"USED1\") } else { print(\"REJECT1\") }\n      if present(proposal_shoulder) { print(\"STILL_PRESENT\") } else { print(\"CONSUMED\") }\n    } else { print(\"EMPTY\") }";
+        let out = run_source(&prog(alias), 1, &ai, &HashMap::new());
+        assert_eq!(out.lines,
+            vec!["1".to_string(), "USED1".to_string(), "CONSUMED".to_string()],
+            "alias unwrap must consume the proposal in this round: {:?}", out);
+        assert_eq!(out.outcome, "ok", "{out:?}");
+        assert_eq!(out.motors.get("shoulder").map(|s| s.as_str()), Some("1.50rad"), "{out:?}");
+        // the alias must not stay usable for a second motor command
+        let twice = "    if present(proposal_shoulder) {\n      let raw = proposal_shoulder\n      set shoulder = guard(unwrap_untrusted(raw), shoulder)\n      if present(proposal_shoulder) { print(\"AGAIN\") } else { print(\"CONSUMED\") }\n    } else { print(\"EMPTY\") }";
+        let out2 = run_source(&prog(twice), 3, &ai, &HashMap::new());
+        assert!(!out2.lines.contains(&"AGAIN".to_string()),
+            "a consumed proposal must not command a second time: {:?}", out2);
+        assert!(!out2.lines.contains(&"STILL_PRESENT".to_string()),
+            "present() must not report a consumed proposal: {:?}", out2);
+        // control: the direct spelling consumes identically
+        let direct = "    if present(proposal_shoulder) {\n      set shoulder = guard(unwrap_untrusted(proposal_shoulder), shoulder)\n      if present(proposal_shoulder) { print(\"STILL_PRESENT\") } else { print(\"CONSUMED\") }\n    } else { print(\"EMPTY\") }";
+        let out3 = run_source(&prog(direct), 1, &ai, &HashMap::new());
+        assert!(out3.lines.contains(&"CONSUMED".to_string()), "direct path must consume: {:?}", out3);
+        assert_eq!(out3.motors.get("shoulder").map(|s| s.as_str()), Some("1.50rad"), "{out3:?}");
+    }
+
     #[test]
     fn guarded_var_is_bound_to_its_joint() {
         let prog = |body: &str| format!(
@@ -1404,7 +1441,7 @@ robot r {{
     // type-fixed). Control (unmutated lowered program) must pass.
     #[test]
     fn hir_rejects_bind_missing_and_assign_type_change() {
-        use crate::hir::{effect_violations, HExprKind, HStmtKind};
+        use crate::hir::{effect_violations, HStmtKind};
         use crate::checker::Ty;
         // (a) let f = sense force0 (outside present) — genuine source;
         //     lower annotates sense as Missing, checker rejects the

@@ -122,6 +122,30 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ## [Unreleased]
 
+### Fixed (2026-12-14)
+- **Proposal use-once was bypassable through an alias** (SPEC §6: "ข้อเสนอถูกใช้แล้วเคลียร์ (ใช้ครั้งเดียว)").
+  `unwrap_untrusted` cleared the queue entry only when its argument was
+  spelled `proposal_<joint>`; the SPEC's own example form
+  (`let raw = proposal_shoulder` → `unwrap_untrusted(raw)`) left the
+  proposal queued, so `present(proposal_j)` stayed true after the joint
+  had been commanded and the same answer could drive the joint again.
+  The runtime now consumes by the value's **origin joint** (the `sj`
+  field of `UntrustedVal`), which covers both spellings. Regression test:
+  `proposal_is_consumed_once_even_through_an_alias` (RED first: alias
+  path printed `STILL_PRESENT`, direct path `CONSUMED`). Gate on the
+  fix: 48 lib + 1 bin + 7 integration, safety suites 60/60.
+- **`Token.col` was a file offset, not a column** (B86 regression).
+  `line_start` was never advanced at `\n`, so every `line:col` in a
+  parse error after line 1 reported the character position in the whole
+  file. One-line root-cause fix plus unit test
+  `lexer::tests::column_is_per_line_not_file_offset` (RED: expected 3,
+  got 19). HIR-gate errors remain line-only (documented limitation).
+- Compiler warnings cleared (build now warning-free): unused
+  `check_program` imports (lib/bin), unused `HExprKind` import in a test,
+  unreachable match arm in `hir::effect_violations`, dead nested fn
+  `unwrap_leaf_origin` (superseded by `scale_walk::leaf_origin`), and a
+  doc comment on `thread_local!` that rustdoc cannot attach.
+
 ### Added (B87, 2026-12-13)
 - New base unit `kg` (mass) and derived `m/s2` (acceleration) with F=ma
   dimension rules (`kg*m/s2 = N`, `N/kg = m/s2`); purely additive, existing

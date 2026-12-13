@@ -30,7 +30,7 @@ pub fn lex(src: &str) -> Result<Vec<Token>, String> {
     let is_id_char = |c: char| c.is_ascii_alphanumeric() || c == '_';
     while i < chars.len() {
         let c = chars[i];
-        if c == '\n' { line += 1; i += 1; continue; }
+        if c == '\n' { line += 1; line_start = i + 1; i += 1; continue; }
         if c.is_whitespace() { i += 1; continue; }
         if c == '/' && i + 1 < chars.len() && chars[i + 1] == '/' {
             while i < chars.len() && chars[i] != '\n' { i += 1; }
@@ -152,4 +152,26 @@ pub fn lex(src: &str) -> Result<Vec<Token>, String> {
     }
     out.push(Token { tok: Tok::Eof, line, col: i - line_start + 1 });
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // B86 regression: `Token.col` is documented as the 1-based column of
+    // the token start WITHIN ITS LINE. `line_start` must advance at every
+    // '\n'; otherwise every token after line 1 reports a whole-file
+    // character offset instead of a column.
+    #[test]
+    fn column_is_per_line_not_file_offset() {
+        let src = "hun 0\nrobot r {\n  joints: s: rad\n}\n";
+        let toks = lex(src).expect("lex");
+        let j = toks
+            .iter()
+            .find(|t| matches!(&t.tok, Tok::Ident(s) if s == "joints"))
+            .expect("joints token");
+        assert_eq!(j.line, 3, "joints is on line 3");
+        assert_eq!(j.col, 3, "joints starts at column 3 of line 3 (two spaces, then text); got {}", j.col);
+        assert_eq!((toks[0].line, toks[0].col), (1, 1), "first token is line 1 col 1");
+    }
 }

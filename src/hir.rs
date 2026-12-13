@@ -205,7 +205,6 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                     struct_out.push(format!("limits for '{n}': lo must be < hi"));
                 }
             }
-            _ => {}
         }
     }
     for (i, (n, lo, hi, lu)) in p.limits.iter().enumerate() {
@@ -722,16 +721,6 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
             // structurally: every proposal-origin leaf under a '*'/'/'
             // must be scaled ONLY by dimensionless factors, and any
             // claimed-plain leaf must not hide an unwrap_untrusted call.
-            fn unwrap_leaf_origin(h: &HExpr) -> Option<String> {
-                if let HExprKind::Call(n, inner) = &h.kind {
-                    if n == "unwrap_untrusted" && inner.len() == 1 {
-                        if let HExprKind::Var(name) = &inner[0].kind {
-                            return name.strip_prefix("proposal_").map(|s| s.to_string());
-                        }
-                    }
-                }
-                None
-            }
             fn scale_walk(h: &HExpr, scaled: bool, joint: &str, line: usize, var_origins: &std::collections::HashMap<String, String>, out: &mut Vec<String>) -> bool {
                 fn leaf_origin(h: &HExpr, var_origins: &std::collections::HashMap<String, String>) -> Option<String> {
                     match &h.kind {
