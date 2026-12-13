@@ -609,3 +609,11 @@
 - เติม SPEC §10 ด้วยข้อความอธิบายพฤติกรรมเดิมเท่านั้น: Missing สังเกตผ่าน else-branch ของ present (ค่าที่พิมพ์คือค่าที่โปรแกรมเลือก ไม่ใช่ token มาตรฐาน), ค่าไม่ finite สร้างจากการคำนวณและเข้า guard = reject (ไม่มี NaN/inf literal), ดัชนีมีเฉพาะ joint[i]/name[i] ไม่มี list literal — พร้อมอ้าง GUESS_NOTES ของ B61
 - ไม่เปลี่ยน expected/tests/baseline ใด ๆ และไม่รัน baseline ใหม่ในรอบนี้ (การวัดซ้ำเป็นรอบแยกถ้าต้องการ)
 - Gate ประกอบ: SPEC อย่างเดียว ไม่มีผลต่อ cargo test/suites (รัน gate ยืนยันใน commit นี้)
+
+## 2026-12-13 — B63: วัดซ้ำ fresh-authoring หลังเติม SPEC §10 — kind-level 17/20 เท่าเดิม (miss ชุดเดียวกัน)
+
+- Subagent สดรอบใหม่ (SPEC ฉบับปัจจุบันรวม §10 + INDEX เท่านั้น, ไม่แตะ hidden/expected/baseline เดิม) เขียน 20 ข้อรันครั้งเดียวไม่แก้หลังเห็นผล: ok=11, trap=4, reject=3, compile_error=2
+- ให้คะแนนตาม D10 เดิมโดยหัวหน้า: 17/20 เท่า B61 เป๊ะ — miss คือ o07 (trap แทน reject เพราะ 0/0 trap ก่อน guard), o08 (ok sentinel 999.00N ตามข้อความใหม่ใน §10 แต่ kind ไม่ตรงตามนิยาม D10), o18 (ok overruns=1 ไม่ถึง trap)
+- ข้อความ §10 เปลี่ยนเหตุผลการเดา (o08 ใช้ sentinel จากเอกสารใหม่, o12 ยัง parse error ที่ '[') แต่ไม่เปลี่ยนผล kind ใด ๆ — ช่องว่างที่เหลือต้องใช้ช่องทางภาษาใหม่ ไม่ใช่เอกสารเพิ่ม; บันทึกไว้ใน baseline-hun-b63/SCORECARD.md
+- spot-verify live 4 ข้อ (o07 trap rc4, o08 ok 999.00N, o12 compile_error rc2, o18 ok) ตรง RAW_RESULTS
+- ไม่มีโค้ด/expected/tests ใดถูกแตะในรอบนี้
