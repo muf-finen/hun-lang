@@ -343,19 +343,33 @@ impl<'a> Ctx<'a> {
                 }
             }
             "*" => {
+                // K-02/D24: a proposal value scaled by a dimensionless factor
+                // keeps its origin; proposal x proposal (any origin) or a
+                // physical-quantity factor stays rejected.
+                fn is_dimless(t: &Ty) -> bool { matches!(t, Ty::F64(u) if u.is_empty()) }
+                fn mul_unit(a: &str, b: &str) -> Result<String, String> {
+                    if a.is_empty() { return Ok(b.to_string()); }
+                    if b.is_empty() { return Ok(a.to_string()); }
+                    if (a == "N" && b == "m") || (a == "m" && b == "N") { return Ok("J".into()); }
+                    if (a == "m/s" && b == "s") || (a == "s" && b == "m/s") { return Ok("m".into()); }
+                    if (a == "rad/s" && b == "s") || (a == "s" && b == "rad/s") { return Ok("rad".into()); }
+                    if (a == "kg" && b == "m/s2") || (a == "m/s2" && b == "kg") { return Ok("N".into()); }
+                    Err(format!("'*' dimension error (SPEC §3 v0.2): {a:?} × {b:?} is not a physical product"))
+                }
+                fn f64p_of(t: &Ty) -> Option<(&str, &str)> {
+                    match t { Ty::F64P(u, o) => Some((u.as_str(), o.as_str())), _ => None }
+                }
                 match (&lt, &rt) {
-                    (Ty::F64(a), Ty::F64(b)) => {
-                        if a.is_empty() { Ok(Ty::F64(b.clone())) }
-                        else if b.is_empty() { Ok(Ty::F64(a.clone())) }
-                        else if (a == "N" && b == "m") || (a == "m" && b == "N") { Ok(Ty::F64("J".into())) }
-                        else if (a == "m/s" && b == "s") { Ok(Ty::F64("m".into())) }
-                        else if (a == "rad/s" && b == "s") { Ok(Ty::F64("rad".into())) }
-                        else if (a == "s" && b == "m/s") { Ok(Ty::F64("m".into())) }
-                        else if (a == "s" && b == "rad/s") { Ok(Ty::F64("rad".into())) }
-                        // B87 (D20): F = m*a  (kg × m/s2 = N)
-                        else if (a == "kg" && b == "m/s2") || (a == "m/s2" && b == "kg") { Ok(Ty::F64("N".into())) }
-                        else { Err(ce(ln, format!("'*' dimension error (SPEC §3 v0.2): {a:?} × {b:?} is not a physical product"))) }
+                    _ if f64p_of(&lt).is_some() && f64p_of(&rt).is_some() => {
+                        Err(ce(ln, "'*' cannot multiply two proposal values (SPEC §6/D24)"))
                     }
+                    _ if let Some((u, o)) = f64p_of(&lt).or_else(|| f64p_of(&rt)) => {
+                        let other = if f64p_of(&lt).is_some() { &rt } else { &lt };
+                        let u = u.to_string(); let o = o.to_string();
+                        if is_dimless(other) || matches!(other, Ty::I32) { Ok(Ty::F64P(u, o)) }
+                        else { Err(ce(ln, format!("proposal value may only be scaled by a dimensionless factor (SPEC §6/D24), got {:?}", other))) }
+                    }
+                    (Ty::F64(a), Ty::F64(b)) => match mul_unit(a, b) { Ok(u) => Ok(Ty::F64(u)), Err(m) => Err(ce(ln, m)) },
                     (Ty::I32, Ty::I32) => Ok(Ty::I32),
                     (Ty::F64(a), Ty::I32) => Ok(Ty::F64(a.clone())),
                     (Ty::I32, Ty::F64(b)) => Ok(Ty::F64(b.clone())),
@@ -366,6 +380,19 @@ impl<'a> Ctx<'a> {
                 // literal zero divisor: compile error (SPEC §3)
                 if let Expr::Num(0.0, _, _, _) = r {
                     return Err(ce(ln, "division by literal zero"));
+                }
+                // K-02/D24: proposal / dimensionless keeps origin; proposal /
+                // proposal and dimensionless / proposal stay rejected.
+                fn f64p_of(t: &Ty) -> Option<(&str, &str)> {
+                    match t { Ty::F64P(u, o) => Some((u.as_str(), o.as_str())), _ => None }
+                }
+                if let Some((u, o)) = f64p_of(&lt) {
+                    let dimless = matches!(&rt, Ty::F64(w) if w.is_empty()) || matches!(rt, Ty::I32);
+                    if dimless { return Ok(Ty::F64P(u.to_string(), o.to_string())); }
+                    return Err(ce(ln, format!("proposal value may only be divided by a dimensionless factor (SPEC §6/D24), got {:?}", rt)));
+                }
+                if f64p_of(&rt).is_some() {
+                    return Err(ce(ln, "'/' cannot divide by a proposal value (SPEC §6/D24)"));
                 }
                 match (&lt, &rt) {
                     (Ty::F64(a), Ty::F64(b)) => {

@@ -22,6 +22,7 @@
 | D21 | guard ผูกกับข้อต่อ | ใช้อยู่ |
 | D22 | สิทธิ์จัดการ GitHub | ใช้อยู่ |
 | D23 | ขอบเขตของ repo สาธารณะ | ใช้อยู่ |
+| D24 | ค่า AI สเกลด้วย dimensionless ได้ (K-02) | ใช้อยู่ |
 
 หัวข้อ "สิ่งที่ยังไม่ตัดสิน" ด้านล่างล้าสมัยแล้ว งานที่ค้างดู `ROADMAP.md`
 
@@ -196,3 +197,14 @@ commit, push, branch, PR, issue, merge, tag, release ทำได้โดยไ
 log, audit, ผลการทดลองดิบ, บันทึก session ย้ายไป `_internal/` บนเครื่องเจ้าของ (git-ignore) ไม่ได้ลบ
 `hun-poc/`, `poc-userfn/` ย้ายเข้า `adversarial/`, `fuzz-smoke.py` ย้ายเข้า `scripts/`
 ประวัติ git เดิมยังมีไฟล์เหล่านี้ ไม่เขียนประวัติใหม่เพราะสแกนแล้วไม่พบ token หรือ private key
+
+## D24 — ค่าที่แตกจากข้อเสนอ AI สเกลด้วย dimensionless ได้ (2026-12-13, K-02)
+
+การตัดสินใจ: ค่าที่แตกจาก `Untrusted` ด้วย `unwrap_untrusted` (ชนิด `F64P(unit, origin)`) คูณหรือหารด้วยตัวประกอบ dimensionless (`F64("")` หรือ `i32`) ได้ และผลยังคงพก origin ของข้อต่อต้นทาง — สเกลแล้วขับได้เฉพาะข้อต่อนั้นผ่าน `guard` เหมือนเดิม (mirror บวก/ลบใน D21)
+ข้อที่ยังห้าม (compile error, fail-closed ทุกชั้น):
+- คูณ/หาร proposal กับ proposal อีกตัว ไม่ว่า origin เดียวกันหรือต่างกัน
+- สเกลด้วยปริมาณที่มีหน่วย (`raw * 1.0s`, `raw / 1.0s` ฯลฯ) — นอกขอบเขตนี้
+- หารด้วย proposal (`dimensionless / raw`)
+เหตุผล: การสเกลเป็นงานจริงของโปรแกรมควบคุม (ลดทอน/ขยายข้อเสนอ เช่น `raw * 0.5`) และ dimensionless ไม่เปลี่ยนมิติหรือข้อต่อปลายทาง จึงไม่ขยายพื้นผิวความปลอดภัย — ค่าที่สเกลแล้วยังต้องผ่าน `guard` ของข้อต่อต้นทางและตรวจ finite/limits/ratelimit เหมือนเดิมทุกกรณี
+ขอบเขต: ไม่เปลี่ยนความหมายของโปรแกรมเดิมใด ๆ ที่ถูกต้องอยู่แล้ว (เดิมเป็น compile error อยู่แล้ว); โปรแกรมที่เคย compile error เพราะสเกล proposal จะเริ่มรันได้ — เป็นการขยายแบบ additive ไม่ใช่การทำลาย invariant ใด ๆ ใน AGENTS.md
+หลักฐาน: test `proposal_dimensionless_scale_keeps_origin` (RED ยืนยันก่อนแก้: compile_error Unknown ที่ set-site) ครอบ ×/÷ dimensionless ถูก, ขับผิดข้อต่อผิด, สเกลด้วยหน่วยผิด, proposal×proposal ผิด และ mutation อ้าง `.ty` เป็น F64 ธรรมดาให้ HIR — HIR ต้องปฏิเสธ claim นั้นผ่าน structural `scale_walk` ที่ set-site (ใบ proposal ต้องพก `F64P` จริง ไม่ใช่แค่ `.ty` ชั้นบน)
