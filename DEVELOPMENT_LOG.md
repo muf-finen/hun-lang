@@ -735,6 +735,6 @@
 ## B76 (2026-12-13) — SPEC consolidation: SPEC.md canonical ฉบับเดียว (Orientation ข้อ 3, Phase E)
 
 - ย้ายด้วย git mv โดยไม่แก้เนื้อหา: SPEC-v0.md / SPEC-v0.1.md / SPEC-v0.2.md -> docs/archive/ (ประวัติศาสตร์คงเดิม ตรวจ rename ได้ใน git log); SPEC.md คือฉบับ canonical เดียว
-- อัปเดตเฉพาะตัวชี้: คอมเมนต์หัวไฟล์ src/checker.rs + src/parser.rs (SPEC-v0.1 -> SPEC.md), safety-tests/INDEX.md, CONTRIBUTING.md ข้อ 2, docs/LONG_TERM_PLAN.md ข้อ 3 ทำเครื่องหมาย done, BUGS_AND_RISKS.md ปิดรายการค้าง — ไม่แตะเนื้อหา archived, ไม่แตะ expected/tests/เกณฑ์ใด ๆ
+- อัปเดตเฉพาะตัวชี้: คอมเมนต์หัวไฟล์ src/checker.rs + src/parser.rs (SPEC-v0.1 -> SPEC.md), CONTRIBUTING.md ข้อ 2, docs/LONG_TERM_PLAN.md ข้อ 3 ทำเครื่องหมาย done, BUGS_AND_RISKS.md ปิดรายการค้าง (safety-tests/INDEX.md ถูกคืนให้ตรงฉบับเดิมใน B76-fix เพราะไดเรกทอรี safety-tests ถูก freeze ไว้) — ไม่แตะเนื้อหา archived, ไม่แตะ expected/tests/เกณฑ์ใด ๆ
 - หมายเหตุ: SPEC.md กับ docs/archive/SPEC-v0.2.md ต่างกัน 1 บรรทัด (ข้อ B73 ใน SPEC §10 เรื่อง NaN/inf literal) ซึ่งเป็นเจตนา — SPEC.md เดินหน้าต่อ ส่วนฉบับเก็บถาวร freeze
 - Gate: cargo test + suites ผ่าน gate.cmd ในรอบ commit นี้ (คอมเมนต์เอกสารอย่างเดียว)
