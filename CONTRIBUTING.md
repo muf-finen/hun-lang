@@ -9,11 +9,10 @@ contributions right now are: failing cases, examples, and spec clarity.
    If a dangerous program runs, that's a checker bug — fix the checker.
    If a safe program is rejected, that's also a checker bug — fix the checker
    or the spec, and say which.
-2. **Spec changes go in a new version.** Keep `SPEC.md` canonical; archived
-   drafts live immutable in `docs/archive/` (`SPEC-v0.md`, `SPEC-v0.1.md`,
-   `SPEC-v0.2.md`). A new spec version needs a `DECISIONS.md` entry.
-3. **Measure, don't claim.** "Faster/safer than X" needs a saved run artifact
-   in the PR (command + output), like `self-study/results/`.
+2. **Spec changes are recorded.** `SPEC.md` is the only spec; a change to it
+   needs a `DECISIONS.md` entry.
+3. **Measure, don't claim.** "Faster/safer than X" needs the command and its
+   output in the PR.
 4. Keep the safety gate absolute: no path from AI output to a motor except
    `propose → present → unwrap_untrusted → guard → set`.
 

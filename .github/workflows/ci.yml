@@ -21,7 +21,7 @@ jobs:
       - name: Fuzz smoke (seeded, 300 cases, no panic/crash allowed)
         shell: pwsh
         run: |
-          python fuzz-smoke.py --cases 300
+          python scripts/fuzz-smoke.py --cases 300
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           exit 0
       - name: Dangerous suites must be rejected (20 + 20)

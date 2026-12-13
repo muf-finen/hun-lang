@@ -831,7 +831,7 @@ robot r {
         // B56: corpus widened to every .hun in the repo's test corpora
         // (adversarial sets added after the original differential test was
         // written — the B44 fn-return breach lived in that blind spot).
-        for dir in ["examples", "safety-tests/danger", "safety-tests/safe", "safety-tests-v2/danger", "safety-tests-v2/safe", "adversarial/guard-probes", "adversarial/redteam-b44", "adversarial/stack3/danger", "adversarial/stack3/safe", "poc-userfn"] {
+        for dir in ["examples", "safety-tests/danger", "safety-tests/safe", "safety-tests-v2/danger", "safety-tests-v2/safe", "adversarial/guard-probes", "adversarial/redteam-b44", "adversarial/stack3/danger", "adversarial/stack3/safe", "adversarial/poc-userfn"] {
             let mut v: Vec<PathBuf> = std::fs::read_dir(dir)
                 .expect(dir)
                 .filter_map(|e| e.ok().map(|e| e.path()))
@@ -1450,10 +1450,10 @@ robot r {{
 
     #[test]
     fn hun_poc_all_rejected() {
-        // hun-poc/*.hun (reconstructed from the owner's 5 requirements —
+        // adversarial/hun-poc/*.hun (reconstructed from the owner's 5 requirements —
         // originals were not on this machine): every file must be a
         // compile error through the full pipeline, not just HIR.
-        let mut files: Vec<_> = std::fs::read_dir("hun-poc").unwrap()
+        let mut files: Vec<_> = std::fs::read_dir("adversarial/hun-poc").unwrap()
             .filter_map(|e| { let p = e.ok()?.path(); if p.extension().map(|x| x == "hun").unwrap_or(false) { Some(p) } else { None } })
             .collect();
         files.sort();

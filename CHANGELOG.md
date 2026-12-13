@@ -3,6 +3,10 @@
 All notable changes to HUN. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*.md`).
 
+## Unreleased
+- Repository cleanup: internal logs, audits and experiment outputs are no longer published; `hun-poc/`, `poc-userfn/` moved under `adversarial/`; `fuzz-smoke.py` moved to `scripts/`.
+- Docs: SPEC matches the interpreter and marks what is incomplete; new known issue K-01 (`hold: zero` is ignored).
+
 ## [0.3.2] - 2026-12-13
 
 ### Fixed

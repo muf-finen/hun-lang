@@ -113,31 +113,21 @@ COMPILE_ERROR
 line 15: `ai(...)` allowed only as `propose <joint> = ai(...)` in think (SPEC §6)
 ```
 
-## Measured state (v0.3.2, 2026-12-13)
+## Measured state (v0.3.3)
 
 ![HUN MuJoCo pick demo: arm descends under guard, pinches, and lifts the cube](demo/pick2_sheet.png)
 
-| Area | Measured result (saved runs in repo) |
-|---|---|
-| Unit tests | **40/40** (debug + release), incl. a version-from-Cargo.toml regression |
-| Safety suites (`safety-tests/` + `safety-tests-v2/`) | danger **40/40 rejected**, safe **20/20 accepted**; outcome kind + exit code both checked by `scripts/gate.cmd` |
-| Independent red-team suites | guard-probes 16/16, stack3 21 danger + 7 safe match, `adversarial/redteam-b44/` (fresh SPEC-only set; 1 real breach found and closed) |
-| Differential AST↔HIR (full repo corpus) | dangerous-direction mismatches **0**; 5 known HIR-stricter C-HUN-03 divergences pinned by exact count |
-| Property harness | 1,500 structured random programs, **0 invariant violations** (I1–I11) |
-| Open tasks (20), fresh-author first runs | HUN kind-level 17–18/20 across recorded rounds (latest B73 18/20; miss sets kept raw in `baseline-hun-b61/` … `b73/`); Python baseline (same model, B61/B73) 17/20 strict — not a superiority claim, observability channels differ by design |
-| MuJoCo pick2 (planar) | friction default **PASS** +0.066 m; weld (disclosed) median +0.183 m (`demo/mujoco_pick2.py`) |
-| MuJoCo pick3 (base yaw + 3D IK) | friction **13/13 positions**, weld **13/13**, every waypoint through the HUN guard; workspace r < ~0.23 m is out of reach (fail-closed STOP) |
+| Area | Result | Reproduce |
+|---|---|---|
+| Safety suites | 40/40 dangerous rejected, 20/20 safe accepted (outcome kind + exit code) | `scripts/gate.cmd` |
+| Tests | `cargo test`, debug and release | `cargo test && cargo test --release` |
+| MuJoCo pick demo | planar pick with friction grasp, every waypoint through the guard | `demo/mujoco_pick2.py` |
 
-Honest limits: this is interpreter + simulation evidence, **not** hard
-real-time and **not** hardware safety. `ai()` is still a harness stub — now
-fail-closed (no provider value ⇒ Missing). HUN does not replace an
-independent hardware e-stop / driver torque limits / watchdog. See
-`SECURITY.md` for what counts as a safety bug and how to report one.
-
-Evidence lives in the repo, failures first: `safety-tests/TABLE.md`,
-`ERRATA.md`, `DECISIONS.md` (every decision with its reason, incl. where we
-deviate), `tasks/open/` (tasks + baselines predate HUN; HUN is measured
-against them without editing), `DEVELOPMENT_LOG.md` (dated raw history).
+Honest limits: interpreter and simulation evidence only. It is **not** hard
+real-time and **not** hardware safety. There is no real `ai()` provider yet.
+`hold: zero` is currently ignored (see `KNOWN_ISSUES.md`). HUN does not replace
+an independent e-stop, driver torque limits or a watchdog. See `SECURITY.md`
+to report a safety bug.
 
 ## Project gate
 

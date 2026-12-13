@@ -1,4 +1,4 @@
-//! HUN parser. Grammar follows SPEC.md §2/§5/§6/§8 exactly (archived drafts in docs/archive/).
+//! HUN parser. Grammar follows SPEC.md §2/§5/§6/§8 exactly.
 //! Parse errors are compile errors (SPEC §9).
 
 use crate::lexer::{lex, Tok, Token};

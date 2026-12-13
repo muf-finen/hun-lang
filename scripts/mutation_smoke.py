@@ -116,7 +116,7 @@ def run_one(name, muts, scratch_root: pathlib.Path) -> str:
     shutil.copy2(ROOT / "Cargo.toml", work / "Cargo.toml")
     if (ROOT / "Cargo.lock").exists():
         shutil.copy2(ROOT / "Cargo.lock", work / "Cargo.lock")
-    for d in ("examples", "safety-tests", "safety-tests-v2", "adversarial", "hun-poc"):
+    for d in ("examples", "safety-tests", "safety-tests-v2", "adversarial"):
         src = ROOT / d
         if src.exists():
             shutil.copytree(src, work / d, ignore=shutil.ignore_patterns("__pycache__"))

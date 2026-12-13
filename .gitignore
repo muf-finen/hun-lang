@@ -12,3 +12,7 @@ tmp-fuzz/
 __pycache__/
 *.pyc
 tmp-qa-probes/
+
+# internal working notes: kept on the owner's machine, not published
+_internal/
+/SESSION_HANDOFF.md

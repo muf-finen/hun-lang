@@ -17,7 +17,7 @@ under tmp-fuzz/crashes/ as a regression file (case number + seed in name).
 """
 import argparse, glob, os, random, subprocess, sys
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXE_CANDIDATES = [
     os.path.join(ROOT, "target", "release", "hun-interp.exe"),
     os.path.join(ROOT, "target", "release", "hun-interp"),
