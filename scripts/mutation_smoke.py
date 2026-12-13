@@ -60,6 +60,20 @@ MUTATIONS = [
     ("hir_guard_wrapper", "src/hir.rs",
      'Ty::Guarded(_, _) => out.push(format!("line {}: guard value already guarded", e.line)),',
      'Ty::Guarded(_, _) => {},'),
+    # B78 (post-B23 observability + ratelimit coverage):
+    ("hir_unknown_var", "src/hir.rs",
+     'out.push(format!("line {}: unknown variable \'{name}\'", e.line));',
+     'out.push(format!("line {}: unknown variable MUTATED", e.line));'),
+    ("chk_guarded_ok_invert", "src/checker.rs",
+     'Expr::Var(j, _) => Ok(Val::B(self.guard_last_ok.get(j).copied().unwrap_or(false))),',
+     'Expr::Var(j, _) => Ok(Val::B(!self.guard_last_ok.get(j).copied().unwrap_or(false))),'),
+    ("chk_rate_limit_off", "src/checker.rs",
+     'if !x.is_finite() || x < lo || x > hi || rate_bad {',
+     'if !x.is_finite() || x < lo || x > hi {'),
+    ("chk_overruns_zero", "src/checker.rs",
+     'Ok(Val::I(self.overruns.min(i32::MAX as u64) as i64))',
+     'Ok(Val::I(0))'),
+
 ]
 
 

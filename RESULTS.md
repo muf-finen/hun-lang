@@ -66,3 +66,13 @@ nesting และ call-depth มี guard ทำงานอยู่แล้�
 - fuzz: `cases=300 seed=20261212 rc_distribution={0: 1, 2: 148, 4: 1, 66: 150}` — FUZZ SMOKE OK
 - เทสต์ใหม่ `chain|nesting|call_depth_at_limit_safe_on_small_stack` รันทุกเคสบนเธรดโฮสต์
   512 KiB และต้องได้ clean Outcome — เป็นตัวล็อกว่าใคร caller ก็เล็กแค่ไหนก็ไม่ crash
+
+## Mutation score (B78, 2026-12-13, HEAD d54563f + B78 script)
+
+Command: `.venv/Scripts/python.exe scripts/mutation_smoke.py` (each mutation: disable one safety check in a scratch copy, run `cargo test --release`; KILLED = suite fails, SURVIVED = coverage hole).
+
+- Original 19 (checker/HIR gates + 5 dual-layer): **19/19 KILLED**, 0 survivors (measured fresh on HEAD d54563f).
+- B78 additions (post-B23 observability + ratelimit): `hir_unknown_var` (B74), `chk_guarded_ok_invert` (B67), `chk_rate_limit_off` (R-ORI-3), `chk_overruns_zero` (B70): **4/4 KILLED**.
+- **Total: 23/23 killed, 0 survivors.** Caveat: mutations are hand-picked per gate (not exhaustive operator mutation); a survivor here would be a real hole, absence means the picked gates are covered, not that all faults are caught.
+
+Same-round companions (MEASURED): property harness 1,500 cases seed=20261213 failures=0 (I1-I11); fuzz-smoke 300 cases rc {2:141, 66:159} all controlled.

@@ -760,3 +760,11 @@
 - CI: main run 49113040287 success, hermes/long-term run 49113036997 success, Pages run 49113040236 success; Release workflow run 49113045086 success -> https://github.com/muf-finen/hun-lang/releases/tag/v0.3.2 (assets: windows/linux/macos + .sha256 ครบ 6 ไฟล์)
 - ตรวจหลัง release จากไฟล์จริงที่ดาวน์โหลด: sha256sum -c ผ่าน (`hun-interp-windows-x86_64.exe: OK`, checksum 93eb6830…), binary พิมพ์ `hun-interp 0.3.2` ถูกต้อง; โฟลเดอร์ชั่วคราวลบแล้ว tree สะอาด
 - Freeze: ไม่แตะ safety-tests*/expected/gate files เลยในรอบ release (diff เทียบ B72 บน frozen paths ว่าง) — หมายเหตุรส LF/CRLF ใน worktree เป็นเรื่องของเครื่อง ไม่ใช่เนื้อหา repo
+
+## B78 (2026-12-13) — Phase B: mutation score วัดสด 23/23 + เพิ่ม 4 mutations ครอบฟีเจอร์หลัง B23
+
+- รันชุดเดิมทั้งชุดบน HEAD d54563f: 19/19 KILLED (survivors []) — ตัวเลขสดครั้งแรกในรอบนี้ (RESULTS.md เดิมไม่มี mutation score ปัจจุบัน)
+- เพิ่ม 4 mutations ใน scripts/mutation_smoke.py: hir_unknown_var (B74 ชื่อตัวแปร), chk_guarded_ok_invert (B67), chk_rate_limit_off (R-ORI-3 opt-in ratelimit), chk_overruns_zero (B70) — รันเดี่ยวทีละตัว: 4/4 KILLED; รวมชุดเต็ม 23/23
+- ระหว่างเพิ่ม mutation เจอ syntax quote ชนกันในสคริปต์เอง 2 รอบ (escaping) — แก้ด้วย repr() ของ Python ไม่ใช่แก้โค้ดภาษา; ไม่แตะ src ใด ๆ ในรอบนี้
+- ตัวเลขประกอบรอบเดียวกัน: property 1,500/0 (seed 20261213), fuzz 300 controlled {2:141,66:159}
+- ข้อจำกัดที่บันทึก: mutations เป็นแบบเลือกต่อ gate ไม่ใช่ exhaustive operator mutation — "23/23" หมายถึง gate ที่เลือกถูกครอบ ไม่ใช่พิสูจน์ว่าครอบทุก fault

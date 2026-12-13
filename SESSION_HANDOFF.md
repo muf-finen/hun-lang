@@ -1,4 +1,4 @@
-# SESSION_HANDOFF — HUN (อัปเดต 2026-12-13, HEAD 699a7e5 v0.3.2)
+# SESSION_HANDOFF — HUN (อัปเดต 2026-12-13, HEAD d54563f + B78)
 
 ## อ่านก่อนเริ่มทุก session
 1. `AGENTS.md` (invariants + gate) — ห้ามแก้ expected/tests/เกณฑ์เพื่อให้ผ่าน
@@ -11,6 +11,7 @@
 - **B73 (วัดรอบ 7)**: subagent สดอ่าน SPEC+INDEX อย่างเดียว เขียน 20 ข้อลง arm.json ไม่รันเอง, หัวหน้ารัน `scripts/measure_open.py` — HUN kind-level **18/20**, Python strict 17/20 (เกณฑ์คนละชั้นตาม D10); miss HUN: o08 missing-by-design, o18 1 รอบไม่ถึง trap; หลักฐาน inject: o15 reject rc3, o16 motors {0.50rad} จริง — ผลดิบ baseline-hun-b73/ + baseline-py-b73/
 - **B74**: HIR ปฏิเสธชื่อตัวแปรไม่ประกาศ fail-closed (`print(unknownvar)` เคย ok เงียบ ๆ) — RED test `undeclared_variable_is_compile_error_not_silent_ok`
 - **B75**: CI แดงตั้งแต่ B72 เพราะเทสต์ CLI อยู่ unit test ใน bin (cargo ไม่ตั้ง CARGO_BIN_EXE ให้) — ย้ายไป tests/cli_numeric.rs แล้ว CI เขียว
+- **B78 (Phase B)**: mutation score วัดสด **23/23 killed** (19 เดิม + 4 ใหม่ครอบ B67/B70/B74/ratelimit) ใน scripts/mutation_smoke.py; ลง RESULTS.md แล้ว — ไม่มี survivor
 - **B77 (release)**: v0.3.2 ออกแล้ว — gate ผ่านบน commit ที่ tag (699a7e5), ตรวจ artifact จริง checksum OK
 - **B76**: SPEC consolidation — SPEC-v0/v0.1/v0.2 ย้ายไป docs/archive/ (git mv เนื้อหาเดิม), SPEC.md canonical ฉบับเดียว
 - ของค้างเดิมที่ปิดแล้วในรอบนี้: SPEC §10 บรรทัด NaN/inf literal (B64) — commit ใน B73
