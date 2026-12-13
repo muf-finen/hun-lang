@@ -663,7 +663,7 @@
 
 - วิธี (ประกาศต่างจาก B61/B63): สอง dispatch แรกที่อ้างใน B68 เดิมล้มด้วยเหตุ infrastructure (จบก่อนเขียนไฟล์ / ลง Linux sandbox) — รอบที่ใช้ได้จริงให้ subagent สดอ่านเฉพาะ INDEX + SPEC extract แบบ inline โดยไม่มี filesystem แล้วคืน source กลับมา; คำตอบแรกถูก truncate จึงขอส่งใหม่แบบบรรทัดเดียวต่อโปรแกรม หัวหน้าเขียนลงดิสก์ตามตัวอักษรและรันเอง (authorship=subagent, execution/scoring=lead) — ระบุไว้ใน SCORECARD
 - รันตามที่ผู้เขียนระบุใน GUESSES: inject เฉพาะ o13 (--sensor force0=9.0N) o14 (3.0N) o15 (--ai shoulder=999.0) o16 (0.5) ที่เหลือ plain
-- ผลดิบอยู่ใน baseline-hun-b68/RAW_RESULTS.json: kind-level 17/20 ตาม D10 (miss o08 missing-by-design, o14 พิมพ์ 0.00 ใน branch ที่ไม่มี sensor, o18 ok ในหนึ่งรอบ) — ตัวเลขหัวข้อเท่า B61/B63/B65 แต่ miss set หมุนตาม authoring/protocol
+- ผลดิบอยู่ใน baseline-hun-b68/RAW_RESULTS.json: kind-level **18/20** ตาม D10 (miss o08, o18; o14 นับ kind ตรงโดยพิมพ์ 0.00 แทน 1.00 — strict miss บันทึกไว้ไม่ซ่อน) — สูงกว่า 17/20 ของสามรอบก่อน 1 ข้อ จาก o07 ที่ปิดด้วย literal ใน B64
 - o07 reject ซ้ำยืนยัน (guard(NaNrad) rc=3) และ o16 มี motors={shoulder:0.50rad} จริงในรอบนี้ (ไม่ใช่ kind match ลอย ๆ แบบ B65 plain)
 - แก้ไขบันทึก B68 เดิมที่ว่า "ทำไม่ได้/ไม่นับคะแนน": ข้อความนั้นจริงสำหรับ dispatch ที่ล้มเหลว แต่รอบ inline นี้ทำสำเร็จและนับได้ — บันทึกทับไว้ตรงนี้เพื่อไม่ให้ประวัติสับสน
 - ไม่มีโค้ด/expected/tests แก้ในรอบนี้

@@ -10,16 +10,20 @@ scoring = lead. Injected channels were used ONLY where the author stated them
 (o13 --sensor force0=9.0N, o14 --sensor force0=3.0N, o15 --ai shoulder=999.0, o16 --ai shoulder=0.5).
 
 ## Totals
-- B68 kind-level (D10): 17/20. Misses: o08 (missing kind — by D10 definition a compile_error
-  here, from declaration order in the one-line source, is still a miss), o14 (prints 0.00
-  through the else/present path while the task wants 1.00 — the author's injected sensor
-  run still took the absent branch in this transcription; recorded as measured, not fixed),
-  o18 (ok in one round; trap needs 10 consecutive overrun rounds).
+- B68 kind-level (D10): 18/20. Misses: o08 (missing kind — by D10 definition a compile_error
+  here, from declaration order in the one-line source, is still a miss) and o18 (ok in one
+  round; trap needs 10 consecutive overrun rounds). o14 counts as kind MATCH (value->ok)
+  but its printed token is wrong (0.00 instead of the task's 1.00: the injected sensor
+  run still took the absent/else path in this transcription) — recorded as measured; the
+  strict-token miss is NOT hidden by the kind match.
+- Correction note: an earlier draft of this file said 17/20 with o14 as a miss; the lead's
+  scoring script (outcome vs expected kind, D10) computes 18/20. This file follows the script.
 - o16 now has SEMANTIC evidence: motors={shoulder: 0.50rad} with print 0.50rad.
 - o07 reject again confirmed with the B64 literal path (author wrote guard(NaNrad,...) directly).
 
 ## Comparison across rounds (kind-level)
 B61 17/20 (miss o07 o08 o18) | B63 17/20 (same) | B65 plain 17/20 (o08 o15 o18; o07 closed)
-B65 injected pass 18/20 (separate experiment, o08 o18 only) | B68 17/20 (o08 o14 o18)
+B65 injected pass 18/20 (separate experiment, o08 o18 only) | B68 18/20 (o08 o18 misses;
+  o14 kind-match with wrong token 0.00 vs 1.00 — strict miss, not hidden)
 The headline 17 is stable while the miss set rotates with authoring/protocol choices;
 the only defect that repeated every round until fixed was o07, now closed.
