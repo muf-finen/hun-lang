@@ -839,3 +839,10 @@
 - เทสต์รอบนี้แก้โจทย์ของตัวเอง 2 รอบอย่างโปร่งใส: เคส m/s/s (หารสองชั้น) อยู่นอกกฎเดิมและนอกขอบเขต D20 จึงถอดออกโดยไม่แตะกฎเดิม; เคส print kg เพิ่มใน main ให้ตรงสิ่งที่วัด
 - SPEC §3 อัปเดตหน่วยพื้นฐาน/ประกอบ + กฎ F=ma; DECISIONS D20 บันทึกเหตุผลและขอบเขต
 - Gate: suites 60/60 + cargo test ผ่าน gate.cmd; โปรแกรมเดิมทุกไฟล์ไม่กระทบ (additive ล้วน)
+
+## B88 (2026-12-13) — แก้ parse_unit: ประกาศ joint หน่วย m/s2 ไม่ผ่านใน B87
+
+- อาการที่วัดได้: โปรแกรมที่มี `joints: acc: m/s2` ได้ COMPILE_ERROR "line 3:34: expected 's', found Ident(\"s2\")" — parse_unit ใน B87 รองรับเฉพาะรูป sym "2" ต่อจาก s แต่ lexer อ่าน s2 เป็น ident ก้อนเดียวใน declaration (literal ฝั่ง lexer ทำงานแล้วเพราะ unit list มี m/s2)
+- แก้: parse_unit รับทั้ง eat_id("s2") และ s+sym("2") — รูปเดิม m/s ไม่กระทบ (เส้นทางเดิมยังอยู่)
+- ตรวจ --fmt round-trip กับโปรแกรม kg/m-s2 เต็มรูปแบบ (joint kg+m/s2, limits, ratelimits kg, guard จาก N/kg): fmt -> run rc เดิม -> fmt ซ้ำ fixed point เป๊ะ; ล็อกด้วยเทสต์ถาวร cli_kg_declarations_and_fmt_roundtrip
+- Gate: suites 60/60 + cargo test ผ่าน gate.cmd; ไม่แตะ corpus ใน frozen sets

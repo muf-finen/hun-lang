@@ -109,9 +109,11 @@ impl<'a> P<'a> {
         }
         if self.eat_id("m") {
             if self.eat_sym("/") {
+                // B88: declarations write `m/s2` as ONE ident token (`s2`),
+                // while literals carry the unit in the lexer. Accept both
+                // `s2` (ident) and `s` followed by `2` (sym).
+                if self.eat_id("s2") { return Ok("m/s2".into()); }
                 self.expect_id("s")?;
-                // B87: `m/s2` (acceleration) — the trailing `2` is part of the
-                // unit token in declarations; literals carry it via the lexer.
                 if self.eat_sym("2") { return Ok("m/s2".into()); }
                 return Ok("m/s".into());
             }

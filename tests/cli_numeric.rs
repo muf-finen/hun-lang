@@ -215,3 +215,27 @@ fn cli_kg_unit_is_additive() {
     assert!(text2.contains("m/s2"), "N/kg must print in m/s2: {text2}");
     assert!(text2.contains("19.60N"), "kg*(m/s2) must print in N: {text2}");
 }
+
+// B88: kg/m-s2 declarations and --fmt round-trip. B87 shipped kg/m-s2
+// literals and dimension rules but `m/s2` as a declared joint unit failed
+// to parse (ident token `s2` vs sym-only handling in parse_unit).
+#[test]
+fn cli_kg_declarations_and_fmt_roundtrip() {
+    let dir = std::env::temp_dir();
+    let f = dir.join("hun-b88-kgacc.hun");
+    std::fs::write(&f, "hun 0\nrobot r {\n  joints: acc: m/s2, payload: kg\n  limits: acc: -10.0m/s2..10.0m/s2, payload: 0.0kg..5.0kg\n  ratelimits: payload: 1.0kg\n  reflex c() -> m/s2 { deadline 0.002s\n    set acc = guard(9.8N / 1.0kg, acc)\n    return 0.0m/s2 }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(2.0kg * 9.8m/s2) }\n}\n").unwrap();
+    let (code, text) = run_cli(&[&f.to_string_lossy()]);
+    assert_eq!(code, 0, "m/s2 joint declaration must run, got {code}: {text}");
+    assert!(text.contains("19.60N"), "F=ma print must be N: {text}");
+    let (code2, fmt) = run_cli(&[&f.to_string_lossy(), "--fmt"]);
+    assert_eq!(code2, 0, "--fmt on kg program must exit 0, got {code2}: {fmt}");
+    assert!(fmt.contains("acc: m/s2"), "fmt must keep m/s2 declaration: {fmt}");
+    assert!(fmt.contains("payload: kg"), "fmt must keep kg declaration: {fmt}");
+    let f2 = dir.join("hun-b88-kgacc-fmt.hun");
+    std::fs::write(&f2, &fmt).unwrap();
+    let (code3, _t3) = run_cli(&[&f2.to_string_lossy()]);
+    assert_eq!(code3, 0, "formatted kg program must still run");
+    let (code4, fmt2) = run_cli(&[&f2.to_string_lossy(), "--fmt"]);
+    assert_eq!(code4, 0);
+    assert_eq!(fmt2, fmt, "--fmt must be idempotent on kg programs");
+}
