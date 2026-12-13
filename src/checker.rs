@@ -685,6 +685,9 @@ pub struct Interp<'a> {
     pub trap_msg: Option<String>,
     pub hold_log: Vec<String>, // observable HOLD evidence: motor state kept on trap/reject (SPEC §11)
     rounds: u64,
+    // SPEC §4/§11: set when reflex actually touches a Missing sensor in the
+    // current round; applied as the robot's hold policy after reflex.
+    sensor_missing_this_round: bool,
     /// User-function call depth guard (C-HUN-01): recursion past this limit
     /// is a controlled trap+HOLD, never a host stack overflow.
     call_depth: usize,
@@ -720,7 +723,7 @@ impl<'a> Interp<'a> {
 
     pub fn new(robot: &'a Robot) -> Self {
         Interp { robot, out: Vec::new(), rejects: 0, overruns: 0, reflex_overrun_streak: 0, proposals: HashMap::new(),
-                 motors: HashMap::new(), guard_last_ok: HashMap::new(), sensors: HashMap::new(), ai_provider: None, alive: true, trap_msg: None, hold_log: Vec::new(), rounds: 0, call_depth: 0, fuel: MAX_FUEL }
+                 motors: HashMap::new(), guard_last_ok: HashMap::new(), sensors: HashMap::new(), ai_provider: None, alive: true, trap_msg: None, hold_log: Vec::new(), rounds: 0, call_depth: 0, fuel: MAX_FUEL, sensor_missing_this_round: false }
     }
 
     /// Spend one unit of deterministic budget; trap+HOLD when exhausted.
@@ -785,9 +788,21 @@ impl<'a> Interp<'a> {
         if self.alive {
             if let Some(rf) = self.robot.reflexes.first() {
                 let start = std::time::Instant::now();
+                self.sensor_missing_this_round = false;
                 let mut env: HashMap<String, Val> = HashMap::new();
                 if let Err(e) = self.exec_block(&rf.body, &mut env, Mode::Reflex) {
                     self.trap(format!("runtime error in reflex: {e}"));
+                }
+                // SPEC §4/§11: if reflex touched a Missing sensor this round,
+                // the robot hold policy applies after reflex completes (keep
+                // leaves the last guarded values, zero zeroes every joint).
+                if self.sensor_missing_this_round && self.alive {
+                    if self.robot.hold_zero {
+                        for (n, _) in self.robot.joints.iter() { self.motors.insert(n.clone(), 0.0); }
+                        self.hold_log.push("HOLD(zero) (missing sensor)".into());
+                    } else {
+                        self.hold_log.push("HOLD(keep) (missing sensor)".into());
+                    }
                 }
                 let el = start.elapsed().as_secs_f64();
                 if el > rf.deadline_s {
@@ -948,6 +963,9 @@ impl<'a> Interp<'a> {
             "sense" => {
                 // args[0] is Var(sensor)
                 if let Expr::Var(s, _) = &args[0] {
+                    if !self.sensors.contains_key(s) && mode == Mode::Reflex {
+                        self.sensor_missing_this_round = true;
+                    }
                     return Ok(match self.sensors.get(s) {
                         Some(x) => Val::F(*x, sensor_unit(self.robot, s).unwrap_or("").into()),
                         None => Val::Missing,
@@ -959,7 +977,12 @@ impl<'a> Interp<'a> {
                 // present(sense X): true iff sensor present. present(proposal_j): iff queued.
                 match &args[0] {
                     Expr::Call(f, a2, _) if f == "sense" => {
-                        if let Expr::Var(s, _) = &a2[0] { return Ok(Val::B(self.sensors.contains_key(s))); }
+                        if let Expr::Var(s, _) = &a2[0] {
+                            if !self.sensors.contains_key(s) && mode == Mode::Reflex {
+                                self.sensor_missing_this_round = true;
+                            }
+                            return Ok(Val::B(self.sensors.contains_key(s)));
+                        }
                         Ok(Val::B(false))
                     }
                     Expr::Var(v, _) if v.starts_with("proposal_") => {

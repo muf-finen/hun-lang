@@ -222,3 +222,13 @@ log, audit, ผลการทดลองดิบ, บันทึก session 
 - provider รันบนเธรด `hun-run` 64MiB เดียวกับ interpreter ต้อง `Send` และห้าม panic (contract ใน doc comment) — ไม่มีช่องใหม่ที่เขียนมอเตอร์/สถานะโดยตรง
 - CLI และ C ABI ไม่เปลี่ยน (ไม่มี provider → พฤติกรรมเดิมทุกประการ); ไม่มี HTTP/LLM/key ใด ๆ ใน repo — provider จริง (เช่นเรียกโมเดลภายนอก) เป็นโค้ดของโฮสต์เองนอก repo นี้
 หลักฐาน: test `ai_provider_answers_through_proposal_path_only` (RED ยืนยันก่อน implement) ครอบ ค่าดีขับมอเตอร์ผ่านสายเต็ม, None = Missing มอเตอร์ไม่แตะ, 999/NaN = reject มอเตอร์ว่าง, และ `run_source` เดิมยัง Missing
+
+## D26 — sensor Missing ใช้ hold ของ robot; ผลรันดิบไม่ใช่ baseline ที่ freeze (2026-12-14, M3)
+
+การตัดสิน:
+- SPEC §4 เดิมเขียนว่าเซ็นเซอร์ Missing = HOLD ชั่วคราว ไม่ใช่ trap ไม่ใช่ zero (อยู่ภายใต้ hold) ขณะที่ §11 เขียนว่า hold: zero ตั้งมอเตอร์เป็น 0 เมื่อเหตุการณ์ข้างต้นรวมเซ็นเซอร์ Missing — ขัดกันในตัวเมื่อ robot ประกาศ hold: zero
+- แก้ให้ตรงกันโดยให้ §11 เป็นตารางแตกตามเหตุการณ์ตัวตัดสิน: sensor Missing ที่ reflex แตะในรอบนั้น (อ่านค่าโดยตรงหรือ present(sense ...) ที่ตอบเท็จ) ใช้ hold กับทั้ง robot หลังจบ reflex (keep คงคำสั่งที่ผ่าน guard แล้วทั้งหมดรวมของรอบเดียวกัน, zero เซ็ตทุก joint เป็น 0, ไม่ใช่ trap); guard reject ใช้ hold เฉพาะ joint ที่ถูก reject; trap ใช้ hold ทุก joint; overrun เดี่ยว ๆ ไม่เปลี่ยนมอเตอร์เอง
+- reflex ไม่ถูกข้าม: gating ด้วย present(sense ...) อาศัยการรันต่อ และโปรแกรมเดิมที่ถูกต้อง (เช่น examples/pick.hun โดยไม่มีเซ็นเซอร์ inject) ต้องทำงานเหมือนเดิมทุกประการ (AGENTS invariant 8) — การข้าม reflex ทั้งรอบเมื่อเซ็นเซอร์หายจึงถูกปฏิเสธจากหลักฐาน gate (ทำให้ guarded_set_passes_and_reject_out_of_range และ hostile_host_cannot_bypass_guard พัง)
+- ผลรันดิบ (baseline-*) ไม่ใช่ baseline ที่ freeze: เลิก track ใน git ย้ายไป _internal/ บนเครื่องเจ้าของ (รวมชุดเก่าที่กู้จาก 2ab2f66) และสคริปต์วัดผลเขียนลง _internal/ เสมอ; AGENTS.md แก้ถ้อยคำ freeze ให้เหลือเฉพาะ tests/expected/gate
+เหตุผล: ความปลอดภัยต้องอ่านได้จากตารางเดียวโดยไม่เดา และหลักฐานดิบไม่ควรถูกปกป้องด้วยกฎ freeze ที่ออกแบบมาสำหรับเกณฑ์ตัดสิน
+หลักฐาน: test hold_applies_on_missing_sensor_touched_in_reflex (zero เซ็ต 0 + HOLD log, keep คงค่าที่ตั้งในรอบเดียวกัน, ไม่แตะเซ็นเซอร์แล้ว hold ไม่ทำงาน, เซ็นเซอร์มีค่าแล้วสาขา present อยู่รอด) + gate ต้องผ่านก่อน commit นี้

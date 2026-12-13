@@ -2023,6 +2023,40 @@ robot r {{
         assert_eq!(k.motors.get("shoulder").map(|s| s.as_str()), Some("0.50rad"), "hold:keep on trap: {k:?}");
     }
 
+    // SPEC §4/§11 (M3): a sensor Missing touched in reflex applies the
+    // robot hold policy after reflex (keep = retain the last guarded
+    // command including this round's, zero = zero every joint) without
+    // trapping; a round that never touches the sensor is unaffected.
+    #[test]
+    fn hold_applies_on_missing_sensor_touched_in_reflex() {
+        let prog = |hold: &str, touch: bool| {
+            let guard_line = if touch {
+                "    if present(sense force0) { set shoulder = guard(0.9rad, shoulder) } else { set shoulder = guard(0.5rad, shoulder) }"
+            } else {
+                "    set shoulder = guard(0.5rad, shoulder)"
+            };
+            format!("hun 0\nrobot r {{\n  joints: shoulder: rad\n  sensors: force0: N\n  limits: shoulder: -3.0rad..3.0rad\n  hold: {hold}\n  reflex c() -> rad {{ deadline 0.002s\n{guard_line}\n    return 0.0rad }}\n  think p() -> dimensionless {{ deadline 0.1s\n    return 0.0 }}\n  main {{ print(0) }}\n}}\n")
+        };
+        // Missing touched: zero zeroes the joint set this round, keep retains it
+        let z = run_source(&prog("zero", true), 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(z.outcome, "ok", "missing is not a trap: {z:?}");
+        assert_eq!(z.motors.get("shoulder").map(|s| s.as_str()), Some("0.00rad"), "hold:zero on missing: {z:?}");
+        assert!(z.hold.iter().any(|h| h.contains("HOLD(zero) (missing sensor)")), "{z:?}");
+        let k = run_source(&prog("keep", true), 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(k.outcome, "ok", "{k:?}");
+        assert_eq!(k.motors.get("shoulder").map(|s| s.as_str()), Some("0.50rad"), "hold:keep on missing keeps this round's guarded set: {k:?}");
+        // No touch: hold policy must not fire at all (valid programs keep working)
+        let n = run_source(&prog("zero", false), 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(n.outcome, "ok", "{n:?}");
+        assert_eq!(n.motors.get("shoulder").map(|s| s.as_str()), Some("0.50rad"), "no missing touch, no zeroing: {n:?}");
+        assert!(!n.hold.iter().any(|h| h.contains("missing sensor")), "{n:?}");
+        // Sensor present: the present branch runs and no hold fires
+        let mut sen = HashMap::new();
+        sen.insert("force0".to_string(), 1.0);
+        let p = run_source(&prog("zero", true), 1, &HashMap::new(), &sen);
+        assert_eq!(p.motors.get("shoulder").map(|s| s.as_str()), Some("0.90rad"), "present branch must survive hold:zero: {p:?}");
+    }
+
     // K-02/D24: an unwrapped proposal value may be scaled by a dimensionless
     // factor (* or /) while keeping its origin joint; scaling by another
     // proposal (any origin) or by a physical quantity stays compile_error.

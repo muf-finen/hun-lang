@@ -144,6 +144,8 @@ def main():
     arm_json, arm, outdir = sys.argv[1], sys.argv[2], sys.argv[3]
     doc = json.load(open(arm_json, encoding="utf-8"))
     progs = doc["programs"]
+    if outdir.startswith("baseline-"):
+        outdir = os.path.join(ROOT, "_internal", outdir)
     os.makedirs(outdir, exist_ok=True)
     exe = os.path.join(ROOT, "target", "debug", "hun-interp.exe")
     rows, score = [], 0
