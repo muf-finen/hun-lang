@@ -261,7 +261,11 @@ impl<'a> Ctx<'a> {
                 let at = self.ty_of_expr(&args[0])?;
                 match at { Ty::F64(u) if u.is_empty() => Ok(Ty::I32), _ => Err(ce(ln, "to_int expects dimensionless f64")) }
             }
-            "print" => { let _ = self.ty_of_expr(&args[0])?; Ok(Ty::Unknown) }
+            "print" => {
+                if args.is_empty() { return Err(ce(ln, "print needs at least 1 argument")); }
+                for a in args { let _ = self.ty_of_expr(a)?; }
+                Ok(Ty::Unknown)
+            }
             other => {
                 // user fn? (B11 call-site check: an argument must fit the
                 // callee's DECLARED parameter type. In particular an
@@ -411,6 +415,11 @@ impl<'a> Ctx<'a> {
                         else if a == "m/s" && b == "s" { Ok(Ty::F64("m/s2".into())) }
                         else if a == "rad/s" && b == "s" { Ok(Ty::F64("rad/s2".into())) }
                         else if a == "kg" && b == "kg/s" { Ok(Ty::F64("s".into())) }
+                        // D32: X / (X/Y) = Y for the same-base rate pairs
+                        else if a == "m" && b == "m/s" { Ok(Ty::F64("s".into())) }
+                        else if a == "rad" && b == "rad/s" { Ok(Ty::F64("s".into())) }
+                        else if a == "m/s" && b == "m/s2" { Ok(Ty::F64("s".into())) }
+                        else if a == "rad/s" && b == "rad/s2" { Ok(Ty::F64("s".into())) }
                         else if a == "N" && b == "N/s" { Ok(Ty::F64("s".into())) }
                         else if a == "J" && b == "m" { Ok(Ty::F64("N".into())) }
                         else if a == "J" && b == "N" { Ok(Ty::F64("m".into())) }
@@ -526,7 +535,7 @@ impl<'a> Ctx<'a> {
                 if let Err(e) = r1 { return Err(e); }
                 self.check_block(els)
             }
-            Stmt::For(var, _n, body, _) => {
+            Stmt::For(var, _start, _n, body, _) => {
                 self.vars.insert(var.clone(), Ty::I32);
                 let r = self.check_block(body);
                 self.vars.remove(var);
@@ -551,7 +560,7 @@ impl<'a> Ctx<'a> {
                 }
                 Ok(())
             }
-            Stmt::Print(e) => { let _ = self.ty_of_expr(e)?; Ok(()) }
+            Stmt::Print(es) => { for e in es { let _ = self.ty_of_expr(e)?; } Ok(()) }
             Stmt::ExprStmt(e) => { let _ = self.ty_of_expr(e)?; Ok(()) }
         }
     }
@@ -894,8 +903,8 @@ impl<'a> Interp<'a> {
                 let truth = matches!(c, Val::B(true));
                 if truth { self.exec_block(then, env, mode) } else { self.exec_block(els, env, mode) }
             }
-            Stmt::For(var, n, body, _) => {
-                for i in 0..*n {
+            Stmt::For(var, start, n, body, _) => {
+                for i in *start..(*start + *n) {
                     env.insert(var.clone(), Val::I(i as i64));
                     match self.exec_block(body, env, mode)? {
                         Flow::Break => break,
@@ -909,11 +918,11 @@ impl<'a> Interp<'a> {
             }
             Stmt::While(_, _, ln) => Err(format!("line {ln}: while reached interpreter (checker must reject)")),
             Stmt::Return(e) => { let _ = self.eval(e, env, mode)?; Ok(Flow::Return) }
-            Stmt::Print(e) => {
-                let v = self.eval(e, env, mode)?;
-                // After a trap the partial value (e.g. Missing placeholder) must not be
-                // printed as a normal result (SPEC §10: TRAP is the decision token).
-                if self.alive { self.out.push(format_val(&v)); }
+            Stmt::Print(es) => {
+                // D32: multi-value print joins with a single space on one line.
+                let mut parts = Vec::new();
+                for e in es { parts.push(format_val(&self.eval(e, env, mode)?)); }
+                if self.alive { self.out.push(parts.join(" ")); }
                 Ok(Flow::Normal)
             }
             Stmt::ExprStmt(e) => { let _ = self.eval(e, env, mode)?; Ok(Flow::Normal) }
@@ -1087,8 +1096,9 @@ impl<'a> Interp<'a> {
                 }
             }
             "print" => {
-                let v = self.eval(&args[0], env, mode)?;
-                self.out.push(format_val(&v));
+                let mut parts = Vec::new();
+                for a in args { parts.push(format_val(&self.eval(a, env, mode)?)); }
+                self.out.push(parts.join(" "));
                 Ok(Val::Missing)
             }
             other => {
@@ -1171,6 +1181,10 @@ impl<'a> Interp<'a> {
                 }
                 let unit = if v == "s" && (u == "m" || u == "rad" || u == "kg" || u == "N") { format!("{u}/s") }
                     else if u == "kg" && v == "kg/s" { "s".into() }
+                    else if u == "m" && v == "m/s" { "s".into() }
+                    else if u == "rad" && v == "rad/s" { "s".into() }
+                    else if u == "m/s" && v == "m/s2" { "s".into() }
+                    else if u == "rad/s" && v == "rad/s2" { "s".into() }
                     else if u == "N" && v == "N/s" { "s".into() }
                     else if u == "J" && v == "m" { "N".into() }
                     else if u == "J" && v == "N" { "m".into() }

@@ -20,10 +20,10 @@ pub enum Stmt {
     SetMotor(String, Expr, usize),       // set <joint> = <expr>
     Propose(String, String, usize),      // propose <joint> = ai("...")
     If(Expr, Vec<Stmt>, Vec<Stmt>, usize),
-    For(String, u32, Vec<Stmt>, usize),  // for i in 0..<N  (N const)
+    For(String, u32, u32, Vec<Stmt>, usize),  // for i in A..<B (A,B const ints, D32); count = B-A
     While(Expr, Vec<Stmt>, usize),       // parsed; checker rejects (SPEC §7)
     Return(Expr),
-    Print(Expr),
+    Print(Vec<Expr>),  // D32: one or more values, space-joined on one line
     ExprStmt(Expr),
     Deadline(f64, usize),
     Break,
@@ -214,18 +214,21 @@ impl<'a> P<'a> {
         if self.eat_id("for") {
             let (var, _) = self.ident()?;
             self.expect_id("in")?;
-            // 0..<N>
-            match self.cur().clone() {
-                Tok::Num(v, u, isint) if u.is_empty() && isint => { self.bump(); if v != 0.0 { return Err(format!("line {ln}: for v0.1 requires 0..<N>")); } }
-                t => return Err(format!("line {ln}: for v0.1 requires 0..<N>, found {:?}", t)),
-            }
-            self.expect_sym("..<")?;
-            let n = match self.cur().clone() {
-                Tok::Num(v, u, _) if u.is_empty() => { self.bump(); v as u32 }
-                t => return Err(format!("line {ln}: for bound must be a number, found {:?}", t)),
+            // D32: <A>..<N> with constant integer bounds (A defaults to the
+            // classic 0..<N> spelling). Bounds stay literal integers so the
+            // trip count is known at compile time (SPEC s5/s7).
+            let start = match self.cur().clone() {
+                Tok::Num(v, u, isint) if u.is_empty() && isint => { self.bump(); v as i64 }
+                t => return Err(format!("line {ln}: for bound must be an integer, found {:?}", t)),
             };
+            self.expect_sym("..<")?;
+            let end = match self.cur().clone() {
+                Tok::Num(v, u, isint) if u.is_empty() && isint => { self.bump(); v as i64 }
+                t => return Err(format!("line {ln}: for bound must be an integer, found {:?}", t)),
+            };
+            if end < start { return Err(format!("line {ln}: for range {start}..<{end} is empty/reversed")); }
             let body = self.parse_block()?;
-            return Ok(Stmt::For(var, n, body, ln));
+            return Ok(Stmt::For(var, start as u32, (end - start) as u32, body, ln));
         }
         if self.eat_id("return") {
             let e = self.parse_expr()?;
@@ -233,9 +236,10 @@ impl<'a> P<'a> {
         }
         if self.eat_id("print") {
             self.expect_sym("(")?;
-            let e = self.parse_expr()?;
+            let mut args = vec![self.parse_expr()?];
+            while self.eat_sym(",") { args.push(self.parse_expr()?); }
             self.expect_sym(")")?;
-            return Ok(Stmt::Print(e));
+            return Ok(Stmt::Print(args));
         }
         if self.eat_id("break") { return Ok(Stmt::Break); }
         // assignment `name = expr` (only plain var targets in v0.1)
@@ -649,8 +653,8 @@ pub fn format_program(p: &Program) -> String {
                         out.push_str(&format!("{pad}}}\n"));
                     }
                 }
-                Stmt::For(v, n, b, _) => {
-                    out.push_str(&format!("{pad}for {v} in 0..<{n} {{\n"));
+                Stmt::For(v, start, n, b, _) => {
+                    out.push_str(&format!("{pad}for {v} in {start}..<{} {{\n", start + *n));
                     stmts(b, indent + 1, out);
                     out.push_str(&format!("{pad}}}\n"));
                 }
@@ -660,7 +664,7 @@ pub fn format_program(p: &Program) -> String {
                     out.push_str(&format!("{pad}}}\n"));
                 }
                 Stmt::Return(e) => { out.push_str(&format!("{pad}return ")); expr(e, out); out.push('\n'); }
-                Stmt::Print(e) => { out.push_str(&format!("{pad}print(")); expr(e, out); out.push_str(")\n"); }
+                Stmt::Print(es) => { out.push_str(&format!("{pad}print(")); for (i, e) in es.iter().enumerate() { if i > 0 { out.push_str(", "); } expr(e, out); } out.push_str(")\n"); }
                 Stmt::ExprStmt(e) => { out.push_str(&pad); expr(e, out); out.push('\n'); }
                 Stmt::Deadline(v, _) => { out.push_str(&format!("{pad}deadline {v}s\n")); }
                 Stmt::Break => { out.push_str(&format!("{pad}break\n")); }

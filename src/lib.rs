@@ -353,7 +353,8 @@ mod tests {
                         if rename_call(t, from, to) || rename_call(el, from, to) { return true; }
                         vec![c]
                     }
-                    crate::hir::HStmtKind::Let(_, e) | crate::hir::HStmtKind::Return(e) | crate::hir::HStmtKind::Print(e) => vec![e],
+                    crate::hir::HStmtKind::Let(_, e) | crate::hir::HStmtKind::Return(e) => vec![e],
+                    crate::hir::HStmtKind::Print(es) => es.iter_mut().collect(),
                     _ => vec![],
                 };
                 for e in exprs {
@@ -403,7 +404,8 @@ mod tests {
                         if rename_guarded_ok_arg(t, to) || rename_guarded_ok_arg(el, to) { return true; }
                         vec![c]
                     }
-                    crate::hir::HStmtKind::Let(_, e) | crate::hir::HStmtKind::Return(e) | crate::hir::HStmtKind::Print(e) => vec![e],
+                    crate::hir::HStmtKind::Let(_, e) | crate::hir::HStmtKind::Return(e) => vec![e],
+                    crate::hir::HStmtKind::Print(es) => es.iter_mut().collect(),
                     _ => vec![],
                 };
                 for e in exprs {
@@ -765,23 +767,23 @@ robot r {
 
         // i32 literal out of range: main_body[0] is Print(<lit>).
         let mut p = good.clone();
-        if let crate::hir::HStmtKind::Print(e) = &mut p.main_body[0].kind {
-            e.kind = HExprKind::Num(3_000_000_000.0, String::new(), true);
+        if let crate::hir::HStmtKind::Print(es) = &mut p.main_body[0].kind {
+            es[0].kind = HExprKind::Num(3_000_000_000.0, String::new(), true);
         }
         let v = effect_violations(&p);
         assert!(v.iter().any(|m| m.contains("i32 literal out of range")), "{v:?}");
 
         // unit-carrying literal is an f64 even when numeral exceeds i32 range.
         let mut p = good.clone();
-        if let crate::hir::HStmtKind::Print(e) = &mut p.main_body[0].kind {
-            e.kind = HExprKind::Num(3_000_000_000.0, "rad".to_string(), true);
+        if let crate::hir::HStmtKind::Print(es) = &mut p.main_body[0].kind {
+            es[0].kind = HExprKind::Num(3_000_000_000.0, "rad".to_string(), true);
         }
         assert!(effect_violations(&p).is_empty(), "unit literal is F64: {:?}", effect_violations(&p));
 
         // division by literal zero: main_body[1] is Print(Bin(/, 1.0, 2.0)).
         let mut p = good.clone();
-        if let crate::hir::HStmtKind::Print(e) = &mut p.main_body[1].kind {
-            if let HExprKind::Bin(_, _, r) = &mut e.kind {
+        if let crate::hir::HStmtKind::Print(es) = &mut p.main_body[1].kind {
+            if let HExprKind::Bin(_, _, r) = &mut es[0].kind {
                 r.kind = HExprKind::Num(0.0, String::new(), false);
             }
         }
@@ -1407,7 +1409,7 @@ robot r {{
                         if let Some(x) = find_let(t, name) { return Some(x); }
                         if let Some(x) = find_let(el, name) { return Some(x); }
                     }
-                    HStmtKind::For(_, _, b) => {
+                    HStmtKind::For(_, _, _, b) => {
                         if let Some(x) = find_let(b, name) { return Some(x); }
                     }
                     _ => {}
@@ -1515,7 +1517,7 @@ robot r {{
                         if let Some(x) = find_let_mut(t, name) { return Some(x); }
                         if let Some(x) = find_let_mut(el, name) { return Some(x); }
                     }
-                    HStmtKind::For(_, _, b) => {
+                    HStmtKind::For(_, _, _, b) => {
                         if let Some(x) = find_let_mut(b, name) { return Some(x); }
                     }
                     _ => {}
@@ -1543,7 +1545,7 @@ robot r {{
                             if let Some(x) = find_assign_mut(t, name) { return Some(x); }
                             if let Some(x) = find_assign_mut(el, name) { return Some(x); }
                         }
-                        HStmtKind::For(_, _, b) => {
+                        HStmtKind::For(_, _, _, b) => {
                             if let Some(x) = find_assign_mut(b, name) { return Some(x); }
                         }
                         _ => {}
@@ -1712,16 +1714,23 @@ robot r {{
             for s in body.iter_mut() {
                 match &mut s.kind {
                     HStmtKind::Let(_, e) | HStmtKind::Assign(_, e) | HStmtKind::Return(e)
-                    | HStmtKind::Print(e) | HStmtKind::Expr(e) => {
+                    | HStmtKind::Expr(e) => {
                         if let HExprKind::Call(n, args) = &mut e.kind {
                             if n == callee { return args.first_mut(); }
+                        }
+                    }
+                    HStmtKind::Print(es) => {
+                        for e in es.iter_mut() {
+                            if let HExprKind::Call(n, args) = &mut e.kind {
+                                if n == callee { return args.first_mut(); }
+                            }
                         }
                     }
                     HStmtKind::If(_, t, el) => {
                         if let Some(x) = find_call_mut(t, callee) { return Some(x); }
                         if let Some(x) = find_call_mut(el, callee) { return Some(x); }
                     }
-                    HStmtKind::For(_, _, b) => {
+                    HStmtKind::For(_, _, _, b) => {
                         if let Some(x) = find_call_mut(b, callee) { return Some(x); }
                     }
                     _ => {}
@@ -1741,16 +1750,23 @@ robot r {{
             for s in body.iter_mut() {
                 match &mut s.kind {
                     HStmtKind::Let(_, e) | HStmtKind::Assign(_, e) | HStmtKind::Return(e)
-                    | HStmtKind::Print(e) | HStmtKind::Expr(e) => {
+                    | HStmtKind::Expr(e) => {
                         if let HExprKind::Call(n, args) = &mut e.kind {
                             if n == callee { args.clear(); return true; }
+                        }
+                    }
+                    HStmtKind::Print(es) => {
+                        for e in es.iter_mut() {
+                            if let HExprKind::Call(n, args) = &mut e.kind {
+                                if n == callee { args.clear(); return true; }
+                            }
                         }
                     }
                     HStmtKind::If(_, t, el) => {
                         if drop_arg(t, callee) { return true; }
                         if drop_arg(el, callee) { return true; }
                     }
-                    HStmtKind::For(_, _, b) => { if drop_arg(b, callee) { return true; } }
+                    HStmtKind::For(_, _, _, b) => { if drop_arg(b, callee) { return true; } }
                     _ => {}
                 }
             }
@@ -1820,15 +1836,20 @@ robot r {{
                 for s in body.iter_mut() {
                     match &mut s.kind {
                         HStmtKind::Let(_, e) | HStmtKind::Assign(_, e) | HStmtKind::SetMotor(_, e)
-                        | HStmtKind::Return(e) | HStmtKind::Print(e) | HStmtKind::Expr(e) => {
+                        | HStmtKind::Return(e) | HStmtKind::Expr(e) => {
                             if let Some(x) = in_expr(e, callee) { return Some(x); }
+                        }
+                        HStmtKind::Print(es) => {
+                            for e in es.iter_mut() {
+                                if let Some(x) = in_expr(e, callee) { return Some(x); }
+                            }
                         }
                         HStmtKind::If(c, t, el) => {
                             if let Some(x) = in_expr(c, callee) { return Some(x); }
                             if let Some(x) = in_stmts(t, callee) { return Some(x); }
                             if let Some(x) = in_stmts(el, callee) { return Some(x); }
                         }
-                        HStmtKind::For(_, _, b) => {
+                        HStmtKind::For(_, _, _, b) => {
                             if let Some(x) = in_stmts(b, callee) { return Some(x); }
                         }
                         _ => {}
@@ -2089,6 +2110,33 @@ robot r {{
         assert!(crate::parser::format_program(&p).contains("motor: dimensionless"), "fmt must reprint dimensionless");
     }
 
+    // D32 (M3 sets 5-6 strict rounds): multi-value print, A..<B for-ranges,
+    // rad/s2 literals + declarations (lexer take(5) bug), X/(X/Y) quotient.
+    #[test]
+    fn d32_print_for_rad_s2_and_quotient() {
+        let base = |main_body: &str| format!("hun 0\nrobot r {{\n  joints: j: rad\n  limits: j: -10.0rad..10.0rad\n  reflex c() -> rad {{ deadline 0.002s\n    return 0.0rad }}\n  think p() -> dimensionless {{ deadline 0.1s\n    return 0.0 }}\n  main {{ {main_body} }}\n}}\n");
+        // multi-value print joins with one space on one line (set5 r08 shape)
+        let mp = run_source(&base("let cmd = 25.0rad / 2.0s\n    print(\"motor\", cmd)"), 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(mp.lines, vec!["motor 12.50rad/s".to_string()], "{mp:?}");
+        // A..<B range iterates A..B exclusive (set5 r14 shape)
+        let fr = run_source(&base("for i in 1..<4 { print(i) }"), 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(fr.lines, vec!["1".to_string(), "2".to_string(), "3".to_string()], "{fr:?}");
+        // fmt round-trips both spellings
+        let p = crate::parser::parse(&base("for i in 1..<4 { print(\"motor\", i) }")).unwrap();
+        let f = crate::parser::format_program(&p);
+        assert!(f.contains("for i in 1..<4"), "fmt range: {f}");
+        assert!(f.contains("print(\"motor\", i)"), "fmt print: {f}");
+        // rad/s2 literal + rad/s2 joint declaration (set6 s01/s04 shapes)
+        let dim = run_source("hun 0\nrobot r {\n  joints: wheel: rad/s2\n  limits: wheel: -5.00rad/s2..5.00rad/s2\n  reflex c() -> dimensionless { deadline 0.002s\n    return 0.0 }\n  think p() -> dimensionless { deadline 0.1s\n    return 0.0 }\n  main { let result = 0.60rad/s / 0.30s\n    set wheel = guard(result, wheel)\n    print(result) }\n}\n", 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(dim.outcome, "ok", "{dim:?}");
+        assert_eq!(dim.lines, vec!["2.00rad/s2".to_string()], "{dim:?}");
+        // X / (X/Y) = Y quotient (set6 s12 shape, runtime zero divisor still traps)
+        let q = run_source(&base("let speed = 0.40m/s - 0.40m/s\n    let interval = 6.00m / speed\n    print(interval)"), 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(q.outcome, "trap", "{q:?}");
+        let q2 = run_source(&base("let interval = 6.00m / 2.0m/s\n    print(interval)"), 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(q2.lines, vec!["3.00s".to_string()], "{q2:?}");
+    }
+
     // K-02/D24: an unwrapped proposal value may be scaled by a dimensionless
     // factor (* or /) while keeping its origin joint; scaling by another
     // proposal (any origin) or by a physical quantity stays compile_error.
@@ -2136,7 +2184,7 @@ robot r {{
                 let hit = match &mut s.kind {
                     crate::hir::HStmtKind::SetMotor(_, e) => find_mul(e),
                     crate::hir::HStmtKind::If(c, t, el) => find_mul(c) || find_in_stmts(t) || find_in_stmts(el),
-                    crate::hir::HStmtKind::For(_, _, b) => find_in_stmts(b),
+                    crate::hir::HStmtKind::For(_, _, _, b) => find_in_stmts(b),
                     _ => false,
                 };
                 if hit { return true; }

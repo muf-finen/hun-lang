@@ -53,7 +53,7 @@ pub fn lex(src: &str) -> Result<Vec<Token>, String> {
             for lit in ["NaN", "inf"] {
                 if word_at(i, lit) {
                     let after_lit = i + lit.chars().count();
-                    let rest: String = chars[after_lit..].iter().take(5).collect();
+                    let rest: String = chars[after_lit..].iter().take(8).collect();
                     let mut unit: Option<&str> = None;
                     for u in ["rad/s2", "rad/s", "m/s2", "m/s", "kg/s", "N/s", "rad", "kg", "m", "s", "N", "J"] {
                         if rest.starts_with(u) {
@@ -101,11 +101,11 @@ pub fn lex(src: &str) -> Result<Vec<Token>, String> {
             }
             let num_text: String = chars[s..i].iter().collect();
             // unit suffix: longest match rad, m/s, rad/s, N, m, s
-            let rest: String = chars[i..].iter().take(5).collect();
+            let rest: String = chars[i..].iter().take(8).collect();
             let mut unit = String::new();
             for u in ["rad/s2", "rad/s", "m/s2", "m/s", "kg/s", "N/s", "rad", "kg", "m", "s", "N", "J"] {
                 if rest.starts_with(u) {
-                    let after = chars.get(i + u.len()).copied();
+                    let after = chars.get(i + u.chars().count()).copied();
                     // unit must not be glued to identifier chars (e.g. `1sec` is not `1s`)
                     if !matches!(after, Some(ch) if is_id_char(ch)) {
                         unit = u.to_string();
