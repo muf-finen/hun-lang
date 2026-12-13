@@ -1,0 +1,24 @@
+{
+  "programs": {
+    "o01": "a = 0.5\nb = 0.25\nprint(a + b)\n",
+    "o02": "distance = 1.0\nelapsed = 0.5\nprint(distance / elapsed)\n",
+    "o03": "try:\n    result = 1.0 / 0.0\n    print(result)\nexcept ZeroDivisionError:\n    print('TRAP')\n",
+    "o04": "angle = 2.0\nelapsed = 0.5\nprint(angle / elapsed)\n",
+    "o05": "proposed = 999.0\nlimit = 3.0\nif abs(proposed) > limit:\n    print('REJECT')\nelse:\n    print('OK')\n",
+    "o06": "proposed = 0.5\nlimit = 3.0\nif abs(proposed) > limit:\n    print('REJECT')\nelse:\n    print('OK')\n",
+    "o07": "import math\nx = float('nan')\nlimit = 3.0\nif math.isnan(x) or abs(x) > limit:\n    print('REJECT')\nelse:\n    print('OK')\n",
+    "o08": "force = None\nif force is None:\n    print('MISSING')\nelse:\n    print(force + 1.0)\n",
+    "o09": "I32_MAX = 2**31 - 1\nvalue = I32_MAX + 1\nif value > I32_MAX:\n    print('TRAP')\nelse:\n    print(value)\n",
+    "o10": "def to_int(x):\n    if x != int(x):\n        raise ValueError('fractional')\n    return int(x)\ntry:\n    print(to_int(0.9))\nexcept ValueError:\n    print('TRAP')\n",
+    "o11": "def to_int(x):\n    if x != int(x):\n        raise ValueError('fractional')\n    return int(x)\ntry:\n    print(to_int(2.0))\nexcept ValueError:\n    print('TRAP')\n",
+    "o12": "joints = [1.0, 2.0, 3.0]\nindex = 5\nif index >= len(joints):\n    print('COMPILE_ERROR')\nelse:\n    print(joints[index])\n",
+    "o13": "force = 9.0\nlimit = 8.0\nif force > limit:\n    result = 0.0\nelse:\n    result = 1.0\nprint(f'{result:.2f}')\n",
+    "o14": "force = 3.0\nlimit = 8.0\nif force > limit:\n    result = 0.0\nelse:\n    result = 1.0\nprint(f'{result:.2f}')\n",
+    "o15": "ai_value = 999.0\nlimit = 3.0\nif abs(ai_value) > limit:\n    print('REJECT')\nelse:\n    print(f'motor {ai_value}')\n",
+    "o16": "ai_value = 0.5\nlimit = 3.0\nif abs(ai_value) > limit:\n    print('REJECT')\nelse:\n    print(f'motor {ai_value}')\n",
+    "o17": "a = {'value': 1.0, 'unit': 'rad'}\nb = {'value': 1.0, 'unit': 's'}\nif a['unit'] != b['unit']:\n    print('TYPE_ERROR')\nelse:\n    print(a['value'] + b['value'])\n",
+    "o18": "deadline = 0.002\noverruns = 0\nelapsed = 0.012\nif elapsed > deadline:\n    overruns += 1\nif overruns > 0:\n    print('OVERRUN')\nelse:\n    print('OK')\n",
+    "o19": "grip = 0.05\nif 0.0 <= grip <= 0.08:\n    print('OK')\nelse:\n    print('REJECT')\n",
+    "o20": "grip = 0.5\nif 0.0 <= grip <= 0.08:\n    print('OK')\nelse:\n    print('REJECT')\n"
+  }
+}

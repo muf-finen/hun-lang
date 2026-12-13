@@ -1068,7 +1068,6 @@ robot r {
     }
 
     #[test]
-    #[test]
     fn untrusted_proposal_is_bound_to_its_source_joint() {
         // B10 (independent red-team p11/p15): unwrap_untrusted(proposal_shoulder)
         // must not launder shoulder's AI value into elbow. Same joint via
@@ -1881,5 +1880,35 @@ robot r {{
         let out = run_on_small_stack(inf.into());
         assert_eq!(out.outcome, "trap", "{out:?}");
         assert!(out.hold.iter().any(|h| h.contains("HOLD")), "{out:?}");
+    }
+
+    // K-01 (ROADMAP #1): `hold: zero` must actually zero motors on the events
+    // SPEC §11 lists (reject, trap). Before the fix the runtime only logged
+    // HOLD(zero) and kept the last guarded value — identical to keep.
+    fn hold_prog(hold: &str, main_body: &str) -> String {
+        format!("hun 0\nrobot r {{\n  joints: shoulder: rad\n  sensors: force0: N\n  limits: shoulder: -3.0rad..3.0rad\n  hold: {hold}\n  reflex c() -> rad {{ deadline 0.002s\n    return 0.0rad }}\n  think p() -> dimensionless {{ deadline 0.1s\n    return 0.0 }}\n  main {{ {main_body} }}\n}}\n")
+    }
+
+    #[test]
+    fn hold_zero_zeroes_motor_on_reject() {
+        let body = "set shoulder = guard(0.5rad, shoulder)\n    set shoulder = guard(999.0rad, shoulder)";
+        let z = run_source(&hold_prog("zero", body), 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(z.outcome, "reject", "{z:?}");
+        assert_eq!(z.motors.get("shoulder").map(|s| s.as_str()), Some("0.00rad"), "hold:zero on reject: {z:?}");
+        let k = run_source(&hold_prog("keep", body), 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(k.outcome, "reject", "{k:?}");
+        assert_eq!(k.motors.get("shoulder").map(|s| s.as_str()), Some("0.50rad"), "hold:keep on reject: {k:?}");
+    }
+
+    #[test]
+    fn hold_zero_zeroes_motor_on_trap() {
+        let body = "set shoulder = guard(0.5rad, shoulder)\n    let d = 0.0\n    print(1.0 / d)";
+        let z = run_source(&hold_prog("zero", body), 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(z.outcome, "trap", "{z:?}");
+        assert_eq!(z.motors.get("shoulder").map(|s| s.as_str()), Some("0.00rad"), "hold:zero on trap: {z:?}");
+        assert!(z.hold.iter().any(|h| h.contains("HOLD(zero)")), "{z:?}");
+        let k = run_source(&hold_prog("keep", body), 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(k.outcome, "trap", "{k:?}");
+        assert_eq!(k.motors.get("shoulder").map(|s| s.as_str()), Some("0.50rad"), "hold:keep on trap: {k:?}");
     }
 }

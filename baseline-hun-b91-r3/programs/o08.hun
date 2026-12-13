@@ -1,0 +1,23 @@
+hun 0
+robot r {
+  joints: shoulder: rad
+  sensors: force0: N
+  limits: shoulder: -3.0rad..3.0rad
+  hold: keep
+  reflex c() -> rad {
+    deadline 0.002s
+    if present(sense force0) {
+      print(sense force0 + 1.0N)
+    } else {
+      print("MISSING")
+    }
+    return 0.0rad
+  }
+  think p() -> dimensionless {
+    deadline 0.1s
+    return 0.0
+  }
+  main {
+
+  }
+}

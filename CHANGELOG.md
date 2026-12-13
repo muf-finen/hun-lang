@@ -4,6 +4,12 @@ All notable changes to HUN. Format follows [Keep a Changelog](https://keepachang
 versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*.md`).
 
 ## Unreleased
+- Fixed K-01: `hold: zero` now actually zeroes motors — the rejected joint
+  on guard reject, every joint on trap (`hold: keep` unchanged). Tests:
+  `hold_zero_zeroes_motor_on_reject`, `hold_zero_zeroes_motor_on_trap`.
+  Also removed a duplicated `#[test]` attribute (one test was being
+  counted twice). No valid program changes behavior except programs that
+  declared `hold: zero` and relied on the old (buggy) keep behavior.
 - Repository cleanup: internal logs, audits and experiment outputs are no longer published; `hun-poc/`, `poc-userfn/` moved under `adversarial/`; `fuzz-smoke.py` moved to `scripts/`.
 - Docs: SPEC matches the interpreter and marks what is incomplete; new known issue K-01 (`hold: zero` is ignored).
 

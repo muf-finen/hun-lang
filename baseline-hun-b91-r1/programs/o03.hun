@@ -1,0 +1,21 @@
+hun 0
+robot r {
+  joints: shoulder: rad
+  limits: shoulder: -3.0rad..3.0rad
+  reflex control() -> rad {
+    deadline 0.002s
+    return 0.0rad
+  }
+  think plan() -> dimensionless {
+    deadline 0.1s
+    return 0.0
+  }
+  main {
+    let z = 0.0
+    for i in 0..<1 {
+      z = z + 0.0
+    }
+    let x = 1.0 / z
+    print(x)
+  }
+}

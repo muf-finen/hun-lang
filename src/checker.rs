@@ -683,7 +683,13 @@ impl<'a> Interp<'a> {
 
     fn trap(&mut self, msg: String) {
         if self.alive {
-            // HOLD evidence (SPEC §11): record held motor state instead of cutting to zero.
+            // HOLD evidence (SPEC §11): honor `hold: zero` — zero every motor
+            // on trap; `keep` leaves the last guarded value in place.
+            if self.robot.hold_zero {
+                for (n, _) in self.robot.joints.iter() {
+                    self.motors.insert(n.clone(), 0.0);
+                }
+            }
             let held: Vec<String> = self.robot.joints.iter().map(|(n, u)| {
                 match self.motors.get(n) {
                     Some(x) => format!("{n}={x:.2}{u}"),
@@ -916,7 +922,12 @@ impl<'a> Interp<'a> {
                 if !x.is_finite() || x < lo || x > hi || rate_bad {
                     self.rejects += 1;
                     self.guard_last_ok.insert(jt.clone(), false);
-                    // reject: motor keeps previous guarded value (hold policy §11), program continues
+                    // reject (SPEC §6/§11): hold policy decides the motor —
+                    // `keep` keeps the previous guarded value, `zero` sets 0.
+                    if self.robot.hold_zero {
+                        self.motors.insert(jt.clone(), 0.0);
+                        self.hold_log.push(format!("HOLD(zero) {jt}=0.00{ju} (reject)"));
+                    }
                     return Ok(Val::Guarded(f64::NAN, jt.clone(), ju)); // sentinel: SetMotor must skip NaN-guarded
                 }
                 self.guard_last_ok.insert(jt.clone(), true);
