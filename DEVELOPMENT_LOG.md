@@ -696,3 +696,12 @@
 
 - ผลลัพธ์ deleg_e3f89f32 ฉบับเต็ม (compact one-line 20 โปรแกรม) มาถึงหลัง B71 ถูกให้คะแนนและ commit แล้ว: เนื้อหาตรงกับชุดที่รันใน B71 ในสาระสำคัญ ต่างเล็กน้อยที่ body ของ o08 (พยากรณ์ compile_error จาก sense นอก present), o18 (`let x = i + i`), o13/o14 ตรรกะเดียวกันเป๊ะ
 - B71 ให้คะแนนจากชุดที่หัวหน้าเขียนลงดิสก์จากคำตอบแรก (ถูก truncate) — บันทึก addendum นี้ไว้ใน baseline-hun-b71/SCORECARD.md เพื่อ provenance; ไม่ได้รันซ้ำและไม่แก้คะแนน 18/20 (o14 strict miss ยังเปิดเผยเหมือนเดิม)
+
+## 2026-12-13 — B72: ปิด CLI silent-drop ด้วย TDD + independent review (ship with nits -> ปิด nit ทั้งสองจุด)
+
+- RED: cli_bad_numeric_values_fail_closed ล้มด้วยอาการจริง (--sensor force0=3.0N exit 0 ค่าถูกทิ้ง, --ai garbage กลายเป็น 0.0 เงียบ ๆ, --rounds garbage กลายเป็น 1) — สาเหตุเดียวกับที่ B71 พบใน o14
+- GREEN: parse_coll_value/parse_kv ใน main.rs — ค่า parse ไม่ได้ / ไม่มี '=' / คีย์ว่าง / ค่าล้นช่วง (1e999 ซึ่ง std saturate เป็น inf) / flag ค้างไม่มีค่า ล้วน exit 64 พร้อมข้อความระบุ flag; รูปแบบถูกต้อง (ตัวเลขเปล่า, ติดลบ, exponent, nan/inf) ทำงานเหมือนเดิมทุกตัว (เทสต์ subprocess ครอบ)
+- Independent review (read-only subagent): verdict "ship with nits, no blockers" — ตรวจครบว่าไม่มี invocation จริงใดพัง (demos/scripts/CI ใช้ตัวเลขเปล่าหมด), exit 64 สอดคล้องกับ usage error เดิมในฟังก์ชันเดียวกัน, และพบ 2 nit (empty key `--sensor =5` exit 0, overflow `1e999` กลายเป็น inf เงียบ ๆ) — ปิดทั้งคู่ในรอบนี้พร้อมเทสต์ขยาย (dangling --ai/--rounds, no '=', empty key, overflow ทั้ง --sensor/--ai) ตามที่รีวิวแนะนำ
+- ข้อควรระวังระหว่างทาง (บันทึกกันซ้ำ): เทสต์ subprocess ใช้ binary ใน target/debug ที่อาจ stale หลังแก้โค้ด — ต้อง cargo build ก่อนรันเทสต์แบบ isolated เสมอ ไม่งั้นเห็นพฤติกรรมเดิมทั้งที่โค้ดแก้แล้ว
+- ไม่แตะ B71 baseline/คะแนนใด ๆ (งานนี้แยกจาก authoring measurement ตามคำสั่งเจ้าของ)
+- Gate: cargo test 41/41 + suites 60/60 ผ่าน gate.cmd ในรอบ commit นี้

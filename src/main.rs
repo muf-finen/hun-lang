@@ -105,31 +105,65 @@ fn main_inner(args: Vec<String>) {
     let mut rounds: usize = 1;
     let mut json_mode = false;
     let mut sensors: HashMap<String, f64> = HashMap::new();
+    // B72: an unparseable numeric flag value is a usage error (exit 64),
+    // never a silent drop/default — a dropped sensor looks exactly like a
+    // missing sensor downstream, and a dropped --ai value used to become
+    // a fake 0.0 proposal. `nan`/`inf` spellings stay valid (documented).
+    fn usage_exit(flag: &str, val: &str) -> ! {
+        eprintln!("hun: bad value for {flag}: '{val}' (expected a bare number, or nan/inf)");
+        eprintln!("try: hun --help");
+        std::process::exit(64);
+    }
+    fn parse_coll_value(flag: &str, v: &str) -> f64 {
+        if v == "nan" { return f64::NAN; }
+        if v == "inf" { return f64::INFINITY; }
+        match v.parse::<f64>() {
+            // B72 review nit: std saturates overflow (1e999 -> inf) instead of
+            // erroring; an absurd magnitude must fail closed like any other
+            // bad value, not silently become infinity.
+            Ok(x) if x.is_finite() => x,
+            _ => usage_exit(flag, v),
+        }
+    }
+    fn parse_kv(flag: &str, kv: &str) -> (String, f64) {
+        match kv.split_once('=') {
+            // B72 review nit: empty/blank keys insert unreachable entries
+            // silently — reject them like any other bad value.
+            Some((k, v)) if !k.trim().is_empty() => (k.to_string(), parse_coll_value(flag, v)),
+            _ => usage_exit(flag, kv),
+        }
+    }
     let mut i = 1;
     while i < args.len() {
         match args[i].as_str() {
             "--json" => { json_mode = true; i += 1; }
             "--rounds" => {
-                rounds = args.get(i + 1).and_then(|s| s.parse().ok()).unwrap_or(1);
+                let v = match args.get(i + 1) {
+                    Some(v) => v.clone(),
+                    None => usage_exit("--rounds", "<missing>"),
+                };
+                rounds = match v.parse::<usize>() {
+                    Ok(n) => n,
+                    Err(_) => usage_exit("--rounds", &v),
+                };
                 i += 2;
             }
             "--sensor" => {
-                if let Some(kv) = args.get(i + 1) {
-                    if let Some((k, v)) = kv.split_once('=') {
-                        if let Ok(x) = v.parse::<f64>() { sensors.insert(k.into(), x); }
-                        else if v == "nan" { sensors.insert(k.into(), f64::NAN); }
-                        else if v == "inf" { sensors.insert(k.into(), f64::INFINITY); }
-                    }
-                }
+                let kv = match args.get(i + 1) {
+                    Some(v) => v.clone(),
+                    None => usage_exit("--sensor", "<missing>"),
+                };
+                let (k, x) = parse_kv("--sensor", &kv);
+                sensors.insert(k, x);
                 i += 2;
             }
             "--ai" => {
-                if let Some(kv) = args.get(i + 1) {
-                    if let Some((k, v)) = kv.split_once('=') {
-                        let x: f64 = if v == "nan" { f64::NAN } else if v == "inf" { f64::INFINITY } else { v.parse().unwrap_or(0.0) };
-                        sensors.insert(format!("ai:{k}"), x);
-                    }
-                }
+                let kv = match args.get(i + 1) {
+                    Some(v) => v.clone(),
+                    None => usage_exit("--ai", "<missing>"),
+                };
+                let (k, x) = parse_kv("--ai", &kv);
+                sensors.insert(format!("ai:{k}"), x);
                 i += 2;
             }
             other => { eprintln!("unknown arg '{other}'"); std::process::exit(64); }
@@ -232,5 +266,74 @@ mod tests {
         let v = found.expect("version in [package]");
         assert_eq!(env!("CARGO_PKG_VERSION"), v,
             "binary version must come from Cargo.toml ({v}), not a hardcoded literal");
+    }
+
+    // B72 (measured gap from B71 o14): an unparseable --sensor/--ai/--rounds
+    // value must fail closed with exit 64 and a message naming the flag —
+    // never silently drop the value (which looks exactly like "the sensor
+    // is missing" downstream). Valid forms (bare f64, signed, exponent,
+    // nan/inf spellings already documented) must keep working.
+    fn run_cli(args: &[&str]) -> (i32, String) {
+        // Prefer the cargo-provided path; fall back to the debug build that
+        // `cargo test` just produced (same convention other tests here use).
+        let exe = std::env::var("CARGO_BIN_EXE_hun-interp").unwrap_or_else(|_| {
+            let p = std::path::Path::new("target/debug/hun-interp.exe");
+            if p.exists() { p.to_string_lossy().into_owned() }
+            else { "target/debug/hun-interp".to_string() }
+        });
+        let out = std::process::Command::new(exe)
+            .args(args)
+            .output()
+            .expect("run hun-interp");
+        let code = out.status.code().unwrap_or(-1);
+        let mut text = String::from_utf8_lossy(&out.stdout).into_owned();
+        text.push_str(&String::from_utf8_lossy(&out.stderr));
+        (code, text)
+    }
+
+    #[test]
+    fn cli_bad_numeric_values_fail_closed() {
+        let prog = "examples/hello.hun";
+        // unit-suffixed value is the B71 case: must NOT be silently dropped
+        let (code, text) = run_cli(&[prog, "--sensor", "force0=3.0N"]);
+        assert_eq!(code, 64, "--sensor with unit suffix must exit 64, got {code}: {text}");
+        assert!(text.contains("--sensor"), "error must name the flag: {text}");
+        // garbage ai value must not become a silent 0.0 proposal (B58 mirror)
+        let (code, text) = run_cli(&[prog, "--ai", "shoulder=abc"]);
+        assert_eq!(code, 64, "--ai garbage must exit 64, got {code}: {text}");
+        assert!(text.contains("--ai"), "error must name the flag: {text}");
+        // garbage rounds must not silently become 1
+        let (code, text) = run_cli(&[prog, "--rounds", "xyz"]);
+        assert_eq!(code, 64, "--rounds garbage must exit 64, got {code}: {text}");
+        assert!(text.contains("--rounds"), "error must name the flag: {text}");
+        // missing value after flag is a usage error, not a silent default
+        let (code, text) = run_cli(&[prog, "--sensor"]);
+        assert_eq!(code, 64, "dangling --sensor must exit 64, got {code}: {text}");
+        assert!(text.contains("--sensor"), "error must name the flag: {text}");
+        // B72 review nits: empty key, dangling --ai/--rounds, overflow saturation
+        for (flag_args, flag) in [
+            (vec![prog, "--sensor", "=5"], "--sensor"),
+            (vec![prog, "--ai", "=5"], "--ai"),
+            (vec![prog, "--ai"], "--ai"),
+            (vec![prog, "--rounds"], "--rounds"),
+            (vec![prog, "--sensor", "force0=1e999"], "--sensor"),
+            (vec![prog, "--ai", "shoulder=1e999"], "--ai"),
+            (vec![prog, "--sensor", "k5"], "--sensor"),
+        ] {
+            let (code, text) = run_cli(&flag_args);
+            assert_eq!(code, 64, "{flag_args:?} must exit 64, got {code}: {text}");
+            assert!(text.contains(flag), "error must name {flag}: {text}");
+        }
+        // valid forms still work end-to-end
+        for args in [
+            vec![prog, "--sensor", "force0=3.0"],
+            vec![prog, "--sensor", "force0=-2.5e1"],
+            vec![prog, "--sensor", "force0=nan"],
+            vec![prog, "--ai", "shoulder=0.5"],
+            vec![prog, "--rounds", "2"],
+        ] {
+            let (code, text) = run_cli(&args);
+            assert_eq!(code, 0, "valid form {args:?} must run ok, got {code}: {text}");
+        }
     }
 }
