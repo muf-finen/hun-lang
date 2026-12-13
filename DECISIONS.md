@@ -232,3 +232,12 @@ log, audit, ผลการทดลองดิบ, บันทึก session 
 - ผลรันดิบ (baseline-*) ไม่ใช่ baseline ที่ freeze: เลิก track ใน git ย้ายไป _internal/ บนเครื่องเจ้าของ (รวมชุดเก่าที่กู้จาก 2ab2f66) และสคริปต์วัดผลเขียนลง _internal/ เสมอ; AGENTS.md แก้ถ้อยคำ freeze ให้เหลือเฉพาะ tests/expected/gate
 เหตุผล: ความปลอดภัยต้องอ่านได้จากตารางเดียวโดยไม่เดา และหลักฐานดิบไม่ควรถูกปกป้องด้วยกฎ freeze ที่ออกแบบมาสำหรับเกณฑ์ตัดสิน
 หลักฐาน: test hold_applies_on_missing_sensor_touched_in_reflex (zero เซ็ต 0 + HOLD log, keep คงค่าที่ตั้งในรอบเดียวกัน, ไม่แตะเซ็นเซอร์แล้ว hold ไม่ทำงาน, เซ็นเซอร์มีค่าแล้วสาขา present อยู่รอด) + gate ต้องผ่านก่อน commit นี้
+
+## D27 — kg/s, N/s และ joint แบบ dimensionless (2026-12-14, M3 ชุดสอบที่ 1)
+
+ที่มา: สอบจริงชุดที่ 1 (โจทย์ใหม่ที่ผู้เขียนไม่เคยเห็น, SPEC ล็อก d677b35c) HUN พลาด 3/20 ขณะที่ Python 20/20 ทั้งสามจุดเป็นช่องว่างเอกสาร/ภาษา ไม่ใช่ตรรกะของผู้เขียน: (1) n07/n11 หาร kg÷s ไม่ได้เพราะตาราง quotient มีเฉพาะ m/s, rad/s (2) n18 ประกาศ joint แบบ dimensionless ไม่ได้ ("expected unit") ทั้งที่ SPEC §3 รองรับ dimensionless f64
+การตัดสิน (additive ทั้งคู่, โปรแกรมเดิมที่ถูกต้องไม่เปลี่ยนความหมาย):
+- เพิ่มหน่วยประกอบ kg/s และ N/s ใน lexer/parser/checker/HIR ทุกชั้นแบบเดียวกับ m/s, rad/s: kg÷s=kg/s, N÷s=N/s, kg/s×s=kg, N/s×s=N, kg÷(kg/s)=s, N÷(N/s)=s
+- ประกาศ `joints: <ชื่อ>: dimensionless` ได้ และ limits ของ joint นั้นเขียนแบบไม่มีหน่วยได้ (`-100.0..100.0`); unit ว่างต้องตรงกับหน่วย joint เหมือนเดิม (checker/HIR เช็ก lu==ju) ส่วน limit ไม่มีหน่วยของ joint ที่มีหน่วยยังเป็น compile error
+หลักฐาน: test per_time_rates_and_dimensionless_joint ครอบ kg/s÷หารกลับเป็น s, หารด้วยศูนย์ตอนรันยัง trap, dimensionless joint + guarded_ok fallback ตามรูป n18, และ fmt round-trip คงคำว่า dimensionless
+ขอบเขต: ชุดสอบที่ 1 ถือเป็นชุดฝึกแล้ว (ผู้เขียนเห็นโจทย์และคำตอบของมัน) — ผลสอบ M3 ต้องมาจากชุดที่ 2 และ 3 ที่ยังไม่เคยเห็นบน SPEC ที่ล็อกหลังการแก้ครั้งนี้

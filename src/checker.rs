@@ -354,6 +354,10 @@ impl<'a> Ctx<'a> {
                     if (a == "m/s" && b == "s") || (a == "s" && b == "m/s") { return Ok("m".into()); }
                     if (a == "rad/s" && b == "s") || (a == "s" && b == "rad/s") { return Ok("rad".into()); }
                     if (a == "kg" && b == "m/s2") || (a == "m/s2" && b == "kg") { return Ok("N".into()); }
+                    // D27 (M3 unseen exam set1): mass-flow style rates —
+                    // length denominators mirror the m/s, rad/s rules.
+                    if (a == "kg/s" && b == "s") || (a == "s" && b == "kg/s") { return Ok("kg".into()); }
+                    if (a == "N/s" && b == "s") || (a == "s" && b == "N/s") { return Ok("N".into()); }
                     Err(format!("'*' dimension error (SPEC §3 v0.2): {a:?} × {b:?} is not a physical product"))
                 }
                 fn f64p_of(t: &Ty) -> Option<(&str, &str)> {
@@ -398,6 +402,10 @@ impl<'a> Ctx<'a> {
                     (Ty::F64(a), Ty::F64(b)) => {
                         if a.is_empty() && !b.is_empty() { Err(ce(ln, format!("dimensionless ÷ {b:?} not allowed"))) }
                         else if b == "s" && (a == "m" || a == "rad") { Ok(Ty::F64(format!("{a}/s"))) }
+                        // D27: X/s and X/(Y/s)->s÷... same family as m/s above
+                        else if b == "s" && (a == "kg" || a == "N") { Ok(Ty::F64(format!("{a}/s"))) }
+                        else if a == "kg" && b == "kg/s" { Ok(Ty::F64("s".into())) }
+                        else if a == "N" && b == "N/s" { Ok(Ty::F64("s".into())) }
                         else if a == "J" && b == "m" { Ok(Ty::F64("N".into())) }
                         else if a == "J" && b == "N" { Ok(Ty::F64("m".into())) }
                         // B87 (D20): a = F/m  (N ÷ kg = m/s2), m = F/a
@@ -1141,6 +1149,8 @@ impl<'a> Interp<'a> {
                     else if u == "s" && v == "m/s" { "m".into() }
                     else if u == "s" && v == "rad/s" { "rad".into() }
                     else if (u == "kg" && v == "m/s2") || (u == "m/s2" && v == "kg") { "N".into() }
+                    else if (u == "kg/s" && v == "s") || (u == "s" && v == "kg/s") { "kg".into() }
+                    else if (u == "N/s" && v == "s") || (u == "s" && v == "N/s") { "N".into() }
                     else { u.clone() };
                 Ok(Val::F(x * y, unit))
             }
@@ -1151,7 +1161,9 @@ impl<'a> Interp<'a> {
                     self.trap(format!("line {ln}: division by zero at runtime"));
                     return Ok(Val::Missing);
                 }
-                let unit = if v == "s" && (u == "m" || u == "rad") { format!("{u}/s") }
+                let unit = if v == "s" && (u == "m" || u == "rad" || u == "kg" || u == "N") { format!("{u}/s") }
+                    else if u == "kg" && v == "kg/s" { "s".into() }
+                    else if u == "N" && v == "N/s" { "s".into() }
                     else if u == "J" && v == "m" { "N".into() }
                     else if u == "J" && v == "N" { "m".into() }
                     else if u == "N" && v == "kg" { "m/s2".into() }

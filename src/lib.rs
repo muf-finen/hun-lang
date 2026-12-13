@@ -2057,6 +2057,32 @@ robot r {{
         assert_eq!(p.motors.get("shoulder").map(|s| s.as_str()), Some("0.90rad"), "present branch must survive hold:zero: {p:?}");
     }
 
+    // D27 (M3 unseen exam set1): per-time rates for mass/force mirror the
+    // m/s, rad/s rules, and a dimensionless joint declares unitless limits.
+    // RED before the fix: kg/s was a compile_error, `joints: motor:
+    // dimensionless` failed at 'expected unit'.
+    #[test]
+    fn per_time_rates_and_dimensionless_joint() {
+        let base = |main_body: &str| format!("hun 0\nrobot r {{\n  joints: j: rad\n  limits: j: -10.0rad..10.0rad\n  reflex c() -> rad {{ deadline 0.002s\n    return 0.0rad }}\n  think p() -> dimensionless {{ deadline 0.1s\n    return 0.0 }}\n  main {{ {main_body} }}\n}}\n");
+        let ok = run_source(&base("let rate = 4.00kg / 1.00s\n    let runtime = 20.00kg / rate\n    print(runtime)"), 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(ok.outcome, "ok", "{ok:?}");
+        assert_eq!(ok.lines, vec!["5.00s".to_string()], "{ok:?}");
+        // runtime zero divisor still traps (set1 n11 shape)
+        let trap = run_source(&base("let time = 0.00s\n    let flow = 10.00kg / time\n    print(flow)"), 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(trap.outcome, "trap", "{trap:?}");
+        // dimensionless joint + unitless limits + guarded_ok fallback (set1 n18 shape)
+        let dim = "hun 0\nrobot r {\n  joints: motor: dimensionless\n  limits: motor: -100.0..100.0\n  reflex c() -> rad { deadline 0.002s\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    return 0.0 }\n  main {\n    let proposal = 160.00\n    set motor = guard(proposal, motor)\n    if guarded_ok(motor) { print(\"motor 160.00\") } else {\n      set motor = guard(100.00, motor)\n      print(\"motor 100.00\")\n    }\n  }\n}\n";
+        let d = run_source(dim, 0, &HashMap::new(), &HashMap::new());
+        // outcome is the run-level kind: the rejected 160.00 proposal makes
+        // it "reject" even though the fallback drives the joint afterwards.
+        assert_eq!(d.outcome, "reject", "{d:?}");
+        assert_eq!(d.lines, vec!["motor 100.00".to_string()], "{d:?}");
+        assert_eq!(d.motors.get("motor").map(|s| s.as_str()), Some("100.00"), "{d:?}");
+        // fmt round-trip keeps the dimensionless spelling
+        let p = crate::parser::parse(dim).expect("parse");
+        assert!(crate::parser::format_program(&p).contains("motor: dimensionless"), "fmt must reprint dimensionless");
+    }
+
     // K-02/D24: an unwrapped proposal value may be scaled by a dimensionless
     // factor (* or /) while keeping its origin joint; scaling by another
     // proposal (any origin) or by a physical quantity stays compile_error.

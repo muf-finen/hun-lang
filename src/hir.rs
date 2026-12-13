@@ -624,6 +624,8 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                             || (a == "m/s" && b == "s") || (a == "s" && b == "m/s")
                             || (a == "rad/s" && b == "s") || (a == "s" && b == "rad/s")
                             || (a == "kg" && b == "m/s2") || (a == "m/s2" && b == "kg")
+                            || (a == "kg/s" && b == "s") || (a == "s" && b == "kg/s")
+                            || (a == "N/s" && b == "s") || (a == "s" && b == "N/s")
                     }
                     (Ty::I32, Ty::I32) => true,
                     (Ty::F64(_), Ty::I32) | (Ty::I32, Ty::F64(_)) => true,
@@ -651,7 +653,8 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                 let ok = match (lt, rt) {
                     (Ty::F64(a), Ty::F64(b)) => {
                         !(a.is_empty() && !b.is_empty())
-                            && ((b == "s" && (a == "m" || a == "rad"))
+                            && ((b == "s" && (a == "m" || a == "rad" || a == "kg" || a == "N"))
+                                || (a == "kg" && b == "kg/s") || (a == "N" && b == "N/s")
                                 || (a == "J" && b == "m") || (a == "J" && b == "N")
                                 || (a == "N" && b == "kg") || (a == "N" && b == "m/s2")
                                 || a == b || b.is_empty())
@@ -1290,7 +1293,9 @@ pub fn lower(r: &Robot) -> HProgram {
                     match (&lt, &rt) {
                         (Ty::F64(a), Ty::F64(b)) => {
                             if a.is_empty() && !b.is_empty() { Ty::Unknown }
-                            else if b == "s" && (a == "m" || a == "rad") { Ty::F64(format!("{a}/s")) }
+                            else if b == "s" && (a == "m" || a == "rad" || a == "kg" || a == "N") { Ty::F64(format!("{a}/s")) }
+                            else if a == "kg" && b == "kg/s" { Ty::F64("s".into()) }
+                            else if a == "N" && b == "N/s" { Ty::F64("s".into()) }
                             else if a == "J" && b == "m" { Ty::F64("N".into()) }
                             else if a == "J" && b == "N" { Ty::F64("m".into()) }
                             else if a == "N" && b == "kg" { Ty::F64("m/s2".into()) }

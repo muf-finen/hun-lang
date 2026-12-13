@@ -17,7 +17,7 @@ hun 0
 robot <ชื่อ> {
   joints: <ชื่อ: หน่วย, ...>            // >=1, แต่ละชื่อไม่ซ้ำ
   sensors: <ชื่อ: หน่วย, ...>           // ทางเลือก; ถ้ามีต้องมาก่อน limits
-  limits: <joint>: <lo><หน่วย>..<hi><หน่วย>, ...   // ต้องครบทุก joint, lo<hi, หน่วยตรงกับ joint — ไม่ครบ = compile error
+  limits: <joint>: <lo><หน่วย>..<hi><หน่วย>, ...   // ต้องครบทุก joint, lo<hi, หน่วยตรงกับ joint — ไม่ครบ = compile error (joint แบบ dimensionless ประกาศ limits แบบไม่มีหน่วย `-100.0..100.0` ได้, D27)
   ratelimits: <joint>: <ค่า><หน่วย>, ... // ทางเลือก ต่อจาก limits (หัวข้อ 6)
   hold: keep | zero                     // ทางเลือก, ค่าเริ่มต้น keep (หัวข้อ 11)
   fn <ชื่อ>(<พารามิเตอร์>) -> <ชนิด> { <คำสั่ง> }   // ทางเลือก ก่อน reflex (หัวข้อ 7)
@@ -29,7 +29,7 @@ robot <ชื่อ> {
 ลำดับ `joints < sensors < limits < ratelimits < hold < fn* < reflex* < think < main` บังคับ ผิดลำดับ = compile error
 
 ## 3. ชนิด หน่วย และการคำนวณ (v0.2: หน่วยเป็นมิติฟิสิกส์ — คูณหน่วยที่ถูกได้)
-หน่วยพื้นฐาน: `rad m s N kg` + dimensionless (kg เพิ่มใน B87/D20 แบบ additive); หน่วยประกอบที่พิมพ์ได้: `m/s rad/s J m/s2` (J = N·m, งาน/พลังงาน; m/s2 = ความเร่ง = N/kg, B87)
+หน่วยพื้นฐาน: `rad m s N kg` + dimensionless (kg เพิ่มใน B87/D20 แบบ additive); หน่วยประกอบที่พิมพ์ได้: `m/s rad/s J m/s2 kg/s N/s` (J = N·m, งาน/พลังงาน; m/s2 = ความเร่ง = N/kg, B87; kg/s, N/s เพิ่มใน D27 แบบ additive — อัตราต่อเวลาแบบเดียวกับ m/s)
 - ชนิด: `f64` (เลขทศนิยม มีหน่วยกำกับ), `i32`, `bool`, `Value<T>`, `Missing`, `Untrusted<T>`, `Guarded<T>`
 - ลิเทอรัลมีหน่วย: `0.5rad 2.0s 1.0m 0.3m/s 1.5rad/s 4.0N 3.0J 2.0kg 9.8m/s2` (B87: kg/m/s2); ตัวเลขเปล่า = dimensionless f64; ตัวเลขไม่มีทศนิยม = i32
 - ลิเทอรัลไม่ finite (B64): `NaN` และ `inf` ต่อท้ายหน่วยได้แบบตัวเลข (`NaNrad`, `infrad`) — มีไว้เพื่อให้ค่าดังกล่าวไปถึง `guard` ได้และถูก **reject** ที่นั่นตามหัวข้อ 6/9; ตัวมันเองไม่ผ่าน guard ใด ๆ และห้ามใช้กับ `set` ตรง ๆ (ต้องผ่าน guard เสมอ); identifier ที่ขึ้นต้นด้วย NaN/inf แต่ยาวกว่า (เช่น `NaNfoo`, `infinity`) ยังเป็นชื่อตัวแปรปกติ
@@ -41,6 +41,7 @@ robot <ชื่อ> {
   - `m ÷ s = m/s`, `rad ÷ s = rad/s`; ปริมาณ ÷ ปริมาณหน่วยเดียวกัน = dimensionless
   - `m/s × s = m`, `rad/s × s = rad` (ระยะ = ความเร็ว×เวลา)
   - `kg × m/s2 = N`, `m/s2 × kg = N` (แรง = มวล×ความเร่ง, B87); `N ÷ kg = m/s2`, `N ÷ m/s2 = kg`
+  - `kg ÷ s = kg/s`, `N ÷ s = N/s`; `kg/s × s = kg`, `N/s × s = N`; `kg ÷ (kg/s) = s`, `N ÷ (N/s) = s` (D27)
   - dimensionless ÷ ปริมาณ = compile error
   - คู่นอกเหนือตารางนี้ (เช่น `rad × rad`, `rad × s`, `N × s`) = **compile error** (หน่วยผิดตามฟิสิกส์)
   - ตัวแปรใช้กฎเดียวกันกับลิเทอรัล (หน่วยอนุมานจากชนิด)

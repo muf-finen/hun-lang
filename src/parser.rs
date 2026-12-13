@@ -107,6 +107,8 @@ impl<'a> P<'a> {
             if self.eat_sym("/") { self.expect_id("s")?; return Ok("rad/s".into()); }
             return Ok("rad".into());
         }
+        // D27: dimensionless joint/sensor (limit literals carry no unit suffix)
+        if self.eat_id("dimensionless") { return Ok(String::new()); }
         if self.eat_id("m") {
             if self.eat_sym("/") {
                 // B88: declarations write `m/s2` as ONE ident token (`s2`),
@@ -119,9 +121,15 @@ impl<'a> P<'a> {
             }
             return Ok("m".into());
         }
-        if self.eat_id("kg") { return Ok("kg".into()); }
+        if self.eat_id("kg") {
+            if self.eat_sym("/") { self.expect_id("s")?; return Ok("kg/s".into()); }
+            return Ok("kg".into());
+        }
+        if self.eat_id("N") {
+            if self.eat_sym("/") { self.expect_id("s")?; return Ok("N/s".into()); }
+            return Ok("N".into());
+        }
         if self.eat_id("s") { return Ok("s".into()); }
-        if self.eat_id("N") { return Ok("N".into()); }
         if self.eat_id("J") { return Ok("J".into()); }
         Err(format!("line {}: expected unit", self.lc()))
     }
@@ -456,12 +464,13 @@ pub fn parse(src: &str) -> Result<Program, String> {
                 let (n, _) = p.ident()?;
                 p.expect_sym(":")?;
                 // -3.0rad..3.0rad  (negative allowed on lo)
+                // D27: a dimensionless joint declares unitless limits
+                // (-100.0..100.0); lu=="" must equal the joint unit.
                 let neg_lo = p.eat_sym("-");
                 let (lo, lu) = match p.cur().clone() {
                     Tok::Num(v, u, _) => { p.bump(); (if neg_lo { -v } else { v }, u) }
                     t => return Err(format!("line {}: limit low expected number, found {:?}", p.lc(), t)),
                 };
-                if lu.is_empty() { return Err(format!("line {}: limit for '{n}' needs a unit", p.lc())); }
                 p.expect_sym("..")?;
                 let neg_hi = p.eat_sym("-");
                 let (hi, hu) = match p.cur().clone() {
@@ -665,10 +674,11 @@ pub fn format_program(p: &Program) -> String {
     let r = &p.robot;
     let mut out = String::from("hun 0\n");
     out.push_str(&format!("robot {} {{\n", r.name));
-    let js: Vec<String> = r.joints.iter().map(|(n, u)| format!("{n}: {u}")).collect();
+    let ju = |u: &str| if u.is_empty() { "dimensionless".to_string() } else { u.to_string() };
+    let js: Vec<String> = r.joints.iter().map(|(n, u)| format!("{n}: {}", ju(u))).collect();
     out.push_str(&format!("  joints: {}\n", js.join(", ")));
     if !r.sensors.is_empty() {
-        let ss: Vec<String> = r.sensors.iter().map(|(n, u)| format!("{n}: {u}")).collect();
+        let ss: Vec<String> = r.sensors.iter().map(|(n, u)| format!("{n}: {}", ju(u))).collect();
         out.push_str(&format!("  sensors: {}\n", ss.join(", ")));
     }
     let ls: Vec<String> = r.limits.iter().map(|(n, lo, hi, u)| format!("{n}: {}..{}", num(*lo, u, false), num(*hi, u, false))).collect();
