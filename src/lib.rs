@@ -98,6 +98,36 @@ pub fn run_source(
     run_source_on_big_stack(src, rounds, ai, sensors)
 }
 
+/// B83 (Phase D): append a one-line fix hint to a compile-error message
+/// when the failing rule is recognizable. The original message is kept
+/// verbatim as a prefix (outcome/exit codes unchanged everywhere); only
+/// recognized rules get a hint, everything else passes through untouched.
+pub fn with_hint(msg: &str) -> String {
+    let hint = if msg.contains("unit mismatch: guard value is") {
+        // "...but joint 's' is \"rad\"" -> name the required unit.
+        let unit = msg
+            .rsplit("is \"")
+            .next()
+            .and_then(|t| t.split('"').next())
+            .unwrap_or("?");
+        Some(format!("fix the value to carry unit {unit} (the joint's unit), e.g. guard(0.5{unit}, <joint>)"))
+    } else if msg.contains("must start with `deadline") {
+        Some("add `deadline 0.002s` as the first statement (SPEC §5)".to_string())
+    } else if msg.contains("set needs Guarded") {
+        Some("route the value through guard(...): set <joint> = guard(<value>, <joint>)".to_string())
+    } else if msg.contains("unknown variable") {
+        Some("declare it with `let <name> = <value>` before use, or fix the spelling".to_string())
+    } else if msg.contains("unknown call") {
+        Some("call only declared fns/builtins (sense/present/guard/guard) (guarded_ok/overruns)/unwrap_untrusted/to_int/print)".to_string())
+    } else {
+        None
+    };
+    match hint {
+        Some(h) => format!("{msg} [hint: {h}]"),
+        None => msg.to_string(),
+    }
+}
+
 fn run_source_inner(
     src: &str,
     rounds: usize,
@@ -115,7 +145,7 @@ fn run_source_inner(
                 overruns: 0,
                 trap: None,
                 hold: vec![],
-                error: Some(e),
+                error: Some(with_hint(&e)),
             }
         }
     };
@@ -137,7 +167,7 @@ fn run_source_inner(
                 overruns: 0,
                 trap: None,
                 hold: vec![],
-                error: Some(format!("HIR effect check: {first}")),
+                error: Some(with_hint(&format!("HIR effect check: {first}"))),
             };
         }
     }

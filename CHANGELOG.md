@@ -74,7 +74,10 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ## [Unreleased]
 
-### Added (B82, 2026-12-13)
+### Added (B82–B83, 2026-12-13)
+- Compile-error messages now carry a one-line fix hint for the common rules
+  (guard unit mismatch, missing deadline, unguarded set, unknown name/call);
+  outcome and exit codes unchanged (B83).
 - `--check` CLI mode: validates parse+HIR gate only and never executes the
   program (exit 0 `CHECK OK` / exit 2 `COMPILE_ERROR`, `--json` compatible).
 

@@ -183,7 +183,7 @@ fn main_inner(args: Vec<String>) {
         Ok(p) => p,
         Err(e) => {
             if json_mode { print_json("compile_error", &[], &HashMap::new(), None, 0, 0, None, &[], Some(&e), 2); }
-            println!("COMPILE_ERROR"); eprintln!("{e}"); std::process::exit(2);
+            println!("COMPILE_ERROR"); eprintln!("{}", hun_interp::with_hint(&e)); std::process::exit(2);
         }
     };
     // B23: AST checker removed from pipeline (see lib.rs run_source)
@@ -192,7 +192,7 @@ fn main_inner(args: Vec<String>) {
         let hir = hun_interp::hir::lower(&prog.robot);
         let violations = hun_interp::hir::effect_violations(&hir);
         if let Some(first) = violations.first() {
-            let msg = format!("HIR effect check: {first}");
+            let msg = hun_interp::with_hint(&format!("HIR effect check: {first}"));
             if json_mode { print_json("compile_error", &[], &HashMap::new(), None, 0, 0, None, &[], Some(&msg), 2); }
             println!("COMPILE_ERROR");
             eprintln!("{msg}");

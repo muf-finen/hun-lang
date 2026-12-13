@@ -798,3 +798,11 @@
 - Semantics ไม่เปลี่ยน: เส้นทางรันปกติไม่ถูกแตะ (หยุดก่อนสร้าง Interp เท่านั้น) — safety suites 60/60 ผ่าน gate.cmd เหมือนเดิม
 - Differential (B82): เทียบ --check กับ run path ทุกไฟล์ใน examples + safety-tests{,-v2} (67 ไฟล์): agree 67/67, mismatch 0 — check rc=0 ตรงกับ run ที่ compile ผ่าน (0/3/4) และ rc=2 ตรงกับ compile_error ทุกไฟล์
 - เทสต์ถาวร: tests/cli_numeric.rs::cli_check_mode_validates_without_running (legal -> 0+CHECK OK โดยไม่มี output จากโปรแกรม, illegal -> 2, --json ไม่มี lines)
+
+## B83 (2026-12-13) — Phase D: error hints ต่อท้ายข้อความ compile_error (outcome/rc ไม่เปลี่ยน)
+
+- RED: cli_errors_carry_fix_hints ล้ม (ไม่มี "hint:" ในข้อความ) ก่อนแก้
+- GREEN: with_hint() ใน src/lib.rs ต่อท้าย "[hint: ...]" เฉพาะกฎที่รู้จัก 5 เคส (unit mismatch ที่ guard โดยระบุหน่วยที่ต้องใช้จากข้อความจริง, ขาด deadline, set ไม่ผ่าน guard, unknown variable, unknown call) — ข้อความเดิมคงเป็น prefix เป๊ะ, outcome/exit code/JSON kind ไม่เปลี่ยนที่ชั้น lib หรือ CLI; ต่อสายครบ 4 จุดพิมพ์ (lib parse path, lib HIR path, CLI parse path, CLI HIR path) เพื่อให้ทุก surface (CLI/FFI/--json) ได้ hint เดียวกัน
+- หมายเหตุระหว่างทาง: CLI สร้างข้อความ compile_error ของตัวเองแยกจาก lib — รอบแรกแก้เฉพาะ lib จึงยังไม่มี hint ใน CLI; ปิดด้วยการเรียก with_hint ที่จุดพิมพ์ของ main.rs ทั้งสองจุด (ไม่ใช่ duplicate logic)
+- Gate: suites 60/60 + cargo test ผ่าน gate.cmd; ตัวอย่างจริง: bad_direct_ai.hun ได้ hint "route the value through guard(...)" ต่อท้ายข้อความเดิม rc=2 เหมือนเดิม
+- ขอบเขต: hint เป็นคำแนะนำข้อความเท่านั้น ไม่เปลี่ยนการตัดสินใด ๆ; กฎอื่นนอก 5 เคสได้ข้อความเดิมล้วน (ไม่เดา hint)

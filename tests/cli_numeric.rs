@@ -90,3 +90,35 @@ fn cli_check_mode_validates_without_running() {
     assert!(text.contains("\"outcome\":\"ok\""), "--check --json must report ok: {text}");
     assert!(text.contains("\"lines\":[]"), "--check must not execute (no lines): {text}");
 }
+
+// B83 (Phase D): compile_error messages must carry the line AND a fix
+// hint (exact wording appended, outcome/exit codes unchanged).
+#[test]
+fn cli_errors_carry_fix_hints() {
+    // unit mismatch at guard: hint must name the joint unit to use.
+    std::fs::write(
+        std::env::temp_dir().join("hun-b83-badunit.hun"),
+        "hun 0\nrobot r {\n  joints: s: rad\n  limits: s: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s set s = guard(1.0m, s) return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(1) }\n}\n",
+    )
+    .unwrap();
+    let f = std::env::temp_dir().join("hun-b83-badunit.hun").to_string_lossy().into_owned();
+    let (code, text) = run_cli(&[&f]);
+    assert_eq!(code, 2, "unit mismatch must exit 2, got {code}: {text}");
+    assert!(text.contains("unit mismatch"), "error must keep its kind: {text}");
+    assert!(text.contains("hint:"), "error must carry a fix hint: {text}");
+    assert!(text.contains("rad"), "hint must name the joint unit: {text}");
+    // missing deadline: hint must show the deadline form.
+    std::fs::write(
+        std::env::temp_dir().join("hun-b83-nodead.hun"),
+        "hun 0\nrobot r {\n  joints: s: rad\n  limits: s: -3.0rad..3.0rad\n  reflex c() -> rad { return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(1) }\n}\n",
+    )
+    .unwrap();
+    let f2 = std::env::temp_dir().join("hun-b83-nodead.hun").to_string_lossy().into_owned();
+    let (code, text) = run_cli(&[&f2]);
+    assert_eq!(code, 2);
+    assert!(text.contains("hint:") && text.contains("deadline"), "deadline hint missing: {text}");
+    // unguarded set via the shipped example: hint must name guard().
+    let (code, text) = run_cli(&["examples/bad_direct_ai.hun"]);
+    assert_eq!(code, 2);
+    assert!(text.contains("hint:") && text.contains("guard("), "guard hint missing: {text}");
+}
