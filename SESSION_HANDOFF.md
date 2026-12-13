@@ -1,4 +1,4 @@
-# SESSION_HANDOFF — HUN (อัปเดต 2026-12-13, HEAD 63248da B76)
+# SESSION_HANDOFF — HUN (อัปเดต 2026-12-13, HEAD 699a7e5 v0.3.2)
 
 ## อ่านก่อนเริ่มทุก session
 1. `AGENTS.md` (invariants + gate) — ห้ามแก้ expected/tests/เกณฑ์เพื่อให้ผ่าน
@@ -6,11 +6,12 @@
 3. `git status` / `git log --oneline -5` — ตรวจว่า HEAD ตรงกับด้านล่าง
 
 ## สถานะล่าสุด (MEASURED, 2026-12-13)
-- Branch `hermes/long-term` HEAD = `63248da` (B76) = origin แล้ว; CI ครั้งล่าสุด success (run 49111321834 บน B75 จากนั้น B76 push แล้วรอรอบใหม่); release ล่าสุด v0.3.1; repo PUBLIC
+- Branch `hermes/long-term` = `main` = `699a7e5` (v0.3.2, FF merge ไม่ force); CI main/hermes-long-term/Pages + Release workflow เขียวหมด (runs 49113040287/49113036997/49113040236/49113045086); release ล่าสุด **v0.3.2** ตรวจไฟล์จริงแล้ว (checksum OK, --version 0.3.2); repo PUBLIC
 - Gate สด: `gate.cmd` PASS — cargo test 42 lib + 1 bin + 1 integration (tests/cli_numeric.rs) ทั้ง debug/release; suites 60/60
 - **B73 (วัดรอบ 7)**: subagent สดอ่าน SPEC+INDEX อย่างเดียว เขียน 20 ข้อลง arm.json ไม่รันเอง, หัวหน้ารัน `scripts/measure_open.py` — HUN kind-level **18/20**, Python strict 17/20 (เกณฑ์คนละชั้นตาม D10); miss HUN: o08 missing-by-design, o18 1 รอบไม่ถึง trap; หลักฐาน inject: o15 reject rc3, o16 motors {0.50rad} จริง — ผลดิบ baseline-hun-b73/ + baseline-py-b73/
 - **B74**: HIR ปฏิเสธชื่อตัวแปรไม่ประกาศ fail-closed (`print(unknownvar)` เคย ok เงียบ ๆ) — RED test `undeclared_variable_is_compile_error_not_silent_ok`
 - **B75**: CI แดงตั้งแต่ B72 เพราะเทสต์ CLI อยู่ unit test ใน bin (cargo ไม่ตั้ง CARGO_BIN_EXE ให้) — ย้ายไป tests/cli_numeric.rs แล้ว CI เขียว
+- **B77 (release)**: v0.3.2 ออกแล้ว — gate ผ่านบน commit ที่ tag (699a7e5), ตรวจ artifact จริง checksum OK
 - **B76**: SPEC consolidation — SPEC-v0/v0.1/v0.2 ย้ายไป docs/archive/ (git mv เนื้อหาเดิม), SPEC.md canonical ฉบับเดียว
 - ของค้างเดิมที่ปิดแล้วในรอบนี้: SPEC §10 บรรทัด NaN/inf literal (B64) — commit ใน B73
 

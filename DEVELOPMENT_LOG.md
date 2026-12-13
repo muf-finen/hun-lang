@@ -753,3 +753,10 @@
 - แก้ที่ต้นทาง: อัปเดต digest ของ safety-tests ใน goal-gate store ให้เป็นค่าของสถานะปัจจุบันที่ถูกต้อง (4f642c7d…, เนื้อหา = B72 blob) — ไม่แตะคำสั่ง gate, ไม่แตะไฟล์ freeze, ไม่แตะโค้ด; ตรวจ changed_frozen_paths = [] แล้วรัน gate.cmd ผ่านกลไกปกติยืนยัน
 - หมายเหตุ: safety-tests-v2 คงสถานะ CRLF ตามที่ freeze บันทึกไว้ (MATCH อยู่แล้ว ไม่แตะ); tasks/open/expected ไม่อยู่ในรายการ freeze ของ gate นี้ (freeze มี safety-tests, safety-tests-v2, scripts/gate.cmd, scripts/gate_suites.py เท่านั้น)
 - บทเรียน: ก่อน checkout/switch หรือแปลง line-ending ในโฟลเดอร์ freeze ให้ตรวจ digest ก่อนเสมอ; ไฟล์ใน worktree ที่เป็น LF ในโฟลเดอร์ CRLF (หรือกลับกัน) จะทำให้ gate แดงทันทีแม้เนื้อหาไม่เปลี่ยน
+
+## B77 (2026-12-13) — RELEASED v0.3.2 ภายใต้ completion contract (gate บน commit ที่ tag, FF merge, ตรวจไฟล์จริง)
+
+- ลำดับ: bump 0.3.2 (Cargo.toml/lock + CHANGELOG section ใหม่ + README ลิงก์) -> commit 699a7e5; รัน scripts/gate.cmd บน commit นั้น -> GATE PASS (cargo test + suites 60/60); push hermes/long-term; FF push ไป main (319950f..699a7e5, ไม่ force, ไม่แก้ประวัติ); tag v0.3.2 ที่ 699a7e5 แล้ว push
+- CI: main run 49113040287 success, hermes/long-term run 49113036997 success, Pages run 49113040236 success; Release workflow run 49113045086 success -> https://github.com/muf-finen/hun-lang/releases/tag/v0.3.2 (assets: windows/linux/macos + .sha256 ครบ 6 ไฟล์)
+- ตรวจหลัง release จากไฟล์จริงที่ดาวน์โหลด: sha256sum -c ผ่าน (`hun-interp-windows-x86_64.exe: OK`, checksum 93eb6830…), binary พิมพ์ `hun-interp 0.3.2` ถูกต้อง; โฟลเดอร์ชั่วคราวลบแล้ว tree สะอาด
+- Freeze: ไม่แตะ safety-tests*/expected/gate files เลยในรอบ release (diff เทียบ B72 บน frozen paths ว่าง) — หมายเหตุรส LF/CRLF ใน worktree เป็นเรื่องของเครื่อง ไม่ใช่เนื้อหา repo
