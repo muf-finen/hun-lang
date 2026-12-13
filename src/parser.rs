@@ -104,7 +104,12 @@ impl<'a> P<'a> {
     fn parse_unit(&mut self) -> Result<String, String> {
         // unit written as ident(s): rad | m | s | N | m/s | rad/s
         if self.eat_id("rad") {
-            if self.eat_sym("/") { self.expect_id("s")?; return Ok("rad/s".into()); }
+            if self.eat_sym("/") {
+                if self.eat_id("s2") { return Ok("rad/s2".into()); }
+                self.expect_id("s")?;
+                if self.eat_sym("2") { return Ok("rad/s2".into()); }
+                return Ok("rad/s".into());
+            }
             return Ok("rad".into());
         }
         // D27: dimensionless joint/sensor (limit literals carry no unit suffix)

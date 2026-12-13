@@ -354,6 +354,9 @@ impl<'a> Ctx<'a> {
                     if (a == "m/s" && b == "s") || (a == "s" && b == "m/s") { return Ok("m".into()); }
                     if (a == "rad/s" && b == "s") || (a == "s" && b == "rad/s") { return Ok("rad".into()); }
                     if (a == "kg" && b == "m/s2") || (a == "m/s2" && b == "kg") { return Ok("N".into()); }
+                    // D29: second-order rates mirror m/s x s = m
+                    if (a == "m/s2" && b == "s") || (a == "s" && b == "m/s2") { return Ok("m/s".into()); }
+                    if (a == "rad/s2" && b == "s") || (a == "s" && b == "rad/s2") { return Ok("rad/s".into()); }
                     // D27 (M3 unseen exam set1): mass-flow style rates —
                     // length denominators mirror the m/s, rad/s rules.
                     if (a == "kg/s" && b == "s") || (a == "s" && b == "kg/s") { return Ok("kg".into()); }
@@ -404,6 +407,9 @@ impl<'a> Ctx<'a> {
                         else if b == "s" && (a == "m" || a == "rad") { Ok(Ty::F64(format!("{a}/s"))) }
                         // D27: X/s and X/(Y/s)->s÷... same family as m/s above
                         else if b == "s" && (a == "kg" || a == "N") { Ok(Ty::F64(format!("{a}/s"))) }
+                        // D29: (m/s)/s = m/s2, (rad/s)/s = rad/s2
+                        else if a == "m/s" && b == "s" { Ok(Ty::F64("m/s2".into())) }
+                        else if a == "rad/s" && b == "s" { Ok(Ty::F64("rad/s2".into())) }
                         else if a == "kg" && b == "kg/s" { Ok(Ty::F64("s".into())) }
                         else if a == "N" && b == "N/s" { Ok(Ty::F64("s".into())) }
                         else if a == "J" && b == "m" { Ok(Ty::F64("N".into())) }
@@ -1149,6 +1155,8 @@ impl<'a> Interp<'a> {
                     else if u == "s" && v == "m/s" { "m".into() }
                     else if u == "s" && v == "rad/s" { "rad".into() }
                     else if (u == "kg" && v == "m/s2") || (u == "m/s2" && v == "kg") { "N".into() }
+                    else if (u == "m/s2" && v == "s") || (u == "s" && v == "m/s2") { "m/s".into() }
+                    else if (u == "rad/s2" && v == "s") || (u == "s" && v == "rad/s2") { "rad/s".into() }
                     else if (u == "kg/s" && v == "s") || (u == "s" && v == "kg/s") { "kg".into() }
                     else if (u == "N/s" && v == "s") || (u == "s" && v == "N/s") { "N".into() }
                     else { u.clone() };
@@ -1166,6 +1174,8 @@ impl<'a> Interp<'a> {
                     else if u == "N" && v == "N/s" { "s".into() }
                     else if u == "J" && v == "m" { "N".into() }
                     else if u == "J" && v == "N" { "m".into() }
+                    else if u == "m/s" && v == "s" { "m/s2".into() }
+                    else if u == "rad/s" && v == "s" { "rad/s2".into() }
                     else if u == "N" && v == "kg" { "m/s2".into() }
                     else if u == "N" && v == "m/s2" { "kg".into() }
                     else if u == v { String::new() }

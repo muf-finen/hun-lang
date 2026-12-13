@@ -2078,6 +2078,12 @@ robot r {{
         assert_eq!(d.outcome, "reject", "{d:?}");
         assert_eq!(d.lines, vec!["motor 100.00".to_string()], "{d:?}");
         assert_eq!(d.motors.get("motor").map(|s| s.as_str()), Some("100.00"), "{d:?}");
+        // D29: (m/s)/s = m/s2 (set3 p05 shape) and the inverse product
+        let acc = run_source(&base("let dv = 20.0m / 1.0s\n    let a = dv / 5.0s\n    print(a)"), 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(acc.outcome, "ok", "{acc:?}");
+        assert_eq!(acc.lines, vec!["4.00m/s2".to_string()], "{acc:?}");
+        let back = run_source(&base("let v = 4.0m/s2 * 5.0s\n    print(v)"), 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(back.lines, vec!["20.00m/s".to_string()], "{back:?}");
         // fmt round-trip keeps the dimensionless spelling
         let p = crate::parser::parse(dim).expect("parse");
         assert!(crate::parser::format_program(&p).contains("motor: dimensionless"), "fmt must reprint dimensionless");
