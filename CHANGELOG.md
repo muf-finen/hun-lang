@@ -4,6 +4,15 @@ All notable changes to HUN. Format follows [Keep a Changelog](https://keepachang
 versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*.md`).
 
 ## [0.3.5] - 2026-12-13
+- Host `AiProvider` seam (D25, ROADMAP #4): Rust hosts can plug a real
+  answerer for `ai("...")` via `checker::AiProvider` +
+  `run_source_with_provider`. The interpreter consults it once per
+  executed `propose`, and the answer still enters ONLY as an
+  `UntrustedVal` proposal (present → unwrap → guard decides); `None`
+  means Missing (D17). With a provider present the legacy `ai:<joint>`
+  channel is not consulted; without one, behavior is unchanged (CLI and
+  C ABI untouched). No HTTP/LLM/key in this repo — a real model backend
+  is host code. Test: `ai_provider_answers_through_proposal_path_only`.
 - K-02/D24: an unwrapped proposal value may now be scaled by a
   dimensionless factor (`*`/`/`) while keeping its origin joint
   (`F64P(unit, origin)`) — mirror of the D21 `+`/`-` provenance carry in

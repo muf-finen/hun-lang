@@ -644,6 +644,26 @@ pub enum Val {
     Str(String),
 }
 
+/// Host-supplied answerer for `ai("...")` (ROADMAP #4 / D25).
+///
+/// The interpreter calls [`AiProvider::propose`] exactly once per executed
+/// `propose <joint> = ai("<text>")` statement, with the target joint and the
+/// literal prompt text. The returned value — whatever it is, finite or not,
+/// in range or not — enters the program ONLY as an `UntrustedVal` proposal
+/// for that joint (SPEC §6): it still needs `present` → `unwrap_untrusted`
+/// → `guard` before it can move a motor. `None` means "no answer": the
+/// proposal stays Missing (D17), never a silent 0.0. Implementations must
+/// not panic; there is no channel here that writes motor state directly.
+pub trait AiProvider {
+    fn propose(&mut self, joint: &str, prompt: &str) -> Option<f64>;
+}
+
+impl<F: FnMut(&str, &str) -> Option<f64>> AiProvider for F {
+    fn propose(&mut self, joint: &str, prompt: &str) -> Option<f64> {
+        self(joint, prompt)
+    }
+}
+
 pub struct Interp<'a> {
     robot: &'a Robot,
     pub out: Vec<String>,
@@ -656,6 +676,11 @@ pub struct Interp<'a> {
     // run (true = approved, false = rejected). Read-only via guarded_ok().
     guard_last_ok: HashMap<String, bool>,
     pub sensors: HashMap<String, f64>,   // sensor -> reading (harness-filled; absent = Missing)
+    /// D25: optional host AI provider consulted at `propose` time.
+    /// Boxed trait object so `Interp` stays object-safe across the
+    /// 64 MiB worker boundary; `None` keeps the legacy `ai:<joint>`
+    /// sensors-channel behavior exactly as before.
+    pub ai_provider: Option<Box<dyn AiProvider + Send>>,
     pub alive: bool,
     pub trap_msg: Option<String>,
     pub hold_log: Vec<String>, // observable HOLD evidence: motor state kept on trap/reject (SPEC §11)
@@ -695,7 +720,7 @@ impl<'a> Interp<'a> {
 
     pub fn new(robot: &'a Robot) -> Self {
         Interp { robot, out: Vec::new(), rejects: 0, overruns: 0, reflex_overrun_streak: 0, proposals: HashMap::new(),
-                 motors: HashMap::new(), guard_last_ok: HashMap::new(), sensors: HashMap::new(), alive: true, trap_msg: None, hold_log: Vec::new(), rounds: 0, call_depth: 0, fuel: MAX_FUEL }
+                 motors: HashMap::new(), guard_last_ok: HashMap::new(), sensors: HashMap::new(), ai_provider: None, alive: true, trap_msg: None, hold_log: Vec::new(), rounds: 0, call_depth: 0, fuel: MAX_FUEL }
     }
 
     /// Spend one unit of deterministic budget; trap+HOLD when exhausted.
@@ -801,17 +826,23 @@ impl<'a> Interp<'a> {
                 Ok(Flow::Normal)
             }
             Stmt::Propose(joint, text, _) => {
-                // B58 (fail-closed ai stub): the harness model for ai() maps
-                // canned text to a deterministic Untrusted value supplied via
-                // the sensors channel `ai:<joint>`. With NO provider value
-                // for this joint the proposal is Missing (nothing inserted,
-                // so present(proposal_<j>) is false) — never a silent 0.0
-                // that masquerades as a real AI answer of zero. An explicit
-                // ai:<joint>=0.0 still arrives as a legitimate 0.0 proposal.
-                let key = format!("ai:{joint}");
+                // B58/D25: the harness model for ai() maps canned text to a
+                // deterministic Untrusted value. Resolution order (fail-closed):
+                // 1) host AiProvider (new, D25) — consulted with (joint, text);
+                // 2) legacy sensors channel `ai:<joint>` (unchanged behavior).
+                // With NEITHER the proposal is Missing (nothing inserted, so
+                // present(proposal_<j>) is false) — never a silent 0.0 that
+                // masquerades as a real AI answer of zero (D17). An explicit
+                // 0.0 from either channel still arrives as a legitimate
+                // 0.0 proposal. Whatever the value, it enters ONLY as
+                // UntrustedVal for this joint: guard still decides (SPEC §6).
                 let unit = joint_unit(self.robot, joint).unwrap_or("").to_string();
-                let _ = text;
-                if let Some(raw) = self.sensors.get(&key).copied() {
+                let provided = if let Some(p) = self.ai_provider.as_deref_mut() {
+                    p.propose(joint, text)
+                } else {
+                    self.sensors.get(&format!("ai:{joint}")).copied()
+                };
+                if let Some(raw) = provided {
                     self.proposals.insert(joint.clone(), Val::UntrustedVal(raw, joint.clone(), unit));
                 }
                 Ok(Flow::Normal)

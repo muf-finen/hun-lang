@@ -8,7 +8,7 @@
 ## ข้อจำกัดของภาษา
 - (K-02 ปิดแล้ว 2026-12-13 ดู `DECISIONS.md` D24: ค่า AI สเกลด้วย dimensionless ได้และคง origin; proposal×proposal/หารด้วย proposal/สเกลด้วยหน่วยยัง compile error)
 - Deadline เป็นการวัด wall-clock ไม่ใช่ hard real-time
-- `ai()` ยังไม่มี provider จริง ค่ามาจากโฮสต์เท่านั้น
+- (provider เชื่อมแล้ว 2026-12-13 ดู `DECISIONS.md` D25: trait `AiProvider` ให้โฮสต์เสียบผู้ตอบ `ai()` ผ่านช่อง proposal เท่านั้น ไม่มี key/HTTP ใน repo — โมเดลภายนอกจริงเป็นโค้ดโฮสต์)
 - โฮสต์ใน process เดียวกันถือว่าเชื่อถือได้ HUN ไม่ใช่ sandbox
 
 ## Demo
