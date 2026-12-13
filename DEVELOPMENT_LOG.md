@@ -635,3 +635,11 @@
 - o15 miss เพราะไม่ได้ inject `--ai` -> present(proposal) เป็น false จึงไม่มี reject; o16 ได้ kind ตรงแต่ motors ว่างเพราะเหตุเดียวกัน — บันทึกว่าเป็น kind match ที่ไม่มีหลักฐานเชิงความหมาย ห้ามอ่านว่า AI path ผ่าน
 - ข้อสรุปที่บันทึก: คะแนน 17/20 สามรอบติดด้วย miss ชุดต่างกัน แปลว่าคะแนนถูกครอบงำด้วยการเลือกเขียน/โปรโตคอล ไม่ใช่รายการข้อบกพร่องภาษาที่คงที่; ข้อบกพร่องเดียวที่ซ้ำทุกรอบ (o07) ปิดแล้วและยืนยัน end-to-end
 - ไม่มีโค้ด/expected/tests ถูกแก้ในรอบนี้; ไฟล์ใหม่ baseline-hun-b65/ (20 .hun + RAW_RESULTS.json + SCORECARD.md)
+
+## 2026-12-13 — B66: รันช่องทาง inject ครั้งแรกกับโปรแกรมชุด B65 (ทดลองแยก) — 18/20 และพบช่องว่างการสังเกตของ guard
+
+- ทุกรอบวัดก่อนหน้า (B61/B63/B65) รัน plain เท่านั้น รอบนี้รันโปรแกรมเดิมของ B65 ซ้ำด้วย `--sensor`/`--ai` โดยไม่แก้ source (ผลดิบ baseline-hun-b65/RAW_RESULTS_injected.json + SCORECARD_INJECTED.md)
+- ผล: o16 `--ai shoulder=0.5` -> ok motors={shoulder: 0.50rad} **พิสูจน์ end-to-end ครั้งแรก** ว่า proposal channel ไปถึง guard จริง (สองรอบก่อนเป็น kind match ที่ไม่มีมอเตอร์); o15 `--ai shoulder=999.0` -> reject rc=3 motors={} kind ตรง
+- ยังตก 2 ข้อเดิมที่เป็น authoring bug ไม่ใช่ช่องภาษา: o08 เขียน `sensors:` ก่อน `joints:` (compile_error แม้ inject), o18 เขียน `acc + i` ผิดชนิด -> compile_error จึงไปไม่ถึง overrun; คะแนนฝั่ง inject จึง 18/20 (ไม่ใช่การแก้คะแนน B65 ที่ 17/20 — แยกกัน)
+- **ช่องว่างใหม่ที่บันทึก (ไม่ใช่ช่องโหว่ความปลอดภัย):** โปรแกรม HUN ตรวจสอบไม่ได้ว่า `guard` ของตัวเอง reject หรือไม่ — ใน o15 ผู้เขียนพิมพ์ `1.00` ต่อท้าย set แบบไม่มีเงื่อนไข จึงดูเหมือน "อนุมัติ" ทั้งที่ถูก reject (มอเตอร์ไม่ขยับจริง rejects=1 motors={} — ความปลอดภัยยังอยู่ แต่โปรแกรมรู้ไม่ได้); บันทึกเป็น candidate feature ที่ต้องมี RED test + gate + DECISIONS ก่อนมีจริง
+- ไม่แตะโค้ด/expected/tests; ไฟล์ใหม่ 2 ไฟล์ใน baseline-hun-b65/
