@@ -541,3 +541,13 @@
 - Clean clone: clone ใหม่จาก GitHub (depth 12, branch hermes/long-term) -> cargo build --release + cargo test --release 37/37 + examples/hello.hun ถูกต้อง (6.00J/2.00m/s) — build จาก source สะอาดผ่าน
 - Demo: pick2 friction PASS +0.066 (B50 rerun), pick3 friction 13/13 + weld 13/13 (B50, วัดก่อนรอบนี้ 1 รอบที่ gains ใหม่)
 - การตัดสินรอบนี้: **ยังไม่ merge เข้า main และไม่ release ใหม่** — Stable Merge Gate (เงื่อนไขข้างต้นครบ) แยกจาก Public Release Gate ตามโจทย์ §8; การ merge คือการเปลี่ยน stable branch สาธารณะ จึงหยุดที่ audit นี้และรอคำยืนยันขั้นสุดท้ายจากเจ้าของโครงการก่อนดำเนินการ (fast-forward push ไป main ไม่ทำ force ใด ๆ)
+
+## 2026-12-13 — B53/B54: RELEASED — merge Fast-Forward เข้า main + tag v0.3.0 + GitHub Release (คำสั่งเจ้าของ: "ถ้ามั่นใจปล่อยขึ้นเองได้เลย")
+
+- Stable Merge Gate ที่ตรวจครบใน B51 (โลคัล 37/37, CI run 49039032782 เขียว, clean clone build+test, secret scan) ถูกใช้เป็นฐาน; เจ้าของอนุมัติให้ปล่อยเองเมื่อมั่นใจ
+- เตรียม release บน hermes/long-term: CHANGELOG [0.3.0] + Cargo.toml/lock version 0.2.0->0.3.0 (ไม่มี dependency ภายนอก — std-only ตามเดิม, ตรวจ Cargo.toml แล้ว); cargo test --release 37/37; CI run 49090952043 เขียว
+- Merge: `git push origin HEAD:main` แบบ fast-forward เท่านั้น (5b3db76..d8cdde0, ไม่ force, ไม่ rewrite ประวัติ) — CI บน main (49091111158) เขียว; Pages workflow ล้มตามที่บันทึกเดิม (ต้องเปิด Pages ใน Settings ด้วยมือ — token สร้าง site ไม่ได้) ไม่เกี่ยวกับโค้ด
+- Tag: v0.3.0 (annotated) ชี้ที่ d8cdde0 บน main; Release workflow (49091247363) สร้าง GitHub Release จริง https://github.com/muf-finen/hun-lang/releases/tag/v0.3.0 พร้อม assets 3 platform (windows/linux/macos x86-64) + ไฟล์ .sha256 ทุกตัว; repo PUBLIC, default branch main
+- ตรวจหลัง release: ดาวน์โหลด hun-interp-windows-x86_64.exe จาก Release จริง -> sha256sum -c ผ่าน (OK) และรันโปรแกรมทดสอบได้ outcome ok motors s=0.50rad rc=0
+- สถานะหลังปล่อย: origin/main = origin/hermes/long-term = d8cdde0; tag v0.3.0 = 3d0d943 (annotated)
+- ข้อจำกัดคงเดิมที่ประกาศใน release notes: workspace r<~0.23m นอกขอบเขต, gains 2x ไม่ได้ sweep, ai() ยัง stub, Pages ต้องเปิดมือ
