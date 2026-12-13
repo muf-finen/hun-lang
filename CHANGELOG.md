@@ -3,6 +3,34 @@
 All notable changes to HUN. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*.md`).
 
+## [0.3.0] - 2026-12-13
+
+### Added
+- Independent spec-only red-team suite `adversarial/redteam-b44/` (18 probes
+  with pre-registered predictions); found and closed a real breach:
+  user-fn return laundering of AI proposals (`fn claim() -> rad { return
+  unwrap_untrusted(proposal_x) }` driving another joint) — now rejected in
+  both the AST checker and the HIR gate (B44).
+- Property harness extended to invariant I11 covering that shape
+  (1,500 structured random programs, 0 violations — `scripts/property_smoke.py`).
+- pick3 (base rotation + 3D IK) friction demo passing across the measured
+  workspace: 13/13 positions, weld 13/13, every waypoint through the HUN
+  guard (`demo/mujoco_pick3.py`, `scripts/mujoco_pick3_seeds.py`).
+- Adaptive via/lift heights for near-base targets (elbow-angle analytic
+  boundary) and stiffer shoulder/elbow servos (2x gains, disclosed in the
+  demo docstring) — measured, not tuned to the pass criterion
+  (lift > 0.05 m unchanged).
+
+### Changed
+- Typed-HIR remains the sole compile gate (since B23/D15); think-overrun
+  policy decided for v0: counted, never traps (D16).
+
+### Known limitations (measured, not hidden)
+- Workspace r < ~0.23 m is out of reach at grasp height (elbow needs
+  > 2.40 rad) — fail-closed STOP, by design.
+- Servo gains are a single-probe choice (2x), not swept.
+- `ai()` is still a harness stub (injected values / 0.0), not an LLM.
+
 ## [Unreleased]
 
 ### Changed (B23–B31, 2026-12-13, branch hermes/long-term)
