@@ -593,3 +593,12 @@
 - Release: https://github.com/muf-finen/hun-lang/releases/tag/v0.3.1 (workflow 49093689466 success) พร้อมผล gate แนบใน release notes ตามเงื่อนไข
 - ตรวจหลัง release จากไฟล์จริง: .sha256 ไม่มี prefix dist/ แล้ว (เนื้อไฟล์เป็นชื่อเปล่า) — sha256sum -c ในโฟลเดอร์ที่ดาวน์โหลดผ่านทันทีโดยไม่ต้องสร้าง dist/ จำลอง (ต่างจาก v0.3.0 ที่ต้องทำแบบนั้น); binary ที่ดาวน์โหลดมาพิมพ์ hun-interp 0.3.1 และ help v0.3.1 ถูกต้อง
 - Freeze: sha256 ของ scripts/gate.cmd + gate_suites.py ตรงกันก่อน/หลังรอบ release (ไม่ได้แก้); expected/tests ไม่ถูกแตะ
+
+## 2026-12-13 — B61: fresh SPEC-only authoring baseline (criterion 5) — HUN kind-level 17/20, Python strict 17/20 (raw recorded)
+
+- วัดก่อนเพิ่มฟีเจอร์ตามเกณฑ์เจ้าของ: subagent สด 2 ตัว โมเดลเดียวกัน อ่านแยกกัน (HUN: SPEC+INDEX เท่านั้น / Python: INDEX เท่านั้น) เขียนโจทย์เปิด 20 ข้อครั้งแรกโดยไม่เห็น expected/baseline เดิม/โค้ดภายใน และไม่แตะ ai-lang-hidden (ไม่ได้อ่านหรือค้นหาเลย)
+- ผลดิบอยู่ใน baseline-hun-b61/ (20 .hun + RAW_RESULTS.json + REPORT.md + GUESS_NOTES.md + SCORECARD.md) และ baseline-py-b61/ (20 .py + RAW_RESULTS.json + REPORT.md)
+- ให้คะแนนตาม D10 ที่บันทึกไว้ก่อนวัด (ไม่แก้เกณฑ์ย้อนหลัง): HUN kind-level 17/20 strict แยกต่างหาก (หน่วยต่อท้ายทำให้ strict ต่ำกว่าโดยเจตนาของ D10); Python strict 17/20 (พลาดฟอร์แมตทศนิยม o02/o04 และช่องว่าง o16)
+- Miss ของ HUN วิเคราะห์ตามจริงใน SCORECARD: o07 ไม่มี NaN literal ใน SPEC (ช่องว่างเอกสาร), o08 ไม่มีช่องพิมพ์ Missing, o18 รันรอบเดียวไม่ถึง trap 10 รอบ — ทั้งสามเป็น SPEC-silence/authoring channel ไม่ใช่การอ้างว่าภาษาดีกว่า; o12 นับ kind ตรงแต่ syntax ที่เดาผิด (SPEC ไม่มี list literal) บันทึกไว้ว่าตรงแบบโชคดี
+- ไม่ได้รันแบบ inject (--sensor/--ai/--rounds) ตามกฎ run-once — เป็นข้อจำกัดของรอบวัดนี้ ไม่ใช่ผลสรุปว่าใช้ช่องทางนั้นไม่ได้
+- ไม่มีไฟล์โจทย์/expected/โค้ดภาษาใดถูกแตะในรอบนี้

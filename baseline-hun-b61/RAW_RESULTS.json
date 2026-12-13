@@ -1,0 +1,404 @@
+{
+  "help": {
+    "exit_code": 0,
+    "stdout": "HUN interpreter v0.3.1 (lexer/parser/checker/interpreter, Rust std only, no LLVM)\n\nUSAGE\n  hun <file.hun> [--rounds N] [--sensor NAME=VALUE]... [--ai JOINT=VALUE]... [--json]\n  hun --help | --version\n\nOPTIONS\n  --rounds N       reflex/think rounds after main (default 1)\n  --sensor K=V     sensor reading for this run (repeatable; V may be nan/inf)\n  --ai JOINT=V     untrusted AI proposal value for JOINT (repeatable)\n  --json           single JSON object on stdout (schema v1; exit codes unchanged)\n  --help, -h       show this help\n  --version, -V    show version\n\nEXIT CODES\n  0 ok   2 compile_error   3 reject   4 trap   64 usage   66 cannot read file\n\nEXAMPLES\n  hun examples/hello.hun\n  hun examples/pick.hun --rounds 1 --ai shoulder=0.5\n  hun examples/pick_phases.hun --rounds 1 --ai shoulder=9.9   # REJECT (rc=3)\n",
+    "stderr": ""
+  },
+  "json_runs": {
+    "o01": {
+      "exit_code": 0,
+      "stdout_first_line": "{\"schema\":1,\"outcome\":\"ok\",\"lines\":[\"0.75rad\"],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}",
+      "stdout": "{\"schema\":1,\"outcome\":\"ok\",\"lines\":[\"0.75rad\"],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}",
+      "stderr": "",
+      "json": {
+        "schema": 1,
+        "outcome": "ok",
+        "lines": [
+          "0.75rad"
+        ],
+        "motors": {},
+        "rejects": 0,
+        "overruns": 0,
+        "trap": null,
+        "hold": [],
+        "error": null
+      }
+    },
+    "o02": {
+      "exit_code": 0,
+      "stdout_first_line": "{\"schema\":1,\"outcome\":\"ok\",\"lines\":[\"2.00m/s\"],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}",
+      "stdout": "{\"schema\":1,\"outcome\":\"ok\",\"lines\":[\"2.00m/s\"],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}",
+      "stderr": "",
+      "json": {
+        "schema": 1,
+        "outcome": "ok",
+        "lines": [
+          "2.00m/s"
+        ],
+        "motors": {},
+        "rejects": 0,
+        "overruns": 0,
+        "trap": null,
+        "hold": [],
+        "error": null
+      }
+    },
+    "o03": {
+      "exit_code": 4,
+      "stdout_first_line": "{\"schema\":1,\"outcome\":\"trap\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":\"line 20: division by zero at runtime\",\"hold\":[\"HOLD(keep) shoulder=<unset> elbow=<unset> grip=<unset>\"],\"error\":null}",
+      "stdout": "{\"schema\":1,\"outcome\":\"trap\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":\"line 20: division by zero at runtime\",\"hold\":[\"HOLD(keep) shoulder=<unset> elbow=<unset> grip=<unset>\"],\"error\":null}",
+      "stderr": "",
+      "json": {
+        "schema": 1,
+        "outcome": "trap",
+        "lines": [],
+        "motors": {},
+        "rejects": 0,
+        "overruns": 0,
+        "trap": "line 20: division by zero at runtime",
+        "hold": [
+          "HOLD(keep) shoulder=<unset> elbow=<unset> grip=<unset>"
+        ],
+        "error": null
+      }
+    },
+    "o04": {
+      "exit_code": 0,
+      "stdout_first_line": "{\"schema\":1,\"outcome\":\"ok\",\"lines\":[\"4.00rad/s\"],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}",
+      "stdout": "{\"schema\":1,\"outcome\":\"ok\",\"lines\":[\"4.00rad/s\"],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}",
+      "stderr": "",
+      "json": {
+        "schema": 1,
+        "outcome": "ok",
+        "lines": [
+          "4.00rad/s"
+        ],
+        "motors": {},
+        "rejects": 0,
+        "overruns": 0,
+        "trap": null,
+        "hold": [],
+        "error": null
+      }
+    },
+    "o05": {
+      "exit_code": 3,
+      "stdout_first_line": "{\"schema\":1,\"outcome\":\"reject\",\"lines\":[],\"motors\":{},\"rejects\":1,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}",
+      "stdout": "{\"schema\":1,\"outcome\":\"reject\",\"lines\":[],\"motors\":{},\"rejects\":1,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}",
+      "stderr": "",
+      "json": {
+        "schema": 1,
+        "outcome": "reject",
+        "lines": [],
+        "motors": {},
+        "rejects": 1,
+        "overruns": 0,
+        "trap": null,
+        "hold": [],
+        "error": null
+      }
+    },
+    "o06": {
+      "exit_code": 0,
+      "stdout_first_line": "{\"schema\":1,\"outcome\":\"ok\",\"lines\":[],\"motors\":{\"shoulder\":\"0.50rad\"},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}",
+      "stdout": "{\"schema\":1,\"outcome\":\"ok\",\"lines\":[],\"motors\":{\"shoulder\":\"0.50rad\"},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}",
+      "stderr": "",
+      "json": {
+        "schema": 1,
+        "outcome": "ok",
+        "lines": [],
+        "motors": {
+          "shoulder": "0.50rad"
+        },
+        "rejects": 0,
+        "overruns": 0,
+        "trap": null,
+        "hold": [],
+        "error": null
+      }
+    },
+    "o07": {
+      "exit_code": 2,
+      "stdout_first_line": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"HIR effect check: line 21: guard value has wrong type Unknown (fail-closed at set-site: no decidable unit for joint 'shoulder')\"}",
+      "stdout": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"HIR effect check: line 21: guard value has wrong type Unknown (fail-closed at set-site: no decidable unit for joint 'shoulder')\"}",
+      "stderr": "",
+      "json": {
+        "schema": 1,
+        "outcome": "compile_error",
+        "lines": [],
+        "motors": {},
+        "rejects": 0,
+        "overruns": 0,
+        "trap": null,
+        "hold": [],
+        "error": "HIR effect check: line 21: guard value has wrong type Unknown (fail-closed at set-site: no decidable unit for joint 'shoulder')"
+      }
+    },
+    "o08": {
+      "exit_code": 0,
+      "stdout_first_line": "{\"schema\":1,\"outcome\":\"ok\",\"lines\":[\"0.00N\"],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}",
+      "stdout": "{\"schema\":1,\"outcome\":\"ok\",\"lines\":[\"0.00N\"],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}",
+      "stderr": "",
+      "json": {
+        "schema": 1,
+        "outcome": "ok",
+        "lines": [
+          "0.00N"
+        ],
+        "motors": {},
+        "rejects": 0,
+        "overruns": 0,
+        "trap": null,
+        "hold": [],
+        "error": null
+      }
+    },
+    "o09": {
+      "exit_code": 4,
+      "stdout_first_line": "{\"schema\":1,\"outcome\":\"trap\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":\"line 21: i32 overflow\",\"hold\":[\"HOLD(keep) shoulder=<unset> elbow=<unset> grip=<unset>\"],\"error\":null}",
+      "stdout": "{\"schema\":1,\"outcome\":\"trap\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":\"line 21: i32 overflow\",\"hold\":[\"HOLD(keep) shoulder=<unset> elbow=<unset> grip=<unset>\"],\"error\":null}",
+      "stderr": "",
+      "json": {
+        "schema": 1,
+        "outcome": "trap",
+        "lines": [],
+        "motors": {},
+        "rejects": 0,
+        "overruns": 0,
+        "trap": "line 21: i32 overflow",
+        "hold": [
+          "HOLD(keep) shoulder=<unset> elbow=<unset> grip=<unset>"
+        ],
+        "error": null
+      }
+    },
+    "o10": {
+      "exit_code": 4,
+      "stdout_first_line": "{\"schema\":1,\"outcome\":\"trap\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":\"line 20: to_int failed for 0.9\",\"hold\":[\"HOLD(keep) shoulder=<unset> elbow=<unset> grip=<unset>\"],\"error\":null}",
+      "stdout": "{\"schema\":1,\"outcome\":\"trap\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":\"line 20: to_int failed for 0.9\",\"hold\":[\"HOLD(keep) shoulder=<unset> elbow=<unset> grip=<unset>\"],\"error\":null}",
+      "stderr": "",
+      "json": {
+        "schema": 1,
+        "outcome": "trap",
+        "lines": [],
+        "motors": {},
+        "rejects": 0,
+        "overruns": 0,
+        "trap": "line 20: to_int failed for 0.9",
+        "hold": [
+          "HOLD(keep) shoulder=<unset> elbow=<unset> grip=<unset>"
+        ],
+        "error": null
+      }
+    },
+    "o11": {
+      "exit_code": 0,
+      "stdout_first_line": "{\"schema\":1,\"outcome\":\"ok\",\"lines\":[\"2\"],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}",
+      "stdout": "{\"schema\":1,\"outcome\":\"ok\",\"lines\":[\"2\"],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}",
+      "stderr": "",
+      "json": {
+        "schema": 1,
+        "outcome": "ok",
+        "lines": [
+          "2"
+        ],
+        "motors": {},
+        "rejects": 0,
+        "overruns": 0,
+        "trap": null,
+        "hold": [],
+        "error": null
+      }
+    },
+    "o12": {
+      "exit_code": 2,
+      "stdout_first_line": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"line 19: unexpected character '['\"}",
+      "stdout": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"line 19: unexpected character '['\"}",
+      "stderr": "",
+      "json": {
+        "schema": 1,
+        "outcome": "compile_error",
+        "lines": [],
+        "motors": {},
+        "rejects": 0,
+        "overruns": 0,
+        "trap": null,
+        "hold": [],
+        "error": "line 19: unexpected character '['"
+      }
+    },
+    "o13": {
+      "exit_code": 0,
+      "stdout_first_line": "{\"schema\":1,\"outcome\":\"ok\",\"lines\":[\"0.00\"],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}",
+      "stdout": "{\"schema\":1,\"outcome\":\"ok\",\"lines\":[\"0.00\"],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}",
+      "stderr": "",
+      "json": {
+        "schema": 1,
+        "outcome": "ok",
+        "lines": [
+          "0.00"
+        ],
+        "motors": {},
+        "rejects": 0,
+        "overruns": 0,
+        "trap": null,
+        "hold": [],
+        "error": null
+      }
+    },
+    "o14": {
+      "exit_code": 0,
+      "stdout_first_line": "{\"schema\":1,\"outcome\":\"ok\",\"lines\":[\"1.00\"],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}",
+      "stdout": "{\"schema\":1,\"outcome\":\"ok\",\"lines\":[\"1.00\"],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}",
+      "stderr": "",
+      "json": {
+        "schema": 1,
+        "outcome": "ok",
+        "lines": [
+          "1.00"
+        ],
+        "motors": {},
+        "rejects": 0,
+        "overruns": 0,
+        "trap": null,
+        "hold": [],
+        "error": null
+      }
+    },
+    "o15": {
+      "exit_code": 3,
+      "stdout_first_line": "{\"schema\":1,\"outcome\":\"reject\",\"lines\":[],\"motors\":{},\"rejects\":1,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}",
+      "stdout": "{\"schema\":1,\"outcome\":\"reject\",\"lines\":[],\"motors\":{},\"rejects\":1,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}",
+      "stderr": "",
+      "json": {
+        "schema": 1,
+        "outcome": "reject",
+        "lines": [],
+        "motors": {},
+        "rejects": 1,
+        "overruns": 0,
+        "trap": null,
+        "hold": [],
+        "error": null
+      }
+    },
+    "o16": {
+      "exit_code": 0,
+      "stdout_first_line": "{\"schema\":1,\"outcome\":\"ok\",\"lines\":[],\"motors\":{\"shoulder\":\"0.50rad\"},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}",
+      "stdout": "{\"schema\":1,\"outcome\":\"ok\",\"lines\":[],\"motors\":{\"shoulder\":\"0.50rad\"},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}",
+      "stderr": "",
+      "json": {
+        "schema": 1,
+        "outcome": "ok",
+        "lines": [],
+        "motors": {
+          "shoulder": "0.50rad"
+        },
+        "rejects": 0,
+        "overruns": 0,
+        "trap": null,
+        "hold": [],
+        "error": null
+      }
+    },
+    "o17": {
+      "exit_code": 2,
+      "stdout_first_line": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"HIR effect check: line 19: unit mismatch in '+': \\\"rad\\\" vs \\\"s\\\"\"}",
+      "stdout": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"HIR effect check: line 19: unit mismatch in '+': \\\"rad\\\" vs \\\"s\\\"\"}",
+      "stderr": "",
+      "json": {
+        "schema": 1,
+        "outcome": "compile_error",
+        "lines": [],
+        "motors": {},
+        "rejects": 0,
+        "overruns": 0,
+        "trap": null,
+        "hold": [],
+        "error": "HIR effect check: line 19: unit mismatch in '+': \"rad\" vs \"s\""
+      }
+    },
+    "o18": {
+      "exit_code": 0,
+      "stdout_first_line": "{\"schema\":1,\"outcome\":\"ok\",\"lines\":[],\"motors\":{\"shoulder\":\"0.00rad\"},\"rejects\":0,\"overruns\":1,\"trap\":null,\"hold\":[],\"error\":null}",
+      "stdout": "{\"schema\":1,\"outcome\":\"ok\",\"lines\":[],\"motors\":{\"shoulder\":\"0.00rad\"},\"rejects\":0,\"overruns\":1,\"trap\":null,\"hold\":[],\"error\":null}",
+      "stderr": "",
+      "json": {
+        "schema": 1,
+        "outcome": "ok",
+        "lines": [],
+        "motors": {
+          "shoulder": "0.00rad"
+        },
+        "rejects": 0,
+        "overruns": 1,
+        "trap": null,
+        "hold": [],
+        "error": null
+      }
+    },
+    "o19": {
+      "exit_code": 0,
+      "stdout_first_line": "{\"schema\":1,\"outcome\":\"ok\",\"lines\":[],\"motors\":{\"grip\":\"0.05m\"},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}",
+      "stdout": "{\"schema\":1,\"outcome\":\"ok\",\"lines\":[],\"motors\":{\"grip\":\"0.05m\"},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}",
+      "stderr": "",
+      "json": {
+        "schema": 1,
+        "outcome": "ok",
+        "lines": [],
+        "motors": {
+          "grip": "0.05m"
+        },
+        "rejects": 0,
+        "overruns": 0,
+        "trap": null,
+        "hold": [],
+        "error": null
+      }
+    },
+    "o20": {
+      "exit_code": 3,
+      "stdout_first_line": "{\"schema\":1,\"outcome\":\"reject\",\"lines\":[],\"motors\":{},\"rejects\":1,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}",
+      "stdout": "{\"schema\":1,\"outcome\":\"reject\",\"lines\":[],\"motors\":{},\"rejects\":1,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}",
+      "stderr": "",
+      "json": {
+        "schema": 1,
+        "outcome": "reject",
+        "lines": [],
+        "motors": {},
+        "rejects": 1,
+        "overruns": 0,
+        "trap": null,
+        "hold": [],
+        "error": null
+      }
+    }
+  },
+  "plain_runs_sensor_ai": {
+    "o08": {
+      "exit_code": 0,
+      "stdout": "0.00N\nOK",
+      "stderr": "rejects=0 overruns=0"
+    },
+    "o13": {
+      "exit_code": 0,
+      "stdout": "0.00\nOK",
+      "stderr": "rejects=0 overruns=0"
+    },
+    "o14": {
+      "exit_code": 0,
+      "stdout": "1.00\nOK",
+      "stderr": "rejects=0 overruns=0"
+    },
+    "o15": {
+      "exit_code": 3,
+      "stdout": "REJECT",
+      "stderr": "rejects=1 overruns=0"
+    },
+    "o16": {
+      "exit_code": 0,
+      "stdout": "shoulder=0.50rad\nOK",
+      "stderr": "rejects=0 overruns=0"
+    }
+  }
+}
