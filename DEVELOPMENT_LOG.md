@@ -586,3 +586,10 @@
 - (3) scripts/gate.cmd (+ scripts/gate_suites.py): ตั้ง CARGO_HOME/RUSTUP_HOME เป็น .cargo/.rustup ของโปรเจกต์เอง (ไม่แตะ user profile), cargo test ต้องผ่าน และ safety-tests + safety-tests-v2 ทั้ง 60 ไฟล์ต้องตรง expected ทั้ง outcome kind และ exit code (compile_error/2, reject/3, trap/4, value->ok/0) จึงจะ exit 0 — วัดจริง: gate PASS (60/60); negative probe (expected ผิดโดยตั้งใจในสำเนาชั่วคราว) -> rc=1 พร้อมชื่อไฟล์ที่ผิด แปลว่า gate จับผิดได้จริง ไม่ใช่แค่รายงานเขียว
 - ตามเงื่อนไขข้อ 3 ของเจ้าของ: **ยังไม่ release ใหม่** จนกว่าเจ้าของจะเพิ่ม gate นี้เข้าเงื่อนไขและ gate ผ่าน — รอบนี้แจ้งให้ทราบตามที่สั่ง ไม่แตะ tag/release เดิม
 - Gate ประกอบ: cargo test 38/38 (รวม version test ใหม่)
+
+## 2026-12-13 — B60: v0.3.1 RELEASED ภายใต้เงื่อนไข gate ของเจ้าของ (gate บน commit ที่ tag ก่อน tag, freeze ไม่กระทบ)
+
+- ลำดับที่ทำตามเงื่อนไข: (1) รัน scripts/gate.cmd บน HEAD ก่อนเตรียม release -> PASS; (2) bump 0.3.1 + CHANGELOG (ไม่แตะ scripts/gate.* และ expected ที่ freeze ไว้) -> commit 46bc666; (3) รัน gate บน commit ที่จะ tag อีกครั้ง -> PASS (38/38, suites 60/60); (4) push ทั้งสอง branch -> CI แดงเพราะ ci.yml มีเช็ก version แบบ hardcode 0.2.0 ค้างอยู่ (ไม่ใช่ไฟล์ที่ freeze) — หยุดตามกฎ ไม่ tag จนกว่า CI เขียว, แก้เฉพาะบรรทัดนั้นให้อ่าน Cargo.toml (9cffb57, gate files sha256 ตรงเดิม) -> gate ผ่านซ้ำ + CI เขียวทั้งสอง branch บน 9cffb57; (5) จึง tag v0.3.1 ที่ 9cffb57
+- Release: https://github.com/muf-finen/hun-lang/releases/tag/v0.3.1 (workflow 49093689466 success) พร้อมผล gate แนบใน release notes ตามเงื่อนไข
+- ตรวจหลัง release จากไฟล์จริง: .sha256 ไม่มี prefix dist/ แล้ว (เนื้อไฟล์เป็นชื่อเปล่า) — sha256sum -c ในโฟลเดอร์ที่ดาวน์โหลดผ่านทันทีโดยไม่ต้องสร้าง dist/ จำลอง (ต่างจาก v0.3.0 ที่ต้องทำแบบนั้น); binary ที่ดาวน์โหลดมาพิมพ์ hun-interp 0.3.1 และ help v0.3.1 ถูกต้อง
+- Freeze: sha256 ของ scripts/gate.cmd + gate_suites.py ตรงกันก่อน/หลังรอบ release (ไม่ได้แก้); expected/tests ไม่ถูกแตะ
