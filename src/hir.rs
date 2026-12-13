@@ -79,9 +79,9 @@ pub enum HStmtKind {
     SetMotor(String, HExpr),
     Propose(String, String),
     If(HExpr, Vec<HStmt>, Vec<HStmt>),
-    For(String, u32, Vec<HStmt>),
+    For(String, u32, u32, Vec<HStmt>),  // var, start, count (D32)
     Return(HExpr),
-    Print(HExpr),
+    Print(Vec<HExpr>),  // D32 multi-value
     Expr(HExpr),
     Deadline(f64),
     Break,
@@ -132,11 +132,12 @@ pub fn count_nodes(p: &HProgram) -> usize {
     fn cs(s: &HStmt) -> usize {
         1 + match &s.kind {
             HStmtKind::Let(_, e) | HStmtKind::Assign(_, e) | HStmtKind::SetMotor(_, e)
-            | HStmtKind::Return(e) | HStmtKind::Print(e) | HStmtKind::Expr(e) => ce(e),
+            | HStmtKind::Return(e) | HStmtKind::Expr(e) => ce(e),
+            HStmtKind::Print(es) => es.iter().map(ce).sum(),
             HStmtKind::If(c, t, el) => {
                 ce(c) + t.iter().map(cs).sum::<usize>() + el.iter().map(cs).sum::<usize>()
             }
-            HStmtKind::For(_, _, b) => b.iter().map(cs).sum(),
+            HStmtKind::For(_, _, _, b) => b.iter().map(cs).sum(),
             _ => 0,
         }
     }
@@ -205,7 +206,6 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                     struct_out.push(format!("limits for '{n}': lo must be < hi"));
                 }
             }
-            _ => {}
         }
     }
     for (i, (n, lo, hi, lu)) in p.limits.iter().enumerate() {
@@ -311,9 +311,10 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                 HStmtKind::SetMotor(_, e) => { eff.set_ = true; expr_eff(e, calls, eff); }
                 HStmtKind::Propose(_, _) => eff.propose_ = true,
                 HStmtKind::Let(_, e) | HStmtKind::Assign(_, e) | HStmtKind::Return(e)
-                | HStmtKind::Print(e) | HStmtKind::Expr(e) => expr_eff(e, calls, eff),
+                | HStmtKind::Expr(e) => expr_eff(e, calls, eff),
+                HStmtKind::Print(es) => { for e in es { expr_eff(e, calls, eff); } }
                 HStmtKind::If(c, t, el) => { expr_eff(c, calls, eff); body_eff(t, calls, eff); body_eff(el, calls, eff); }
-                HStmtKind::For(_, _, b) => body_eff(b, calls, eff),
+                HStmtKind::For(_, _, _, b) => body_eff(b, calls, eff),
                 _ => {}
             }
         }
@@ -474,8 +475,8 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                             }
                         }
                         "print" => {
-                            if args.len() != 1 {
-                                out.push(format!("line {}: print needs exactly 1 argument", e.line));
+                            if args.is_empty() {
+                                out.push(format!("line {}: print needs at least 1 argument", e.line));
                             }
                         }
                         "__true" | "__false" => {
@@ -625,6 +626,10 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                             || (a == "m/s" && b == "s") || (a == "s" && b == "m/s")
                             || (a == "rad/s" && b == "s") || (a == "s" && b == "rad/s")
                             || (a == "kg" && b == "m/s2") || (a == "m/s2" && b == "kg")
+                            || (a == "m/s2" && b == "s") || (a == "s" && b == "m/s2")
+                            || (a == "rad/s2" && b == "s") || (a == "s" && b == "rad/s2")
+                            || (a == "kg/s" && b == "s") || (a == "s" && b == "kg/s")
+                            || (a == "N/s" && b == "s") || (a == "s" && b == "N/s")
                     }
                     (Ty::I32, Ty::I32) => true,
                     (Ty::F64(_), Ty::I32) | (Ty::I32, Ty::F64(_)) => true,
@@ -652,8 +657,12 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                 let ok = match (lt, rt) {
                     (Ty::F64(a), Ty::F64(b)) => {
                         !(a.is_empty() && !b.is_empty())
-                            && ((b == "s" && (a == "m" || a == "rad"))
+                            && ((b == "s" && (a == "m" || a == "rad" || a == "kg" || a == "N"))
+                                || (a == "kg" && b == "kg/s") || (a == "N" && b == "N/s")
+                                || (a == "m" && b == "m/s") || (a == "rad" && b == "rad/s")
+                                || (a == "m/s" && b == "m/s2") || (a == "rad/s" && b == "rad/s2")
                                 || (a == "J" && b == "m") || (a == "J" && b == "N")
+                                || (a == "m/s" && b == "s") || (a == "rad/s" && b == "s")
                                 || (a == "N" && b == "kg") || (a == "N" && b == "m/s2")
                                 || a == b || b.is_empty())
                     }
@@ -722,16 +731,6 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
             // structurally: every proposal-origin leaf under a '*'/'/'
             // must be scaled ONLY by dimensionless factors, and any
             // claimed-plain leaf must not hide an unwrap_untrusted call.
-            fn unwrap_leaf_origin(h: &HExpr) -> Option<String> {
-                if let HExprKind::Call(n, inner) = &h.kind {
-                    if n == "unwrap_untrusted" && inner.len() == 1 {
-                        if let HExprKind::Var(name) = &inner[0].kind {
-                            return name.strip_prefix("proposal_").map(|s| s.to_string());
-                        }
-                    }
-                }
-                None
-            }
             fn scale_walk(h: &HExpr, scaled: bool, joint: &str, line: usize, var_origins: &std::collections::HashMap<String, String>, out: &mut Vec<String>) -> bool {
                 fn leaf_origin(h: &HExpr, var_origins: &std::collections::HashMap<String, String>) -> Option<String> {
                     match &h.kind {
@@ -1101,7 +1100,8 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                     }
                     walk_expr(e, s.effect, out, eff_of, p);
                 }
-                HStmtKind::Print(e) | HStmtKind::Expr(e) => walk_expr(e, s.effect, out, eff_of, p),
+                HStmtKind::Print(es) => { for e in es { walk_expr(e, s.effect, out, eff_of, p); } }
+                HStmtKind::Expr(e) => walk_expr(e, s.effect, out, eff_of, p),
                 HStmtKind::If(c, t, el) => {
                     walk_expr(c, s.effect, out, eff_of, p);
                     // B8: present(x) narrows x only in the then-branch
@@ -1132,7 +1132,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                     guarded.clear(); guarded.extend(saved_g);
                     var_origins.retain(|k, _| saved_o.contains(k));
                 }
-                HStmtKind::For(_, _, b) => {
+                HStmtKind::For(_, _, _, b) => {
                     let saved: Vec<String> = present.keys().cloned().collect();
                     let saved_g: Vec<(String, String)> = guarded.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
                     let saved_o: Vec<String> = var_origins.keys().cloned().collect();
@@ -1279,6 +1279,8 @@ pub fn lower(r: &Robot) -> HProgram {
                             else if (a == "m/s" && b == "s") || (a == "s" && b == "m/s") { Ty::F64("m".into()) }
                             else if (a == "rad/s" && b == "s") || (a == "s" && b == "rad/s") { Ty::F64("rad".into()) }
                             else if (a == "kg" && b == "m/s2") || (a == "m/s2" && b == "kg") { Ty::F64("N".into()) }
+                            else if (a == "m/s2" && b == "s") || (a == "s" && b == "m/s2") { Ty::F64("m/s".into()) }
+                            else if (a == "rad/s2" && b == "s") || (a == "s" && b == "rad/s2") { Ty::F64("rad/s".into()) }
                             else { Ty::Unknown }
                         }
                         (Ty::F64(a), Ty::I32) => Ty::F64(a.clone()),
@@ -1301,9 +1303,17 @@ pub fn lower(r: &Robot) -> HProgram {
                     match (&lt, &rt) {
                         (Ty::F64(a), Ty::F64(b)) => {
                             if a.is_empty() && !b.is_empty() { Ty::Unknown }
-                            else if b == "s" && (a == "m" || a == "rad") { Ty::F64(format!("{a}/s")) }
+                            else if b == "s" && (a == "m" || a == "rad" || a == "kg" || a == "N") { Ty::F64(format!("{a}/s")) }
+                            else if a == "kg" && b == "kg/s" { Ty::F64("s".into()) }
+                            else if a == "m" && b == "m/s" { Ty::F64("s".into()) }
+                            else if a == "rad" && b == "rad/s" { Ty::F64("s".into()) }
+                            else if a == "m/s" && b == "m/s2" { Ty::F64("s".into()) }
+                            else if a == "rad/s" && b == "rad/s2" { Ty::F64("s".into()) }
+                            else if a == "N" && b == "N/s" { Ty::F64("s".into()) }
                             else if a == "J" && b == "m" { Ty::F64("N".into()) }
                             else if a == "J" && b == "N" { Ty::F64("m".into()) }
+                            else if a == "m/s" && b == "s" { Ty::F64("m/s2".into()) }
+                            else if a == "rad/s" && b == "s" { Ty::F64("rad/s2".into()) }
                             else if a == "N" && b == "kg" { Ty::F64("m/s2".into()) }
                             else if a == "N" && b == "m/s2" { Ty::F64("kg".into()) }
                             else if a == b { Ty::F64(String::new()) }
@@ -1450,18 +1460,18 @@ pub fn lower(r: &Robot) -> HProgram {
                     let else_body = lower_stmts(el, eff, env, r);
                     (HStmtKind::If(cond_ty, then_body, else_body), *ln)
                 }
-                Stmt::For(v, n, b, ln) => {
+                Stmt::For(v, start, n, b, ln) => {
                     env.insert(v.clone(), Ty::I32);
                     let body = lower_stmts(b, eff, env, r);
                     env.remove(v);
-                    (HStmtKind::For(v.clone(), *n, body), *ln)
+                    (HStmtKind::For(v.clone(), *start, *n, body), *ln)
                 }
                 Stmt::While(_, _, ln) => (
                     HStmtKind::Unresolved("while (checker rejects in v0.2)".into()),
                     *ln,
                 ),
                 Stmt::Return(e) => (HStmtKind::Return(lower_expr(e, env, r)), 0),
-                Stmt::Print(e) => (HStmtKind::Print(lower_expr(e, env, r)), 0),
+                Stmt::Print(es) => (HStmtKind::Print(es.iter().map(|e| lower_expr(e, env, r)).collect()), 0),
                 Stmt::ExprStmt(e) => (HStmtKind::Expr(lower_expr(e, env, r)), 0),
                 Stmt::Deadline(v, ln) => (HStmtKind::Deadline(*v), *ln),
                 Stmt::Break => (HStmtKind::Break, 0),

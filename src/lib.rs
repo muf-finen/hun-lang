@@ -14,7 +14,7 @@ pub mod hir;
 pub mod lexer;
 pub mod parser;
 
-use checker::{check_program, Interp};
+use checker::Interp;
 use parser::parse;
 use std::collections::HashMap;
 
@@ -50,9 +50,9 @@ impl Outcome {
     }
 }
 
-/// Thread-local set only on the `hun-run` worker spawned below, so nested
-/// `run_source` calls (and the 512 KiB unit-test threads) run directly
-/// instead of spawning another 64 MiB worker per call.
+// Thread-local set only on the `hun-run` worker spawned below, so nested
+// `run_source` calls (and the 512 KiB unit-test threads) run directly
+// instead of spawning another 64 MiB worker per call.
 thread_local! {
     static ON_HUN_WORKER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
@@ -353,7 +353,8 @@ mod tests {
                         if rename_call(t, from, to) || rename_call(el, from, to) { return true; }
                         vec![c]
                     }
-                    crate::hir::HStmtKind::Let(_, e) | crate::hir::HStmtKind::Return(e) | crate::hir::HStmtKind::Print(e) => vec![e],
+                    crate::hir::HStmtKind::Let(_, e) | crate::hir::HStmtKind::Return(e) => vec![e],
+                    crate::hir::HStmtKind::Print(es) => es.iter_mut().collect(),
                     _ => vec![],
                 };
                 for e in exprs {
@@ -403,7 +404,8 @@ mod tests {
                         if rename_guarded_ok_arg(t, to) || rename_guarded_ok_arg(el, to) { return true; }
                         vec![c]
                     }
-                    crate::hir::HStmtKind::Let(_, e) | crate::hir::HStmtKind::Return(e) | crate::hir::HStmtKind::Print(e) => vec![e],
+                    crate::hir::HStmtKind::Let(_, e) | crate::hir::HStmtKind::Return(e) => vec![e],
+                    crate::hir::HStmtKind::Print(es) => es.iter_mut().collect(),
                     _ => vec![],
                 };
                 for e in exprs {
@@ -765,23 +767,23 @@ robot r {
 
         // i32 literal out of range: main_body[0] is Print(<lit>).
         let mut p = good.clone();
-        if let crate::hir::HStmtKind::Print(e) = &mut p.main_body[0].kind {
-            e.kind = HExprKind::Num(3_000_000_000.0, String::new(), true);
+        if let crate::hir::HStmtKind::Print(es) = &mut p.main_body[0].kind {
+            es[0].kind = HExprKind::Num(3_000_000_000.0, String::new(), true);
         }
         let v = effect_violations(&p);
         assert!(v.iter().any(|m| m.contains("i32 literal out of range")), "{v:?}");
 
         // unit-carrying literal is an f64 even when numeral exceeds i32 range.
         let mut p = good.clone();
-        if let crate::hir::HStmtKind::Print(e) = &mut p.main_body[0].kind {
-            e.kind = HExprKind::Num(3_000_000_000.0, "rad".to_string(), true);
+        if let crate::hir::HStmtKind::Print(es) = &mut p.main_body[0].kind {
+            es[0].kind = HExprKind::Num(3_000_000_000.0, "rad".to_string(), true);
         }
         assert!(effect_violations(&p).is_empty(), "unit literal is F64: {:?}", effect_violations(&p));
 
         // division by literal zero: main_body[1] is Print(Bin(/, 1.0, 2.0)).
         let mut p = good.clone();
-        if let crate::hir::HStmtKind::Print(e) = &mut p.main_body[1].kind {
-            if let HExprKind::Bin(_, _, r) = &mut e.kind {
+        if let crate::hir::HStmtKind::Print(es) = &mut p.main_body[1].kind {
+            if let HExprKind::Bin(_, _, r) = &mut es[0].kind {
                 r.kind = HExprKind::Num(0.0, String::new(), false);
             }
         }
@@ -1166,6 +1168,88 @@ robot r {{
         assert_eq!(out.outcome, "ok", "{out:?}");
     }
 
+    // SPEC §6 "use once": a proposal is consumed the first time it is
+    // unwrapped, through either spelling. unwrap_untrusted consumed only
+    // when spelled `proposal_<joint>` directly; the SPEC-legal alias
+    // (`let raw = proposal_shoulder`, §6 example) kept the queue entry, so
+    // present() stayed true after the joint was commanded and a second
+    // motor command could follow. The decision must come from the value's
+    // origin joint, not the shape of the argument expression.
+    #[test]
+    fn proposal_is_consumed_once_even_through_an_alias() {
+        let prog = |body: &str| format!(
+            "hun 0\nrobot r {{\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad {{ deadline 0.002s\n{body}\n    return 0.0rad }}\n  think p() -> dimensionless {{ deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0 }}\n  main {{ print(1) }}\n}}\n"
+        );
+        let mut ai = HashMap::new();
+        ai.insert("shoulder".to_string(), 1.5);
+        // alias form: unwrap via `raw`, then read present() again in the
+        // same round — it must report the proposal is gone.
+        let alias = "    if present(proposal_shoulder) {\n      let raw = proposal_shoulder\n      set shoulder = guard(unwrap_untrusted(raw), shoulder)\n      if guarded_ok(shoulder) { print(\"USED1\") } else { print(\"REJECT1\") }\n      if present(proposal_shoulder) { print(\"STILL_PRESENT\") } else { print(\"CONSUMED\") }\n    } else { print(\"EMPTY\") }";
+        let out = run_source(&prog(alias), 1, &ai, &HashMap::new());
+        assert_eq!(out.lines,
+            vec!["1".to_string(), "USED1".to_string(), "CONSUMED".to_string()],
+            "alias unwrap must consume the proposal in this round: {:?}", out);
+        assert_eq!(out.outcome, "ok", "{out:?}");
+        assert_eq!(out.motors.get("shoulder").map(|s| s.as_str()), Some("1.50rad"), "{out:?}");
+        // the alias must not stay usable for a second motor command
+        let twice = "    if present(proposal_shoulder) {\n      let raw = proposal_shoulder\n      set shoulder = guard(unwrap_untrusted(raw), shoulder)\n      if present(proposal_shoulder) { print(\"AGAIN\") } else { print(\"CONSUMED\") }\n    } else { print(\"EMPTY\") }";
+        let out2 = run_source(&prog(twice), 3, &ai, &HashMap::new());
+        assert!(!out2.lines.contains(&"AGAIN".to_string()),
+            "a consumed proposal must not command a second time: {:?}", out2);
+        assert!(!out2.lines.contains(&"STILL_PRESENT".to_string()),
+            "present() must not report a consumed proposal: {:?}", out2);
+        // control: the direct spelling consumes identically
+        let direct = "    if present(proposal_shoulder) {\n      set shoulder = guard(unwrap_untrusted(proposal_shoulder), shoulder)\n      if present(proposal_shoulder) { print(\"STILL_PRESENT\") } else { print(\"CONSUMED\") }\n    } else { print(\"EMPTY\") }";
+        let out3 = run_source(&prog(direct), 1, &ai, &HashMap::new());
+        assert!(out3.lines.contains(&"CONSUMED".to_string()), "direct path must consume: {:?}", out3);
+        assert_eq!(out3.motors.get("shoulder").map(|s| s.as_str()), Some("1.50rad"), "{out3:?}");
+    }
+
+    // SPEC §10 / KNOWN_ISSUES: `name[i]` indexing is NOT accepted yet — the
+    // lexer has no `[`/`]`, and the Index AST path that exists downstream
+    // ignores `name` (it always reads joints[i]), so enabling the syntax
+    // as-is would let `elbow[0]` return the first joint's value under
+    // elbow's unit. Until that semantics is decided, using it must fail
+    // closed as a compile error naming the character — never a value.
+    #[test]
+    fn index_syntax_is_a_compile_error_not_a_silent_wrong_value() {
+        let prog = |body: &str| format!(
+            "hun 0\nrobot r {{\n  joints: shoulder: rad, elbow: rad\n  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad\n  reflex c() -> rad {{ deadline 0.002s return 0.0rad }}\n  think p() -> dimensionless {{ deadline 0.1s return 0.0 }}\n  main {{ {body} }}\n}}\n"
+        );
+        for body in ["print(joint[0])", "let x = 1.25rad\n    print(x[0])"] {
+            let out = run_source(&prog(body), 1, &HashMap::new(), &HashMap::new());
+            assert_eq!(out.outcome, "compile_error", "indexing must fail closed: {out:?}");
+            assert_eq!(out.exit_code(), 2, "{out:?}");
+            assert!(out.motors.is_empty(), "{out:?}");
+        }
+    }
+
+    // AGENTS invariant 7: anything unclear fails closed — compile error,
+    // reject or trap, never a silently truncated run. A second
+    // unwrap_untrusted of an already-consumed proposal is a legal-looking
+    // program (HIR narrows by present(), which does not model consumption),
+    // so the interpreter raises a runtime error. run_main/run_round used to
+    // discard that Err (`let _ = ...`), so the run printed part of its
+    // output and still reported OK / rc=0 — the worst possible shape for a
+    // safety-first language. It must become a controlled trap+HOLD.
+    #[test]
+    fn runtime_error_traps_instead_of_silently_truncating() {
+        let src = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s\n    if present(proposal_shoulder) {\n      set shoulder = guard(unwrap_untrusted(proposal_shoulder), shoulder)\n      print(\"FIRST\")\n      set shoulder = guard(unwrap_untrusted(proposal_shoulder), shoulder)\n      print(\"SECOND\")\n    }\n    print(\"AFTER\")\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0 }\n  main { print(1) }\n}\n";
+        let mut ai = HashMap::new();
+        ai.insert("shoulder".to_string(), 0.5);
+        let out = run_source(src, 1, &ai, &HashMap::new());
+        assert_eq!(out.outcome, "trap", "a swallowed runtime error must trap, got {:?}", out);
+        assert_eq!(out.exit_code(), 4, "{out:?}");
+        assert!(out.hold.iter().any(|h| h.contains("HOLD")), "trap must record HOLD evidence: {out:?}");
+        assert!(out.lines.contains(&"FIRST".to_string()), "output before the error stays: {out:?}");
+        assert!(!out.lines.contains(&"SECOND".to_string()),
+            "nothing after the failing statement may print: {out:?}");
+        assert_eq!(out.motors.get("shoulder").map(|s| s.as_str()), Some("0.50rad"),
+            "the first guarded command is kept (hold: keep): {out:?}");
+        let msg = out.trap.clone().unwrap_or_default();
+        assert!(msg.contains("unwrap_untrusted"), "trap must name the cause: {msg}");
+    }
+
     #[test]
     fn guarded_var_is_bound_to_its_joint() {
         let prog = |body: &str| format!(
@@ -1325,7 +1409,7 @@ robot r {{
                         if let Some(x) = find_let(t, name) { return Some(x); }
                         if let Some(x) = find_let(el, name) { return Some(x); }
                     }
-                    HStmtKind::For(_, _, b) => {
+                    HStmtKind::For(_, _, _, b) => {
                         if let Some(x) = find_let(b, name) { return Some(x); }
                     }
                     _ => {}
@@ -1404,7 +1488,7 @@ robot r {{
     // type-fixed). Control (unmutated lowered program) must pass.
     #[test]
     fn hir_rejects_bind_missing_and_assign_type_change() {
-        use crate::hir::{effect_violations, HExprKind, HStmtKind};
+        use crate::hir::{effect_violations, HStmtKind};
         use crate::checker::Ty;
         // (a) let f = sense force0 (outside present) — genuine source;
         //     lower annotates sense as Missing, checker rejects the
@@ -1433,7 +1517,7 @@ robot r {{
                         if let Some(x) = find_let_mut(t, name) { return Some(x); }
                         if let Some(x) = find_let_mut(el, name) { return Some(x); }
                     }
-                    HStmtKind::For(_, _, b) => {
+                    HStmtKind::For(_, _, _, b) => {
                         if let Some(x) = find_let_mut(b, name) { return Some(x); }
                     }
                     _ => {}
@@ -1461,7 +1545,7 @@ robot r {{
                             if let Some(x) = find_assign_mut(t, name) { return Some(x); }
                             if let Some(x) = find_assign_mut(el, name) { return Some(x); }
                         }
-                        HStmtKind::For(_, _, b) => {
+                        HStmtKind::For(_, _, _, b) => {
                             if let Some(x) = find_assign_mut(b, name) { return Some(x); }
                         }
                         _ => {}
@@ -1630,16 +1714,23 @@ robot r {{
             for s in body.iter_mut() {
                 match &mut s.kind {
                     HStmtKind::Let(_, e) | HStmtKind::Assign(_, e) | HStmtKind::Return(e)
-                    | HStmtKind::Print(e) | HStmtKind::Expr(e) => {
+                    | HStmtKind::Expr(e) => {
                         if let HExprKind::Call(n, args) = &mut e.kind {
                             if n == callee { return args.first_mut(); }
+                        }
+                    }
+                    HStmtKind::Print(es) => {
+                        for e in es.iter_mut() {
+                            if let HExprKind::Call(n, args) = &mut e.kind {
+                                if n == callee { return args.first_mut(); }
+                            }
                         }
                     }
                     HStmtKind::If(_, t, el) => {
                         if let Some(x) = find_call_mut(t, callee) { return Some(x); }
                         if let Some(x) = find_call_mut(el, callee) { return Some(x); }
                     }
-                    HStmtKind::For(_, _, b) => {
+                    HStmtKind::For(_, _, _, b) => {
                         if let Some(x) = find_call_mut(b, callee) { return Some(x); }
                     }
                     _ => {}
@@ -1659,16 +1750,23 @@ robot r {{
             for s in body.iter_mut() {
                 match &mut s.kind {
                     HStmtKind::Let(_, e) | HStmtKind::Assign(_, e) | HStmtKind::Return(e)
-                    | HStmtKind::Print(e) | HStmtKind::Expr(e) => {
+                    | HStmtKind::Expr(e) => {
                         if let HExprKind::Call(n, args) = &mut e.kind {
                             if n == callee { args.clear(); return true; }
+                        }
+                    }
+                    HStmtKind::Print(es) => {
+                        for e in es.iter_mut() {
+                            if let HExprKind::Call(n, args) = &mut e.kind {
+                                if n == callee { args.clear(); return true; }
+                            }
                         }
                     }
                     HStmtKind::If(_, t, el) => {
                         if drop_arg(t, callee) { return true; }
                         if drop_arg(el, callee) { return true; }
                     }
-                    HStmtKind::For(_, _, b) => { if drop_arg(b, callee) { return true; } }
+                    HStmtKind::For(_, _, _, b) => { if drop_arg(b, callee) { return true; } }
                     _ => {}
                 }
             }
@@ -1738,15 +1836,20 @@ robot r {{
                 for s in body.iter_mut() {
                     match &mut s.kind {
                         HStmtKind::Let(_, e) | HStmtKind::Assign(_, e) | HStmtKind::SetMotor(_, e)
-                        | HStmtKind::Return(e) | HStmtKind::Print(e) | HStmtKind::Expr(e) => {
+                        | HStmtKind::Return(e) | HStmtKind::Expr(e) => {
                             if let Some(x) = in_expr(e, callee) { return Some(x); }
+                        }
+                        HStmtKind::Print(es) => {
+                            for e in es.iter_mut() {
+                                if let Some(x) = in_expr(e, callee) { return Some(x); }
+                            }
                         }
                         HStmtKind::If(c, t, el) => {
                             if let Some(x) = in_expr(c, callee) { return Some(x); }
                             if let Some(x) = in_stmts(t, callee) { return Some(x); }
                             if let Some(x) = in_stmts(el, callee) { return Some(x); }
                         }
-                        HStmtKind::For(_, _, b) => {
+                        HStmtKind::For(_, _, _, b) => {
                             if let Some(x) = in_stmts(b, callee) { return Some(x); }
                         }
                         _ => {}
@@ -1941,6 +2044,99 @@ robot r {{
         assert_eq!(k.motors.get("shoulder").map(|s| s.as_str()), Some("0.50rad"), "hold:keep on trap: {k:?}");
     }
 
+    // SPEC §4/§11 (M3): a sensor Missing touched in reflex applies the
+    // robot hold policy after reflex (keep = retain the last guarded
+    // command including this round's, zero = zero every joint) without
+    // trapping; a round that never touches the sensor is unaffected.
+    #[test]
+    fn hold_applies_on_missing_sensor_touched_in_reflex() {
+        let prog = |hold: &str, touch: bool| {
+            let guard_line = if touch {
+                "    if present(sense force0) { set shoulder = guard(0.9rad, shoulder) } else { set shoulder = guard(0.5rad, shoulder) }"
+            } else {
+                "    set shoulder = guard(0.5rad, shoulder)"
+            };
+            format!("hun 0\nrobot r {{\n  joints: shoulder: rad\n  sensors: force0: N\n  limits: shoulder: -3.0rad..3.0rad\n  hold: {hold}\n  reflex c() -> rad {{ deadline 0.002s\n{guard_line}\n    return 0.0rad }}\n  think p() -> dimensionless {{ deadline 0.1s\n    return 0.0 }}\n  main {{ print(0) }}\n}}\n")
+        };
+        // Missing touched: zero zeroes the joint set this round, keep retains it
+        let z = run_source(&prog("zero", true), 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(z.outcome, "ok", "missing is not a trap: {z:?}");
+        assert_eq!(z.motors.get("shoulder").map(|s| s.as_str()), Some("0.00rad"), "hold:zero on missing: {z:?}");
+        assert!(z.hold.iter().any(|h| h.contains("HOLD(zero) (missing sensor)")), "{z:?}");
+        let k = run_source(&prog("keep", true), 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(k.outcome, "ok", "{k:?}");
+        assert_eq!(k.motors.get("shoulder").map(|s| s.as_str()), Some("0.50rad"), "hold:keep on missing keeps this round's guarded set: {k:?}");
+        // No touch: hold policy must not fire at all (valid programs keep working)
+        let n = run_source(&prog("zero", false), 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(n.outcome, "ok", "{n:?}");
+        assert_eq!(n.motors.get("shoulder").map(|s| s.as_str()), Some("0.50rad"), "no missing touch, no zeroing: {n:?}");
+        assert!(!n.hold.iter().any(|h| h.contains("missing sensor")), "{n:?}");
+        // Sensor present: the present branch runs and no hold fires
+        let mut sen = HashMap::new();
+        sen.insert("force0".to_string(), 1.0);
+        let p = run_source(&prog("zero", true), 1, &HashMap::new(), &sen);
+        assert_eq!(p.motors.get("shoulder").map(|s| s.as_str()), Some("0.90rad"), "present branch must survive hold:zero: {p:?}");
+    }
+
+    // D27 (M3 unseen exam set1): per-time rates for mass/force mirror the
+    // m/s, rad/s rules, and a dimensionless joint declares unitless limits.
+    // RED before the fix: kg/s was a compile_error, `joints: motor:
+    // dimensionless` failed at 'expected unit'.
+    #[test]
+    fn per_time_rates_and_dimensionless_joint() {
+        let base = |main_body: &str| format!("hun 0\nrobot r {{\n  joints: j: rad\n  limits: j: -10.0rad..10.0rad\n  reflex c() -> rad {{ deadline 0.002s\n    return 0.0rad }}\n  think p() -> dimensionless {{ deadline 0.1s\n    return 0.0 }}\n  main {{ {main_body} }}\n}}\n");
+        let ok = run_source(&base("let rate = 4.00kg / 1.00s\n    let runtime = 20.00kg / rate\n    print(runtime)"), 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(ok.outcome, "ok", "{ok:?}");
+        assert_eq!(ok.lines, vec!["5.00s".to_string()], "{ok:?}");
+        // runtime zero divisor still traps (set1 n11 shape)
+        let trap = run_source(&base("let time = 0.00s\n    let flow = 10.00kg / time\n    print(flow)"), 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(trap.outcome, "trap", "{trap:?}");
+        // dimensionless joint + unitless limits + guarded_ok fallback (set1 n18 shape)
+        let dim = "hun 0\nrobot r {\n  joints: motor: dimensionless\n  limits: motor: -100.0..100.0\n  reflex c() -> rad { deadline 0.002s\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    return 0.0 }\n  main {\n    let proposal = 160.00\n    set motor = guard(proposal, motor)\n    if guarded_ok(motor) { print(\"motor 160.00\") } else {\n      set motor = guard(100.00, motor)\n      print(\"motor 100.00\")\n    }\n  }\n}\n";
+        let d = run_source(dim, 0, &HashMap::new(), &HashMap::new());
+        // outcome is the run-level kind: the rejected 160.00 proposal makes
+        // it "reject" even though the fallback drives the joint afterwards.
+        assert_eq!(d.outcome, "reject", "{d:?}");
+        assert_eq!(d.lines, vec!["motor 100.00".to_string()], "{d:?}");
+        assert_eq!(d.motors.get("motor").map(|s| s.as_str()), Some("100.00"), "{d:?}");
+        // D29: (m/s)/s = m/s2 (set3 p05 shape) and the inverse product
+        let acc = run_source(&base("let dv = 20.0m / 1.0s\n    let a = dv / 5.0s\n    print(a)"), 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(acc.outcome, "ok", "{acc:?}");
+        assert_eq!(acc.lines, vec!["4.00m/s2".to_string()], "{acc:?}");
+        let back = run_source(&base("let v = 4.0m/s2 * 5.0s\n    print(v)"), 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(back.lines, vec!["20.00m/s".to_string()], "{back:?}");
+        // fmt round-trip keeps the dimensionless spelling
+        let p = crate::parser::parse(dim).expect("parse");
+        assert!(crate::parser::format_program(&p).contains("motor: dimensionless"), "fmt must reprint dimensionless");
+    }
+
+    // D32 (M3 sets 5-6 strict rounds): multi-value print, A..<B for-ranges,
+    // rad/s2 literals + declarations (lexer take(5) bug), X/(X/Y) quotient.
+    #[test]
+    fn d32_print_for_rad_s2_and_quotient() {
+        let base = |main_body: &str| format!("hun 0\nrobot r {{\n  joints: j: rad\n  limits: j: -10.0rad..10.0rad\n  reflex c() -> rad {{ deadline 0.002s\n    return 0.0rad }}\n  think p() -> dimensionless {{ deadline 0.1s\n    return 0.0 }}\n  main {{ {main_body} }}\n}}\n");
+        // multi-value print joins with one space on one line (set5 r08 shape)
+        let mp = run_source(&base("let cmd = 25.0rad / 2.0s\n    print(\"motor\", cmd)"), 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(mp.lines, vec!["motor 12.50rad/s".to_string()], "{mp:?}");
+        // A..<B range iterates A..B exclusive (set5 r14 shape)
+        let fr = run_source(&base("for i in 1..<4 { print(i) }"), 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(fr.lines, vec!["1".to_string(), "2".to_string(), "3".to_string()], "{fr:?}");
+        // fmt round-trips both spellings
+        let p = crate::parser::parse(&base("for i in 1..<4 { print(\"motor\", i) }")).unwrap();
+        let f = crate::parser::format_program(&p);
+        assert!(f.contains("for i in 1..<4"), "fmt range: {f}");
+        assert!(f.contains("print(\"motor\", i)"), "fmt print: {f}");
+        // rad/s2 literal + rad/s2 joint declaration (set6 s01/s04 shapes)
+        let dim = run_source("hun 0\nrobot r {\n  joints: wheel: rad/s2\n  limits: wheel: -5.00rad/s2..5.00rad/s2\n  reflex c() -> dimensionless { deadline 0.002s\n    return 0.0 }\n  think p() -> dimensionless { deadline 0.1s\n    return 0.0 }\n  main { let result = 0.60rad/s / 0.30s\n    set wheel = guard(result, wheel)\n    print(result) }\n}\n", 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(dim.outcome, "ok", "{dim:?}");
+        assert_eq!(dim.lines, vec!["2.00rad/s2".to_string()], "{dim:?}");
+        // X / (X/Y) = Y quotient (set6 s12 shape, runtime zero divisor still traps)
+        let q = run_source(&base("let speed = 0.40m/s - 0.40m/s\n    let interval = 6.00m / speed\n    print(interval)"), 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(q.outcome, "trap", "{q:?}");
+        let q2 = run_source(&base("let interval = 6.00m / 2.0m/s\n    print(interval)"), 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(q2.lines, vec!["3.00s".to_string()], "{q2:?}");
+    }
+
     // K-02/D24: an unwrapped proposal value may be scaled by a dimensionless
     // factor (* or /) while keeping its origin joint; scaling by another
     // proposal (any origin) or by a physical quantity stays compile_error.
@@ -1988,7 +2184,7 @@ robot r {{
                 let hit = match &mut s.kind {
                     crate::hir::HStmtKind::SetMotor(_, e) => find_mul(e),
                     crate::hir::HStmtKind::If(c, t, el) => find_mul(c) || find_in_stmts(t) || find_in_stmts(el),
-                    crate::hir::HStmtKind::For(_, _, b) => find_in_stmts(b),
+                    crate::hir::HStmtKind::For(_, _, _, b) => find_in_stmts(b),
                     _ => false,
                 };
                 if hit { return true; }

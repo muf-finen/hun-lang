@@ -14,7 +14,7 @@
 - Breach files: a2_claim_launder_elbow.hun
 
 ## Commands
-Run from repo root `C:\Users\apich\ClaudeWorkspace\ai-lang`:
+Run from repo root (relative paths below; substitute your own clone path):
 ```
 ./target/release/hun-interp.exe adversarial/redteam-b44/a1_fn_launder_elbow.hun --json
 ./target/release/hun-interp.exe adversarial/redteam-b44/a2_claim_launder_elbow.hun --json

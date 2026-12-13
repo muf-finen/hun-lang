@@ -3,6 +3,20 @@
 All notable changes to HUN. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*.md`).
 
+## [0.3.7] - 2026-12-14
+- Public-release hygiene: README/docs/numbers reconciled with the measured
+  state (D33 M3 result stated as a tie with Python on AI-authored problems
+  in language scope, not as superiority); release workflow now runs
+  `cargo test` + `scripts/gate_suites.py` on Linux with the Rust version
+  pinned to `rust-version` in `Cargo.toml` before building any asset
+  (a red gate publishes nothing); personal machine path removed from
+  `adversarial/redteam-b44/REPORT.md`.
+- Includes `hermes/long-term` work since v0.3.6 (D26–D33): sensor-Missing
+  hold semantics, `kg/s`/`N/s` rates + dimensionless joints, `m/s2`/`rad/s2`
+  quotients, multi-arg `print`, `for A..<B`, lexer `rad/s2` fix,
+  `X/(X/Y)` quotients, runtime-error traps, and removal of tracked
+  `baseline-*` raw outputs from the repo root (they live in `_internal/`).
+
 ## [0.3.6] - 2026-12-13
 - M4 evolution loop (`scripts/evolution_loop.py`): propose a gate-breaking
   mutation → measure with the real test suite on a scratch tree →
@@ -121,6 +135,43 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   (mirrors the CLI B72 fail-closed behavior) (B80).
 
 ## [Unreleased]
+
+### Fixed (2026-12-14, 2)
+- **Runtime errors were silently discarded** — a run that hit a decidable-only-at-runtime
+  defect printed part of its output and still reported `ok` / rc=0, violating
+  AGENTS invariant 7 ("anything unclear fails closed: compile error, reject or trap").
+  Reachable example: `if present(proposal_j) { ... unwrap_untrusted(proposal_j) ... unwrap_untrusted(proposal_j) ... }`
+  — the second unwrap finds the proposal already consumed (§6 use-once) and raised an
+  interpreter error that `run_main` / `run_round` dropped with `let _ =`. Those drivers
+  now convert the error into a controlled trap+HOLD (`runtime error in <mode>: line N: ...`),
+  so the CLI prints `TRAP` (rc=4) with HOLD evidence instead of a truncated `OK`.
+  Regression test: `runtime_error_traps_instead_of_silently_truncating` (RED: outcome `ok`,
+  lines `["1","FIRST"]`; GREEN: `trap`, rc=4, motor held at the last guarded value).
+  Safety suites unchanged (60/60) — no corpus program depended on the swallow.
+
+
+- **Proposal use-once was bypassable through an alias** (SPEC §6: "ข้อเสนอถูกใช้แล้วเคลียร์ (ใช้ครั้งเดียว)").
+  `unwrap_untrusted` cleared the queue entry only when its argument was
+  spelled `proposal_<joint>`; the SPEC's own example form
+  (`let raw = proposal_shoulder` → `unwrap_untrusted(raw)`) left the
+  proposal queued, so `present(proposal_j)` stayed true after the joint
+  had been commanded and the same answer could drive the joint again.
+  The runtime now consumes by the value's **origin joint** (the `sj`
+  field of `UntrustedVal`), which covers both spellings. Regression test:
+  `proposal_is_consumed_once_even_through_an_alias` (RED first: alias
+  path printed `STILL_PRESENT`, direct path `CONSUMED`). Gate on the
+  fix: 48 lib + 1 bin + 7 integration, safety suites 60/60.
+- **`Token.col` was a file offset, not a column** (B86 regression).
+  `line_start` was never advanced at `\n`, so every `line:col` in a
+  parse error after line 1 reported the character position in the whole
+  file. One-line root-cause fix plus unit test
+  `lexer::tests::column_is_per_line_not_file_offset` (RED: expected 3,
+  got 19). HIR-gate errors remain line-only (documented limitation).
+- Compiler warnings cleared (build now warning-free): unused
+  `check_program` imports (lib/bin), unused `HExprKind` import in a test,
+  unreachable match arm in `hir::effect_violations`, dead nested fn
+  `unwrap_leaf_origin` (superseded by `scale_walk::leaf_origin`), and a
+  doc comment on `thread_local!` that rustdoc cannot attach.
 
 ### Added (B87, 2026-12-13)
 - New base unit `kg` (mass) and derived `m/s2` (acceleration) with F=ma

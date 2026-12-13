@@ -21,7 +21,7 @@ Credibility is the product: measured results over impressive claims.
 8. Programs that are valid today keep working. Breaking one needs a new SPEC version and a DECISIONS entry.
 
 ## Evidence rules
-- Existing tests, expected outputs, baselines and gate files are frozen. If one looks wrong, stop and ask the owner.
+- Existing tests, expected outputs and gate files are frozen. If one looks wrong, stop and ask the owner. Raw run outputs (`baseline-*`) are NOT frozen baselines: they live in git-ignored `_internal/` and are never tracked, so an instrument change cannot silently rewrite the evidence rules.
 - Write the failing test first. Save raw first-run results before fixing.
 - State a number or property only with the command that produced it. Label guesses UNKNOWN.
 - Call HUN "safe" only for a named, tested property. It does not replace an e-stop, driver torque limits or a watchdog.

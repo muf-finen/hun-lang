@@ -9,7 +9,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Docs](https://img.shields.io/badge/docs-muf--finen.github.io-blue)](https://muf-finen.github.io/hun-lang/)
 
-**Latest release:** [`v0.3.6`](https://github.com/muf-finen/hun-lang/releases/tag/v0.3.6) · **Docs:** https://muf-finen.github.io/hun-lang/ · **Spec:** [`SPEC.md`](SPEC.md)
+**Latest release:** [`v0.3.7`](https://github.com/muf-finen/hun-lang/releases/tag/v0.3.7) · **Docs:** https://muf-finen.github.io/hun-lang/ · **Spec:** [`SPEC.md`](SPEC.md)
 
 ## Why HUN exists
 
@@ -113,21 +113,29 @@ COMPILE_ERROR
 line 15: `ai(...)` allowed only as `propose <joint> = ai(...)` in think (SPEC §6)
 ```
 
-## Measured state (v0.3.6)
+## Measured state (v0.3.7)
 
 ![HUN MuJoCo pick demo: arm descends under guard, pinches, and lifts the cube](demo/pick2_sheet.png)
 
 | Area | Result | Reproduce |
 |---|---|---|
 | Safety suites | 40/40 dangerous rejected, 20/20 safe accepted (outcome kind + exit code) | `scripts/gate.cmd` |
-| Tests | `cargo test`, debug and release | `cargo test && cargo test --release` |
+| Tests | 61 tests (53 lib + 1 bin + 7 integration), debug and release | `cargo test && cargo test --release` |
+| AI-authoring exam (M3, sets 7–9) | HUN 20/20 = Python 20/20 on unseen problems, strict criterion, 3 sets in a row | `DECISIONS.md` D30–D33; raw results in `_internal/exam/set7..set9` (owner machine) |
 | MuJoCo pick demo | planar pick with friction grasp, every waypoint through the guard | `demo/mujoco_pick2.py` |
 
 Honest limits: interpreter and simulation evidence only. It is **not** hard
-real-time and **not** hardware safety. There is no real `ai()` provider yet.
-`hold: zero` is currently ignored (see `KNOWN_ISSUES.md`). HUN does not replace
-an independent e-stop, driver torque limits or a watchdog. See `SECURITY.md`
-to report a safety bug.
+real-time and **not** hardware safety. A host can plug a real `ai()` answerer
+via the `AiProvider` trait (D25) — it still enters only as an `Untrusted`
+proposal; no model/key is in this repo (host code). `hold: zero` zeroes the
+rejected joint on reject and all joints on trap (see `KNOWN_ISSUES.md`).
+HUN does not replace an independent e-stop, driver torque limits or a
+watchdog. See `SECURITY.md` to report a safety bug.
+
+The M3 exam result (sets 7–9, `DECISIONS.md` D33) is stated exactly as
+measured: เสมอ Python 20/20 บนโจทย์ที่ AI สร้างในขอบเขตภาษา ไม่ใช่หลักฐานว่า
+ดีกว่า (ties Python 20/20 on AI-authored problems within the language
+scope — not evidence of being better).
 
 ## Project gate
 
@@ -155,6 +163,8 @@ release notes. The same checks run in CI on every push.
 
 1. **Real AI provider path** — a live model feeding `propose` through the
    same `Untrusted → present → unwrap → guard` chain (keys never in-repo).
+   The host seam (`AiProvider`, D25) exists; a concrete model backend is
+   host code outside this repo.
 2. **Perception / memory / planning** layers above the reflex/think split.
 3. **Codegen without LLVM** — only after an ADR in `DECISIONS.md` and owner
    approval; semantics must match the interpreter (differential tests).

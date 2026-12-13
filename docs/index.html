@@ -53,10 +53,10 @@ line 19: cannot set motor from Untrusted: go through propose -&gt; present -&gt;
 <h2>Demo (MuJoCo)</h2>
 <p><img src="https://raw.githubusercontent.com/muf-finen/hun-lang/main/demo/pick2_sheet.png" alt="HUN MuJoCo pick demo storyboard" style="max-width:100%"></p>
 <p>Guarded descent + tendon pinch + lift. <strong>Disclosure:</strong> the lift uses a
-weld grasp model (rigid connect after pinch) — friction-only grasp does not
-lift yet under the current contact parameters. Both behaviours are measured
-and documented in <code>demo/mujoco_pick2.py</code>; set <code>GRASP=friction</code> to reproduce
-the non-lifting path.</p>
+weld grasp model (rigid connect after pinch) in the default demo path;
+<code>GRASP=friction</code> is a measured friction-only path (CI friction job
+requires a positive lift). Both behaviours are measured
+and documented in <code>demo/mujoco_pick2.py</code>.</p>
 
 <h2>Deployment</h2>
 <table>

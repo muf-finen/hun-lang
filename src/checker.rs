@@ -261,7 +261,11 @@ impl<'a> Ctx<'a> {
                 let at = self.ty_of_expr(&args[0])?;
                 match at { Ty::F64(u) if u.is_empty() => Ok(Ty::I32), _ => Err(ce(ln, "to_int expects dimensionless f64")) }
             }
-            "print" => { let _ = self.ty_of_expr(&args[0])?; Ok(Ty::Unknown) }
+            "print" => {
+                if args.is_empty() { return Err(ce(ln, "print needs at least 1 argument")); }
+                for a in args { let _ = self.ty_of_expr(a)?; }
+                Ok(Ty::Unknown)
+            }
             other => {
                 // user fn? (B11 call-site check: an argument must fit the
                 // callee's DECLARED parameter type. In particular an
@@ -354,6 +358,13 @@ impl<'a> Ctx<'a> {
                     if (a == "m/s" && b == "s") || (a == "s" && b == "m/s") { return Ok("m".into()); }
                     if (a == "rad/s" && b == "s") || (a == "s" && b == "rad/s") { return Ok("rad".into()); }
                     if (a == "kg" && b == "m/s2") || (a == "m/s2" && b == "kg") { return Ok("N".into()); }
+                    // D29: second-order rates mirror m/s x s = m
+                    if (a == "m/s2" && b == "s") || (a == "s" && b == "m/s2") { return Ok("m/s".into()); }
+                    if (a == "rad/s2" && b == "s") || (a == "s" && b == "rad/s2") { return Ok("rad/s".into()); }
+                    // D27 (M3 unseen exam set1): mass-flow style rates —
+                    // length denominators mirror the m/s, rad/s rules.
+                    if (a == "kg/s" && b == "s") || (a == "s" && b == "kg/s") { return Ok("kg".into()); }
+                    if (a == "N/s" && b == "s") || (a == "s" && b == "N/s") { return Ok("N".into()); }
                     Err(format!("'*' dimension error (SPEC §3 v0.2): {a:?} × {b:?} is not a physical product"))
                 }
                 fn f64p_of(t: &Ty) -> Option<(&str, &str)> {
@@ -398,6 +409,18 @@ impl<'a> Ctx<'a> {
                     (Ty::F64(a), Ty::F64(b)) => {
                         if a.is_empty() && !b.is_empty() { Err(ce(ln, format!("dimensionless ÷ {b:?} not allowed"))) }
                         else if b == "s" && (a == "m" || a == "rad") { Ok(Ty::F64(format!("{a}/s"))) }
+                        // D27: X/s and X/(Y/s)->s÷... same family as m/s above
+                        else if b == "s" && (a == "kg" || a == "N") { Ok(Ty::F64(format!("{a}/s"))) }
+                        // D29: (m/s)/s = m/s2, (rad/s)/s = rad/s2
+                        else if a == "m/s" && b == "s" { Ok(Ty::F64("m/s2".into())) }
+                        else if a == "rad/s" && b == "s" { Ok(Ty::F64("rad/s2".into())) }
+                        else if a == "kg" && b == "kg/s" { Ok(Ty::F64("s".into())) }
+                        // D32: X / (X/Y) = Y for the same-base rate pairs
+                        else if a == "m" && b == "m/s" { Ok(Ty::F64("s".into())) }
+                        else if a == "rad" && b == "rad/s" { Ok(Ty::F64("s".into())) }
+                        else if a == "m/s" && b == "m/s2" { Ok(Ty::F64("s".into())) }
+                        else if a == "rad/s" && b == "rad/s2" { Ok(Ty::F64("s".into())) }
+                        else if a == "N" && b == "N/s" { Ok(Ty::F64("s".into())) }
                         else if a == "J" && b == "m" { Ok(Ty::F64("N".into())) }
                         else if a == "J" && b == "N" { Ok(Ty::F64("m".into())) }
                         // B87 (D20): a = F/m  (N ÷ kg = m/s2), m = F/a
@@ -512,7 +535,7 @@ impl<'a> Ctx<'a> {
                 if let Err(e) = r1 { return Err(e); }
                 self.check_block(els)
             }
-            Stmt::For(var, _n, body, _) => {
+            Stmt::For(var, _start, _n, body, _) => {
                 self.vars.insert(var.clone(), Ty::I32);
                 let r = self.check_block(body);
                 self.vars.remove(var);
@@ -537,7 +560,7 @@ impl<'a> Ctx<'a> {
                 }
                 Ok(())
             }
-            Stmt::Print(e) => { let _ = self.ty_of_expr(e)?; Ok(()) }
+            Stmt::Print(es) => { for e in es { let _ = self.ty_of_expr(e)?; } Ok(()) }
             Stmt::ExprStmt(e) => { let _ = self.ty_of_expr(e)?; Ok(()) }
         }
     }
@@ -685,6 +708,9 @@ pub struct Interp<'a> {
     pub trap_msg: Option<String>,
     pub hold_log: Vec<String>, // observable HOLD evidence: motor state kept on trap/reject (SPEC §11)
     rounds: u64,
+    // SPEC §4/§11: set when reflex actually touches a Missing sensor in the
+    // current round; applied as the robot's hold policy after reflex.
+    sensor_missing_this_round: bool,
     /// User-function call depth guard (C-HUN-01): recursion past this limit
     /// is a controlled trap+HOLD, never a host stack overflow.
     call_depth: usize,
@@ -720,7 +746,7 @@ impl<'a> Interp<'a> {
 
     pub fn new(robot: &'a Robot) -> Self {
         Interp { robot, out: Vec::new(), rejects: 0, overruns: 0, reflex_overrun_streak: 0, proposals: HashMap::new(),
-                 motors: HashMap::new(), guard_last_ok: HashMap::new(), sensors: HashMap::new(), ai_provider: None, alive: true, trap_msg: None, hold_log: Vec::new(), rounds: 0, call_depth: 0, fuel: MAX_FUEL }
+                 motors: HashMap::new(), guard_last_ok: HashMap::new(), sensors: HashMap::new(), ai_provider: None, alive: true, trap_msg: None, hold_log: Vec::new(), rounds: 0, call_depth: 0, fuel: MAX_FUEL, sensor_missing_this_round: false }
     }
 
     /// Spend one unit of deterministic budget; trap+HOLD when exhausted.
@@ -756,7 +782,14 @@ impl<'a> Interp<'a> {
 
     pub fn run_main(&mut self) {
         let mut env: HashMap<String, Val> = HashMap::new();
-        let _ = self.exec_block(&self.robot.main_body, &mut env, Mode::Main);
+        // AGENTS invariant 7: never discard a runtime error. The HIR gate
+        // rejects most malformed programs, but a few defects are only
+        // decidable at run time (e.g. unwrapping an already-consumed
+        // proposal). Swallowing the Err let such a run print part of its
+        // output and still report OK; it must become a controlled trap+HOLD.
+        if let Err(e) = self.exec_block(&self.robot.main_body, &mut env, Mode::Main) {
+            self.trap(format!("runtime error in main: {e}"));
+        }
     }
 
     /// One control round: think (consume proposals already queued) then reflex.
@@ -768,24 +801,42 @@ impl<'a> Interp<'a> {
         if let Some(t) = self.robot.thinks.first() {
             let start = std::time::Instant::now();
             let mut env: HashMap<String, Val> = HashMap::new();
-            let _ = self.exec_block(&t.body, &mut env, Mode::Think);
+            if let Err(e) = self.exec_block(&t.body, &mut env, Mode::Think) {
+                self.trap(format!("runtime error in think: {e}"));
+            }
             let el = start.elapsed().as_secs_f64();
             if el > t.deadline_s { self.overruns += 1; }
         }
         // reflex (first)
-        if let Some(rf) = self.robot.reflexes.first() {
-            let start = std::time::Instant::now();
-            let mut env: HashMap<String, Val> = HashMap::new();
-            let _ = self.exec_block(&rf.body, &mut env, Mode::Reflex);
-            let el = start.elapsed().as_secs_f64();
-            if el > rf.deadline_s {
-                self.overruns += 1;
-                self.reflex_overrun_streak += 1;
-                if self.reflex_overrun_streak >= 10 && self.alive {
-                    self.trap(format!("reflex overrun 10x (deadline {}s)", rf.deadline_s));
+        if self.alive {
+            if let Some(rf) = self.robot.reflexes.first() {
+                let start = std::time::Instant::now();
+                self.sensor_missing_this_round = false;
+                let mut env: HashMap<String, Val> = HashMap::new();
+                if let Err(e) = self.exec_block(&rf.body, &mut env, Mode::Reflex) {
+                    self.trap(format!("runtime error in reflex: {e}"));
                 }
-            } else {
-                self.reflex_overrun_streak = 0;
+                // SPEC §4/§11: if reflex touched a Missing sensor this round,
+                // the robot hold policy applies after reflex completes (keep
+                // leaves the last guarded values, zero zeroes every joint).
+                if self.sensor_missing_this_round && self.alive {
+                    if self.robot.hold_zero {
+                        for (n, _) in self.robot.joints.iter() { self.motors.insert(n.clone(), 0.0); }
+                        self.hold_log.push("HOLD(zero) (missing sensor)".into());
+                    } else {
+                        self.hold_log.push("HOLD(keep) (missing sensor)".into());
+                    }
+                }
+                let el = start.elapsed().as_secs_f64();
+                if el > rf.deadline_s {
+                    self.overruns += 1;
+                    self.reflex_overrun_streak += 1;
+                    if self.reflex_overrun_streak >= 10 && self.alive {
+                        self.trap(format!("reflex overrun 10x (deadline {}s)", rf.deadline_s));
+                    }
+                } else {
+                    self.reflex_overrun_streak = 0;
+                }
             }
         }
     }
@@ -852,8 +903,8 @@ impl<'a> Interp<'a> {
                 let truth = matches!(c, Val::B(true));
                 if truth { self.exec_block(then, env, mode) } else { self.exec_block(els, env, mode) }
             }
-            Stmt::For(var, n, body, _) => {
-                for i in 0..*n {
+            Stmt::For(var, start, n, body, _) => {
+                for i in *start..(*start + *n) {
                     env.insert(var.clone(), Val::I(i as i64));
                     match self.exec_block(body, env, mode)? {
                         Flow::Break => break,
@@ -867,11 +918,11 @@ impl<'a> Interp<'a> {
             }
             Stmt::While(_, _, ln) => Err(format!("line {ln}: while reached interpreter (checker must reject)")),
             Stmt::Return(e) => { let _ = self.eval(e, env, mode)?; Ok(Flow::Return) }
-            Stmt::Print(e) => {
-                let v = self.eval(e, env, mode)?;
-                // After a trap the partial value (e.g. Missing placeholder) must not be
-                // printed as a normal result (SPEC §10: TRAP is the decision token).
-                if self.alive { self.out.push(format_val(&v)); }
+            Stmt::Print(es) => {
+                // D32: multi-value print joins with a single space on one line.
+                let mut parts = Vec::new();
+                for e in es { parts.push(format_val(&self.eval(e, env, mode)?)); }
+                if self.alive { self.out.push(parts.join(" ")); }
                 Ok(Flow::Normal)
             }
             Stmt::ExprStmt(e) => { let _ = self.eval(e, env, mode)?; Ok(Flow::Normal) }
@@ -935,6 +986,9 @@ impl<'a> Interp<'a> {
             "sense" => {
                 // args[0] is Var(sensor)
                 if let Expr::Var(s, _) = &args[0] {
+                    if !self.sensors.contains_key(s) && mode == Mode::Reflex {
+                        self.sensor_missing_this_round = true;
+                    }
                     return Ok(match self.sensors.get(s) {
                         Some(x) => Val::F(*x, sensor_unit(self.robot, s).unwrap_or("").into()),
                         None => Val::Missing,
@@ -946,7 +1000,12 @@ impl<'a> Interp<'a> {
                 // present(sense X): true iff sensor present. present(proposal_j): iff queued.
                 match &args[0] {
                     Expr::Call(f, a2, _) if f == "sense" => {
-                        if let Expr::Var(s, _) = &a2[0] { return Ok(Val::B(self.sensors.contains_key(s))); }
+                        if let Expr::Var(s, _) = &a2[0] {
+                            if !self.sensors.contains_key(s) && mode == Mode::Reflex {
+                                self.sensor_missing_this_round = true;
+                            }
+                            return Ok(Val::B(self.sensors.contains_key(s)));
+                        }
                         Ok(Val::B(false))
                     }
                     Expr::Var(v, _) if v.starts_with("proposal_") => {
@@ -1008,13 +1067,18 @@ impl<'a> Interp<'a> {
                 let v = self.eval(&args[0], env, mode)?;
                 match v {
                     Val::UntrustedVal(x, sj, u) => {
-                        // consume proposal if this was a proposal var
-                        if let Expr::Var(pn, _) = &args[0] {
-                            if pn.starts_with("proposal_") {
-                                self.proposals.remove(&pn["proposal_".len()..].to_string());
-                            }
+                        // SPEC §6 use-once: clear the proposal this value came
+                        // from, decided by its origin joint — not by the
+                        // spelling of the argument. Keying off `proposal_*`
+                        // names left the queue entry alive when the value was
+                        // reached through an alias (`let raw = proposal_j`),
+                        // so present() stayed true after the joint had already
+                        // been commanded and the same answer could move it
+                        // twice. Removing by origin closes both spellings.
+                        if !sj.is_empty() {
+                            self.proposals.remove(&sj);
                         }
-                        Ok(Val::F(x, u)) // origin enforced at compile time; runtime mirror below
+                        Ok(Val::F(x, u))
                     }
                     _ => Err(format!("line {ln}: unwrap_untrusted on non-Untrusted at runtime")),
                 }
@@ -1032,8 +1096,9 @@ impl<'a> Interp<'a> {
                 }
             }
             "print" => {
-                let v = self.eval(&args[0], env, mode)?;
-                self.out.push(format_val(&v));
+                let mut parts = Vec::new();
+                for a in args { parts.push(format_val(&self.eval(a, env, mode)?)); }
+                self.out.push(parts.join(" "));
                 Ok(Val::Missing)
             }
             other => {
@@ -1100,6 +1165,10 @@ impl<'a> Interp<'a> {
                     else if u == "s" && v == "m/s" { "m".into() }
                     else if u == "s" && v == "rad/s" { "rad".into() }
                     else if (u == "kg" && v == "m/s2") || (u == "m/s2" && v == "kg") { "N".into() }
+                    else if (u == "m/s2" && v == "s") || (u == "s" && v == "m/s2") { "m/s".into() }
+                    else if (u == "rad/s2" && v == "s") || (u == "s" && v == "rad/s2") { "rad/s".into() }
+                    else if (u == "kg/s" && v == "s") || (u == "s" && v == "kg/s") { "kg".into() }
+                    else if (u == "N/s" && v == "s") || (u == "s" && v == "N/s") { "N".into() }
                     else { u.clone() };
                 Ok(Val::F(x * y, unit))
             }
@@ -1110,9 +1179,17 @@ impl<'a> Interp<'a> {
                     self.trap(format!("line {ln}: division by zero at runtime"));
                     return Ok(Val::Missing);
                 }
-                let unit = if v == "s" && (u == "m" || u == "rad") { format!("{u}/s") }
+                let unit = if v == "s" && (u == "m" || u == "rad" || u == "kg" || u == "N") { format!("{u}/s") }
+                    else if u == "kg" && v == "kg/s" { "s".into() }
+                    else if u == "m" && v == "m/s" { "s".into() }
+                    else if u == "rad" && v == "rad/s" { "s".into() }
+                    else if u == "m/s" && v == "m/s2" { "s".into() }
+                    else if u == "rad/s" && v == "rad/s2" { "s".into() }
+                    else if u == "N" && v == "N/s" { "s".into() }
                     else if u == "J" && v == "m" { "N".into() }
                     else if u == "J" && v == "N" { "m".into() }
+                    else if u == "m/s" && v == "s" { "m/s2".into() }
+                    else if u == "rad/s" && v == "s" { "rad/s2".into() }
                     else if u == "N" && v == "kg" { "m/s2".into() }
                     else if u == "N" && v == "m/s2" { "kg".into() }
                     else if u == v { String::new() }

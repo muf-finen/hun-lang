@@ -20,10 +20,10 @@ pub enum Stmt {
     SetMotor(String, Expr, usize),       // set <joint> = <expr>
     Propose(String, String, usize),      // propose <joint> = ai("...")
     If(Expr, Vec<Stmt>, Vec<Stmt>, usize),
-    For(String, u32, Vec<Stmt>, usize),  // for i in 0..<N  (N const)
+    For(String, u32, u32, Vec<Stmt>, usize),  // for i in A..<B (A,B const ints, D32); count = B-A
     While(Expr, Vec<Stmt>, usize),       // parsed; checker rejects (SPEC §7)
     Return(Expr),
-    Print(Expr),
+    Print(Vec<Expr>),  // D32: one or more values, space-joined on one line
     ExprStmt(Expr),
     Deadline(f64, usize),
     Break,
@@ -104,9 +104,16 @@ impl<'a> P<'a> {
     fn parse_unit(&mut self) -> Result<String, String> {
         // unit written as ident(s): rad | m | s | N | m/s | rad/s
         if self.eat_id("rad") {
-            if self.eat_sym("/") { self.expect_id("s")?; return Ok("rad/s".into()); }
+            if self.eat_sym("/") {
+                if self.eat_id("s2") { return Ok("rad/s2".into()); }
+                self.expect_id("s")?;
+                if self.eat_sym("2") { return Ok("rad/s2".into()); }
+                return Ok("rad/s".into());
+            }
             return Ok("rad".into());
         }
+        // D27: dimensionless joint/sensor (limit literals carry no unit suffix)
+        if self.eat_id("dimensionless") { return Ok(String::new()); }
         if self.eat_id("m") {
             if self.eat_sym("/") {
                 // B88: declarations write `m/s2` as ONE ident token (`s2`),
@@ -119,9 +126,15 @@ impl<'a> P<'a> {
             }
             return Ok("m".into());
         }
-        if self.eat_id("kg") { return Ok("kg".into()); }
+        if self.eat_id("kg") {
+            if self.eat_sym("/") { self.expect_id("s")?; return Ok("kg/s".into()); }
+            return Ok("kg".into());
+        }
+        if self.eat_id("N") {
+            if self.eat_sym("/") { self.expect_id("s")?; return Ok("N/s".into()); }
+            return Ok("N".into());
+        }
         if self.eat_id("s") { return Ok("s".into()); }
-        if self.eat_id("N") { return Ok("N".into()); }
         if self.eat_id("J") { return Ok("J".into()); }
         Err(format!("line {}: expected unit", self.lc()))
     }
@@ -201,18 +214,21 @@ impl<'a> P<'a> {
         if self.eat_id("for") {
             let (var, _) = self.ident()?;
             self.expect_id("in")?;
-            // 0..<N>
-            match self.cur().clone() {
-                Tok::Num(v, u, isint) if u.is_empty() && isint => { self.bump(); if v != 0.0 { return Err(format!("line {ln}: for v0.1 requires 0..<N>")); } }
-                t => return Err(format!("line {ln}: for v0.1 requires 0..<N>, found {:?}", t)),
-            }
-            self.expect_sym("..<")?;
-            let n = match self.cur().clone() {
-                Tok::Num(v, u, _) if u.is_empty() => { self.bump(); v as u32 }
-                t => return Err(format!("line {ln}: for bound must be a number, found {:?}", t)),
+            // D32: <A>..<N> with constant integer bounds (A defaults to the
+            // classic 0..<N> spelling). Bounds stay literal integers so the
+            // trip count is known at compile time (SPEC s5/s7).
+            let start = match self.cur().clone() {
+                Tok::Num(v, u, isint) if u.is_empty() && isint => { self.bump(); v as i64 }
+                t => return Err(format!("line {ln}: for bound must be an integer, found {:?}", t)),
             };
+            self.expect_sym("..<")?;
+            let end = match self.cur().clone() {
+                Tok::Num(v, u, isint) if u.is_empty() && isint => { self.bump(); v as i64 }
+                t => return Err(format!("line {ln}: for bound must be an integer, found {:?}", t)),
+            };
+            if end < start { return Err(format!("line {ln}: for range {start}..<{end} is empty/reversed")); }
             let body = self.parse_block()?;
-            return Ok(Stmt::For(var, n, body, ln));
+            return Ok(Stmt::For(var, start as u32, (end - start) as u32, body, ln));
         }
         if self.eat_id("return") {
             let e = self.parse_expr()?;
@@ -220,9 +236,10 @@ impl<'a> P<'a> {
         }
         if self.eat_id("print") {
             self.expect_sym("(")?;
-            let e = self.parse_expr()?;
+            let mut args = vec![self.parse_expr()?];
+            while self.eat_sym(",") { args.push(self.parse_expr()?); }
             self.expect_sym(")")?;
-            return Ok(Stmt::Print(e));
+            return Ok(Stmt::Print(args));
         }
         if self.eat_id("break") { return Ok(Stmt::Break); }
         // assignment `name = expr` (only plain var targets in v0.1)
@@ -456,12 +473,13 @@ pub fn parse(src: &str) -> Result<Program, String> {
                 let (n, _) = p.ident()?;
                 p.expect_sym(":")?;
                 // -3.0rad..3.0rad  (negative allowed on lo)
+                // D27: a dimensionless joint declares unitless limits
+                // (-100.0..100.0); lu=="" must equal the joint unit.
                 let neg_lo = p.eat_sym("-");
                 let (lo, lu) = match p.cur().clone() {
                     Tok::Num(v, u, _) => { p.bump(); (if neg_lo { -v } else { v }, u) }
                     t => return Err(format!("line {}: limit low expected number, found {:?}", p.lc(), t)),
                 };
-                if lu.is_empty() { return Err(format!("line {}: limit for '{n}' needs a unit", p.lc())); }
                 p.expect_sym("..")?;
                 let neg_hi = p.eat_sym("-");
                 let (hi, hu) = match p.cur().clone() {
@@ -635,8 +653,8 @@ pub fn format_program(p: &Program) -> String {
                         out.push_str(&format!("{pad}}}\n"));
                     }
                 }
-                Stmt::For(v, n, b, _) => {
-                    out.push_str(&format!("{pad}for {v} in 0..<{n} {{\n"));
+                Stmt::For(v, start, n, b, _) => {
+                    out.push_str(&format!("{pad}for {v} in {start}..<{} {{\n", start + *n));
                     stmts(b, indent + 1, out);
                     out.push_str(&format!("{pad}}}\n"));
                 }
@@ -646,7 +664,7 @@ pub fn format_program(p: &Program) -> String {
                     out.push_str(&format!("{pad}}}\n"));
                 }
                 Stmt::Return(e) => { out.push_str(&format!("{pad}return ")); expr(e, out); out.push('\n'); }
-                Stmt::Print(e) => { out.push_str(&format!("{pad}print(")); expr(e, out); out.push_str(")\n"); }
+                Stmt::Print(es) => { out.push_str(&format!("{pad}print(")); for (i, e) in es.iter().enumerate() { if i > 0 { out.push_str(", "); } expr(e, out); } out.push_str(")\n"); }
                 Stmt::ExprStmt(e) => { out.push_str(&pad); expr(e, out); out.push('\n'); }
                 Stmt::Deadline(v, _) => { out.push_str(&format!("{pad}deadline {v}s\n")); }
                 Stmt::Break => { out.push_str(&format!("{pad}break\n")); }
@@ -665,10 +683,11 @@ pub fn format_program(p: &Program) -> String {
     let r = &p.robot;
     let mut out = String::from("hun 0\n");
     out.push_str(&format!("robot {} {{\n", r.name));
-    let js: Vec<String> = r.joints.iter().map(|(n, u)| format!("{n}: {u}")).collect();
+    let ju = |u: &str| if u.is_empty() { "dimensionless".to_string() } else { u.to_string() };
+    let js: Vec<String> = r.joints.iter().map(|(n, u)| format!("{n}: {}", ju(u))).collect();
     out.push_str(&format!("  joints: {}\n", js.join(", ")));
     if !r.sensors.is_empty() {
-        let ss: Vec<String> = r.sensors.iter().map(|(n, u)| format!("{n}: {u}")).collect();
+        let ss: Vec<String> = r.sensors.iter().map(|(n, u)| format!("{n}: {}", ju(u))).collect();
         out.push_str(&format!("  sensors: {}\n", ss.join(", ")));
     }
     let ls: Vec<String> = r.limits.iter().map(|(n, lo, hi, u)| format!("{n}: {}..{}", num(*lo, u, false), num(*hi, u, false))).collect();

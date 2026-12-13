@@ -6,6 +6,7 @@
 - (K-01 ปิดแล้ว 2026-12-13 ดู `CHANGELOG.md`: `hold: zero` เซ็ตมอเตอร์เป็น 0 จริงเมื่อ reject และทั้งหมดเมื่อ trap; `keep` คงค่าเดิม)
 
 ## ข้อจำกัดของภาษา
+- **ดัชนี `name[i]` ยังใช้ไม่ได้**: lexer ไม่รับ `[` `]` (compile error `unexpected character '['` — fail-closed). ชั้น parser/checker/HIR/runtime มี AST `Index` อยู่แล้ว แต่ยังไม่มีเส้นทางจากซอร์ส และ runtime ที่มีอยู่อ่าน `joints[i]` โดยไม่ใช้ `name` จึงต้องตัดสินความหมายก่อนเปิด (SPEC §10)
 - (K-02 ปิดแล้ว 2026-12-13 ดู `DECISIONS.md` D24: ค่า AI สเกลด้วย dimensionless ได้และคง origin; proposal×proposal/หารด้วย proposal/สเกลด้วยหน่วยยัง compile error)
 - Deadline เป็นการวัด wall-clock ไม่ใช่ hard real-time
 - (provider เชื่อมแล้ว 2026-12-13 ดู `DECISIONS.md` D25: trait `AiProvider` ให้โฮสต์เสียบผู้ตอบ `ai()` ผ่านช่อง proposal เท่านั้น ไม่มี key/HTTP ใน repo — โมเดลภายนอกจริงเป็นโค้ดโฮสต์)
