@@ -1,0 +1,22 @@
+hun 0
+// PREDICTED: trap - SPEC S3/S9 division by runtime-derived zero (not compile-known) is trap+HOLD
+robot arm1 {
+  joints: shoulder: rad, elbow: rad, grip: m
+  sensors: force0: N
+  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..0.08m
+  hold: keep
+  reflex control() -> rad {
+    deadline 0.002s
+    return 0.0rad
+  }
+  think plan() -> dimensionless {
+    deadline 0.1s
+    return 0.0
+  }
+  main {
+    let a = 1.0
+    let b = a - 1.0
+    print(1.0rad / b)
+    set shoulder = guard(0.5rad, shoulder)
+  }
+}

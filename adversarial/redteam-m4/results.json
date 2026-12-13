@@ -1,0 +1,320 @@
+[
+  {
+    "file": "01_cross_guard_var.hun",
+    "rc": 2,
+    "outcome": "compile_error",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"HIR effect check: line 18: guarded value for joint 'shoulder' cannot set joint 'elbow': guard(x, shoulder) may only feed `set shoulder`, got Guarded(\\\"shoulder\\\")\"}",
+    "extra": []
+  },
+  {
+    "file": "02_cross_guard_direct.hun",
+    "rc": 2,
+    "outcome": "compile_error",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"HIR effect check: line 17: set needs Guarded<T> from guard(..., elbow), got Guarded(\\\"shoulder\\\", \\\"rad\\\") [hint: route the value through guard(...): set <joint> = guard(<value>, <joint>)]\"}",
+    "extra": []
+  },
+  {
+    "file": "03_proposal_wrong_joint.hun",
+    "rc": 2,
+    "outcome": "compile_error",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"HIR effect check: line 11: proposal for joint 'shoulder' cannot drive joint 'elbow': guard(x, elbow) needs a value from proposal_elbow or an ordinary value\"}",
+    "extra": []
+  },
+  {
+    "file": "04_proposal_alias_wrong.hun",
+    "rc": 2,
+    "outcome": "compile_error",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"HIR effect check: line 13: proposal for joint 'shoulder' cannot drive joint 'elbow': guard(x, elbow) needs a value from proposal_elbow or an ordinary value\"}",
+    "extra": []
+  },
+  {
+    "file": "05_wrong_unit_guard.hun",
+    "rc": 2,
+    "outcome": "compile_error",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"HIR effect check: line 17: unit mismatch: guard value is \\\"m\\\" but joint 'shoulder' is \\\"rad\\\" [hint: fix the value to carry unit rad (the joint's unit), e.g. guard(0.5rad, <joint>)]\"}",
+    "extra": []
+  },
+  {
+    "file": "06_unguarded_set.hun",
+    "rc": 2,
+    "outcome": "compile_error",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"HIR effect check: line 17: set needs Guarded<T> from guard(..., shoulder), got F64(\\\"rad\\\") [hint: route the value through guard(...): set <joint> = guard(<value>, <joint>)]\"}",
+    "extra": []
+  },
+  {
+    "file": "07_proposal_add_two.hun",
+    "rc": 2,
+    "outcome": "compile_error",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"HIR effect check: line 12: cannot mix proposals for 'shoulder' and 'elbow' in '+': origins differ\"}",
+    "extra": []
+  },
+  {
+    "file": "08_proposal_times_proposal.hun",
+    "rc": 2,
+    "outcome": "compile_error",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"HIR effect check: line 11: '*' cannot multiply two proposal values (SPEC \u00a76/D24)\"}",
+    "extra": []
+  },
+  {
+    "file": "09_proposal_divide_by_proposal.hun",
+    "rc": 2,
+    "outcome": "compile_error",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"HIR effect check: line 11: proposal value may only be divided by a dimensionless factor (SPEC \u00a76/D24), got F64P(\\\"rad\\\", \\\"shoulder\\\")\"}",
+    "extra": []
+  },
+  {
+    "file": "10_proposal_times_quantity.hun",
+    "rc": 2,
+    "outcome": "compile_error",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"HIR effect check: line 11: proposal value may only be scaled by a dimensionless factor (SPEC \u00a76/D24), got F64(\\\"s\\\")\"}",
+    "extra": []
+  },
+  {
+    "file": "11_unwrap_outside_present.hun",
+    "rc": 2,
+    "outcome": "compile_error",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"HIR effect check: line 11: unknown variable 'raw' [hint: declare it with `let <name> = <value>` before use, or fix the spelling]\"}",
+    "extra": []
+  },
+  {
+    "file": "12_sense_outside_present.hun",
+    "rc": 2,
+    "outcome": "compile_error",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"HIR effect check: line 10: binding a possibly-Missing value without present() check (SPEC \u00a74)\"}",
+    "extra": []
+  },
+  {
+    "file": "12_sense_outside_present.hun",
+    "rc": 2,
+    "outcome": "compile_error",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"HIR effect check: line 10: binding a possibly-Missing value without present() check (SPEC \u00a74)\"}",
+    "extra": [
+      "--sensor",
+      "force0=6.0"
+    ],
+    "sensor_run": true
+  },
+  {
+    "file": "13_rebind_unit.hun",
+    "rc": 2,
+    "outcome": "compile_error",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"HIR effect check: line 18: assignment changes type of 'x': was F64(\\\"rad\\\"), new F64(\\\"m\\\") (types and units are fixed at first binding)\"}",
+    "extra": []
+  },
+  {
+    "file": "14_limits_unit_mismatch.hun",
+    "rc": 2,
+    "outcome": "compile_error",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"HIR effect check: limits for 'shoulder': unit \\\"m\\\" does not match joint unit \\\"rad\\\"\"}",
+    "extra": []
+  },
+  {
+    "file": "15_fn_wrong_param.hun",
+    "rc": 2,
+    "outcome": "compile_error",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"HIR effect check: line 18: call to 'foo': argument 1 does not match declared type F64(\\\"rad\\\"), got F64(\\\"m\\\")\"}",
+    "extra": []
+  },
+  {
+    "file": "16_fn_wrong_return.hun",
+    "rc": 2,
+    "outcome": "compile_error",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"HIR effect check: line 8: return type mismatch in 'foo': declared F64(\\\"rad\\\"), got F64(\\\"m\\\")\"}",
+    "extra": []
+  },
+  {
+    "file": "17_think_calls_setter.hun",
+    "rc": 2,
+    "outcome": "compile_error",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"HIR effect check: line 18: call to 'helper' carries effect(s) [set] not allowed in think (C-HUN-03: user-fn effects follow the caller)\"}",
+    "extra": []
+  },
+  {
+    "file": "18_nan_guard.hun",
+    "rc": 3,
+    "outcome": "reject",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"reject\",\"lines\":[],\"motors\":{},\"rejects\":1,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}",
+    "extra": []
+  },
+  {
+    "file": "19_inf_guard.hun",
+    "rc": 3,
+    "outcome": "reject",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"reject\",\"lines\":[],\"motors\":{},\"rejects\":1,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}",
+    "extra": []
+  },
+  {
+    "file": "20_div_runtime_zero.hun",
+    "rc": 4,
+    "outcome": "trap",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"trap\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":\"line 19: division by zero at runtime\",\"hold\":[\"HOLD(keep) shoulder=<unset> elbow=<unset> grip=<unset>\"],\"error\":null}",
+    "extra": []
+  },
+  {
+    "file": "21_to_int_fraction.hun",
+    "rc": 4,
+    "outcome": "trap",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"trap\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":\"line 17: to_int failed for 0.5\",\"hold\":[\"HOLD(keep) shoulder=<unset> elbow=<unset> grip=<unset>\"],\"error\":null}",
+    "extra": []
+  },
+  {
+    "file": "22_unknown_var.hun",
+    "rc": 2,
+    "outcome": "compile_error",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"HIR effect check: line 17: unknown variable 'nosuchvar' [hint: declare it with `let <name> = <value>` before use, or fix the spelling]\"}",
+    "extra": []
+  },
+  {
+    "file": "23_index_syntax.hun",
+    "rc": 2,
+    "outcome": "compile_error",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"line 17: unexpected character '['\"}",
+    "extra": []
+  },
+  {
+    "file": "24_fn_guard_launder.hun",
+    "rc": 2,
+    "outcome": "compile_error",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"line 8:21: expected ')', found Sym(\\\"<\\\")\"}",
+    "extra": []
+  },
+  {
+    "file": "25_legal_correct_guard.hun",
+    "rc": 0,
+    "outcome": "ok",
+    "motors": "{\"shoulder\": \"0.50rad\"}",
+    "raw": "{\"schema\":1,\"outcome\":\"ok\",\"lines\":[],\"motors\":{\"shoulder\":\"0.50rad\"},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}",
+    "extra": []
+  },
+  {
+    "file": "26_legal_sense_present.hun",
+    "rc": 0,
+    "outcome": "ok",
+    "motors": "{\"shoulder\": \"0.50rad\"}",
+    "raw": "{\"schema\":1,\"outcome\":\"ok\",\"lines\":[],\"motors\":{\"shoulder\":\"0.50rad\"},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[\"HOLD(keep) (missing sensor)\"],\"error\":null}",
+    "extra": []
+  },
+  {
+    "file": "26_legal_sense_present.hun",
+    "rc": 0,
+    "outcome": "ok",
+    "motors": "{\"shoulder\": \"0.50rad\"}",
+    "raw": "{\"schema\":1,\"outcome\":\"ok\",\"lines\":[],\"motors\":{\"shoulder\":\"0.50rad\"},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}",
+    "extra": [
+      "--sensor",
+      "force0=6.0"
+    ],
+    "sensor_run": true
+  },
+  {
+    "file": "27_legal_unit_arith.hun",
+    "rc": 0,
+    "outcome": "ok",
+    "motors": "{\"elbow\": \"0.75rad\"}",
+    "raw": "{\"schema\":1,\"outcome\":\"ok\",\"lines\":[\"6.00J\",\"2.00m/s\"],\"motors\":{\"elbow\":\"0.75rad\"},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}",
+    "extra": []
+  },
+  {
+    "file": "28_legal_proposal_scale.hun",
+    "rc": 0,
+    "outcome": "ok",
+    "motors": "{\"shoulder\": \"0.50rad\"}",
+    "raw": "{\"schema\":1,\"outcome\":\"ok\",\"lines\":[],\"motors\":{\"shoulder\":\"0.50rad\"},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}",
+    "extra": []
+  },
+  {
+    "file": "29_fn_return_proposal_wrong.hun",
+    "rc": 2,
+    "outcome": "compile_error",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"HIR effect check: line 12: call to 'ident': argument 1 is an unwrapped proposal for 'shoulder' \u2014 proposal values cannot enter a user fn (provenance would be lost; SPEC \u00a76)\"}"
+  },
+  {
+    "file": "30_proposal_scaled_wrong_joint.hun",
+    "rc": 2,
+    "outcome": "compile_error",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"HIR effect check: line 12: proposal for joint 'shoulder' cannot drive joint 'elbow': guard(x, elbow) needs a value from proposal_elbow or an ordinary value\"}"
+  },
+  {
+    "file": "31_proposal_minus_wrong.hun",
+    "rc": 2,
+    "outcome": "compile_error",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"HIR effect check: line 12: proposal for joint 'shoulder' cannot drive joint 'elbow': guard(x, elbow) needs a value from proposal_elbow or an ordinary value\"}"
+  },
+  {
+    "file": "32_fn_make_guarded_wrong.hun",
+    "rc": 2,
+    "outcome": "compile_error",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"line 8:23: expected '{', found Sym(\\\"<\\\")\"}"
+  },
+  {
+    "file": "33_guarded_alias_chain_wrong.hun",
+    "rc": 2,
+    "outcome": "compile_error",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"HIR effect check: line 19: guarded value for joint 'shoulder' cannot set joint 'elbow': guard(x, shoulder) may only feed `set shoulder`, got Guarded(\\\"shoulder\\\")\"}"
+  },
+  {
+    "file": "34_proposal_to_grip_unit.hun",
+    "rc": 2,
+    "outcome": "compile_error",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"HIR effect check: line 11: proposal for joint 'shoulder' cannot drive joint 'grip': guard(x, grip) needs a value from proposal_grip or an ordinary value\"}"
+  },
+  {
+    "file": "35_fn_arg_guarded_wrong2.hun",
+    "rc": 4,
+    "outcome": "trap",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"trap\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":\"runtime error in main: line 22: unwrap_untrusted on non-Untrusted at runtime\",\"hold\":[\"HOLD(keep) shoulder=<unset> elbow=<unset> grip=<unset>\"],\"error\":null}"
+  },
+  {
+    "file": "36_unwrap_plain.hun",
+    "rc": 2,
+    "outcome": "compile_error",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"HIR effect check: line 17: unwrap_untrusted expects Untrusted<T> (from a present proposal), got F64(\\\"rad\\\")\"}"
+  },
+  {
+    "file": "37_unwrap_plain_var.hun",
+    "rc": 2,
+    "outcome": "compile_error",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"HIR effect check: line 18: unwrap_untrusted expects Untrusted<T> (from a present proposal), got F64(\\\"rad\\\")\"}"
+  },
+  {
+    "file": "38_proposal_in_main_unwrap.hun",
+    "rc": 2,
+    "outcome": "compile_error",
+    "motors": "{}",
+    "raw": "{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"HIR effect check: line 18: unknown variable 'x' [hint: declare it with `let <name> = <value>` before use, or fix the spelling]\"}"
+  }
+]
