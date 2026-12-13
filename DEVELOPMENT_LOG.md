@@ -667,3 +667,10 @@
 - o07 reject ซ้ำยืนยัน (guard(NaNrad) rc=3) และ o16 มี motors={shoulder:0.50rad} จริงในรอบนี้ (ไม่ใช่ kind match ลอย ๆ แบบ B65 plain)
 - แก้ไขบันทึก B68 เดิมที่ว่า "ทำไม่ได้/ไม่นับคะแนน": ข้อความนั้นจริงสำหรับ dispatch ที่ล้มเหลว แต่รอบ inline นี้ทำสำเร็จและนับได้ — บันทึกทับไว้ตรงนี้เพื่อไม่ให้ประวัติสับสน
 - ไม่มีโค้ด/expected/tests แก้ในรอบนี้
+
+## 2026-12-13 — B69: ปรับหน้า Repo ให้มืออาชีพ (README measured-state + About/homepage/topics ตรงกัน) — เอกสาร/config เท่านั้น
+
+- README เดิมล้าสมัยหลายจุด (ยังอ้าง v0.2.0, ไม่มี pick3/gate/ตัวเลขล่าสุด): เขียนหัวข้อ Measured state (v0.3.1) ด้วยตัวเลขที่วัดจริงเท่านั้น (40/40, suites 40/40+20/20, differential 0 ทิศอันตราย, property 1,500/0, open tasks 17-18/20 พร้อมลิงก์ผลดิบ, pick2 +0.066, pick3 friction/weld 13/13) + badges (CI/release/license/docs) + Project gate section (gate.cmd เป็นเงื่อนไข release, รันก่อน tag) + Roadmap ปัจจุบัน (AI provider จริง/perception/codegen ADR/C interop) — ข้อความเก่าที่ยังถูกคงไว้ verbatim (why HUN exists, try-it, examples)
+- SECURITY.md: บรรทัด supported versions อัปเดต v0.2.0+ -> v0.3.1+
+- GitHub About ผ่าน gh repo edit: description คงเดิมที่ถูกต้อง, homepage ตั้งเป็น https://muf-finen.github.io/hun-lang/ (เดิมว่าง), topics เพิ่ม safety + mujoco (เดิมมี embedded-safety/interpreter/programming-language/robot-control/robotics/rust)
+- ไม่มีโค้ด/expected/tests ถูกแตะ; gate.cmd ผ่านบน commit นี้ก่อน push

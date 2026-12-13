@@ -4,8 +4,12 @@
 > robot control, built from scratch: its own lexer, parser, type/unit checker
 > and interpreter in Rust (std only, no LLVM).
 
-[![CI](https://github.com/muf-finen/hun-lang/actions/workflows/ci.yml/badge.svg)](https://github.com/muf-finen/hun-lang/actions/workflows/ci.yml)
+![CI](https://github.com/muf-finen/hun-lang/actions/workflows/ci.yml/badge.svg)
+[![Latest release](https://img.shields.io/github/v/release/muf-finen/hun-lang.svg)](https://github.com/muf-finen/hun-lang/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Docs](https://img.shields.io/badge/docs-muf--finen.github.io-blue)](https://muf-finen.github.io/hun-lang/)
+
+**Latest release:** [`v0.3.1`](https://github.com/muf-finen/hun-lang/releases/tag/v0.3.1) · **Docs:** https://muf-finen.github.io/hun-lang/ · **Spec:** [`SPEC.md`](SPEC.md)
 
 ## Why HUN exists
 
@@ -18,7 +22,8 @@ HUN makes those mistakes unrepresentable or loudly rejected:
 - **The only path to a motor is `guard()`** — every value (human-written or
   AI-proposed) must pass finite + range + unit checks before `set`.
 - **AI output is `Untrusted<T>`** — it cannot reach a motor directly, ever.
-  It flows `propose → present → unwrap_untrusted → guard → set`.
+  It flows `propose → present → unwrap_untrusted → guard → set`, and a proposal
+  with no provider value is **Missing**, never an invented `0.0`.
 - **Two clocks** — `reflex` (deadline-bound fast loop) and `think` (slow
   planner) cannot write each other's state.
 - **Stop means HOLD, not drop** — on trap/reject the robot *keeps its last
@@ -26,6 +31,8 @@ HUN makes those mistakes unrepresentable or loudly rejected:
   dropping the load. `hold: zero` is opt-in per robot.
 - **Missing sensor ≠ crash** — sensors and proposals are `Value | Missing`;
   using a possibly-missing value without `present()` is a compile error.
+- **Observable guard** — `guarded_ok(joint)` (read-only) tells a program whether
+  its last `guard` for that joint approved or rejected.
 
 Measured, not claimed: see *Evidence* below. We do not claim HUN is "better"
 than Python/Rust without numbers — the numbers are in the repo.
@@ -106,73 +113,63 @@ COMPILE_ERROR
 line 15: `ai(...)` allowed only as `propose <joint> = ai(...)` in think (SPEC §6)
 ```
 
-## Language status
+## Measured state (v0.3.1, 2026-12-13)
 
-![HUN MuJoCo pick demo: arm descends under guard, pinches, and lifts the cube (weld grasp mode, disclosed in demo/mujoco_pick2.py)](demo/pick2_sheet.png)
+![HUN MuJoCo pick demo: arm descends under guard, pinches, and lifts the cube](demo/pick2_sheet.png)
 
-| Phase | Done |
+| Area | Measured result (saved runs in repo) |
 |---|---|
-| SPEC v0 / v0.1 / v0.2 (`SPEC.md`) | ✅ |
-| Lexer + parser + typed-HIR safety gate + interpreter (Rust, std only) | ✅ (`hir.rs` is the sole compile gate since B23; AST checker code kept for differential/rollback) |
-| Safety test suites: dangerous 20 + safe 10, twice (independent fresh-context sets) | ✅ 20/20 + 10/10 both |
-| Open-task probes (20) vs untouched baselines | ✅ kind-matched per `DECISIONS.md` D10 |
-| Code generation (no LLVM yet) | 🚧 roadmap |
-| Simulator bridge (MuJoCo) — first goal: order a simulated arm to pick an object | ✅ slice 2: IK descent + tendon pinch + lift (`demo/mujoco_pick2.py`, picture above). Friction-only lift is the measured default (`GRASP=friction`, cube_lift=+0.066 m, weld off; 5/5 positions, median +0.066 m); weld mode (disclosed, median +0.183 m) is opt-in via `GRASP=weld` — see demo notes |
-| C library calls | 🚧 roadmap |
+| Unit tests | **40/40** (debug + release), incl. a version-from-Cargo.toml regression |
+| Safety suites (`safety-tests/` + `safety-tests-v2/`) | danger **40/40 rejected**, safe **20/20 accepted**; outcome kind + exit code both checked by `scripts/gate.cmd` |
+| Independent red-team suites | guard-probes 16/16, stack3 21 danger + 7 safe match, `adversarial/redteam-b44/` (fresh SPEC-only set; 1 real breach found and closed) |
+| Differential AST↔HIR (full repo corpus) | dangerous-direction mismatches **0**; 5 known HIR-stricter C-HUN-03 divergences pinned by exact count |
+| Property harness | 1,500 structured random programs, **0 invariant violations** (I1–I11) |
+| Open tasks (20), fresh-author first runs | HUN kind-level 17–18/20 across recorded rounds (miss sets kept raw in `baseline-hun-b61/` … `b68/`); Python baseline (same model) 17/20 strict — not a superiority claim, observability channels differ by design |
+| MuJoCo pick2 (planar) | friction default **PASS** +0.066 m; weld (disclosed) median +0.183 m (`demo/mujoco_pick2.py`) |
+| MuJoCo pick3 (base yaw + 3D IK) | friction **13/13 positions**, weld **13/13**, every waypoint through the HUN guard; workspace r < ~0.23 m is out of reach (fail-closed STOP) |
 
-## Evidence (real runs, saved in repo)
+Honest limits: this is interpreter + simulation evidence, **not** hard
+real-time and **not** hardware safety. `ai()` is still a harness stub — now
+fail-closed (no provider value ⇒ Missing). HUN does not replace an
+independent hardware e-stop / driver torque limits / watchdog. See
+`SECURITY.md` for what counts as a safety bug and how to report one.
 
-- `safety-tests/` + `safety-tests-v2/` — two independent dangerous/safe suites,
-  raw first-run results kept *before* any fix: dangerous **20/20 rejected**,
-  safe **10/10 accepted** in both suites. `safety-tests/TABLE.md` maps every
-  dangerous file to the exact error line it produced.
-- `self-study/` — 10 small robot-control exercises written in Python and Rust
-  and actually executed; `ERRATA.md` recounts silent-vs-caught errors from the
-  raw logs (no cherry-picking).
-- `DECISIONS.md` — every design decision with its reason, including where we
-  *deviate* from the comfortable default.
-- `tasks/open/` — 20 open tasks with Python + Rust baselines that were run and
-  matched before HUN existed; HUN is then measured against them *without
-  editing the tasks*.
+Evidence lives in the repo, failures first: `safety-tests/TABLE.md`,
+`ERRATA.md`, `DECISIONS.md` (every decision with its reason, incl. where we
+deviate), `tasks/open/` (tasks + baselines predate HUN; HUN is measured
+against them without editing), `DEVELOPMENT_LOG.md` (dated raw history).
 
-## Build & run gates locally
+## Project gate
 
-```bash
-cargo build
-./target/debug/hun-interp --help        # usage, options, exit codes
-./target/debug/hun-interp --version     # hun-interp 0.2.0
-./target/debug/hun-interp examples/hello.hun --json
-# {"schema":1,"outcome":"ok","lines":["6.00J","2.00m/s"],...}
+Releases are gated by `scripts/gate.cmd` (owner-confirmed release condition):
+
+```bat
+scripts\gate.cmd
 ```
 
-```bash
-cargo build
-# dangerous suites must be rejected, safe suites must run:
-for f in safety-tests/danger/*.hun safety-tests-v2/danger/*.hun; do
-  ./target/debug/hun-interp "$f" >/dev/null 2>&1; test $? -ne 0 || echo "NOT REJECTED: $f"
-done
-```
+It pins `CARGO_HOME`/`RUSTUP_HOME` to the project-local `.cargo`/`.rustup`,
+then exits 0 only if `cargo test` passes **and** both safety suites match
+`expected/*.json` on outcome kind + exit code (60/60). The gate runs on the
+exact commit to be tagged, before tagging, and its result is recorded in the
+release notes. The same checks run in CI on every push.
 
 ## Documentation & deployment
 
-- **Docs site source:** `docs/index.html` (single file, no build step).
-  Publish it once manually — repo owners only (the workflow token cannot
-  create a Pages site): **Settings → Pages → Build and deployment →
-  Source: GitHub Actions**, then re-run the *Pages (docs)* workflow.
-  Expected URL: `https://muf-finen.github.io/hun-lang/` (workflow is ready).
+- **Docs site:** https://muf-finen.github.io/hun-lang/ (source: `docs/index.html`)
 - **Releases:** push a `v*` tag (or run *Release* workflow manually) →
-  multi-platform binaries (Windows/Linux/macOS x86-64) with SHA-256 files,
-  published by `.github/workflows/release.yml`. First release: `v0.1.0`.
+  multi-platform binaries (Windows/Linux/macOS x86-64) with bare-name
+  `.sha256` files, verified by downloading the real assets after each release.
 - **CI gates:** `.github/workflows/ci.yml` on every push/PR.
 
 ## Roadmap (contributions welcome)
 
-1. **MuJoCo bridge** — drive a simulated arm to pick an object (phase-1 goal).
-2. **Codegen without LLVM** — direct x86-64 emission or Cranelift evaluation.
-3. **C interop** — call C libraries through the same guard path.
-4. More physics units and richer joint types, without breaking v0 programs.
-
-See `SPEC.md` for the full v0.2 specification and `DECISIONS.md` for rationale.
+1. **Real AI provider path** — a live model feeding `propose` through the
+   same `Untrusted → present → unwrap → guard` chain (keys never in-repo).
+2. **Perception / memory / planning** layers above the reflex/think split.
+3. **Codegen without LLVM** — only after an ADR in `DECISIONS.md` and owner
+   approval; semantics must match the interpreter (differential tests).
+4. **C interop** through the same guard path; more physics units and joint
+   types without breaking v0 programs.
 
 ## License
 
