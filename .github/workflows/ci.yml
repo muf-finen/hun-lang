@@ -91,7 +91,8 @@ jobs:
           python examples\c_abi_consumer.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $v = & target\release\hun-interp.exe --version
-          if ($v -ne "hun-interp 0.2.0") { Write-Host "unexpected version output: $v"; exit 1 }
+          $cargoVersion = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+          if ($v -ne "hun-interp $cargoVersion") { Write-Host "unexpected version output: $v (Cargo.toml=$cargoVersion)"; exit 1 }
           & target\release\hun-interp.exe --help *> $null
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           exit 0
