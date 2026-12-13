@@ -17,7 +17,7 @@
 | M1 | Language foundation | ผ่านระดับ interpreter | parser, type/unit checker, interpreter มี test และไม่ crash กับอินพุตผิดรูป |
 | M2 | Safety และ effect system | ผ่านระดับ interpreter (K-01 ปิดแล้ว) | invariant ใน `AGENTS.md` ทุกข้อมี test ที่พิสูจน์ได้ |
 | M3 | AI-native language | วัดผลแล้ว (ข้อ 2 + provider ข้อ 4; คะแนนยังไม่ผ่านเกณฑ์เต็ม) | ผลวัดข้อ 2 และ provider จริงข้อ 4 |
-| M4 | Learning และ evolution | มีเครื่องมือบางส่วน | วงรอบเสนอ วัด รับหรือทิ้ง ที่ตัวตัดสินแก้ข้อสอบตัวเองไม่ได้ |
+| M4 | Learning และ evolution | วงจรแรกวัดแล้ว 5/5 killed | วงรอบเสนอ วัด รับหรือทิ้ง ที่ตัวตัดสินแก้ข้อสอบตัวเองไม่ได้ |
 | M5 | Native compiler | ยังไม่เริ่ม | ผลตรงกับ interpreter ทุกโปรแกรมทดสอบ ไม่ใช้ LLVM |
 | M6 | AI brain | ยังไม่เริ่ม | perception, memory, planning ทำงานในจำลองพร้อมเกณฑ์วัด |
 | M7 | Robotics simulation | มี demo หยิบของ | งานหลายขั้นใน MuJoCo ที่ทุก waypoint ผ่าน HUN |
