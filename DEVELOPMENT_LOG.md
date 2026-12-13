@@ -557,3 +557,10 @@
 - Clean clone จาก GitHub branch main (09266e9): cargo build --release + cargo test --release 37/37 + examples/hello.hun ถูกต้อง — build จาก source สะอาดผ่านหลัง release
 - Pages: เดิม workflow ล้มเพราะ site ยังไม่ถูกสร้าง (token ของ workflow สร้างไม่ได้ตามที่บันทึกไว้) — สร้าง site ผ่าน API ด้วย build_type=workflow สำเร็จ (https://muf-finen.github.io/hun-lang/ public, https_enforced) แล้วรัน Pages workflow (49091561958) success และ fetch จริงได้ HTTP 200 มีเนื้อหา HUN
 - สถานะสุดท้ายของรอบ: main = hermes/long-term (09266e9 + commit นี้), tag v0.3.0, release https://github.com/muf-finen/hun-lang/releases/tag/v0.3.0 พร้อม assets 3 platform + sha256 (ตรวจ windows binary แล้วว่า OK)
+
+## 2026-12-13 — B56: differential AST↔HIR ขยาย corpus ครบ repo (ทิศอันตราย 0, known-divergences ตรง 5 ไฟล์)
+
+- ขยาย hir_differential_corpus จาก 62 ไฟล์เดิม (examples + safety v1/v2) เป็นทุก corpus ใน repo (+guard-probes 16, redteam-b44 18, stack3 28, poc-userfn 5) และขยายตัวจำแนก effect-class ให้รวม unwrap/proposal/provenance (บทเรียน B44)
+- ผลรันแรก: ทิศอันตราย (AST reject แต่ HIR ok) = 0 ทุกไฟล์ — HIR เพียงอย่างเดียวไม่หลุด guard-probes/redteam/stack3 เลย
+- ทิศปลอดภัย (AST ok แต่ HIR reject) = 5 ไฟล์พอดี: guard-probes p04/p13, redteam-b44 b1, poc-userfn think_set/think_set_indirect — ทั้งหมดคือเคส C-HUN-03 ที่ HIR (call-graph effect) ถูกและ AST checker ที่เกษียณแล้ว (Mode::Fn ไม่ propagate caller context) ไม่ตามทัน; บันทึกเป็น known-divergence แบบนับเป๊ะ (assert == 5) เพื่อให้การเติบโตของ bucket นี้ถูกตรวจทุกครั้ง
+- Gate: cargo test + --release 37/37, danger 40/40, property 1,500/0

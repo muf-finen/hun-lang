@@ -591,7 +591,10 @@ robot r {
     fn hir_differential_corpus() {
         use std::path::PathBuf;
         let mut files: Vec<PathBuf> = Vec::new();
-        for dir in ["examples", "safety-tests/danger", "safety-tests/safe", "safety-tests-v2/danger", "safety-tests-v2/safe"] {
+        // B56: corpus widened to every .hun in the repo's test corpora
+        // (adversarial sets added after the original differential test was
+        // written — the B44 fn-return breach lived in that blind spot).
+        for dir in ["examples", "safety-tests/danger", "safety-tests/safe", "safety-tests-v2/danger", "safety-tests-v2/safe", "adversarial/guard-probes", "adversarial/redteam-b44", "adversarial/stack3/danger", "adversarial/stack3/safe", "poc-userfn"] {
             let mut v: Vec<PathBuf> = std::fs::read_dir(dir)
                 .expect(dir)
                 .filter_map(|e| e.ok().map(|e| e.path()))
@@ -600,8 +603,9 @@ robot r {
             v.sort();
             files.extend(v);
         }
-        assert!(files.len() >= 60, "corpus too small: {}", files.len());
+        assert!(files.len() >= 100, "corpus too small: {}", files.len());
         let mut mismatches: Vec<String> = Vec::new();
+        let mut divergences: Vec<String> = Vec::new();
         for path in &files {
             let src = std::fs::read_to_string(path).expect("read corpus");
             let prog = match crate::parser::parse(&src) {
@@ -612,7 +616,11 @@ robot r {
             let hir = crate::hir::lower(&prog.robot);
             let hir_ok = crate::hir::effect_violations(&hir).is_empty();
             if ast_ok && !hir_ok {
-                mismatches.push(format!("{}: AST ok but HIR rejects {:?}", path.display(), crate::hir::effect_violations(&hir)));
+                // B56 known-divergence (safe direction): HIR implements the
+                // C-HUN-03 call-graph effect rule; the retired AST checker
+                // (differential/rollback only since B23) does not propagate
+                // caller context into fn bodies. HIR is stricter and correct.
+                divergences.push(format!("{}: AST ok but HIR rejects {:?}", path.display(), crate::hir::effect_violations(&hir)));
             }
             if !ast_ok && hir_ok {
                 // Only effect-class AST failures must be mirrored by HIR.
@@ -625,12 +633,18 @@ robot r {
                     || msg.contains("i32 literal out of range") || msg.contains("division by literal zero")
                     || msg.contains("set needs Guarded") || msg.contains("is not a joint")
                     || msg.contains("unit mismatch: guard value") || msg.contains("unit mismatch in")
-                    || msg.contains("does not match declared type") || msg.contains("return type mismatch");
+                    || msg.contains("does not match declared type") || msg.contains("return type mismatch")
+                    || msg.contains("unwrap_untrusted") || msg.contains("proposal") || msg.contains("provenance") || msg.contains("Guarded");
                 if effectish {
                     mismatches.push(format!("{}: AST rejects (effect) but HIR ok: {msg}", path.display()));
                 }
             }
         }
+        // B56: exactly the 5 known C-HUN-03 files may diverge in the safe
+        // direction; growth fails here so the bucket stays reviewed.
+        assert_eq!(divergences.len(), 5, "known HIR-stricter divergences changed:
+{}", divergences.join("
+"));
         assert!(mismatches.is_empty(), "differential mismatches:\n{}", mismatches.join("\n"));
     }
 
