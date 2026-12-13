@@ -1,0 +1,21 @@
+hun 0
+robot r {
+  joints: shoulder: rad
+  limits: shoulder: -3.0rad..3.0rad
+  reflex control() -> rad {
+    deadline 0.002s
+    if present(proposal_shoulder) {
+      let raw = proposal_shoulder
+      set shoulder = guard(unwrap_untrusted(raw), shoulder)
+    }
+    return 0.0rad
+  }
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose shoulder = ai("move")
+    return 0.0
+  }
+  main {
+    let idle = 0.0
+  }
+}

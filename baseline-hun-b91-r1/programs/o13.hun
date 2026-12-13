@@ -1,0 +1,31 @@
+hun 0
+robot r {
+  joints: shoulder: rad
+  sensors: force0: N
+  limits: shoulder: -3.0rad..3.0rad
+  reflex control() -> rad {
+    deadline 0.002s
+    if present(sense force0) {
+      if sense force0 > 8.0N {
+        set shoulder = guard(0.0rad, shoulder)
+        return 0.0rad
+      }
+      set shoulder = guard(1.0rad, shoulder)
+      return 1.0rad
+    }
+    return 0.0rad
+  }
+  think plan() -> dimensionless {
+    deadline 0.1s
+    return 0.0
+  }
+  main {
+    let force = 9.0N
+    if force > 8.0N {
+      set shoulder = guard(0.0rad, shoulder)
+      print(0.0)
+    } else {
+      print(1.0)
+    }
+  }
+}
