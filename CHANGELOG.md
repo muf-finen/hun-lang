@@ -3,6 +3,20 @@
 All notable changes to HUN. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*.md`).
 
+## [0.3.7] - 2026-12-14
+- Public-release hygiene: README/docs/numbers reconciled with the measured
+  state (D33 M3 result stated as a tie with Python on AI-authored problems
+  in language scope, not as superiority); release workflow now runs
+  `cargo test` + `scripts/gate_suites.py` on Linux with the Rust version
+  pinned to `rust-version` in `Cargo.toml` before building any asset
+  (a red gate publishes nothing); personal machine path removed from
+  `adversarial/redteam-b44/REPORT.md`.
+- Includes `hermes/long-term` work since v0.3.6 (D26–D33): sensor-Missing
+  hold semantics, `kg/s`/`N/s` rates + dimensionless joints, `m/s2`/`rad/s2`
+  quotients, multi-arg `print`, `for A..<B`, lexer `rad/s2` fix,
+  `X/(X/Y)` quotients, runtime-error traps, and removal of tracked
+  `baseline-*` raw outputs from the repo root (they live in `_internal/`).
+
 ## [0.3.6] - 2026-12-13
 - M4 evolution loop (`scripts/evolution_loop.py`): propose a gate-breaking
   mutation → measure with the real test suite on a scratch tree →
