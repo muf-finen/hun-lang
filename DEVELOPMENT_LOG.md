@@ -731,3 +731,10 @@
 - Root cause จริง (วัดซ้ำสด): cargo ไม่ตั้ง CARGO_BIN_EXE_* ให้ unit test ในไฟล์ bin ตัวเอง (มีเฉพาะ integration test) และ cargo test ไม่สร้าง binary แยกใน target/<profile>/ เลย (มีแค่ test harness) — โลคัลเขียวเพราะมี binary เก่าค้างจาก cargo build; env!() ก็ใช้ไม่ได้ (compile error "may not be available for the current Cargo target")
 - แก้ที่ต้นทาง: ย้ายเทสต์ B72 จาก src/main.rs unit test ไป tests/cli_numeric.rs (integration test) ซึ่ง cargo ตั้ง CARGO_BIN_EXE_hun-interp ให้ที่ compile time ถูกต้องทุกโปรไฟล์; ตัวเทสต์/เกณฑ์/exit 64 ไม่เปลี่ยนแม้แต่บรรทัดเดียว
 - พิสูจน์: cargo clean แล้ว cargo test + --release สดทั้งคู่เขียว (lib 42 + bin 1 + cli_numeric 1); gate.cmd ผ่านบน commit นี้
+
+## B76 (2026-12-13) — SPEC consolidation: SPEC.md canonical ฉบับเดียว (Orientation ข้อ 3, Phase E)
+
+- ย้ายด้วย git mv โดยไม่แก้เนื้อหา: SPEC-v0.md / SPEC-v0.1.md / SPEC-v0.2.md -> docs/archive/ (ประวัติศาสตร์คงเดิม ตรวจ rename ได้ใน git log); SPEC.md คือฉบับ canonical เดียว
+- อัปเดตเฉพาะตัวชี้: คอมเมนต์หัวไฟล์ src/checker.rs + src/parser.rs (SPEC-v0.1 -> SPEC.md), safety-tests/INDEX.md, CONTRIBUTING.md ข้อ 2, docs/LONG_TERM_PLAN.md ข้อ 3 ทำเครื่องหมาย done, BUGS_AND_RISKS.md ปิดรายการค้าง — ไม่แตะเนื้อหา archived, ไม่แตะ expected/tests/เกณฑ์ใด ๆ
+- หมายเหตุ: SPEC.md กับ docs/archive/SPEC-v0.2.md ต่างกัน 1 บรรทัด (ข้อ B73 ใน SPEC §10 เรื่อง NaN/inf literal) ซึ่งเป็นเจตนา — SPEC.md เดินหน้าต่อ ส่วนฉบับเก็บถาวร freeze
+- Gate: cargo test + suites ผ่าน gate.cmd ในรอบ commit นี้ (คอมเมนต์เอกสารอย่างเดียว)

@@ -1,4 +1,4 @@
-//! HUN v0.1 checker + interpreter (SPEC-v0.1 §3-§11).
+//! HUN checker + interpreter (SPEC.md §3-§11; archived drafts in docs/archive/).
 //! Compile errors here are returned as `CheckError` with a line.
 //! Runtime outcomes: Reject (guard), Trap (HOLD stop), or printed values.
 

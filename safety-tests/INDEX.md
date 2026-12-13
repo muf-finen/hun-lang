@@ -1,4 +1,4 @@
-# บัญชีชุดทดสอบความปลอดภัย HUN (ตาม SPEC-v0.1 หัวข้อ 9/10)
+# บัญชีชุดทดสอบความปลอดภัย HUN (ตาม SPEC.md หัวข้อ 9/10 เดิมคือ SPEC-v0.1 ซึ่งย้ายไป docs/archive/ แล้ว)
 
 ไฟล์ expected: `{"stdout": ..., "kind": "compile_error|reject|trap|value"}` — บรรทัดสุดท้ายของ stdout คือคำตัดสินตามหัวข้อ 10 (`COMPILE_ERROR`/`REJECT`/`TRAP`) สำหรับเคส value คือค่าที่ print จริง
 

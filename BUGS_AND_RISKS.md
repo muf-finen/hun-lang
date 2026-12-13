@@ -46,8 +46,7 @@
 - safety suites + fuzz: ยืนยันล่าสุดในรอบ D14 (danger_fail=0, safe_fail=0, fuzz 300 controlled) — ไม่รันซ้ำในรอบ Orientation นี้เพราะโค้ดไม่เปลี่ยน
 
 ### SPEC consolidation (Orientation ข้อ 3) — ยังไม่ได้ทำ
-- `SPEC.md` == `SPEC-v0.2.md` แบบตัวต่อตัว (diff ว่าง); `SPEC-v0.1.md` ต่างที่ §3 (หน่วยมิติฟิสิกส์มีใน v0.2) — ปัจจุบันอ้างอิงกระจัดกระจาย: `src/checker.rs:1`, `src/parser.rs:1`, `safety-tests/INDEX.md:1`, `CONTRIBUTING.md:12` ยังอ้าง `SPEC-v0.1`/`SPEC-v0*`
-- ยังไม่ย้ายไป `docs/archive/` ในรอบนี้: การย้ายไฟล์ + อัปเดตตัวอ้างอิงทุกจุดเป็นงานเอกสารแยกต่างหาก ให้เจ้าของยืนยันลำดับ (canonical = `SPEC.md` เนื้อหา v0.2) ก่อนลงมือ เพราะกระทบ contributor docs
+- ~~`SPEC.md` == `SPEC-v0.2.md` ... ยังไม่ย้ายไป docs/archive/~~ — **ปิดแล้ว B76 (2026-12-13)**: ย้าย SPEC-v0.md/v0.1/v0.2 ไป docs/archive/ แบบ git mv (เนื้อหาเดิมไม่แก้), SPEC.md คือ canonical ฉบับเดียว, ตัวชี้ใน src/checker.rs, src/parser.rs, safety-tests/INDEX.md, CONTRIBUTING.md, docs/LONG_TERM_PLAN.md อัปเดตแล้ว; บันทึกประวัติในไฟล์เก็บถาวรคงเดิมไม่แตะ
 
 ## B44 (2026-12-13) — CONFIRMED แล้วแก้: fn-return provenance laundering (redteam-b44/a2)
 - พบโดย independent spec-only red-team ชุดใหม่ adversarial/redteam-b44/ (18 probes, พยากรณ์ก่อนรัน): 17/18 ตรงพยากรณ์, breach 1 จุด a2_claim_launder_elbow.hun — `fn claim() -> rad { return unwrap_untrusted(proposal_shoulder) }` แล้ว `set elbow = guard(claim(), elbow)` รัน ok ขับ elbow (0.00rad) ทั้งที่ SPEC §6 ผูก proposal_shoulder กับ shoulder

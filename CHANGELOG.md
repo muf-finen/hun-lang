@@ -99,6 +99,11 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 - MuJoCo bridge slice 1 (`demo/mujoco_pick.py`).
 - CI safety gates on GitHub Actions. MIT license.
 
+## B75/B76 (2026-12-13)
+
+- B75: ย้ายเทสต์ CLI B72 ไป tests/cli_numeric.rs (integration test) — cargo ตั้ง CARGO_BIN_EXE ให้เฉพาะตรงนั้น; CI เคยแดงบน checkout สดตั้งแต่ B72 ทั้งที่โลคัลเขียว ตอนนี้ CI เขียว (run 49111321834)
+- B76: SPEC consolidation — SPEC-v0/v0.1/v0.2 ย้ายไป docs/archive/ (git mv, เนื้อหาเดิม), SPEC.md เป็น canonical ฉบับเดียว
+
 ## B73/B74 (2026-12-13)
 
 - B73: วัดซ้ำ fresh-authoring รอบ 7 ผ่าน scripts/measure_open.py — HUN kind-level 18/20, Python strict 17/20 (เกณฑ์คนละชั้นตาม D10 เทียบตรงกันข้ามตรง ๆ ไม่ได้) ผลดิบ baseline-hun-b73/ + baseline-py-b73/; miss HUN คือ o08 (missing ไม่มี kind — D10) และ o18 (1 รอบไม่ถึง trap; รันแยก --rounds 12 trap จริง) หลักฐานเชิงความหมายด้วย inject: o15 reject rc=3, o16 motors {shoulder: 0.50rad} จริง

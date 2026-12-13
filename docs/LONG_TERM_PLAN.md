@@ -3,9 +3,9 @@
 Rules live in AGENTS.md. This file holds the order of work. Do a phase only after the previous phase's exit criteria are met, unless the owner says otherwise.
 
 ## Orientation (first session only, before any code change)
-1. Read: README, SPEC.md (v0.2), DECISIONS, BUGS_AND_RISKS, KNOWN_ISSUES, ERRATA, TECHNICAL_AUDIT, SECURITY_AND_SAFETY_AUDIT, ARCHITECTURE_REVIEW, TODO, DEVELOPMENT_ROADMAP, then src/.
+1. Read: README, SPEC.md (canonical), DECISIONS, BUGS_AND_RISKS, KNOWN_ISSUES, ERRATA, TECHNICAL_AUDIT, SECURITY_AND_SAFETY_AUDIT, ARCHITECTURE_REVIEW, TODO, DEVELOPMENT_ROADMAP, then src/.
 2. Run the full gate and record the baseline in RESULTS.md.
-3. Consolidate specs: choose one canonical SPEC.md, move SPEC-v0.md / v0.1 / v0.2 to docs/archive/ (keep the content).
+3. Consolidate specs: choose one canonical SPEC.md, move SPEC-v0.md / v0.1 / v0.2 to docs/archive/ (keep the content). [Done B76: moved to docs/archive/, SPEC.md canonical.]
 4. Check each outside observation below against the real SPEC and source. Mark each CONFIRMED / REFUTED / PARTIAL with evidence in BUGS_AND_RISKS.md. These came from a README-only review, so none is assumed true.
    - a. guard() seems to check finite + range + unit. Are there rate / jerk / velocity / torque limits? Can a value jump across the whole limit range in one step?
    - b. How are `deadline` values enforced: runtime trap, static analysis, or only declared? Does an overrun trigger HOLD?
