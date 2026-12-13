@@ -122,3 +122,36 @@ fn cli_errors_carry_fix_hints() {
     assert_eq!(code, 2);
     assert!(text.contains("hint:") && text.contains("guard("), "guard hint missing: {text}");
 }
+
+// B84 (Phase D): --fmt reprints the parsed program canonically without
+// executing it; the reprint must parse+check identically and the messy
+// spacing of the input must be normalized away.
+#[test]
+fn cli_fmt_mode_reprints_canonically() {
+    let dir = std::env::temp_dir();
+    let messy = dir.join("hun-b84-messy.hun");
+    std::fs::write(&messy, "hun 0\nrobot   r{joints:s:rad\nlimits:s:-3.0rad..3.0rad\nreflex c()->rad{deadline 0.002s\nset s=guard( 0.5rad,s )\nreturn 0.0rad}\nthink p()->dimensionless{deadline 0.1s return 0.0}\nmain{print(1)}}\n").unwrap();
+    let messy_s = messy.to_string_lossy().into_owned();
+    let (code, text) = run_cli(&[&messy_s, "--fmt"]);
+    assert_eq!(code, 0, "--fmt must exit 0, got {code}: {text}");
+    assert!(text.contains("hun 0"), "--fmt must emit a program: {text}");
+    assert!(!text.contains("robot   r{"), "--fmt must normalize spacing: {text}");
+    assert!(text.contains("joints: s: rad"), "--fmt must canonicalize joints line: {text}");
+    assert!(text.contains("deadline 0.002s"), "--fmt must keep deadline: {text}");
+    // round-trip: formatting the formatted output is a fixed point, and
+    // the formatted form still runs (guard reaches the motor).
+    let canon = dir.join("hun-b84-canon.hun");
+    std::fs::write(&canon, &text).unwrap();
+    let canon_s = canon.to_string_lossy().into_owned();
+    let (code2, text2) = run_cli(&[&canon_s, "--fmt"]);
+    assert_eq!(code2, 0);
+    assert_eq!(text2, text, "--fmt must be idempotent");
+    let (code3, text3) = run_cli(&[&canon_s]);
+    assert_eq!(code3, 0, "formatted program must still run: {text3}");
+    assert!(text3.contains("OK"), "formatted program must run ok: {text3}");
+    // unparseable input: --fmt fails like a compile error, never guesses.
+    let bad = dir.join("hun-b84-bad.hun");
+    std::fs::write(&bad, "hun 0\nrobot {\n").unwrap();
+    let (code4, _text4) = run_cli(&[&bad.to_string_lossy(), "--fmt"]);
+    assert_eq!(code4, 2, "--fmt on unparseable input must exit 2");
+}

@@ -74,7 +74,9 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ## [Unreleased]
 
-### Added (B82–B83, 2026-12-13)
+### Added (B82–B84, 2026-12-13)
+- `--fmt` CLI mode: reprints a parsed program in canonical form without
+  executing it (round-trip verified on the full example/safety corpus) (B84).
 - Compile-error messages now carry a one-line fix hint for the common rules
   (guard unit mismatch, missing deadline, unguarded set, unknown name/call);
   outcome and exit codes unchanged (B83).

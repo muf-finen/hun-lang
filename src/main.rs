@@ -62,7 +62,8 @@ fn print_help() {
     println!("  --sensor K=V     sensor reading for this run (repeatable; V may be nan/inf)");
     println!("  --ai JOINT=V     untrusted AI proposal value for JOINT (repeatable)");
     println!("  --json           single JSON object on stdout (schema v1; exit codes unchanged)
-  --check          validate only (parse+HIR gate); never executes the program");
+  --check          validate only (parse+HIR gate); never executes the program
+  --fmt            reprint the program in canonical form; never executes it");
     println!("  --help, -h       show this help");
     println!("  --version, -V    show version");
     println!();
@@ -106,6 +107,7 @@ fn main_inner(args: Vec<String>) {
     let mut rounds: usize = 1;
     let mut json_mode = false;
     let mut check_mode = false;
+    let mut fmt_mode = false;
     let mut sensors: HashMap<String, f64> = HashMap::new();
     // B72: an unparseable numeric flag value is a usage error (exit 64),
     // never a silent drop/default — a dropped sensor looks exactly like a
@@ -141,6 +143,8 @@ fn main_inner(args: Vec<String>) {
             "--json" => { json_mode = true; i += 1; }
             // B82 (Phase D): --check = parse + HIR gate only, never execute.
             "--check" => { check_mode = true; i += 1; }
+            // B84 (Phase D): --fmt reprints the parsed program canonically.
+            "--fmt" => { fmt_mode = true; i += 1; }
             "--rounds" => {
                 let v = match args.get(i + 1) {
                     Some(v) => v.clone(),
@@ -200,6 +204,11 @@ fn main_inner(args: Vec<String>) {
         }
     }
 
+    if fmt_mode {
+        // B84: reprint only — never execute, never gate-check beyond parse.
+        print!("{}", hun_interp::parser::format_program(&prog));
+        return;
+    }
     if check_mode {
         // B82: stop after the compile gate — no Interp, no execution.
         if json_mode { print_json("ok", &[], &HashMap::new(), None, 0, 0, None, &[], None, 0); }

@@ -527,3 +527,150 @@ pub fn parse(src: &str) -> Result<Program, String> {
     }
     Ok(Program { robot })
 }
+
+/// B84 (Phase D): canonical reprint of a parsed program. Lossy by design
+/// in exactly three ways, all semantics-preserving: comments and original
+/// spacing are dropped, numeric literals are re-rendered from their f64
+/// value, and unary minus (parsed as Bin("*", -1, e)) prints back as a
+/// plain product. Everything the checker/HIR can observe (declared types,
+/// ratelimits, hold mode, deadlines, structure) is preserved verbatim.
+pub fn format_program(p: &Program) -> String {
+    fn num(v: f64, unit: &str, is_int: bool) -> String {
+        if v.is_nan() {
+            return format!("NaN{unit}");
+        }
+        if v.is_infinite() {
+            return format!("{}{unit}", if v < 0.0 { "-inf" } else { "inf" });
+        }
+        if is_int && unit.is_empty() {
+            format!("{}", v as i64)
+        } else if v == v.trunc() && v.abs() < 1e15 {
+            format!("{v:.1}{unit}")
+        } else {
+            format!("{v}{unit}")
+        }
+    }
+    fn expr(e: &Expr, out: &mut String) {
+        match e {
+            Expr::Num(v, u, i, _) => out.push_str(&num(*v, u, *i)),
+            Expr::StrLit(s, _) => {
+                out.push('"');
+                for c in s.chars() {
+                    match c {
+                        '"' => out.push_str("\\\""),
+                        '\\' => out.push_str("\\\\"),
+                        c => out.push(c),
+                    }
+                }
+                out.push('"');
+            }
+            Expr::Var(n, _) => out.push_str(n),
+            Expr::Bin(op, l, r, _) => {
+                // Unary minus parses to Bin("*", -1, e); printing that back
+                // literally re-parses as (-1) * 1 * e each round (not
+                // idempotent), so fold it to the unary form `-e`.
+                if *op == "*" {
+                    if let Expr::Num(v, u, i, _) = &**l {
+                        if *v == -1.0 && u.is_empty() && *i {
+                            out.push('-');
+                            expr(r, out);
+                            return;
+                        }
+                    }
+                }
+                expr(l, out);
+                out.push_str(&format!(" {op} "));
+                expr(r, out);
+            }
+            Expr::Call(n, args, _) if n == "sense" && args.len() == 1 => {
+                // SPEC form is `sense <sensor>` (no parens); sense(x) does not parse.
+                out.push_str("sense ");
+                expr(&args[0], out);
+            }
+            Expr::Call(n, args, _) => {
+                out.push_str(n);
+                out.push('(');
+                for (i, a) in args.iter().enumerate() {
+                    if i > 0 { out.push_str(", "); }
+                    expr(a, out);
+                }
+                out.push(')');
+            }
+            Expr::Index(n, idx, _) => {
+                out.push_str(n);
+                out.push('[');
+                expr(idx, out);
+                out.push(']');
+            }
+        }
+    }
+    fn stmts(body: &[Stmt], indent: usize, out: &mut String) {
+        let pad = "  ".repeat(indent);
+        for s in body {
+            match s {
+                Stmt::Let(n, e, _) => { out.push_str(&format!("{pad}let {n} = ")); expr(e, out); out.push('\n'); }
+                Stmt::Assign(n, e, _) => { out.push_str(&format!("{pad}{n} = ")); expr(e, out); out.push('\n'); }
+                Stmt::SetMotor(j, e, _) => { out.push_str(&format!("{pad}set {j} = ")); expr(e, out); out.push('\n'); }
+                Stmt::Propose(j, t, _) => { out.push_str(&format!("{pad}propose {j} = ai(\"{t}\")\n")); }
+                Stmt::If(c, t, el, _) => {
+                    out.push_str(&format!("{pad}if ")); expr(c, out); out.push_str(" {\n");
+                    stmts(t, indent + 1, out);
+                    if el.is_empty() {
+                        out.push_str(&format!("{pad}}}\n"));
+                    } else {
+                        out.push_str(&format!("{pad}}} else {{\n"));
+                        stmts(el, indent + 1, out);
+                        out.push_str(&format!("{pad}}}\n"));
+                    }
+                }
+                Stmt::For(v, n, b, _) => {
+                    out.push_str(&format!("{pad}for {v} in 0..<{n} {{\n"));
+                    stmts(b, indent + 1, out);
+                    out.push_str(&format!("{pad}}}\n"));
+                }
+                Stmt::While(c, b, _) => {
+                    out.push_str(&format!("{pad}while ")); expr(c, out); out.push_str(" {\n");
+                    stmts(b, indent + 1, out);
+                    out.push_str(&format!("{pad}}}\n"));
+                }
+                Stmt::Return(e) => { out.push_str(&format!("{pad}return ")); expr(e, out); out.push('\n'); }
+                Stmt::Print(e) => { out.push_str(&format!("{pad}print(")); expr(e, out); out.push_str(")\n"); }
+                Stmt::ExprStmt(e) => { out.push_str(&pad); expr(e, out); out.push('\n'); }
+                Stmt::Deadline(v, _) => { out.push_str(&format!("{pad}deadline {v}s\n")); }
+                Stmt::Break => { out.push_str(&format!("{pad}break\n")); }
+            }
+        }
+    }
+    fn func(kind: &str, f: &Func, out: &mut String) {
+        let params: Vec<String> = f.params.iter().enumerate().map(|(i, p)| {
+            let t = f.param_tys.get(i).map(|s| s.as_str()).unwrap_or("");
+            if t.is_empty() { p.clone() } else { format!("{p}: {t}") }
+        }).collect();
+        out.push_str(&format!("  {kind} {}({}) -> {} {{\n", f.name, params.join(", "), f.ret));
+        stmts(&f.body, 2, out);
+        out.push_str("  }\n");
+    }
+    let r = &p.robot;
+    let mut out = String::from("hun 0\n");
+    out.push_str(&format!("robot {} {{\n", r.name));
+    let js: Vec<String> = r.joints.iter().map(|(n, u)| format!("{n}: {u}")).collect();
+    out.push_str(&format!("  joints: {}\n", js.join(", ")));
+    if !r.sensors.is_empty() {
+        let ss: Vec<String> = r.sensors.iter().map(|(n, u)| format!("{n}: {u}")).collect();
+        out.push_str(&format!("  sensors: {}\n", ss.join(", ")));
+    }
+    let ls: Vec<String> = r.limits.iter().map(|(n, lo, hi, u)| format!("{n}: {}..{}", num(*lo, u, false), num(*hi, u, false))).collect();
+    out.push_str(&format!("  limits: {}\n", ls.join(", ")));
+    if !r.ratelimits.is_empty() {
+        let rs: Vec<String> = r.ratelimits.iter().map(|(n, v, u)| format!("{n}: {}", num(*v, u, false))).collect();
+        out.push_str(&format!("  ratelimits: {}\n", rs.join(", ")));
+    }
+    out.push_str(if r.hold_zero { "  hold: zero\n" } else { "  hold: keep\n" });
+    for f in &r.fns { func("fn", f, &mut out); }
+    for f in &r.reflexes { func("reflex", f, &mut out); }
+    for f in &r.thinks { func("think", f, &mut out); }
+    out.push_str("  main {\n");
+    stmts(&r.main_body, 2, &mut out);
+    out.push_str("  }\n}\n");
+    out
+}

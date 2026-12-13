@@ -806,3 +806,12 @@
 - หมายเหตุระหว่างทาง: CLI สร้างข้อความ compile_error ของตัวเองแยกจาก lib — รอบแรกแก้เฉพาะ lib จึงยังไม่มี hint ใน CLI; ปิดด้วยการเรียก with_hint ที่จุดพิมพ์ของ main.rs ทั้งสองจุด (ไม่ใช่ duplicate logic)
 - Gate: suites 60/60 + cargo test ผ่าน gate.cmd; ตัวอย่างจริง: bad_direct_ai.hun ได้ hint "route the value through guard(...)" ต่อท้ายข้อความเดิม rc=2 เหมือนเดิม
 - ขอบเขต: hint เป็นคำแนะนำข้อความเท่านั้น ไม่เปลี่ยนการตัดสินใด ๆ; กฎอื่นนอก 5 เคสได้ข้อความเดิมล้วน (ไม่เดา hint)
+
+## B84 (2026-12-13) — Phase D: --fmt formatter (canonical reprint จาก AST, round-trip พิสูจน์แล้ว)
+
+- RED: cli_fmt_mode_reprints_canonically ล้ม (exit 64 unknown arg) ก่อนแก้
+- GREEN: format_program() ใน src/parser.rs พิมพ์โปรแกรมจาก AST ที่ parse แล้ว (รักษา declared param types, ratelimits, hold mode, deadlines, ทุก statement/expr); --fmt ใน CLI หยุดหลัง parse โดยไม่ gate-check ต่อและไม่รันโปรแกรม; input ที่ parse ไม่ได้ = exit 2 เหมือน compile error ปกติ
+- ความไม่ตรงแบบ (lossy) ที่ยอมรับและบันทึก: คอมเมนต์และ spacing เดิมหาย, ตัวเลขพิมพ์ใหม่จากค่า f64, unary minus พิมพ์เป็น `-e` (parse เป็น Bin("*",-1,e) — fold กลับเป็น unary ไม่งั้นไม่ idempotent)
+- บั๊ก formatter ที่ differential จับได้และแก้ในรอบเดียวกัน: (1) `sense <sensor>` เป็นไวยากรณ์เฉพาะไม่มีวงเล็บ — พิมพ์เป็น sense(x) จะ parse กลับไม่ได้ (2) hold: keep ต้องพิมพ์ชัด ไม่งั้น corpus ที่ประกาศชัดจะเสียรูปแบบ (3) unary-minus fold ตามข้อบน
+- Round-trip differential (examples + safety-tests{,-v2} ทั้งก้อน): 67 ไฟล์ problems=0 — ทุกไฟล์ที่ format ได้ รันแล้ว rc เท่าต้นฉบับ และ fmt ซ้ำเป็น fixed point เป๊ะ
+- Gate: suites 60/60 + cargo test ผ่าน gate.cmd (เส้นทางรันปกติไม่ถูกแตะ)
