@@ -1,4 +1,4 @@
-# SESSION_HANDOFF — HUN (อัปเดต 2026-12-13, HEAD d54563f + B78)
+# SESSION_HANDOFF — HUN (อัปเดต 2026-12-13, HEAD 8615067 + B79)
 
 ## อ่านก่อนเริ่มทุก session
 1. `AGENTS.md` (invariants + gate) — ห้ามแก้ expected/tests/เกณฑ์เพื่อให้ผ่าน
@@ -17,7 +17,7 @@
 - ของค้างเดิมที่ปิดแล้วในรอบนี้: SPEC §10 บรรทัด NaN/inf literal (B64) — commit ใน B73
 
 ## งานถัดไป (ตามลำดับ)
-1. Phase B (LONG_TERM_PLAN): property-based invariants แบบสุ่มเต็มรูป / mutation score ของ checker ที่วัดซ้ำได้ — ขอเจ้าของก่อนถ้าต้องเพิ่ม dependency
+1. Phase B หลักปิดแล้ว (B78 mutation 23/23, B79 grammar fuzz) — เหลือ property แบบสุ่มเต็มรูป (ต้องขอเจ้าของก่อนถ้าเพิ่ม dependency; harness เดิมแบบ deterministic ใช้ได้อยู่)
 2. ai() provider จริงผ่าน proposal path เท่านั้น (M3) — ปัจจุบันยังเป็น stub fail-closed (D17)
 3. MuJoCo robustness ต่อ (pick3 friction/weld สถิติมีแล้ว B47/B50)
 4. FF merge hermes/long-term -> main + tag/release เมื่อเจ้าของสั่ง (ทำได้เองตามคำสั่งรอบนี้: ต้องรัน scripts/gate.cmd บน commit ที่จะ tag ก่อนเสมอ — เงื่อนไขเจ้าของ B60)

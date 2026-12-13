@@ -768,3 +768,10 @@
 - ระหว่างเพิ่ม mutation เจอ syntax quote ชนกันในสคริปต์เอง 2 รอบ (escaping) — แก้ด้วย repr() ของ Python ไม่ใช่แก้โค้ดภาษา; ไม่แตะ src ใด ๆ ในรอบนี้
 - ตัวเลขประกอบรอบเดียวกัน: property 1,500/0 (seed 20261213), fuzz 300 controlled {2:141,66:159}
 - ข้อจำกัดที่บันทึก: mutations เป็นแบบเลือกต่อ gate ไม่ใช่ exhaustive operator mutation — "23/23" หมายถึง gate ที่เลือกถูกครอบ ไม่ใช่พิสูจน์ว่าครอบทุก fault
+
+## B79 (2026-12-13) — Phase B: grammar-aware fuzz mode + crash regression files
+
+- เพิ่ม --grammar N ใน fuzz-smoke.py: gen_structured() สร้างโปรแกรม HUN จากโครงสร้าง SPEC (joints/units/limits/ratelimits แบบสุ่ม, sense present, propose/ai, guarded_ok, overruns, for loops, unit lies 35%, unknown var เป็นครั้งคราว) — byte-mutation arm เดิมไม่แตะ
+- กฎเดิมทุกข้อ: deterministic seed, rc ต้องอยู่ใน {0,2,3,4,64,66} ไม่งั้น FAIL และบันทึกไฟล์ต้นเหตุลง tmp-fuzz/crashes/ (byte-c<N>/grammar-g<N>-seed<S>.hun) เป็น regression file แทนการทิ้งข้อมูล
+- ผลวัด: --cases 300 --grammar 300 -> byte {2:141,66:159} (เท่า baseline เป๊ะ), grammar {0:154,2:84,3:62} 0 crashes; รัน grammar-only 500 เคสเสริมก็ controlled ทั้งหมด
+- ไม่แตะ src/expected/tests/gate ใด ๆ — เปลี่ยนเฉพาะสคริปต์วัด + RESULTS/log

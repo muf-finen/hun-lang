@@ -76,3 +76,12 @@ Command: `.venv/Scripts/python.exe scripts/mutation_smoke.py` (each mutation: di
 - **Total: 23/23 killed, 0 survivors.** Caveat: mutations are hand-picked per gate (not exhaustive operator mutation); a survivor here would be a real hole, absence means the picked gates are covered, not that all faults are caught.
 
 Same-round companions (MEASURED): property harness 1,500 cases seed=20261213 failures=0 (I1-I11); fuzz-smoke 300 cases rc {2:141, 66:159} all controlled.
+
+## Grammar-aware fuzz (B79, 2026-12-13, HEAD 8615067 + B79)
+
+Command: `.venv/Scripts/python.exe fuzz-smoke.py --cases 300 --grammar 300` (plus a 500-case grammar-only run; same seed family).
+
+- Byte-mutation arm unchanged: 300 cases rc {2:141, 66:159} — identical distribution to the pre-B79 baseline (generator untouched for that arm).
+- Grammar arm (--grammar N, new in B79): 300 structured programs (random joints/units/limits/ratelimits, sense/propose/ai, guarded_ok/overruns, fn-free reflex bodies, occasional unit lies and undeclared names) -> rc {0:154, 2:84, 3:62}, all controlled; 500-case run also all controlled. The reach into compile_error/reject paths (146/300) is far deeper than byte flips.
+- Crash handling: any uncontrolled outcome (rc outside {0,2,3,4,64,66} or timeout) is saved to tmp-fuzz/crashes/<arm>-c<N>-seed<seed>.hun as a regression file. This run: 0 crashes, directory empty.
+- Phase B exit read: mutation 23/23 (B78) + property 1,500/0 I1-I11 + grammar fuzz controlled = stronger-evidence numbers recorded here with reproduction commands.

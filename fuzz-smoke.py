@@ -8,7 +8,12 @@ Pass condition: every run ends with a controlled exit code
 signal (Rust panic rc=101, stack-overflow 0xC00000FD, timeout).
 
 Deterministic: fixed seed, no network, no expected-output edits.
-Usage: .venv\\Scripts\\python fuzz-smoke.py --cases 300
+Usage: .venv\\Scripts\\python fuzz-smoke.py --cases 300 [--grammar N]
+--grammar N adds N structure-aware cases (B79): programs built from the
+SPEC grammar (random joints/limits/fns/if/for/sense/propose/ai/guarded_ok/
+overruns with occasional unit/type lies) instead of byte mutations, so
+deep checker/HIR paths are exercised. Any uncontrolled outcome is saved
+under tmp-fuzz/crashes/ as a regression file (case number + seed in name).
 """
 import argparse, glob, os, random, subprocess, sys
 
@@ -55,11 +60,73 @@ def mutate(rng: random.Random, data: bytes) -> bytes:
             del b[i:j]
     return bytes(b)
 
+def gen_structured(rng):
+    units = ["rad", "m", "N", "s"]
+    jn = rng.randrange(1, 4)
+    joints = [f"j{k}" for k in range(jn)]
+    ju = {j: rng.choice(units) for j in joints}
+    sensors = []
+    if rng.random() < 0.7:
+        sensors = ["f0"]
+    lines = ["hun 0", "robot r {"]
+    lines.append("  joints: " + ", ".join(f"{j}: {ju[j]}" for j in joints))
+    if sensors:
+        lines.append("  sensors: f0: N")
+    lims = []
+    for j in joints:
+        lo, hi = (-3.0, 3.0) if ju[j] != "m" else (0.0, 0.08)
+        lims.append(f"{j}: {lo}{ju[j]}..{hi}{ju[j]}")
+    lines.append("  limits: " + ", ".join(lims))
+    if rng.random() < 0.3:
+        j0 = joints[0]
+        lines.append(f"  ratelimits: {j0}: 1.0{ju[j0]}")
+    lie = rng.random() < 0.35
+    def val(j):
+        u = ju[j]
+        v = rng.choice([0.0, 0.5, 9.9, -9.9])
+        if lie and rng.random() < 0.5:
+            u = rng.choice([x for x in units if x != u])
+        return f"{v}{u}"
+    body = []
+    if sensors and rng.random() < 0.7:
+        body.append("if present(sense f0) { if sense f0 > 8.0N { print(0.0) } else { print(1.0) } }")
+    for j in joints:
+        r = rng.random()
+        if r < 0.35:
+            body.append(f"set {j} = guard({val(j)}, {j})")
+        elif r < 0.5:
+            body.append(f"print({val(j)})")
+    if rng.random() < 0.4:
+        body.append("for i in 0..<3 { print(i) }")
+    if rng.random() < 0.3:
+        body.append(f"print(guarded_ok({joints[0]}))")
+    if rng.random() < 0.3:
+        body.append("print(overruns())")
+    if rng.random() < 0.3:
+        j0 = joints[0]
+        body.append(f"if present(proposal_{j0}) {{ set {j0} = guard(unwrap_untrusted(proposal_{j0}), {j0}) }}")
+    if rng.random() < 0.2:
+        body.append("print(unknownvar_xyz)")
+    joiner = "\n    "
+    lines.append("  reflex c() -> dimensionless { deadline 0.002s")
+    lines.append("    " + (joiner.join(body) if body else "print(0)"))
+    lines.append("    return 0.0 }")
+    lines.append("  think p() -> dimensionless { deadline 0.1s")
+    if rng.random() < 0.5:
+        lines.append(f'    propose {joints[0]} = ai("x")')
+    else:
+        lines.append("    print(0)")
+    lines.append("    return 0.0 }")
+    lines.append("  main { print(1) }")
+    lines.append("}")
+    return ("\n".join(lines) + "\n").encode()
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cases", type=int, default=300)
     ap.add_argument("--seed", type=int, default=20261212)
     ap.add_argument("--timeout", type=float, default=5.0)
+    ap.add_argument("--grammar", type=int, default=0)
     args = ap.parse_args()
 
     exe = find_exe()
@@ -71,6 +138,12 @@ def main():
 
     bad = []
     stats = {}
+    crash_dir = os.path.join(ROOT, "tmp-fuzz", "crashes")
+    os.makedirs(crash_dir, exist_ok=True)
+    def save_crash(tag, data):
+        dest = os.path.join(crash_dir, f"{tag}-seed{args.seed}.hun")
+        open(dest, "wb").write(data)
+        return dest
     for case in range(args.cases):
         data = mutate(rng, rng.choice(seeds))
         tmp_path = path + ".tmp"
@@ -80,16 +153,32 @@ def main():
             p = subprocess.run([exe, path], capture_output=True, timeout=args.timeout)
             rc = p.returncode
         except subprocess.TimeoutExpired:
-            bad.append((case, "TIMEOUT", data[:80]))
+            bad.append((case, "TIMEOUT", save_crash(f"byte-c{case}", data)))
             continue
         stats[rc] = stats.get(rc, 0) + 1
         if rc not in CONTROLLED_RC:
-            bad.append((case, f"rc={rc} stderr={p.stderr[:160]!r}", data[:80]))
+            bad.append((case, f"rc={rc} stderr={p.stderr[:160]!r}", save_crash(f"byte-c{case}", data)))
 
+    # B79 grammar-aware cases: structured programs, same controlled-rc rule.
+    gstats = {}
+    for gcase in range(args.grammar):
+        data = gen_structured(rng)
+        open(path, "wb").write(data)
+        try:
+            p = subprocess.run([exe, path], capture_output=True, timeout=args.timeout)
+            rc = p.returncode
+        except subprocess.TimeoutExpired:
+            bad.append((f"g{gcase}", "TIMEOUT", save_crash(f"grammar-g{gcase}", data)))
+            continue
+        gstats[rc] = gstats.get(rc, 0) + 1
+        if rc not in CONTROLLED_RC:
+            bad.append((f"g{gcase}", f"rc={rc} stderr={p.stderr[:160]!r}", save_crash(f"grammar-g{gcase}", data)))
     print(f"cases={args.cases} seed={args.seed} rc_distribution={dict(sorted(stats.items()))}")
+    if args.grammar:
+        print(f"grammar_cases={args.grammar} rc_distribution={dict(sorted(gstats.items()))}")
     if bad:
-        for case, why, head in bad[:10]:
-            print(f"BAD case={case} {why} head={head!r}")
+        for case, why, saved in bad[:10]:
+            print(f"BAD case={case} {why} saved={saved}")
         print(f"FUZZ SMOKE FAIL: {len(bad)} uncontrolled outcomes")
         sys.exit(1)
     print("FUZZ SMOKE OK (all outcomes controlled)")
