@@ -198,6 +198,18 @@ pub fn run_file(path: &str, rounds: usize) -> Result<Outcome, String> {
 mod tests {
     use super::*;
 
+    // B74 (found in B64 log, still open): an undeclared variable used in
+    // print() slipped past the HIR gate as outcome ok with an empty line
+    // instead of compile_error. The AST checker rejects it, but B23 made
+    // HIR the only gate — HIR must fail closed on unknown names too.
+    #[test]
+    fn undeclared_variable_is_compile_error_not_silent_ok() {
+        let src = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(unknownvar) }\n}\n";
+        let out = run_source(src, 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "compile_error", "print(unknownvar) must fail closed, got {:?}", out);
+        assert_eq!(out.exit_code(), 2);
+    }
+
     // B58 (fail-closed ai stub): with NO ai channel value for a joint,
     // `propose` must yield Missing — never a silent 0.0 that looks like
     // a real AI answer of zero. The motor must not move; an explicitly

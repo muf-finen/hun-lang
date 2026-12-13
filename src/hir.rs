@@ -356,6 +356,22 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
     let eff_of = |name: &str| -> Option<Eff> { fn_index.get(name).map(|&i| summary[i]) };
 
     fn walk_expr(e: &HExpr, eff: Effect, out: &mut Vec<String>, eff_of: &dyn Fn(&str) -> Option<Eff>, p: &HProgram) {
+        // B74: an undeclared variable name must fail closed — mirror
+        // checker ty_of_var. Joint/sensor/proposal_<joint> names and
+        // arguments of sense/guard etc. are Var nodes too, but those
+        // call arms already validate them by name; bare joint reads are
+        // legal (B7b). `print(unknownvar)` previously ran ok with an
+        // empty line because HIR never checked names (B64 log).
+        if let HExprKind::Var(name) = &e.kind {
+            let known = p.joints.iter().any(|(n, _)| n == name)
+                || p.sensors.iter().any(|(n, _)| n == name)
+                || (name.strip_prefix("proposal_").map(|j| p.joints.iter().any(|(n, _)| n == j)).unwrap_or(false))
+                || !matches!(e.ty, crate::checker::Ty::Unknown);
+            if !known {
+                out.push(format!("line {}: unknown variable '{name}'", e.line));
+            }
+            return;
+        }
         match &e.kind {
             HExprKind::Call(name, args) => {
                 // B15 builtins + unknown-call parity (mirror checker
