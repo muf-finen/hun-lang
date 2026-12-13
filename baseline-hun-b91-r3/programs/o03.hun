@@ -1,0 +1,18 @@
+hun 0
+robot r {
+  joints: shoulder: rad
+  limits: shoulder: -3.0rad..3.0rad
+  hold: keep
+  reflex c() -> rad {
+    deadline 0.002s
+    return 0.0rad
+  }
+  think p() -> dimensionless {
+    deadline 0.1s
+    return 0.0
+  }
+  main {
+    let zero = 0.0
+    print(1.0 / zero)
+  }
+}
