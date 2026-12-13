@@ -564,3 +564,9 @@
 - ผลรันแรก: ทิศอันตราย (AST reject แต่ HIR ok) = 0 ทุกไฟล์ — HIR เพียงอย่างเดียวไม่หลุด guard-probes/redteam/stack3 เลย
 - ทิศปลอดภัย (AST ok แต่ HIR reject) = 5 ไฟล์พอดี: guard-probes p04/p13, redteam-b44 b1, poc-userfn think_set/think_set_indirect — ทั้งหมดคือเคส C-HUN-03 ที่ HIR (call-graph effect) ถูกและ AST checker ที่เกษียณแล้ว (Mode::Fn ไม่ propagate caller context) ไม่ตามทัน; บันทึกเป็น known-divergence แบบนับเป๊ะ (assert == 5) เพื่อให้การเติบโตของ bucket นี้ถูกตรวจทุกครั้ง
 - Gate: cargo test + --release 37/37, danger 40/40, property 1,500/0
+
+## 2026-12-13 — B57: release assets linux/macOS ตรวจ checksum + โครงสร้างไฟล์แล้ว (รันจริงบนเครื่องนี้ทำไม่ได้ — บันทึกตามจริง)
+
+- ดาวน์โหลด hun-interp-linux-x86_64 + .sha256 และ hun-interp-macos-x86_64 + .sha256 จาก Release v0.3.0 จริง: sha256sum -c ผ่านทั้งคู่ (OK) — assets ไม่เสียหายระหว่างทาง
+- โครงสร้างไฟล์: linux เป็น ELF (class 64-bit), macOS เป็น Mach-O — ตรงกับปลายทางที่ตั้งใจ; windows ตรวจรันจริงแล้วใน B54
+- ข้อจำกัดที่วัดได้: เครื่องนี้ไม่มี WSL distro และไม่มี Docker จึงรัน Linux/macOS binary โดยตรงไม่ได้ในรอบนี้ — การยืนยันว่า binary สองตัวนั้นรันได้อาศัย CI release workflow ที่ build+publish สำเร็จ (49091247363) ไม่ใช่การรันในเครื่องนี้
