@@ -1,0 +1,22 @@
+hun 0
+robot r1 {
+  joints: shoulder: rad
+  limits: shoulder: -3.0rad..3.0rad
+  hold: keep
+  reflex control() -> rad {
+    deadline 0.002s
+    let acc = 0.0
+    for i in 0..<500000 {
+      acc = acc + 0.001
+    }
+    if overruns() > 0 { print("OVERRUN") }
+    return 0.0rad
+  }
+  think plan() -> dimensionless {
+    deadline 0.1s
+    return 0.0
+  }
+  main {
+    let dummy = 0.0
+  }
+}
