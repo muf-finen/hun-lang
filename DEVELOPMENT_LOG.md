@@ -551,3 +551,9 @@
 - ตรวจหลัง release: ดาวน์โหลด hun-interp-windows-x86_64.exe จาก Release จริง -> sha256sum -c ผ่าน (OK) และรันโปรแกรมทดสอบได้ outcome ok motors s=0.50rad rc=0
 - สถานะหลังปล่อย: origin/main = origin/hermes/long-term = d8cdde0; tag v0.3.0 = 3d0d943 (annotated)
 - ข้อจำกัดคงเดิมที่ประกาศใน release notes: workspace r<~0.23m นอกขอบเขต, gains 2x ไม่ได้ sweep, ai() ยัง stub, Pages ต้องเปิดมือ
+
+## 2026-12-13 — B55: post-release verification ครบ (clean clone จาก main + Pages เปิดและตอบ HTTP 200)
+
+- Clean clone จาก GitHub branch main (09266e9): cargo build --release + cargo test --release 37/37 + examples/hello.hun ถูกต้อง — build จาก source สะอาดผ่านหลัง release
+- Pages: เดิม workflow ล้มเพราะ site ยังไม่ถูกสร้าง (token ของ workflow สร้างไม่ได้ตามที่บันทึกไว้) — สร้าง site ผ่าน API ด้วย build_type=workflow สำเร็จ (https://muf-finen.github.io/hun-lang/ public, https_enforced) แล้วรัน Pages workflow (49091561958) success และ fetch จริงได้ HTTP 200 มีเนื้อหา HUN
+- สถานะสุดท้ายของรอบ: main = hermes/long-term (09266e9 + commit นี้), tag v0.3.0, release https://github.com/muf-finen/hun-lang/releases/tag/v0.3.0 พร้อม assets 3 platform + sha256 (ตรวจ windows binary แล้วว่า OK)

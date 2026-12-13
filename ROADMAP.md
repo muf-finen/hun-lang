@@ -7,7 +7,7 @@
 
 | รายการ | สถานะ | หลักฐาน |
 |---|---|---|
-| Branch/HEAD | `hermes/long-term` @ `28cda55` (B50) = origin/hermes/long-term (โลคัล `b4ed887` B51 ยังไม่ push); origin/main `5b3db76` ห่าง 57 commits แบบ fast-forward — **รอคำยืนยัน merge** | `git rev-parse HEAD origin/hermes/long-term origin/main` |
+| Branch/HEAD | `hermes/long-term` = origin/main (merge FF แล้ว B53, tag v0.3.0, release + Pages เปิดแล้ว B55) | `git rev-parse HEAD origin/hermes/long-term origin/main` |
 | cargo test (debug+release, ไม่มี `RUST_MIN_STACK`) | **37/37 ทั้งสองแบบ** (B43 pin think-overrun + B44 fn-return regression; B23 HIR เป็น gate เดียว — D15) | รันจริง B51 + CI run 49039032782 เขียว |
 | Safety suites v1+v2 danger / safe | **danger 40/40 ไม่หลุด, safe 20/20**; stack3 danger 21 ตรง expected (ต้อง inject `--sensor force0=6.0` ตาม RAW_RUNS), stack3 safe 7/7 | รันจริง 2026-12-13; ตัวเลข "66/66" ใน log เก่าคือ v1+v2+stack3 61 + poc-userfn danger 4 + ไฟล์เกรดอื่น — โปรดอ้างแยกชุดเสมอ (ดู SESSION_HANDOFF) |
 | Independent guard probes (16 ไฟล์) | ตรงพยากรณ์ทุกไฟล์: p00/p14 ok (legal), อื่น ๆ compile_error รวม p11/p15 cross-joint AI | `adversarial/guard-probes/REPORT.md` + รันซ้ำ 2026-12-13 |
@@ -43,4 +43,4 @@
 - **B46**: pick3 friction **PASS** แล้ว (4 ตำแหน่ง friction + weld, cube_lift +0.065..+0.067m ผ่าน HUN ทุก waypoint) — root cause ที่วัดได้: (1) ik3 seed ตกกิ่ง elbow-flip ต้องใช้ seed กิ่ง pick2, (2) base joint ไม่มี damping/armature ทำให้แกว่งอิสระภายใต้โหลด ดู DEVELOPMENT_LOG B46; วัดสถิติ multi-position แล้ว (B47): friction 10/13, weld 12/13 — ตกที่ x=0.24 (IK ชน elbow clip, fail-closed STOP ถูกต้อง) และ corners (0.34,+-0.08) friction (tracking lag)
 - **B29–B41**: property harness ขยายต่อเนื่อง (fn/if/for/sense, indirect chains 2–6 hops, mutual/self cycles ถึง 5 ฟังก์ชัน, self-recursion base-case สองทาง, deep nesting ถึง 7 ชั้น) — 1,500 เคส 0 invariant violations ภายใต้ I1–I10 (scripts/property_smoke.py)
 - **B42–B51**: ซิงก์เอกสาร (B42) + think-overrun D16 (B43) + red-team ชุดสดพบ/ปิด fn-return laundering (B44) + property I11 (B45) + pick3 PASS และสถิติครบ (B46–B50) + Stable Merge Gate audit ผ่าน รอคำยืนยัน merge (B51)
-- Repository **PUBLIC** แล้ว (ยืนยันด้วย `gh repo view` ซ้ำ 2026-12-13), License เป็น MIT ในไฟล์ `LICENSE`; release ล่าสุด v0.2.0 บน `main` (`5b3db76`) — branch พัฒนา `hermes/long-term` ห่าง main 57 commits (B23–B51) — Stable Merge Gate **ตรวจครบแล้วที่ B51** (โลคัล+CI+clean clone+secret scan) แต่ **ยังไม่ merge รอคำยืนยันเจ้าของ**; Public Release Gate แยกอีกขั้น (ดู §8)
+- Repository **PUBLIC** แล้ว (ยืนยันด้วย `gh repo view` ซ้ำ 2026-12-13), License เป็น MIT ในไฟล์ `LICENSE`; release ล่าสุด v0.2.0 บน `main` (`5b3db76`) — branch พัฒนาและ stable อยู่ commit เดียวกันแล้ว (B53 FF merge) — Stable Merge Gate และ Public Release Gate ผ่านครบทั้งคู่ (tag v0.3.0 + assets ตรวจแล้ว, Pages HTTP 200)
