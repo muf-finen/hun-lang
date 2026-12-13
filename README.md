@@ -9,7 +9,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Docs](https://img.shields.io/badge/docs-muf--finen.github.io-blue)](https://muf-finen.github.io/hun-lang/)
 
-**Latest release:** [`v0.3.3`](https://github.com/muf-finen/hun-lang/releases/tag/v0.3.3) · **Docs:** https://muf-finen.github.io/hun-lang/ · **Spec:** [`SPEC.md`](SPEC.md)
+**Latest release:** [`v0.3.4`](https://github.com/muf-finen/hun-lang/releases/tag/v0.3.4) · **Docs:** https://muf-finen.github.io/hun-lang/ · **Spec:** [`SPEC.md`](SPEC.md)
 
 ## Why HUN exists
 
@@ -113,7 +113,7 @@ COMPILE_ERROR
 line 15: `ai(...)` allowed only as `propose <joint> = ai(...)` in think (SPEC §6)
 ```
 
-## Measured state (v0.3.3)
+## Measured state (v0.3.4)
 
 ![HUN MuJoCo pick demo: arm descends under guard, pinches, and lifts the cube](demo/pick2_sheet.png)
 
