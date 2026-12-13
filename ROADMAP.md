@@ -7,7 +7,7 @@
 
 1. ~~**`hold: zero` ไม่ทำงาน** (KNOWN_ISSUES K-01)~~ ปิดแล้ว 2026-12-13: reject เซ็ต joint นั้นเป็น 0, trap เซ็ตทุก joint เป็น 0 (`hold: keep` คงค่าเดิม) มี test ครอบ reject+trap; เหลือ overrun/sensor-Missing เป็นข้อสังเกต (overrun 10 รอบติดจบที่ trap เดียวกัน, sensor Missing อ่านอย่างเดียวไม่เขียนมอเตอร์)
 2. **สนามวัด "AI เขียน HUN"** วัดด้วยเกณฑ์เดียวกันแล้วสองรอบ: B91 (HUN 11/9/10, Python 20/20 ×3) → B93 หลังเพิ่ม pattern observe-and-print ใน SPEC §6/§8 (HUN **19/17/18**, injection 12/12 ดู `baseline-hun-b93-r1/SCORECARD.md`) เหลือช่องว่างเล็กใน plain-run channel ของ sensor/proposal/overrun — ถ้าจะไล่ต่อให้ทำเป็นเอกสาร pattern เพิ่ม ไม่ใช่ syntax ใหม่
-3. **ค่าจาก AI คูณหรือหารไม่ได้** (K-02) ตัดสินใน DECISIONS ว่าจะรองรับหรือเขียนเป็นข้อห้ามถาวร
+3. ~~**ค่าจาก AI คูณหรือหารไม่ได้** (K-02)~~ ตัดสินแล้ว (D24): สเกลด้วย dimensionless ได้และคง origin — ทำเสร็จ 2026-12-13
 4. **`ai()` provider จริง** ผ่านช่อง proposal เท่านั้น ห้ามมี key ใน repo
 
 ## Milestone

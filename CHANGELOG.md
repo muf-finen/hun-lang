@@ -3,19 +3,19 @@
 All notable changes to HUN. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*.md`).
 
-## [0.3.4] - 2026-12-13
-- Fixed K-01: `hold: zero` now actually zeroes motors — the rejected joint
-  on guard reject, every joint on trap (`hold: keep` unchanged). Tests:
-  `hold_zero_zeroes_motor_on_reject`, `hold_zero_zeroes_motor_on_trap`.
-  Also removed a duplicated `#[test]` attribute (one test was being
-  counted twice). No valid program changes behavior except programs that
-  declared `hold: zero` and relied on the old (buggy) keep behavior.
-- Same-criterion measurement (B91): `scripts/measure_open_v2.py` grades
-  HUN and Python with one rule over the 20 open problems. Fresh
-  SPEC-only authors: HUN 11/9/10 of 20 (3 rounds) vs Python 20/20×3 —
-  misses are almost all "right semantics, no printed token" (observe via
-  `guarded_ok`); injection pass 12/12. Details in
-  `baseline-hun-b91-r1/SCORECARD.md`.
+## [0.3.5] - 2026-12-13
+- K-02/D24: an unwrapped proposal value may now be scaled by a
+  dimensionless factor (`*`/`/`) while keeping its origin joint
+  (`F64P(unit, origin)`) — mirror of the D21 `+`/`-` provenance carry in
+  the AST checker, HIR `binop_violations`, HIR `ty_of`, and a structural
+  walk at the HIR set-site (`scale_walk` + `var_origins` alias tracking)
+  so a mislabelled plain claim on a proposal operand is still rejected.
+  Proposal×proposal, dividing by a proposal, and scaling by a physical
+  quantity remain `compile_error`. Test:
+  `proposal_dimensionless_scale_keeps_origin` (incl. HIR mutation).
+  Additive only: previously-valid programs are unaffected; programs that
+  were `compile_error` for scaling a proposal now run through `guard`
+  as usual.
 - Repository cleanup: internal logs, audits and experiment outputs are no longer published; `hun-poc/`, `poc-userfn/` moved under `adversarial/`; `fuzz-smoke.py` moved to `scripts/`.
 - Docs: SPEC matches the interpreter and marks what is incomplete; new known issue K-01 (`hold: zero` is ignored).
 

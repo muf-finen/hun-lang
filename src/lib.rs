@@ -1911,4 +1911,64 @@ robot r {{
         assert_eq!(k.outcome, "trap", "{k:?}");
         assert_eq!(k.motors.get("shoulder").map(|s| s.as_str()), Some("0.50rad"), "hold:keep on trap: {k:?}");
     }
+
+    // K-02/D24: an unwrapped proposal value may be scaled by a dimensionless
+    // factor (* or /) while keeping its origin joint; scaling by another
+    // proposal (any origin) or by a physical quantity stays compile_error.
+    fn scale_prog(expr: &str, joint: &str) -> String {
+        format!("hun 0\nrobot r {{\n  joints: shoulder: rad, grip: m\n  limits: shoulder: -3.0rad..3.0rad, grip: 0.0m..0.08m\n  reflex c() -> rad {{ deadline 0.002s\n    if present(proposal_shoulder) {{\n      let raw = unwrap_untrusted(proposal_shoulder)\n      set {joint} = guard({expr}, {joint})\n    }}\n    return 0.0rad }}\n  think p() -> dimensionless {{ deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0 }}\n  main {{ print(0) }}\n}}\n")
+    }
+
+    #[test]
+    fn proposal_dimensionless_scale_keeps_origin() {
+        let ai: HashMap<String, f64> = [("shoulder".to_string(), 0.4)].into_iter().collect();
+        // raw(0.4rad) * 2.0 = 0.8rad drives shoulder only
+        let ok = run_source(&scale_prog("raw * 2.0", "shoulder"), 1, &ai, &HashMap::new());
+        assert_eq!(ok.outcome, "ok", "{ok:?}");
+        assert_eq!(ok.motors.get("shoulder").map(|s| s.as_str()), Some("0.80rad"), "{ok:?}");
+        // raw / 2.0 = 0.2rad
+        let ok = run_source(&scale_prog("raw / 2.0", "shoulder"), 1, &ai, &HashMap::new());
+        assert_eq!(ok.motors.get("shoulder").map(|s| s.as_str()), Some("0.20rad"), "{ok:?}");
+        // same scaled value may not drive grip (origin binding, unchanged)
+        let bad = run_source(&scale_prog("raw * 2.0", "grip"), 1, &ai, &HashMap::new());
+        assert_eq!(bad.outcome, "compile_error", "{bad:?}");
+        // scaling by a physical quantity stays rejected (outside D24 scope)
+        let bad = run_source(&scale_prog("raw * 1.0s", "shoulder"), 1, &ai, &HashMap::new());
+        assert_eq!(bad.outcome, "compile_error", "{bad:?}");
+        // proposal x proposal: two origins (both shoulder-dimensionless
+        // factors are still proposals) must stay rejected even same-joint
+        let two = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s\n    if present(proposal_shoulder) {\n      let a = unwrap_untrusted(proposal_shoulder)\n      let b = unwrap_untrusted(proposal_shoulder)\n      set shoulder = guard(a * b, shoulder)\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0 }\n  main { print(0) }\n}\n";
+        let bad = run_source(two, 1, &ai, &HashMap::new());
+        assert_eq!(bad.outcome, "compile_error", "{bad:?}");
+        // refuted mirror: claiming the raw node is an ordinary F64 must
+        // still be caught by HIR (mutation kills the claim, D15 pattern)
+        let mut p = crate::hir::lower(&crate::parser::parse(&scale_prog("raw * 2.0", "shoulder")).unwrap().robot);
+        fn find_mul(h: &mut crate::hir::HExpr) -> bool {
+            match &mut h.kind {
+                crate::hir::HExprKind::Bin(op, l, r) => {
+                    if *op == "*" { l.ty = crate::checker::Ty::F64("rad".into()); return true; }
+                    find_mul(l) || find_mul(r)
+                }
+                crate::hir::HExprKind::Call(_, a) => a.iter_mut().any(find_mul),
+                crate::hir::HExprKind::Index(_, i) => find_mul(i),
+                _ => false,
+            }
+        }
+        fn find_in_stmts(stmts: &mut [crate::hir::HStmt]) -> bool {
+            for s in stmts.iter_mut() {
+                let hit = match &mut s.kind {
+                    crate::hir::HStmtKind::SetMotor(_, e) => find_mul(e),
+                    crate::hir::HStmtKind::If(c, t, el) => find_mul(c) || find_in_stmts(t) || find_in_stmts(el),
+                    crate::hir::HStmtKind::For(_, _, b) => find_in_stmts(b),
+                    _ => false,
+                };
+                if hit { return true; }
+            }
+            false
+        }
+        let mut found = false;
+        for rf in p.reflexes.iter_mut() { if find_in_stmts(&mut rf.body) { found = true; } }
+        assert!(found, "test setup: '*'-node not found/mutated");
+        assert!(!crate::hir::effect_violations(&p).is_empty(), "HIR must reject laundered F64 claim on raw");
+    }
 }

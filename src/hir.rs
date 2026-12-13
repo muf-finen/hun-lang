@@ -603,6 +603,21 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
             }
             "*" => {
                 if matches!(lt, Ty::Unknown) || matches!(rt, Ty::Unknown) { return; }
+                // K-02/D24 mirror: proposal scaled by dimensionless keeps
+                // origin; proposal x proposal / physical factor rejected.
+                let f64p = |t: &Ty| match t { Ty::F64P(_, _) => true, _ => false };
+                let dimless = |t: &Ty| matches!(t, Ty::F64(w) if w.is_empty()) || matches!(t, Ty::I32);
+                if f64p(lt) && f64p(rt) {
+                    out.push(format!("line {line}: '*' cannot multiply two proposal values (SPEC §6/D24)"));
+                    return;
+                }
+                if f64p(lt) || f64p(rt) {
+                    let other = if f64p(lt) { rt } else { lt };
+                    if !dimless(other) {
+                        out.push(format!("line {line}: proposal value may only be scaled by a dimensionless factor (SPEC §6/D24), got {other:?}"));
+                    }
+                    return;
+                }
                 let ok = match (lt, rt) {
                     (Ty::F64(a), Ty::F64(b)) => {
                         a.is_empty() || b.is_empty()
@@ -621,6 +636,19 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
             }
             "/" => {
                 if matches!(lt, Ty::Unknown) || matches!(rt, Ty::Unknown) { return; }
+                // K-02/D24 mirror (see '*' above).
+                let f64p = |t: &Ty| match t { Ty::F64P(_, _) => true, _ => false };
+                let dimless = |t: &Ty| matches!(t, Ty::F64(w) if w.is_empty()) || matches!(t, Ty::I32);
+                if f64p(lt) {
+                    if !dimless(rt) {
+                        out.push(format!("line {line}: proposal value may only be divided by a dimensionless factor (SPEC §6/D24), got {rt:?}"));
+                    }
+                    return;
+                }
+                if f64p(rt) {
+                    out.push(format!("line {line}: '/' cannot divide by a proposal value (SPEC §6/D24)"));
+                    return;
+                }
                 let ok = match (lt, rt) {
                     (Ty::F64(a), Ty::F64(b)) => {
                         !(a.is_empty() && !b.is_empty())
@@ -652,7 +680,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
         let j = name.strip_prefix("proposal_")?;
         p.joints.iter().find(|(n, _)| n == j).map(|(_, u)| u.clone())
     }
-    fn set_guard_violations(joint: &str, e: &HExpr, line: usize, p: &HProgram, present: &std::collections::HashMap<String, String>, guarded: &std::collections::HashMap<String, String>) -> Vec<String> {
+    fn set_guard_violations(joint: &str, e: &HExpr, line: usize, p: &HProgram, present: &std::collections::HashMap<String, String>, guarded: &std::collections::HashMap<String, String>, var_origins: &std::collections::HashMap<String, String>) -> Vec<String> {
         let mut v = Vec::new();
         let ju = match p.joints.iter().find(|(n, _)| n == joint) {
             Some((_, u)) => u.clone(),
@@ -687,6 +715,98 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
             return v;
         }
         if let HExprKind::Call(_, args) = &e.kind {
+            // K-02/D24 close-out: a scaled proposal reaches this site as a
+            // Bin node whose `.ty` is computed from operand `.ty`s — a
+            // lying operand claim (e.g. raw re-annotated F64) would pass
+            // under the top-level match below. Walk the value expression
+            // structurally: every proposal-origin leaf under a '*'/'/'
+            // must be scaled ONLY by dimensionless factors, and any
+            // claimed-plain leaf must not hide an unwrap_untrusted call.
+            fn unwrap_leaf_origin(h: &HExpr) -> Option<String> {
+                if let HExprKind::Call(n, inner) = &h.kind {
+                    if n == "unwrap_untrusted" && inner.len() == 1 {
+                        if let HExprKind::Var(name) = &inner[0].kind {
+                            return name.strip_prefix("proposal_").map(|s| s.to_string());
+                        }
+                    }
+                }
+                None
+            }
+            fn scale_walk(h: &HExpr, scaled: bool, joint: &str, line: usize, var_origins: &std::collections::HashMap<String, String>, out: &mut Vec<String>) -> bool {
+                fn leaf_origin(h: &HExpr, var_origins: &std::collections::HashMap<String, String>) -> Option<String> {
+                    match &h.kind {
+                        HExprKind::Call(n, inner) if n == "unwrap_untrusted" && inner.len() == 1 => {
+                            if let HExprKind::Var(name) = &inner[0].kind {
+                                if let Some(o) = name.strip_prefix("proposal_") { return Some(o.to_string()); }
+                                return var_origins.get(name).cloned();
+                            }
+                            None
+                        }
+                        HExprKind::Var(name) => var_origins.get(name).cloned(),
+                        _ => None,
+                    }
+                }
+                match &h.kind {
+                    HExprKind::Bin(op, l, r) if *op == "*" || *op == "/" => {
+                        let lo = leaf_origin(l, var_origins);
+                        let ro = leaf_origin(r, var_origins);
+                        if lo.is_some() && ro.is_some() {
+                            // distinguish the honest same-origin rejection from a
+                            // mislabelled claim by naming both origins
+                            out.push(format!("line {line}: '*'/' cannot combine two proposal values origins={lo:?},{ro:?} (SPEC §6/D24)"));
+                            return false;
+                        }
+                        if lo.is_some() || ro.is_some() {
+                            if *op == "/" && ro.is_some() {
+                                out.push(format!("line {line}: '/' cannot divide by a proposal value (SPEC §6/D24)"));
+                                return false;
+                            }
+                            // The proposal-bearing operand must itself carry
+                            // F64P provenance in its annotation. An F64 claim
+                            // here is a laundered type (D15/B19 pattern): the
+                            // structure says proposal, the .ty says plain.
+                            let prop_node = if lo.is_some() { l } else { r };
+                            if !matches!(prop_node.ty, crate::checker::Ty::F64P(_, _)) {
+                                out.push(format!("line {line}: proposal operand mislabelled as plain {:?} (SPEC §6/D24)", prop_node.ty));
+                                return false;
+                            }
+                            let other = if lo.is_some() { r } else { l };
+                            let dimless = matches!(&other.ty, crate::checker::Ty::F64(u) if u.is_empty()) || matches!(other.ty, crate::checker::Ty::I32);
+                            if !dimless {
+                                out.push(format!("line {line}: proposal value may only be scaled by a dimensionless factor (SPEC §6/D24)"));
+                                return false;
+                            }
+                            let origin = lo.or(ro).unwrap();
+                            if origin != joint {
+                                out.push(format!("line {line}: proposal for joint '{origin}' cannot drive joint '{joint}' (SPEC §6/D24)"));
+                                return false;
+                            }
+                        }
+                        scale_walk(l, true, joint, line, var_origins, out) && scale_walk(r, true, joint, line, var_origins, out)
+                    }
+                    HExprKind::Call(n, _) if n == "unwrap_untrusted" => {
+                        if scaled {
+                            if let Some(origin) = leaf_origin(h, var_origins) {
+                                if origin != joint {
+                                    out.push(format!("line {line}: proposal for joint '{origin}' cannot drive joint '{joint}' (SPEC §6/D24)"));
+                                    return false;
+                                }
+                            }
+                        }
+                        true
+                    }
+                    HExprKind::Bin(_, l, r) => scale_walk(l, scaled, joint, line, var_origins, out) && scale_walk(r, scaled, joint, line, var_origins, out),
+                    HExprKind::Call(_, a) => a.iter().all(|x| scale_walk(x, scaled, joint, line, var_origins, out)),
+                    HExprKind::Index(_, i) => scale_walk(i, scaled, joint, line, var_origins, out),
+                    _ => true,
+                }
+            }
+            let mut scale_violations: Vec<String> = Vec::new();
+            let scale_ok = scale_walk(&args[0], false, joint, line, var_origins, &mut scale_violations);
+            if !scale_ok {
+                v.extend(scale_violations);
+                return v;
+            }
             // B8: `Unknown` is decided structurally, never silently
             // accepted (B7 fail-open is closed). unwrap_untrusted(x)
             // yields F64(unit of x): a proposal_<joint> var carries its
@@ -811,14 +931,14 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
         }
         None
     }
-    fn walk_stmts(body: &[HStmt], out: &mut Vec<String>, eff_of: &dyn Fn(&str) -> Option<Eff>, p: &HProgram, present: &mut std::collections::HashMap<String, String>, guarded: &mut std::collections::HashMap<String, String>, ret_of: Option<(&str, &crate::checker::Ty)>, var_tys: &mut std::collections::HashMap<String, crate::checker::Ty>) {
+    fn walk_stmts(body: &[HStmt], out: &mut Vec<String>, eff_of: &dyn Fn(&str) -> Option<Eff>, p: &HProgram, present: &mut std::collections::HashMap<String, String>, guarded: &mut std::collections::HashMap<String, String>, ret_of: Option<(&str, &crate::checker::Ty)>, var_tys: &mut std::collections::HashMap<String, crate::checker::Ty>, var_origins: &mut std::collections::HashMap<String, String>) {
         for s in body {
             match &s.kind {
                 HStmtKind::SetMotor(joint, e) => {
                     if !s.effect.allows_set() {
                         out.push(format!("line {}: think cannot `set` a motor (effect={})", s.line, s.effect.name()));
                     }
-                    out.extend(set_guard_violations(joint, e, s.line, p, present, guarded));
+                    out.extend(set_guard_violations(joint, e, s.line, p, present, guarded, var_origins));
                     walk_expr(e, s.effect, out, eff_of, p);
                 }
                 HStmtKind::Propose(_, _) => {
@@ -857,6 +977,51 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                             }
                         }
                         _ => { guarded.remove(name); }
+                    }
+                    // D24 structural origin tracking (mirror of guarded/present):
+                    // name -> source joint when its RHS is (transitively, via
+                    // +/- or dimensionless scaling) a proposal for that joint.
+                    // Any other RHS drops the entry (fail-closed).
+                    {
+                        fn rhs_origin(e: &HExpr, var_origins: &std::collections::HashMap<String, String>) -> Option<String> {
+                            match &e.kind {
+                                HExprKind::Call(n, inner) if n == "unwrap_untrusted" && inner.len() == 1 => {
+                                    if let HExprKind::Var(v) = &inner[0].kind {
+                                        if let Some(o) = v.strip_prefix("proposal_") { return Some(o.to_string()); }
+                                        return var_origins.get(v).cloned();
+                                    }
+                                    None
+                                }
+                                HExprKind::Var(v) => var_origins.get(v).cloned(),
+                                HExprKind::Bin(op, l, r) if matches!(*op, "+" | "-") => {
+                                    let lo = rhs_origin(l, var_origins);
+                                    let ro = rhs_origin(r, var_origins);
+                                    match (lo, ro) {
+                                        (Some(a), None) | (None, Some(a)) => Some(a),
+                                        (Some(a), Some(b)) if a == b => Some(a),
+                                        _ => None,
+                                    }
+                                }
+                                HExprKind::Bin("*", l, r) => {
+                                    let lo = rhs_origin(l, var_origins);
+                                    let ro = rhs_origin(r, var_origins);
+                                    let dimless = |t: &Ty| matches!(t, Ty::F64(u) if u.is_empty()) || matches!(t, Ty::I32);
+                                    if lo.is_some() && ro.is_none() && dimless(&r.ty) { lo }
+                                    else if ro.is_some() && lo.is_none() && dimless(&l.ty) { ro }
+                                    else { None }
+                                }
+                                HExprKind::Bin("/", l, r) => {
+                                    let lo = rhs_origin(l, var_origins);
+                                    let dimless = matches!(&r.ty, Ty::F64(u) if u.is_empty()) || matches!(r.ty, Ty::I32);
+                                    if lo.is_some() && dimless { lo } else { None }
+                                }
+                                _ => None,
+                            }
+                        }
+                        match rhs_origin(e, var_origins) {
+                            Some(o) => { var_origins.insert(name.clone(), o); }
+                            None => { var_origins.remove(name); }
+                        }
                     }
                     // B8-alias: sequential binding in this block. Only a
                     // direct Var bind propagates present-narrowing:
@@ -944,6 +1109,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                     // not narrowed). Nested present() accumulates.
                     let saved: Vec<String> = present.keys().cloned().collect();
                     let saved_g: Vec<(String, String)> = guarded.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+                    let saved_o: Vec<String> = var_origins.keys().cloned().collect();
                     if let Some(name) = present_target_of(c) {
                         let unit = proposal_unit(&name, p).unwrap_or_default();
                         // B10: encode source joint + unit ("joint\u{1}unit")
@@ -955,21 +1121,25 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                         };
                         present.insert(name, enc);
                     }
-                    walk_stmts(t, out, eff_of, p, present, guarded, ret_of, var_tys);
+                    walk_stmts(t, out, eff_of, p, present, guarded, ret_of, var_tys, var_origins);
                     // checker: narrowing removed after then-block; block
                     // -local aliases must not leak into else/siblings.
                     present.retain(|k, _| saved.contains(k));
                     guarded.clear(); guarded.extend(saved_g.iter().cloned());
-                    walk_stmts(el, out, eff_of, p, present, guarded, ret_of, var_tys);
+                    var_origins.retain(|k, _| saved_o.contains(k));
+                    walk_stmts(el, out, eff_of, p, present, guarded, ret_of, var_tys, var_origins);
                     present.retain(|k, _| saved.contains(k));
                     guarded.clear(); guarded.extend(saved_g);
+                    var_origins.retain(|k, _| saved_o.contains(k));
                 }
                 HStmtKind::For(_, _, b) => {
                     let saved: Vec<String> = present.keys().cloned().collect();
                     let saved_g: Vec<(String, String)> = guarded.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
-                    walk_stmts(b, out, eff_of, p, present, guarded, ret_of, var_tys);
+                    let saved_o: Vec<String> = var_origins.keys().cloned().collect();
+                    walk_stmts(b, out, eff_of, p, present, guarded, ret_of, var_tys, var_origins);
                     present.retain(|k, _| saved.contains(k));
                     guarded.clear(); guarded.extend(saved_g);
+                    var_origins.retain(|k, _| saved_o.contains(k));
                 }
                 HStmtKind::Deadline(_) | HStmtKind::Break => {}
                 HStmtKind::Unresolved(why) => {
@@ -988,13 +1158,13 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
     }
     for f in p.fns.iter().chain(p.reflexes.iter()) {
         let mut var_tys = seed_params(f);
-        walk_stmts(&f.body, &mut out, &eff_of, p, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new(), Some((f.name.as_str(), &f.ret)), &mut var_tys);
+        walk_stmts(&f.body, &mut out, &eff_of, p, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new(), Some((f.name.as_str(), &f.ret)), &mut var_tys, &mut std::collections::HashMap::new());
     }
     if let Some(t) = &p.think {
         let mut var_tys = seed_params(t);
-        walk_stmts(&t.body, &mut out, &eff_of, p, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new(), Some((t.name.as_str(), &t.ret)), &mut var_tys);
+        walk_stmts(&t.body, &mut out, &eff_of, p, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new(), Some((t.name.as_str(), &t.ret)), &mut var_tys, &mut std::collections::HashMap::new());
     }
-    walk_stmts(&p.main_body, &mut out, &eff_of, p, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new(), None, &mut std::collections::HashMap::new());
+    walk_stmts(&p.main_body, &mut out, &eff_of, p, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new(), None, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new());
     out
 }
 
@@ -1089,6 +1259,18 @@ pub fn lower(r: &Robot) -> HProgram {
                 // gated by the AST checker until B8 lands).
                 "*" => {
                     let (lt, rt) = (ty_of(l, env, r), ty_of(rr, env, r));
+                    // K-02/D24: proposal scaled by dimensionless keeps origin
+                    // (mirrors checker + binop_violations; anything else
+                    // involving F64P stays Unknown -> fail-closed at set-site).
+                    fn f64p_of(t: &Ty) -> Option<(&str, &str)> {
+                        match t { Ty::F64P(u, o) => Some((u.as_str(), o.as_str())), _ => None }
+                    }
+                    let dimless = |t: &Ty| matches!(t, Ty::F64(w) if w.is_empty()) || matches!(t, Ty::I32);
+                    if f64p_of(&lt).is_some() && f64p_of(&rt).is_some() { return Ty::Unknown; }
+                    if let Some((u, o)) = f64p_of(&lt).or_else(|| f64p_of(&rt)) {
+                        let other = if f64p_of(&lt).is_some() { &rt } else { &lt };
+                        return if dimless(other) { Ty::F64P(u.to_string(), o.to_string()) } else { Ty::Unknown };
+                    }
                     match (&lt, &rt) {
                         (Ty::F64(a), Ty::F64(b)) => {
                             if a.is_empty() { Ty::F64(b.clone()) }
@@ -1107,6 +1289,15 @@ pub fn lower(r: &Robot) -> HProgram {
                 }
                 "/" => {
                     let (lt, rt) = (ty_of(l, env, r), ty_of(rr, env, r));
+                    // K-02/D24 mirror for '/'.
+                    fn f64p_of(t: &Ty) -> Option<(&str, &str)> {
+                        match t { Ty::F64P(u, o) => Some((u.as_str(), o.as_str())), _ => None }
+                    }
+                    if let Some((u, o)) = f64p_of(&lt) {
+                        let dimless = matches!(&rt, Ty::F64(w) if w.is_empty()) || matches!(rt, Ty::I32);
+                        return if dimless { Ty::F64P(u.to_string(), o.to_string()) } else { Ty::Unknown };
+                    }
+                    if f64p_of(&rt).is_some() { return Ty::Unknown; }
                     match (&lt, &rt) {
                         (Ty::F64(a), Ty::F64(b)) => {
                             if a.is_empty() && !b.is_empty() { Ty::Unknown }
