@@ -35,6 +35,46 @@ pub fn lex(src: &str) -> Result<Vec<Token>, String> {
         }
         let start_line = line;
         if is_id_start(c) {
+            // B64: non-finite literals checked BEFORE the longest-identifier
+            // scan, because a unit suffix is identifier characters too
+            // (`NaNrad` would otherwise lex as one Ident). Match `NaN`/`inf`
+            // only when what follows is a known unit suffix (longest first,
+            // not glued to further identifier chars) or a non-identifier
+            // boundary; `NaNfoo`/`infinity` stay plain identifiers.
+            let word_at = |i: usize, word: &str| -> bool {
+                let wc: Vec<char> = word.chars().collect();
+                chars.get(i..i + wc.len()).map(|s| s == wc.as_slice()).unwrap_or(false)
+            };
+            let mut handled = false;
+            for lit in ["NaN", "inf"] {
+                if word_at(i, lit) {
+                    let after_lit = i + lit.chars().count();
+                    let rest: String = chars[after_lit..].iter().take(5).collect();
+                    let mut unit: Option<&str> = None;
+                    for u in ["rad/s", "m/s", "rad", "m", "s", "N", "J"] {
+                        if rest.starts_with(u) {
+                            let after = chars.get(after_lit + u.chars().count()).copied();
+                            if !matches!(after, Some(ch) if is_id_char(ch)) {
+                                unit = Some(u);
+                                break;
+                            }
+                        }
+                    }
+                    let boundary_ok = match chars.get(after_lit).copied() {
+                        None => true,
+                        Some(ch) => !is_id_char(ch),
+                    };
+                    if unit.is_some() || boundary_ok {
+                        let v = if lit == "NaN" { f64::NAN } else { f64::INFINITY };
+                        let unit_s = unit.unwrap_or("");
+                        out.push(Token { tok: Tok::Num(v, unit_s.to_string(), false), line: start_line });
+                        i = after_lit + unit_s.chars().count();
+                        handled = true;
+                        break;
+                    }
+                }
+            }
+            if handled { continue; }
             let s = i;
             while i < chars.len() && is_id_char(chars[i]) { i += 1; }
             let w: String = chars[s..i].iter().collect();

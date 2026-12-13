@@ -219,6 +219,29 @@ mod tests {
             "explicit ai=0.0 is a real proposal and must go through guard");
     }
 
+    // B64 (measured gap o07 in B61/B63): a NaN/inf literal must be
+    // expressible so it can reach guard() and be REJECTED there per
+    // SPEC section 6/9 (non-finite into guard = reject), instead of
+    // dying as Unknown/compile_error before the guard ever sees it.
+    // The literal itself changes no safety rule: guard still checks
+    // finite+range+unit at runtime.
+    #[test]
+    fn nonfinite_literal_reaches_guard_and_rejects() {
+        let src = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s\n    set shoulder = guard(NaNrad, shoulder)\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(1) }\n}\n";
+        let out = run_source(src, 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "reject", "NaN into guard must reject, got {:?}", out);
+        assert_eq!(out.exit_code(), 3);
+        assert!(!out.motors.contains_key("shoulder"), "rejected guard must not move the motor");
+        // inf behaves the same (also exercises the other new literal)
+        let src2 = src.replace("NaNrad", "infrad");
+        let out2 = run_source(&src2, 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(out2.outcome, "reject", "inf into guard must reject, got {:?}", out2);
+        // in main arithmetic without guard it stays a value (prints nan/inf per f64 Display handling in format_val)
+        let src3 = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { let x = NaNrad print(x) }\n}\n";
+        let out3 = run_source(src3, 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(out3.outcome, "ok", "bare NaN literal in main must run, got {:?}", out3);
+    }
+
     #[test]
     fn guarded_set_passes_and_reject_out_of_range() {
         let src = std::fs::read_to_string("examples/pick.hun").expect("pick.hun");

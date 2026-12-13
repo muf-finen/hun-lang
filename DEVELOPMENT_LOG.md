@@ -617,3 +617,12 @@
 - ข้อความ §10 เปลี่ยนเหตุผลการเดา (o08 ใช้ sentinel จากเอกสารใหม่, o12 ยัง parse error ที่ '[') แต่ไม่เปลี่ยนผล kind ใด ๆ — ช่องว่างที่เหลือต้องใช้ช่องทางภาษาใหม่ ไม่ใช่เอกสารเพิ่ม; บันทึกไว้ใน baseline-hun-b63/SCORECARD.md
 - spot-verify live 4 ข้อ (o07 trap rc4, o08 ok 999.00N, o12 compile_error rc2, o18 ok) ตรง RAW_RESULTS
 - ไม่มีโค้ด/expected/tests ใดถูกแตะในรอบนี้
+
+## 2026-12-13 — B64: เพิ่ม literal `NaN`/`inf` (มีหน่วยได้) เพื่อปิดช่อง o07 ที่วัดได้ใน B61/B63
+
+- RED ก่อนแก้: nonfinite_literal_reaches_guard_and_rejects ล้มด้วยอาการจริง `guard(NaNrad,...)` -> compile_error Unknown (ค่าไปไม่ถึง guard เลย)
+- GREEN ขั้นต่ำ: lexer ตรวจ `NaN`/`inf` ก่อนสแกน identifier ยาวสุด (เพราะ unit suffix เป็น identifier char ด้วย) โดยรับเฉพาะเมื่อตามด้วย unit ที่รู้จักหรือ boundary ที่ไม่ใช่ identifier char — `NaNfoo`/`infinity` ยังเป็นชื่อตัวแปรปกติ (วัดแล้ว: ประกาศ/ใช้ `NaNfoo` ได้, `infinity+info` ได้ 7)
+- ไม่แตะกฎความปลอดภัย: guard ยังตรวจ finite+range+unit ตอนรัน ค่าที่ได้จึง reject (ทดสอบแล้ว rc=3 ไม่ขยับมอเตอร์ ทั้ง NaN และ inf); `print(NaNrad)` ใน main พิมพ์ `NaNrad` ตามรูป f64 เดิม
+- SPEC §3 เพิ่มบรรทัดอธิบาย literal ใหม่พร้อมขอบเขต (ไปถึง guard ได้เท่านั้น, ห้าม set ตรง, identifier ที่ยาวกว่าปกติ)
+- Gate: cargo test 39/39, suites 60/60, property 600/0, fuzz controlled — GATE PASS
+- พบเจอระหว่างทาง (พฤติกรรมเดิม ไม่ใช่ regression ของรอบนี้): `print(unknownvar)` ให้ outcome ok พิมพ์บรรทัดว่าง — บันทึกเป็นข้อสังเกต ไม่แก้ในรอบนี้
