@@ -257,3 +257,9 @@ log, audit, ผลการทดลองดิบ, บันทึก session 
 - SPEC §5 เพิ่มสูตรเขียนโปรแกรม overrun ที่พิสูจน์ได้: loop มีขอบหนัก 200000 กับ deadline 0.001s, รันอย่างน้อย 12 รอบ, outcome เป็น trap มีข้อความ reflex overrun 10x
 - เกณฑ์สอบคงเดิม: outcome ระดับรันของ HUN เทียบกับ kind ที่ derive จาก token ที่พิมพ์ของ Python — ข้อ p09 แบบ fallback จึงให้เปรียบเทียบได้เฉพาะเมื่อโจทย์ให้ Python พิมพ์ token สะท้อน outcome ด้วย (ชุดถัดไปต้องเขียนโจทย์แบบนั้นหรือตัดข้อ fallback ออกจากเกณฑ์เทียบตรง)
 ขอบเขต: ชุดที่ 3 ถือเป็นชุดฝึกแล้ว; ผลสอบ M3 ต้องมาจากชุดที่ 4 บน SPEC ที่ล็อกหลังการแก้ครั้งนี้
+
+## D30 — M3 ผ่านเกณฑ์สอบโจทย์ใหม่ (2026-12-14)
+
+ผลสอบแบบ blind (ผู้สร้างโจทย์ไม่เห็น SPEC, fresh-author อ่านเฉพาะ SPEC ที่ล็อก sha256 + โจทย์, รันครั้งเดียว, เกณฑ์ kind+rc+last-line เดียวกันทั้ง HUN และ Python): ชุดที่ 1 HUN 17/20 vs Python 20/20 (นอกตาราง quotient และ dimensionless joint) → D27; ชุดที่ 2 HUN 18/20 vs Python 20/20 (outcome ระดับรันหลัง fallback) → D28; ชุดที่ 3 HUN 18/20 vs Python 19/20 (m/s2 quotient, สูตร overrun, ข้อ fallback เทียบตรงไม่ได้) → D29; ชุดที่ 4 (SPEC ล็อก 107bb2d2, ระเบียบเทียบตรง) **HUN 20/20 = Python 20/20**
+ข้อผิดพลาดของวิธีวัดที่เกิดขึ้นและแก้โดยไม่แก้โปรแกรมผู้เขียน: (1) Python arm ชุดที่ 2 ถูก JSON arm เสีย indentation ทุกบรรทัดต่อเนื่อง → 0/20 ที่วัด transport ไม่ใช่ Python จึงรันใหม่สะอาดแยกไว้ (raw-py2 20/20) ไม่นับปนกับรอบแรก (2) expected ชุดที่ 4 ใช้ expected_stdout แทน stdout → ตัวตรวจเทียบ token กับค่าว่าง (numeric ผ่าน 8/20 ทั้งสอง arm) แก้ตัวตรวจให้อ่าน expected_stdout ด้วยและให้คะแนนไฟล์เดิมชุดเดียวกันเป็น 20/20 ทั้งสอง arm
+เกณฑ์ผ่าน M3 จึงยืนยันด้วยหลักฐานใน _internal/exam/set4 (raw-hun2/raw-py1-fixed + arm.json + lock sha256) และ gate/CI ต้องเขียวบน commit นี้
