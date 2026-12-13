@@ -609,6 +609,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                             || (a == "N" && b == "m") || (a == "m" && b == "N")
                             || (a == "m/s" && b == "s") || (a == "s" && b == "m/s")
                             || (a == "rad/s" && b == "s") || (a == "s" && b == "rad/s")
+                            || (a == "kg" && b == "m/s2") || (a == "m/s2" && b == "kg")
                     }
                     (Ty::I32, Ty::I32) => true,
                     (Ty::F64(_), Ty::I32) | (Ty::I32, Ty::F64(_)) => true,
@@ -625,6 +626,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                         !(a.is_empty() && !b.is_empty())
                             && ((b == "s" && (a == "m" || a == "rad"))
                                 || (a == "J" && b == "m") || (a == "J" && b == "N")
+                                || (a == "N" && b == "kg") || (a == "N" && b == "m/s2")
                                 || a == b || b.is_empty())
                     }
                     (Ty::I32, Ty::I32) => true,
@@ -1094,6 +1096,7 @@ pub fn lower(r: &Robot) -> HProgram {
                             else if (a == "N" && b == "m") || (a == "m" && b == "N") { Ty::F64("J".into()) }
                             else if (a == "m/s" && b == "s") || (a == "s" && b == "m/s") { Ty::F64("m".into()) }
                             else if (a == "rad/s" && b == "s") || (a == "s" && b == "rad/s") { Ty::F64("rad".into()) }
+                            else if (a == "kg" && b == "m/s2") || (a == "m/s2" && b == "kg") { Ty::F64("N".into()) }
                             else { Ty::Unknown }
                         }
                         (Ty::F64(a), Ty::I32) => Ty::F64(a.clone()),
@@ -1110,6 +1113,8 @@ pub fn lower(r: &Robot) -> HProgram {
                             else if b == "s" && (a == "m" || a == "rad") { Ty::F64(format!("{a}/s")) }
                             else if a == "J" && b == "m" { Ty::F64("N".into()) }
                             else if a == "J" && b == "N" { Ty::F64("m".into()) }
+                            else if a == "N" && b == "kg" { Ty::F64("m/s2".into()) }
+                            else if a == "N" && b == "m/s2" { Ty::F64("kg".into()) }
                             else if a == b { Ty::F64(String::new()) }
                             else if b.is_empty() { Ty::F64(a.clone()) }
                             else { Ty::Unknown }

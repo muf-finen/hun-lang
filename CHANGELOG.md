@@ -91,6 +91,12 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ## [Unreleased]
 
+### Added (B87, 2026-12-13)
+- New base unit `kg` (mass) and derived `m/s2` (acceleration) with F=ma
+  dimension rules (`kg*m/s2 = N`, `N/kg = m/s2`); purely additive, existing
+  programs unchanged (DECISIONS D20).
+
+
 ### Added (B86, 2026-12-13)
 - Parse-error messages now carry `line:col` (1-based column from the token
   stream); HIR-gate errors remain line-only until AST nodes carry columns.

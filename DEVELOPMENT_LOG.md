@@ -830,3 +830,12 @@
 - ตัวอย่างจริง: `robot   {` ได้ "line 2:15: expected identifier" (คอลัมน์ 15 = ตำแหน่ง `{`) rc=2 เหมือนเดิม
 - ข้อจำกัดที่บันทึกตรง ๆ: HIR-gate errors (เช่น unit mismatch) ยังเป็น line ล้วน เพราะ HExpr/HStmt และ AST Expr/Stmt เก็บแค่หมายเลขบรรทัด — การร้อยคอลัมน์ผ่านทุก AST node เป็นงานใหญ่กว่า slice นี้ จึงไม่เคลมเกินจริงในข้อความหรือเทสต์
 - Gate: suites 60/60 + cargo test ผ่าน gate.cmd; outcome/exit code ทุกเส้นทางไม่เปลี่ยน
+
+## B87 (2026-12-13) — Phase D: หน่วยพื้นฐาน kg + m/s2 (DECISIONS D20, additive)
+
+- RED: cli_kg_unit_is_additive ล้มก่อนแก้ (ไม่มีหน่วย kg)
+- GREEN ครบสามชั้น + runtime: lexer (kg/m/s2 ในรายการหน่วยยาวสุดก่อน), parser parse_unit (m/s2 อ่านเป็น m/s + "2"), checker ty_of_bin (*: kg×m/s2=N; /: N÷kg=m/s2, N÷m/s2=kg), HIR ty_of + binop parity (* และ /), และ runtime eval_bin (หน่วยคำนวณแยกอีกชุด — ขาดชั้นนี้ค่าจะพิมพ์ผิดหน่วยแม้ type ถูก จับได้จากเทสต์เอง)
+- เพิ่ม mutation 2 ตัวใหม่ (chk_kg_div_off, chk_kg_mul_off): 2/2 KILLED — ชุด mutation เต็มเป็น 25 ตัว (23 เดิมยัง KILLED จาก B78 ไม่ได้รันซ้ำทั้งชุดในรอบนี้)
+- เทสต์รอบนี้แก้โจทย์ของตัวเอง 2 รอบอย่างโปร่งใส: เคส m/s/s (หารสองชั้น) อยู่นอกกฎเดิมและนอกขอบเขต D20 จึงถอดออกโดยไม่แตะกฎเดิม; เคส print kg เพิ่มใน main ให้ตรงสิ่งที่วัด
+- SPEC §3 อัปเดตหน่วยพื้นฐาน/ประกอบ + กฎ F=ma; DECISIONS D20 บันทึกเหตุผลและขอบเขต
+- Gate: suites 60/60 + cargo test ผ่าน gate.cmd; โปรแกรมเดิมทุกไฟล์ไม่กระทบ (additive ล้วน)

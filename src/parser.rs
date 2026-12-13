@@ -108,9 +108,16 @@ impl<'a> P<'a> {
             return Ok("rad".into());
         }
         if self.eat_id("m") {
-            if self.eat_sym("/") { self.expect_id("s")?; return Ok("m/s".into()); }
+            if self.eat_sym("/") {
+                self.expect_id("s")?;
+                // B87: `m/s2` (acceleration) — the trailing `2` is part of the
+                // unit token in declarations; literals carry it via the lexer.
+                if self.eat_sym("2") { return Ok("m/s2".into()); }
+                return Ok("m/s".into());
+            }
             return Ok("m".into());
         }
+        if self.eat_id("kg") { return Ok("kg".into()); }
         if self.eat_id("s") { return Ok("s".into()); }
         if self.eat_id("N") { return Ok("N".into()); }
         if self.eat_id("J") { return Ok("J".into()); }

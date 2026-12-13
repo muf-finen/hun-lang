@@ -352,6 +352,8 @@ impl<'a> Ctx<'a> {
                         else if (a == "rad/s" && b == "s") { Ok(Ty::F64("rad".into())) }
                         else if (a == "s" && b == "m/s") { Ok(Ty::F64("m".into())) }
                         else if (a == "s" && b == "rad/s") { Ok(Ty::F64("rad".into())) }
+                        // B87 (D20): F = m*a  (kg × m/s2 = N)
+                        else if (a == "kg" && b == "m/s2") || (a == "m/s2" && b == "kg") { Ok(Ty::F64("N".into())) }
                         else { Err(ce(ln, format!("'*' dimension error (SPEC §3 v0.2): {a:?} × {b:?} is not a physical product"))) }
                     }
                     (Ty::I32, Ty::I32) => Ok(Ty::I32),
@@ -371,6 +373,9 @@ impl<'a> Ctx<'a> {
                         else if b == "s" && (a == "m" || a == "rad") { Ok(Ty::F64(format!("{a}/s"))) }
                         else if a == "J" && b == "m" { Ok(Ty::F64("N".into())) }
                         else if a == "J" && b == "N" { Ok(Ty::F64("m".into())) }
+                        // B87 (D20): a = F/m  (N ÷ kg = m/s2), m = F/a
+                        else if a == "N" && b == "kg" { Ok(Ty::F64("m/s2".into())) }
+                        else if a == "N" && b == "m/s2" { Ok(Ty::F64("kg".into())) }
                         else if a == b { Ok(Ty::F64(String::new())) }
                         else if b.is_empty() { Ok(Ty::F64(a.clone())) }
                         else { Err(ce(ln, format!("division {a:?} ÷ {b:?} not allowed"))) }
@@ -1025,6 +1030,7 @@ impl<'a> Interp<'a> {
                     else if u == "rad/s" && v == "s" { "rad".into() }
                     else if u == "s" && v == "m/s" { "m".into() }
                     else if u == "s" && v == "rad/s" { "rad".into() }
+                    else if (u == "kg" && v == "m/s2") || (u == "m/s2" && v == "kg") { "N".into() }
                     else { u.clone() };
                 Ok(Val::F(x * y, unit))
             }
@@ -1038,6 +1044,8 @@ impl<'a> Interp<'a> {
                 let unit = if v == "s" && (u == "m" || u == "rad") { format!("{u}/s") }
                     else if u == "J" && v == "m" { "N".into() }
                     else if u == "J" && v == "N" { "m".into() }
+                    else if u == "N" && v == "kg" { "m/s2".into() }
+                    else if u == "N" && v == "m/s2" { "kg".into() }
                     else if u == v { String::new() }
                     else if v.is_empty() { u.clone() }
                     else { u.clone() };

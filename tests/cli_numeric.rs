@@ -193,3 +193,25 @@ robot r {
     assert_eq!(code2, 2, "unit mismatch must exit 2, got {code2}: {text2}");
     assert!(text2.contains("line 5: unit mismatch"), "HIR error keeps line form: {text2}");
 }
+
+// B87 (Phase D, DECISIONS D20): kg is a new base unit (additive only).
+// kg arithmetic, F=ma forms (N/kg = m/s2, kg*m/s2 = N), and kg joints
+// must work; existing programs are untouched.
+#[test]
+fn cli_kg_unit_is_additive() {
+    let dir = std::env::temp_dir();
+    let f = dir.join("hun-b87-kg.hun");
+    std::fs::write(&f, "hun 0\nrobot r {\n  joints: payload: kg\n  limits: payload: 0.0kg..5.0kg\n  reflex c() -> kg { deadline 0.002s\n    set payload = guard(1.0kg + 0.5kg, payload)\n    return 0.0kg }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(1.0kg + 0.5kg) print(9.8m/s2) }\n}\n").unwrap();
+    // NOTE: main prints a literal m/s2 value (kg is the feature here); the
+    // derived-unit path N/kg is asserted in the F=ma program below.
+    let (code, text) = run_cli(&[&f.to_string_lossy()]);
+    assert_eq!(code, 0, "kg program must run ok, got {code}: {text}");
+    assert!(text.contains("1.50kg"), "kg addition must print 1.50kg: {text}");
+    // F=ma: N ÷ kg = m/s2, and kg × m/s2 = N
+    let f2 = dir.join("hun-b87-fma.hun");
+    std::fs::write(&f2, "hun 0\nrobot r {\n  joints: s: rad\n  limits: s: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { let acc = 9.8N / 1.0kg print(acc) let f = 2.0kg * acc print(f) }\n}\n").unwrap();
+    let (code2, text2) = run_cli(&[&f2.to_string_lossy()]);
+    assert_eq!(code2, 0, "F=ma program must run ok, got {code2}: {text2}");
+    assert!(text2.contains("m/s2"), "N/kg must print in m/s2: {text2}");
+    assert!(text2.contains("19.60N"), "kg*(m/s2) must print in N: {text2}");
+}
