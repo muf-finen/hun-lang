@@ -3,6 +3,25 @@
 All notable changes to HUN. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*.md`).
 
+## [0.3.2] - 2026-12-13
+
+### Fixed
+- `print(unknownvar)` was a silent `ok` with an empty line; HIR now rejects
+  undeclared variable names fail-closed with `compile_error` (rc=2) (B74).
+- B72 CLI test moved to `tests/cli_numeric.rs`: cargo only sets
+  `CARGO_BIN_EXE_*` for integration tests, so CI had been red on fresh
+  checkouts since B72 while local runs stayed green; CI green again (B75).
+
+### Changed
+- SPEC consolidation: `SPEC-v0.md`/`v0.1`/`v0.2` archived to `docs/archive/`
+  (content untouched); `SPEC.md` is the single canonical spec (B76).
+- Fresh-authoring round 7 measured with `scripts/measure_open.py`:
+  HUN kind-level 18/20, Python strict 17/20 (different criteria, D10) (B73).
+
+### Known limitations (unchanged)
+- Same as 0.3.1: workspace r < ~0.23 m out of reach (fail-closed STOP),
+  `ai()` still a harness stub (fail-closed, D17).
+
 ## [0.3.1] - 2026-12-13
 
 ### Fixed

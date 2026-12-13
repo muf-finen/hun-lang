@@ -1,6 +1,6 @@
 [package]
 name = "hun-interp"
-version = "0.3.1"
+version = "0.3.2"
 edition = "2021"
 
 # no dependencies, no LLVM: std only (SPEC-v0.1 §12)
