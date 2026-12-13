@@ -1,4 +1,4 @@
-# SESSION_HANDOFF — HUN (อัปเดต 2026-12-13, HEAD 577e4ea + B84)
+# SESSION_HANDOFF — HUN (อัปเดต 2026-12-13, HEAD f149d76 v0.3.3)
 
 ## อ่านก่อนเริ่มทุก session
 1. `AGENTS.md` (invariants + gate) — ห้ามแก้ expected/tests/เกณฑ์เพื่อให้ผ่าน
@@ -6,7 +6,7 @@
 3. `git status` / `git log --oneline -5` — ตรวจว่า HEAD ตรงกับด้านล่าง
 
 ## สถานะล่าสุด (MEASURED, 2026-12-13)
-- Branch `hermes/long-term` = `main` = `699a7e5` (v0.3.2, FF merge ไม่ force); CI main/hermes-long-term/Pages + Release workflow เขียวหมด (runs 49113040287/49113036997/49113040236/49113045086); release ล่าสุด **v0.3.2** ตรวจไฟล์จริงแล้ว (checksum OK, --version 0.3.2); repo PUBLIC
+- Branch `hermes/long-term` = `main` = `699a7e5` (v0.3.2, FF merge ไม่ force); CI main/hermes-long-term/Pages + Release workflow เขียวหมด (runs 49113040287/49113036997/49113040236/49113045086); release ล่าสุด **v0.3.3** ตรวจไฟล์จริงแล้ว (checksum OK, --version 0.3.2); repo PUBLIC
 - Gate สด: `gate.cmd` PASS — cargo test 42 lib + 1 bin + 1 integration (tests/cli_numeric.rs) ทั้ง debug/release; suites 60/60
 - **B73 (วัดรอบ 7)**: subagent สดอ่าน SPEC+INDEX อย่างเดียว เขียน 20 ข้อลง arm.json ไม่รันเอง, หัวหน้ารัน `scripts/measure_open.py` — HUN kind-level **18/20**, Python strict 17/20 (เกณฑ์คนละชั้นตาม D10); miss HUN: o08 missing-by-design, o18 1 รอบไม่ถึง trap; หลักฐาน inject: o15 reject rc3, o16 motors {0.50rad} จริง — ผลดิบ baseline-hun-b73/ + baseline-py-b73/
 - **B74**: HIR ปฏิเสธชื่อตัวแปรไม่ประกาศ fail-closed (`print(unknownvar)` เคย ok เงียบ ๆ) — RED test `undeclared_variable_is_compile_error_not_silent_ok`

@@ -815,3 +815,10 @@
 - บั๊ก formatter ที่ differential จับได้และแก้ในรอบเดียวกัน: (1) `sense <sensor>` เป็นไวยากรณ์เฉพาะไม่มีวงเล็บ — พิมพ์เป็น sense(x) จะ parse กลับไม่ได้ (2) hold: keep ต้องพิมพ์ชัด ไม่งั้น corpus ที่ประกาศชัดจะเสียรูปแบบ (3) unary-minus fold ตามข้อบน
 - Round-trip differential (examples + safety-tests{,-v2} ทั้งก้อน): 67 ไฟล์ problems=0 — ทุกไฟล์ที่ format ได้ รันแล้ว rc เท่าต้นฉบับ และ fmt ซ้ำเป็น fixed point เป๊ะ
 - Gate: suites 60/60 + cargo test ผ่าน gate.cmd (เส้นทางรันปกติไม่ถูกแตะ)
+
+## B85 (2026-12-13) — RELEASED v0.3.2 -> v0.3.3 ภายใต้ completion contract
+
+- bump 0.3.3 (Cargo.toml/lock + CHANGELOG section + README) commit f149d76; รัน scripts/gate.cmd บน commit นั้น -> GATE PASS (43 lib + 1 bin + 4 integration, suites 60/60); push hermes/long-term + FF main (ไม่ force); tag v0.3.3 ที่ f149d76
+- CI: main + hermes/long-term + Release workflow เขียวหมด (runs 49122473756/49122473767/49122479088) -> https://github.com/muf-finen/hun-lang/releases/tag/v0.3.3 (assets 6 ไฟล์ครบ)
+- ตรวจ artifact จริง: sha256sum -c ผ่าน (9256a4ef...), binary พิมพ์ hun-interp 0.3.3 และ help มี --check/--fmt ครบ; โฟลเดอร์ชั่วคราวลบแล้ว
+- เนื้อหารอบนี้: B82 --check, B83 error hints, B84 --fmt, B80 FFI parse_kv fail-closed
