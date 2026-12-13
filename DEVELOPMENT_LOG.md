@@ -691,3 +691,8 @@
 - **ค้นพบใหม่ (CLI observability):** `--sensor force0=3.0N.config` ค่าที่ต่อท้ายหน่วย parse::<f64> ไม่ผ่านแล้วถูกทิ้งเงียบ ๆ (main.rs) ทำให้ sensor ขาดและโปรแกรมเข้า else branch เงียบ ๆ — รูปแบบถูกต้องคือตัวเลขเปล่า (`--sensor force0=3.0` พิมพ์ 1.00 ถูกต้องตามที่วัดเทียบ) เป็น silent-drop แบบเดียวกับที่ B58 ปิดในฝั่ง ai() แต่ยังเหลือในฝั่ง CLI parse; บันทึกเป็น candidate งานหน้า (exit 64 พร้อมข้อความชัด) ไม่แก้ในรอบวัดนี้เพื่อไม่ปนการวัด
 - o14 จึงเป็น strict miss (พิมพ์ 0.00 แทน 1.00) แม้ kind ตรง — เปิดเผยใน SCORECARD ไม่ซ่อนใต้ตัวเลขหัวข้อ
 - ไม่มีโค้ด/expected/tests แก้ในรอบนี้
+
+## 2026-12-13 — B71 addendum: subagent re-send arrived after scoring (no score change)
+
+- ผลลัพธ์ deleg_e3f89f32 ฉบับเต็ม (compact one-line 20 โปรแกรม) มาถึงหลัง B71 ถูกให้คะแนนและ commit แล้ว: เนื้อหาตรงกับชุดที่รันใน B71 ในสาระสำคัญ ต่างเล็กน้อยที่ body ของ o08 (พยากรณ์ compile_error จาก sense นอก present), o18 (`let x = i + i`), o13/o14 ตรรกะเดียวกันเป๊ะ
+- B71 ให้คะแนนจากชุดที่หัวหน้าเขียนลงดิสก์จากคำตอบแรก (ถูก truncate) — บันทึก addendum นี้ไว้ใน baseline-hun-b71/SCORECARD.md เพื่อ provenance; ไม่ได้รันซ้ำและไม่แก้คะแนน 18/20 (o14 strict miss ยังเปิดเผยเหมือนเดิม)

@@ -28,3 +28,11 @@ B61 17/20 (o07,o08,o18) | B63 17/20 (same) | B65 plain 17/20 (o08,o15,o18) |
 B65 injected 18/20 (separate pass) | B68 18/20 (o08,o18) | B71 18/20 (o08,o18)
 Headline is stable at 17-18 across six rounds; the only defect that repeated until
 fixed was o07 (closed in B64, re-confirmed here).
+
+## Addendum (later same-session delivery, deleg_e3f89f32 completion re-notified)
+The subagent's compact re-send arrived AFTER B71 was scored and matches the scored sources
+in substance with small body differences (o08 predicted compile_error via unguarded sense
+use; o18 loop body `let x = i + i` vs B71's `let x = i`; o13/o14 identical logic;
+o12 identical `joints[5]`). B71 was scored on the lead's verbatim write-up of the FIRST
+delivery; this addendum records the re-send for provenance only. No re-run was performed
+and the B71 score (18/20, o14 strict miss disclosed) is unchanged.
