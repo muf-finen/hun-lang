@@ -1203,6 +1203,25 @@ robot r {{
         assert_eq!(out3.motors.get("shoulder").map(|s| s.as_str()), Some("1.50rad"), "{out3:?}");
     }
 
+    // SPEC §10 / KNOWN_ISSUES: `name[i]` indexing is NOT accepted yet — the
+    // lexer has no `[`/`]`, and the Index AST path that exists downstream
+    // ignores `name` (it always reads joints[i]), so enabling the syntax
+    // as-is would let `elbow[0]` return the first joint's value under
+    // elbow's unit. Until that semantics is decided, using it must fail
+    // closed as a compile error naming the character — never a value.
+    #[test]
+    fn index_syntax_is_a_compile_error_not_a_silent_wrong_value() {
+        let prog = |body: &str| format!(
+            "hun 0\nrobot r {{\n  joints: shoulder: rad, elbow: rad\n  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad\n  reflex c() -> rad {{ deadline 0.002s return 0.0rad }}\n  think p() -> dimensionless {{ deadline 0.1s return 0.0 }}\n  main {{ {body} }}\n}}\n"
+        );
+        for body in ["print(joint[0])", "let x = 1.25rad\n    print(x[0])"] {
+            let out = run_source(&prog(body), 1, &HashMap::new(), &HashMap::new());
+            assert_eq!(out.outcome, "compile_error", "indexing must fail closed: {out:?}");
+            assert_eq!(out.exit_code(), 2, "{out:?}");
+            assert!(out.motors.is_empty(), "{out:?}");
+        }
+    }
+
     #[test]
     fn guarded_var_is_bound_to_its_joint() {
         let prog = |body: &str| format!(
