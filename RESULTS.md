@@ -85,3 +85,12 @@ Command: `.venv/Scripts/python.exe fuzz-smoke.py --cases 300 --grammar 300` (plu
 - Grammar arm (--grammar N, new in B79): 300 structured programs (random joints/units/limits/ratelimits, sense/propose/ai, guarded_ok/overruns, fn-free reflex bodies, occasional unit lies and undeclared names) -> rc {0:154, 2:84, 3:62}, all controlled; 500-case run also all controlled. The reach into compile_error/reject paths (146/300) is far deeper than byte flips.
 - Crash handling: any uncontrolled outcome (rc outside {0,2,3,4,64,66} or timeout) is saved to tmp-fuzz/crashes/<arm>-c<N>-seed<seed>.hun as a regression file. This run: 0 crashes, directory empty.
 - Phase B exit read: mutation 23/23 (B78) + property 1,500/0 I1-I11 + grammar fuzz controlled = stronger-evidence numbers recorded here with reproduction commands.
+
+## MuJoCo grasp robustness re-measure (B81, 2026-12-13, HEAD e73e627)
+
+Commands: `.venv/Scripts/python.exe scripts/mujoco_seeds.py` (pick2) and `.venv/Scripts/python.exe scripts/mujoco_pick3_seeds.py` (pick3), project venv mujoco 4.1.0, simulation only.
+
+- pick2 (planar, X axis y=0): friction **5/5 PASS** median lift +0.066 m (0.059..0.066 per position); weld 5/5 median +0.183 m. Y-axis (x=0.30, off-plane by construction): friction 0/4 (expected negative control — planar arm cannot reach off-plane cubes; no Python-side fallback in any run), weld 4/4 median +0.1885 m (disclosed equality-grasp artifact, not friction physics).
+- pick3 (base rotation + 3D IK through HUN guard on every waypoint): friction **13/13 PASS** median +0.071 m (range 0.065..0.072); weld 13/13 median +0.176 m (0.172..0.194). No STOPs in either mode.
+- Read: friction-only grasp (the default since B9) is reliable over the measured in-workspace positions on both demos; weld remains disclosed, not the default. Known limits unchanged: workspace r<0.23 m unreachable (fail-closed), pick2 planar-only by construction.
+- Phase C exit read: SPEC §12 trust boundary (B80) + hostile-host tests passing + this success-rate table = exit criteria met.

@@ -783,3 +783,10 @@
 - ข้อเทสต์ครอบ 5 ช่องทาง host: (1) ai=999 -> reject มอเตอร์ไม่ขยับ (2) ai=NaN -> reject (3) sensor map สร้างมอเตอร์เองไม่ได้ (4) kv garbage/overflow/no-= ถูกทิ้ง ไม่ใช่ 0.0 (5) แก้ Outcome ที่คืนมาไม่กระทบรันถัดไป (snapshot แยกตัว)
 - SPEC §12 ขยายย่อหน้า trust boundary ให้ตรงหลักฐานชุดนี้ + ระบุข้อจำกัด process เดียวกันชัด ๆ
 - Gate: cargo test 43 lib (+ hostile test) เขียวทั้ง profile ผ่าน gate.cmd; C ABI consumer PASS (reject/compile_error เหมือนเดิม)
+
+## B81 (2026-12-13) — Phase C: MuJoCo friction robustness วัดซ้ำบน HEAD ปัจจุบัน (exit criteria)
+
+- รัน scripts/mujoco_seeds.py (pick2) + scripts/mujoco_pick3_seeds.py (pick3) บน HEAD e73e627 สด: pick2 friction x 5/5 median +0.066 (weld 5/5 +0.183; Y negative control friction 0/4 ตามดีไซน์ planar, weld 4/4 disclosed); pick3 friction 13/13 median +0.071, weld 13/13 +0.176, stops=0 ทั้งคู่
+- ตรงสถิติ B47/B50 เดิมทุกจุด — friction-only grasp (default ตั้งแต่ B9) เชื่อถือได้ในตำแหน่งที่วัดใน workspace ทั้งสอง demo; ไม่เปลี่ยน default ใด ๆ (ตัวเลขถึงเกณฑ์อยู่แล้ว ไม่ต้องแก้ demo)
+- Phase C exit: SPEC §12 trust boundary (B80) + hostile-host tests + ตาราง success rate นี้ใน RESULTS.md
+- ไม่แตะโค้ด/expected/tests/gate ใด ๆ ในรอบนี้ (วัดอย่างเดียว + เอกสาร)

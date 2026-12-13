@@ -1,4 +1,4 @@
-# SESSION_HANDOFF — HUN (อัปเดต 2026-12-13, HEAD cb1e5b0 + B80)
+# SESSION_HANDOFF — HUN (อัปเดต 2026-12-13, HEAD e73e627 + B81)
 
 ## อ่านก่อนเริ่มทุก session
 1. `AGENTS.md` (invariants + gate) — ห้ามแก้ expected/tests/เกณฑ์เพื่อให้ผ่าน
@@ -19,7 +19,7 @@
 ## งานถัดไป (ตามลำดับ)
 1. Phase B หลักปิดแล้ว (B78 mutation 23/23, B79 grammar fuzz) — เหลือ property แบบสุ่มเต็มรูป (ต้องขอเจ้าของก่อนถ้าเพิ่ม dependency; harness เดิมแบบ deterministic ใช้ได้อยู่)
 2. ai() provider จริงผ่าน proposal path เท่านั้น (M3) — ปัจจุบันยังเป็น stub fail-closed (D17)
-3. MuJoCo robustness ต่อ (pick3 friction/weld สถิติมีแล้ว B47/B50)
+3. Phase C ปิดแล้ว (B80+B81) — MuJoCo robustness วัดซ้ำสดใน B81 แล้ว (friction default ไว้ถูกแล้ว)
 4. FF merge hermes/long-term -> main + tag/release เมื่อเจ้าของสั่ง (ทำได้เองตามคำสั่งรอบนี้: ต้องรัน scripts/gate.cmd บน commit ที่จะ tag ก่อนเสมอ — เงื่อนไขเจ้าของ B60)
 
 ## ข้อห้ามคงเดิม
