@@ -1,0 +1,6 @@
+# Frozen test corpora are stored LF-only in the repo. Pinning eol=lf stops
+# core.autocrlf=true checkouts from rewriting them as CRLF, which made the
+# quality gate's raw-byte freeze check fail on content-identical files.
+safety-tests/** text eol=lf
+safety-tests-v2/** text eol=lf
+tasks/open/** text eol=lf
