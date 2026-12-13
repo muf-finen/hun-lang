@@ -100,6 +100,12 @@ robot <ชื่อ> {
 - **[ยังไม่ครบ]** ค่าที่แตกจากข้อเสนอคูณ/หารไม่ได้ (compile error แบบ fail-closed) แม้คูณกับ dimensionless ตามหัวข้อ 3
 - ไม่มี provider ให้ค่ากับ `ai()` = ข้อเสนอเป็น Missing ไม่ใช่ 0.0 (D17)
 - การสังเกตผล guard (B67): `guarded_ok(<joint>)` คืน `bool` แบบอ่านอย่างเดียว — `true` ถ้า guard ครั้งล่าสุดของ joint นั้นในรอบรันนี้**อนุมัติ**, `false` ถ้าถูก reject หรือยังไม่เคย guard เลย; อาร์กิวเมนต์ต้องเป็นชื่อข้อต่อที่ประกาศไว้ (อื่น ๆ = compile error) — ฟังก์ชันนี้เขียนสถานะไม่ได้และไม่ใช่ทางไปมอเตอร์ เป็นเพียงช่องสังเกตที่ทำให้โปรแกรมแยก "อนุมัติแล้ว" ออกจาก "ถูก reject เงียบ ๆ" ได้
+  **รูปแบบการรายงานผลแบบใช้ guard เสร็จแล้วรายงาน (pattern ที่วัดใน B93)**: interpreter ไม่พิมพ์คำว่า `OK`/`REJECT` เองหลัง `set` — โปรแกรมที่ต้องการรายงานผลต้องอ่าน `guarded_ok` แล้วพิมพ์เองทันทีหลัง `set`:
+  ```
+  set shoulder = guard(999.0rad, shoulder)
+  if guarded_ok(shoulder) { print("OK") } else { print("REJECT") }
+  ```
+  ค่า 999.0rad เกินขีด → guard reject (มอเตอร์ไม่ขยับ) → พิมพ์ `REJECT`; ค่าในขีดพิมพ์ `OK` — ห้ามพิมพ์ token เหล่านี้แบบไม่มีเงื่อนไข (ถือง่ายเป็นการเดาผล ไม่ใช่การตรวจจริง)
 - `ratelimits: <joint>: <ค่า><หน่วยของ joint>` ต่อจาก `limits:` (opt-in, ประกาศได้เฉพาะ joint ที่มีอยู่ ค่า finite > 0) — `guard` ปฏิเสธแบบ reject (ทางเดียวกันกับนอกช่วง: ไม่สั่ง joint นั้นรอบนั้น + hold + นับ rejects) ถ้า |ค่า − ค่าล่าสุดที่เคยผ่าน guard ของ joint นั้น| เกินเพดาน; ครั้งแรกที่ joint ยังไม่มีค่าเดิม = ผ่านเสมอ (ไม่มีอะไรให้เทียบ); ไม่ประกาศ `ratelimits` = ไม่จำกัดอัตราแบบเดิม
 - think ห้าม `set`; reflex เรียก `ai(...)` = compile error; main เรียก `ai(...)` = compile error
 
@@ -142,6 +148,7 @@ robot arm1 {
   main {
     let target = 0.5rad
     set shoulder = guard(target, shoulder)
+    if guarded_ok(shoulder) { print("OK") } else { print("REJECT") }
     print(1.0m / 0.5s)
   }
 }

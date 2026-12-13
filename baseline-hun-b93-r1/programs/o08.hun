@@ -1,0 +1,19 @@
+hun 0
+robot r {
+  joints: shoulder: rad
+  sensors: force0: N
+  limits: shoulder: -3.0rad..3.0rad
+  reflex c() -> rad {
+    deadline 0.002s
+    if present(sense force0) { let v = sense force0 + 1.0N
+      print(v) } else { print("MISSING") }
+    return 0.0rad
+  }
+  think t() -> dimensionless {
+    deadline 0.1s
+    return 0.0
+  }
+  main {
+    // sense is only available in reflex
+  }
+}
