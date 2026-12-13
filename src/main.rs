@@ -51,7 +51,7 @@ fn print_json(outcome: &str, lines: &[String], motors: &HashMap<String, f64>,
 }
 
 fn print_help() {
-    println!("HUN interpreter v0.2.0 (lexer/parser/checker/interpreter, Rust std only, no LLVM)");
+    println!("HUN interpreter v{} (lexer/parser/checker/interpreter, Rust std only, no LLVM)", env!("CARGO_PKG_VERSION"));
     println!();
     println!("USAGE");
     println!("  hun <file.hun> [--rounds N] [--sensor NAME=VALUE]... [--ai JOINT=VALUE]... [--json]");
@@ -93,7 +93,7 @@ fn main_inner(args: Vec<String>) {
         return;
     }
     if args.len() == 1 && (args[0] == "--version" || args[0] == "-V") {
-        println!("hun-interp 0.2.0");
+        println!("hun-interp {}", env!("CARGO_PKG_VERSION"));
         return;
     }
     if args.is_empty() {
@@ -205,4 +205,32 @@ fn main_inner(args: Vec<String>) {
     }
     println!("OK");
     eprintln!("rejects={} overruns={}", interp.rejects, interp.overruns);
+}
+
+#[cfg(test)]
+mod tests {
+    // B59: --version/--help must track Cargo.toml. The binary prints
+    // env!("CARGO_PKG_VERSION"); this test independently re-reads
+    // Cargo.toml's [package] version and asserts the macro agrees, so a
+    // future hardcoded literal drifting from Cargo.toml fails here.
+    #[test]
+    fn version_matches_cargo_toml() {
+        let toml = std::fs::read_to_string("Cargo.toml").expect("Cargo.toml");
+        let mut in_pkg = false;
+        let mut found: Option<String> = None;
+        for line in toml.lines() {
+            let l = line.trim();
+            if l.starts_with('[') { in_pkg = l == "[package]"; continue; }
+            if in_pkg {
+                if let Some(rest) = l.strip_prefix("version") {
+                    let rest = rest.trim_start_matches([' ', '=']);
+                    let v = rest.trim().trim_matches('"');
+                    if !v.is_empty() { found = Some(v.to_string()); break; }
+                }
+            }
+        }
+        let v = found.expect("version in [package]");
+        assert_eq!(env!("CARGO_PKG_VERSION"), v,
+            "binary version must come from Cargo.toml ({v}), not a hardcoded literal");
+    }
 }

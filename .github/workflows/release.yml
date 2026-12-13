@@ -45,7 +45,9 @@ jobs:
           exe="target/${{ matrix.target }}/release/hun-interp"
           [ -f "$exe.exe" ] && exe="$exe.exe" || true
           cp "$exe" "dist/${{ matrix.artifact }}"
-          shasum -a 256 "dist/${{ matrix.artifact }}" > "dist/${{ matrix.artifact }}.sha256" 2>/dev/null || sha256sum "dist/${{ matrix.artifact }}" > "dist/${{ matrix.artifact }}.sha256"
+          # Checksum file must name the artifact bare (no dist/ prefix) so
+          # `sha256sum -c <file>.sha256` works next to the downloaded file.
+          (cd dist && shasum -a 256 "${{ matrix.artifact }}" > "${{ matrix.artifact }}.sha256" 2>/dev/null || sha256sum "${{ matrix.artifact }}" > "${{ matrix.artifact }}.sha256")
           ls -lh dist/
       - uses: actions/upload-artifact@v4
         with:

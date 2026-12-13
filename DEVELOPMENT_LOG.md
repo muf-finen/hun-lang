@@ -578,3 +578,11 @@
 - GREEN ขั้นต่ำ: Stmt::Propose ใน checker.rs ไม่ insert proposal เมื่อไม่มีค่าในช่อง ai:<joint> (present = false โดยธรรมชาติ) — ไม่แตะ API/CLI/schema ใด
 - Gate หลังแก้: cargo test + --release 38/38, danger 40/40 leak=0, safe 27/27, property 1,500/0, fuzz 300 controlled, pick2 PASS +0.066, pick3 corner PASS +0.067 (inject ผ่าน guard เหมือนเดิมทุก waypoint), examples ที่ set ตรงใน main ไม่เปลี่ยนผล
 - บันทึก DECISIONS D17; ยังไม่มี LLM provider จริง — ช่อง ai:<joint> ยังเป็น harness injection เท่านั้น
+
+## 2026-12-13 — B59: --version/help ตรง Cargo.toml + .sha256 ไม่มี path + scripts/gate.cmd (เกณฑ์เจ้าของ 3 ข้อ) — ยังไม่ release ใหม่ตามเงื่อนไข
+
+- (1) --version/--help เดิมพิมพ์ 0.2.0 แบบ hardcoded ทั้งที่ Cargo.toml เป็น 0.3.0: เปลี่ยนเป็น env!("CARGO_PKG_VERSION") ทั้งสองจุด + regression version_matches_cargo_toml อ่าน Cargo.toml [package] version ตรง ๆ มาเทียบ (กันหลุดซ้ำ) — วัดจริง binary พิมพ์ hun-interp 0.3.0 / HUN interpreter v0.3.0
+- (2) .github/workflows/release.yml: checksum เขียนจากในโฟลเดอร์ dist/ แล้ว ชื่อไฟล์ใน .sha256 เป็นชื่อเปล่าไม่มี prefix dist/ — `sha256sum -c` ใช้งานได้ข้างไฟล์ที่ดาวน์โหลดทันที (ของเดิมต้องสร้าง dist/ จำลองก่อนตามที่เจอใน B54); จะเห็นผลจริงใน release ถัดไปเท่านั้น ไม่ได้แก้ release v0.3.0 ย้อนหลัง
+- (3) scripts/gate.cmd (+ scripts/gate_suites.py): ตั้ง CARGO_HOME/RUSTUP_HOME เป็น .cargo/.rustup ของโปรเจกต์เอง (ไม่แตะ user profile), cargo test ต้องผ่าน และ safety-tests + safety-tests-v2 ทั้ง 60 ไฟล์ต้องตรง expected ทั้ง outcome kind และ exit code (compile_error/2, reject/3, trap/4, value->ok/0) จึงจะ exit 0 — วัดจริง: gate PASS (60/60); negative probe (expected ผิดโดยตั้งใจในสำเนาชั่วคราว) -> rc=1 พร้อมชื่อไฟล์ที่ผิด แปลว่า gate จับผิดได้จริง ไม่ใช่แค่รายงานเขียว
+- ตามเงื่อนไขข้อ 3 ของเจ้าของ: **ยังไม่ release ใหม่** จนกว่าเจ้าของจะเพิ่ม gate นี้เข้าเงื่อนไขและ gate ผ่าน — รอบนี้แจ้งให้ทราบตามที่สั่ง ไม่แตะ tag/release เดิม
+- Gate ประกอบ: cargo test 38/38 (รวม version test ใหม่)
