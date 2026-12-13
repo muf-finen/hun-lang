@@ -155,3 +155,41 @@ fn cli_fmt_mode_reprints_canonically() {
     let (code4, _text4) = run_cli(&[&bad.to_string_lossy(), "--fmt"]);
     assert_eq!(code4, 2, "--fmt on unparseable input must exit 2");
 }
+
+// B86 (Phase D): PARSE errors carry line AND column (line:col from the
+// token stream). HIR-gate errors still carry line only: HExpr/HStmt store
+// line numbers but no column (AST Expr/Stmt tuples carry line only), and
+// threading columns through every AST node is a larger change than this
+// slice — recorded honestly instead of faking a column. Outcome/exit
+// codes unchanged on both paths.
+#[test]
+fn cli_errors_carry_line_and_column() {
+    let dir = std::env::temp_dir();
+    // parse-level error on line 2 (robot with no name): line:col required.
+    let bad = dir.join("hun-b86-parse.hun");
+    std::fs::write(&bad, "hun 0
+robot   {
+").unwrap();
+    let (code, text) = run_cli(&[&bad.to_string_lossy()]);
+    assert_eq!(code, 2, "parse error must exit 2, got {code}: {text}");
+    assert!(text.contains("line 2:"), "parse error must keep line: {text}");
+    let has_col = text.split_whitespace().any(|w| {
+        w.starts_with("2:") && w[2..].trim_end_matches(|c: char| !c.is_ascii_digit()).parse::<usize>().map(|c| (1..=200).contains(&c)).unwrap_or(false)
+    });
+    assert!(has_col, "parse error must carry a real column after 2::: {text}");
+    // HIR-gate error (unit mismatch): line present, outcome/rc unchanged;
+    // column is NOT claimed on this path (see header comment).
+    let f = dir.join("hun-b86-hir.hun");
+    std::fs::write(&f, "hun 0
+robot r {
+  joints: s: rad
+  limits: s: -3.0rad..3.0rad
+    reflex c() -> rad { deadline 0.002s set s = guard(1.0m, s) return 0.0rad }
+  think p() -> dimensionless { deadline 0.1s return 0.0 }
+  main { print(1) }
+}
+").unwrap();
+    let (code2, text2) = run_cli(&[&f.to_string_lossy()]);
+    assert_eq!(code2, 2, "unit mismatch must exit 2, got {code2}: {text2}");
+    assert!(text2.contains("line 5: unit mismatch"), "HIR error keeps line form: {text2}");
+}

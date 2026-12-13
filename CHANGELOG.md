@@ -91,6 +91,11 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ## [Unreleased]
 
+### Added (B86, 2026-12-13)
+- Parse-error messages now carry `line:col` (1-based column from the token
+  stream); HIR-gate errors remain line-only until AST nodes carry columns.
+
+
 ### Added (B82–B84, 2026-12-13)
 
 ### Fixed (B73–B76, 2026-12-13, branch hermes/long-term)

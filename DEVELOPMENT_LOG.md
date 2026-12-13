@@ -822,3 +822,11 @@
 - CI: main + hermes/long-term + Release workflow เขียวหมด (runs 49122473756/49122473767/49122479088) -> https://github.com/muf-finen/hun-lang/releases/tag/v0.3.3 (assets 6 ไฟล์ครบ)
 - ตรวจ artifact จริง: sha256sum -c ผ่าน (9256a4ef...), binary พิมพ์ hun-interp 0.3.3 และ help มี --check/--fmt ครบ; โฟลเดอร์ชั่วคราวลบแล้ว
 - เนื้อหารอบนี้: B82 --check, B83 error hints, B84 --fmt, B80 FFI parse_kv fail-closed
+
+## B86 (2026-12-13) — Phase D: column ในข้อความ parse error (line:col จาก Token)
+
+- RED: cli_errors_carry_line_and_column ล้มก่อนแก้ (ไม่มีคอลัมน์ในข้อความ)
+- GREEN: lexer เพิ่ม col (1-based จากต้นบรรทัด) ใน Token ทุกชนิด; parser เพิ่ม lc()="line:col" และใช้กับข้อความ format!("line {}:...) ทุกจุด — จุดที่ line() ใช้เป็นค่าตัวเลขเก็บเข้า AST node คงเดิม (regex รอบแรกกวาดโดน 6 จุดนั้นและแก้คืนแล้ว บันทึกไว้กันซ้ำ)
+- ตัวอย่างจริง: `robot   {` ได้ "line 2:15: expected identifier" (คอลัมน์ 15 = ตำแหน่ง `{`) rc=2 เหมือนเดิม
+- ข้อจำกัดที่บันทึกตรง ๆ: HIR-gate errors (เช่น unit mismatch) ยังเป็น line ล้วน เพราะ HExpr/HStmt และ AST Expr/Stmt เก็บแค่หมายเลขบรรทัด — การร้อยคอลัมน์ผ่านทุก AST node เป็นงานใหญ่กว่า slice นี้ จึงไม่เคลมเกินจริงในข้อความหรือเทสต์
+- Gate: suites 60/60 + cargo test ผ่าน gate.cmd; outcome/exit code ทุกเส้นทางไม่เปลี่ยน

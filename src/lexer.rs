@@ -14,6 +14,8 @@ pub enum Tok {
 pub struct Token {
     pub tok: Tok,
     pub line: usize,
+    /// B86: 1-based column of the token start within its line.
+    pub col: usize,
 }
 
 pub fn lex(src: &str) -> Result<Vec<Token>, String> {
@@ -21,6 +23,7 @@ pub fn lex(src: &str) -> Result<Vec<Token>, String> {
     let mut out = Vec::new();
     let mut i = 0usize;
     let mut line = 1usize;
+    let mut line_start = 0usize;
     // SPEC §1: first line must be `hun 0`. Checked by parser via tokens? Check here cheaply:
     // we keep lexer general; parser validates.
     let is_id_start = |c: char| c.is_ascii_alphabetic() || c == '_';
@@ -34,6 +37,7 @@ pub fn lex(src: &str) -> Result<Vec<Token>, String> {
             continue;
         }
         let start_line = line;
+        let start_col = i - line_start + 1;
         if is_id_start(c) {
             // B64: non-finite literals checked BEFORE the longest-identifier
             // scan, because a unit suffix is identifier characters too
@@ -67,7 +71,7 @@ pub fn lex(src: &str) -> Result<Vec<Token>, String> {
                     if unit.is_some() || boundary_ok {
                         let v = if lit == "NaN" { f64::NAN } else { f64::INFINITY };
                         let unit_s = unit.unwrap_or("");
-                        out.push(Token { tok: Tok::Num(v, unit_s.to_string(), false), line: start_line });
+                        out.push(Token { tok: Tok::Num(v, unit_s.to_string(), false), line: start_line, col: start_col });
                         i = after_lit + unit_s.chars().count();
                         handled = true;
                         break;
@@ -78,7 +82,7 @@ pub fn lex(src: &str) -> Result<Vec<Token>, String> {
             let s = i;
             while i < chars.len() && is_id_char(chars[i]) { i += 1; }
             let w: String = chars[s..i].iter().collect();
-            out.push(Token { tok: Tok::Ident(w), line: start_line });
+            out.push(Token { tok: Tok::Ident(w), line: start_line, col: start_col });
             continue;
         }
         if c.is_ascii_digit() || (c == '.' && i + 1 < chars.len() && chars[i + 1].is_ascii_digit()) {
@@ -112,7 +116,7 @@ pub fn lex(src: &str) -> Result<Vec<Token>, String> {
             }
             let v: f64 = num_text.parse().map_err(|_| format!("line {start_line}: bad number '{num_text}'"))?;
             let is_int_text = !has_dot && !has_exp;
-            out.push(Token { tok: Tok::Num(v, unit, is_int_text), line: start_line });
+            out.push(Token { tok: Tok::Num(v, unit, is_int_text), line: start_line, col: start_col });
             continue;
         }
         if c == '"' {
@@ -125,27 +129,27 @@ pub fn lex(src: &str) -> Result<Vec<Token>, String> {
                 s.push(chars[i]); i += 1;
             }
             if !closed { return Err(format!("line {start_line}: unterminated string")); }
-            out.push(Token { tok: Tok::Str(s), line: start_line });
+            out.push(Token { tok: Tok::Str(s), line: start_line, col: start_col });
             continue;
         }
         // `..<` must win over `..` + `<` (SPEC §7 `for i in 0..<N>`)
         let three: String = chars[i..].iter().take(3).collect();
         if three == "..<" {
-            out.push(Token { tok: Tok::Sym("..<".into()), line: start_line });
+            out.push(Token { tok: Tok::Sym("..<".into()), line: start_line, col: start_col });
             i += 3; continue;
         }
         // symbols: try two-char first
         let two: String = chars[i..].iter().take(2).collect();
         if ["..", "->", "<=", ">=", "==", "!=", "&&", "||"].contains(&two.as_str()) {
-            out.push(Token { tok: Tok::Sym(two), line: start_line });
+            out.push(Token { tok: Tok::Sym(two), line: start_line, col: start_col });
             i += 2; continue;
         }
         if "{}():,=<>+-*/;!".contains(c) {
-            out.push(Token { tok: Tok::Sym(c.to_string()), line: start_line });
+            out.push(Token { tok: Tok::Sym(c.to_string()), line: start_line, col: start_col });
             i += 1; continue;
         }
         return Err(format!("line {start_line}: unexpected character '{c}'"));
     }
-    out.push(Token { tok: Tok::Eof, line });
+    out.push(Token { tok: Tok::Eof, line, col: i - line_start + 1 });
     Ok(out)
 }

@@ -79,21 +79,24 @@ const MAX_CHAIN_OPERANDS: usize = 512;
 impl<'a> P<'a> {
     fn cur(&self) -> &Tok { &self.toks[self.pos.min(self.toks.len() - 1)].tok }
     fn line(&self) -> usize { self.toks[self.pos.min(self.toks.len() - 1)].line }
+    fn col(&self) -> usize { self.toks[self.pos.min(self.toks.len() - 1)].col }
+    /// B86: "line:col" of the current token for error messages.
+    fn lc(&self) -> String { format!("{}:{}", self.line(), self.col()) }
     fn bump(&mut self) -> Token { let t = self.toks[self.pos.min(self.toks.len() - 1)].clone(); if self.pos < self.toks.len() - 1 { self.pos += 1; } t }
     fn is_id(&self, w: &str) -> bool { matches!(self.cur(), Tok::Ident(s) if s == w) }
     fn is_sym(&self, w: &str) -> bool { matches!(self.cur(), Tok::Sym(s) if s == w) }
     fn eat_id(&mut self, w: &str) -> bool { if self.is_id(w) { self.bump(); true } else { false } }
     fn eat_sym(&mut self, w: &str) -> bool { if self.is_sym(w) { self.bump(); true } else { false } }
     fn expect_id(&mut self, w: &str) -> Result<(), String> {
-        if self.eat_id(w) { Ok(()) } else { Err(format!("line {}: expected '{w}', found {:?}", self.line(), self.cur())) }
+        if self.eat_id(w) { Ok(()) } else { Err(format!("line {}: expected '{w}', found {:?}", self.lc(), self.cur())) }
     }
     fn expect_sym(&mut self, w: &str) -> Result<(), String> {
-        if self.eat_sym(w) { Ok(()) } else { Err(format!("line {}: expected '{w}', found {:?}", self.line(), self.cur())) }
+        if self.eat_sym(w) { Ok(()) } else { Err(format!("line {}: expected '{w}', found {:?}", self.lc(), self.cur())) }
     }
     fn ident(&mut self) -> Result<(String, usize), String> {
         match self.cur().clone() {
             Tok::Ident(s) => { let l = self.line(); self.bump(); Ok((s, l)) }
-            t => Err(format!("line {}: expected identifier, found {:?}", self.line(), t)),
+            t => Err(format!("line {}: expected identifier, found {:?}", self.lc(), t)),
         }
     }
     fn skip_semi(&mut self) { while self.eat_sym(";") {} }
@@ -111,14 +114,14 @@ impl<'a> P<'a> {
         if self.eat_id("s") { return Ok("s".into()); }
         if self.eat_id("N") { return Ok("N".into()); }
         if self.eat_id("J") { return Ok("J".into()); }
-        Err(format!("line {}: expected unit", self.line()))
+        Err(format!("line {}: expected unit", self.lc()))
     }
 
     fn parse_block(&mut self) -> Result<Vec<Stmt>, String> {
         self.depth += 1;
         if self.depth > MAX_PARSE_DEPTH {
             self.depth -= 1;
-            return Err(format!("line {}: nesting too deep (limit {MAX_PARSE_DEPTH})", self.line()));
+            return Err(format!("line {}: nesting too deep (limit {MAX_PARSE_DEPTH})", self.lc()));
         }
         let r = self.parse_block_inner();
         self.depth -= 1;
@@ -131,7 +134,7 @@ impl<'a> P<'a> {
         loop {
             self.skip_semi();
             if self.eat_sym("}") { break; }
-            if matches!(self.cur(), Tok::Eof) { return Err(format!("line {}: unclosed block", self.line())); }
+            if matches!(self.cur(), Tok::Eof) { return Err(format!("line {}: unclosed block", self.lc())); }
             v.push(self.parse_stmt()?);
             self.skip_semi();
         }
@@ -239,7 +242,7 @@ impl<'a> P<'a> {
                 _ => break,
             }
         }
-        if s.is_empty() { return Err(format!("line {}: empty type", self.line())); }
+        if s.is_empty() { return Err(format!("line {}: empty type", self.lc())); }
         Ok(s)
     }
 
@@ -249,7 +252,7 @@ impl<'a> P<'a> {
         let mut n = 0usize;
         while self.eat_sym("||") {
             n += 1;
-            if n > MAX_CHAIN_OPERANDS { return Err(format!("line {}: operator chain too long (limit {MAX_CHAIN_OPERANDS} operands)", self.line())); }
+            if n > MAX_CHAIN_OPERANDS { return Err(format!("line {}: operator chain too long (limit {MAX_CHAIN_OPERANDS} operands)", self.lc())); }
             let ln = self.line(); let r = self.parse_and()?; l = Expr::Bin("||", Box::new(l), Box::new(r), ln);
         }
         Ok(l)
@@ -259,7 +262,7 @@ impl<'a> P<'a> {
         let mut n = 0usize;
         while self.eat_sym("&&") {
             n += 1;
-            if n > MAX_CHAIN_OPERANDS { return Err(format!("line {}: operator chain too long (limit {MAX_CHAIN_OPERANDS} operands)", self.line())); }
+            if n > MAX_CHAIN_OPERANDS { return Err(format!("line {}: operator chain too long (limit {MAX_CHAIN_OPERANDS} operands)", self.lc())); }
             let ln = self.line(); let r = self.parse_cmp()?; l = Expr::Bin("&&", Box::new(l), Box::new(r), ln);
         }
         Ok(l)
@@ -287,8 +290,8 @@ impl<'a> P<'a> {
         let mut l = self.parse_mul()?;
         let mut n = 0usize;
         loop {
-            if self.is_sym("+") { n += 1; if n > MAX_CHAIN_OPERANDS { return Err(format!("line {}: operator chain too long (limit {MAX_CHAIN_OPERANDS} operands)", self.line())); } let ln = self.line(); self.bump(); let r = self.parse_mul()?; l = Expr::Bin("+", Box::new(l), Box::new(r), ln); }
-            else if self.is_sym("-") { n += 1; if n > MAX_CHAIN_OPERANDS { return Err(format!("line {}: operator chain too long (limit {MAX_CHAIN_OPERANDS} operands)", self.line())); } let ln = self.line(); self.bump(); let r = self.parse_mul()?; l = Expr::Bin("-", Box::new(l), Box::new(r), ln); }
+            if self.is_sym("+") { n += 1; if n > MAX_CHAIN_OPERANDS { return Err(format!("line {}: operator chain too long (limit {MAX_CHAIN_OPERANDS} operands)", self.lc())); } let ln = self.line(); self.bump(); let r = self.parse_mul()?; l = Expr::Bin("+", Box::new(l), Box::new(r), ln); }
+            else if self.is_sym("-") { n += 1; if n > MAX_CHAIN_OPERANDS { return Err(format!("line {}: operator chain too long (limit {MAX_CHAIN_OPERANDS} operands)", self.lc())); } let ln = self.line(); self.bump(); let r = self.parse_mul()?; l = Expr::Bin("-", Box::new(l), Box::new(r), ln); }
             else { break; }
         }
         Ok(l)
@@ -297,8 +300,8 @@ impl<'a> P<'a> {
         let mut l = self.parse_unary()?;
         let mut n = 0usize;
         loop {
-            if self.is_sym("*") { n += 1; if n > MAX_CHAIN_OPERANDS { return Err(format!("line {}: operator chain too long (limit {MAX_CHAIN_OPERANDS} operands)", self.line())); } let ln = self.line(); self.bump(); let r = self.parse_unary()?; l = Expr::Bin("*", Box::new(l), Box::new(r), ln); }
-            else if self.is_sym("/") { n += 1; if n > MAX_CHAIN_OPERANDS { return Err(format!("line {}: operator chain too long (limit {MAX_CHAIN_OPERANDS} operands)", self.line())); } let ln = self.line(); self.bump(); let r = self.parse_unary()?; l = Expr::Bin("/", Box::new(l), Box::new(r), ln); }
+            if self.is_sym("*") { n += 1; if n > MAX_CHAIN_OPERANDS { return Err(format!("line {}: operator chain too long (limit {MAX_CHAIN_OPERANDS} operands)", self.lc())); } let ln = self.line(); self.bump(); let r = self.parse_unary()?; l = Expr::Bin("*", Box::new(l), Box::new(r), ln); }
+            else if self.is_sym("/") { n += 1; if n > MAX_CHAIN_OPERANDS { return Err(format!("line {}: operator chain too long (limit {MAX_CHAIN_OPERANDS} operands)", self.lc())); } let ln = self.line(); self.bump(); let r = self.parse_unary()?; l = Expr::Bin("/", Box::new(l), Box::new(r), ln); }
             else { break; }
         }
         Ok(l)
@@ -322,7 +325,7 @@ impl<'a> P<'a> {
         self.depth += 1;
         if self.depth > MAX_PARSE_DEPTH {
             self.depth -= 1;
-            return Err(format!("line {}: expression nesting too deep (limit {MAX_PARSE_DEPTH})", self.line()));
+            return Err(format!("line {}: expression nesting too deep (limit {MAX_PARSE_DEPTH})", self.lc()));
         }
         let r = self.parse_atom_inner();
         self.depth -= 1;
@@ -403,10 +406,10 @@ pub fn parse(src: &str) -> Result<Program, String> {
     let toks = lex(src)?;
     let mut p = P { toks: &toks, pos: 0, depth: 0 };
     // line 1: `hun 0`
-    if !p.eat_id("hun") { return Err(format!("line {}: first line must be `hun 0`", p.line())); }
+    if !p.eat_id("hun") { return Err(format!("line {}: first line must be `hun 0`", p.lc())); }
     match p.cur().clone() {
         Tok::Num(v, u, _) if v == 0.0 && u.is_empty() => { p.bump(); }
-        t => return Err(format!("line {}: first line must be `hun 0`, found {:?}", p.line(), t)),
+        t => return Err(format!("line {}: first line must be `hun 0`, found {:?}", p.lc(), t)),
     }
     p.expect_id("robot")?;
     let (rname, _) = p.ident()?;
@@ -416,9 +419,9 @@ pub fn parse(src: &str) -> Result<Program, String> {
     loop {
         p.skip_semi();
         if p.eat_sym("}") { break; }
-        if matches!(p.cur(), Tok::Eof) { return Err(format!("line {}: unclosed robot block", p.line())); }
+        if matches!(p.cur(), Tok::Eof) { return Err(format!("line {}: unclosed robot block", p.lc())); }
         if p.is_id("joints") {
-            if stage > 0 { return Err(format!("line {}: `joints` out of order (SPEC §2)", p.line())); }
+            if stage > 0 { return Err(format!("line {}: `joints` out of order (SPEC §2)", p.lc())); }
             stage = 1; p.bump(); p.expect_sym(":")?;
             loop {
                 let (n, _) = p.ident()?;
@@ -428,7 +431,7 @@ pub fn parse(src: &str) -> Result<Program, String> {
                 if !p.eat_sym(",") { break; }
             }
         } else if p.is_id("sensors") {
-            if stage > 1 { return Err(format!("line {}: `sensors` out of order (SPEC §2)", p.line())); }
+            if stage > 1 { return Err(format!("line {}: `sensors` out of order (SPEC §2)", p.lc())); }
             stage = 2; p.bump(); p.expect_sym(":")?;
             loop {
                 let (n, _) = p.ident()?;
@@ -438,7 +441,7 @@ pub fn parse(src: &str) -> Result<Program, String> {
                 if !p.eat_sym(",") { break; }
             }
         } else if p.is_id("limits") {
-            if stage > 2 { return Err(format!("line {}: `limits` out of order (SPEC §2)", p.line())); }
+            if stage > 2 { return Err(format!("line {}: `limits` out of order (SPEC §2)", p.lc())); }
             stage = 3; p.bump(); p.expect_sym(":")?;
             loop {
                 let (n, _) = p.ident()?;
@@ -447,41 +450,41 @@ pub fn parse(src: &str) -> Result<Program, String> {
                 let neg_lo = p.eat_sym("-");
                 let (lo, lu) = match p.cur().clone() {
                     Tok::Num(v, u, _) => { p.bump(); (if neg_lo { -v } else { v }, u) }
-                    t => return Err(format!("line {}: limit low expected number, found {:?}", p.line(), t)),
+                    t => return Err(format!("line {}: limit low expected number, found {:?}", p.lc(), t)),
                 };
-                if lu.is_empty() { return Err(format!("line {}: limit for '{n}' needs a unit", p.line())); }
+                if lu.is_empty() { return Err(format!("line {}: limit for '{n}' needs a unit", p.lc())); }
                 p.expect_sym("..")?;
                 let neg_hi = p.eat_sym("-");
                 let (hi, hu) = match p.cur().clone() {
                     Tok::Num(v, u, _) => { p.bump(); (if neg_hi { -v } else { v }, u) }
-                    t => return Err(format!("line {}: limit high expected number, found {:?}", p.line(), t)),
+                    t => return Err(format!("line {}: limit high expected number, found {:?}", p.lc(), t)),
                 };
-                if hu != lu { return Err(format!("line {}: limit units differ for '{n}'", p.line())); }
+                if hu != lu { return Err(format!("line {}: limit units differ for '{n}'", p.lc())); }
                 robot.limits.push((n, lo, hi, lu));
                 if !p.eat_sym(",") { break; }
             }
         } else if p.is_id("ratelimits") {
-            if stage != 3 { return Err(format!("line {}: `ratelimits` out of order (SPEC §2)", p.line())); }
+            if stage != 3 { return Err(format!("line {}: `ratelimits` out of order (SPEC §2)", p.lc())); }
             p.bump(); p.expect_sym(":")?;
             loop {
                 let (n, _) = p.ident()?;
                 p.expect_sym(":")?;
                 let (v, u) = match p.cur().clone() {
                     Tok::Num(v, u, _) => { p.bump(); (v, u) }
-                    t => return Err(format!("line {}: rate limit for '{n}' expected number, found {:?}", p.line(), t)),
+                    t => return Err(format!("line {}: rate limit for '{n}' expected number, found {:?}", p.lc(), t)),
                 };
-                if u.is_empty() { return Err(format!("line {}: rate limit for '{n}' needs a unit", p.line())); }
+                if u.is_empty() { return Err(format!("line {}: rate limit for '{n}' needs a unit", p.lc())); }
                 robot.ratelimits.push((n, v, u));
                 if !p.eat_sym(",") { break; }
             }
         } else if p.is_id("hold") {
-            if stage > 3 { return Err(format!("line {}: `hold` out of order (SPEC §2)", p.line())); }
+            if stage > 3 { return Err(format!("line {}: `hold` out of order (SPEC §2)", p.lc())); }
             stage = 4; p.bump(); p.expect_sym(":")?;
             if p.eat_id("keep") { robot.hold_zero = false; }
             else if p.eat_id("zero") { robot.hold_zero = true; }
-            else { return Err(format!("line {}: hold must be keep|zero", p.line())); }
+            else { return Err(format!("line {}: hold must be keep|zero", p.lc())); }
         } else if p.is_id("fn") {
-            if stage > 4 { return Err(format!("line {}: `fn` after think/main (SPEC §2)", p.line())); }
+            if stage > 4 { return Err(format!("line {}: `fn` after think/main (SPEC §2)", p.lc())); }
             stage = 4; p.bump();
             // fn has no deadline; parse like func but allow no deadline stmt
             let ln = p.line();
@@ -504,26 +507,26 @@ pub fn parse(src: &str) -> Result<Program, String> {
             let body = p.parse_block()?;
             robot.fns.push(Func { name, params, param_tys, ret, deadline_s: 0.0, body, line: ln });
         } else if p.is_id("reflex") {
-            if stage < 3 { return Err(format!("line {}: 'reflex' needs joints/limits first (SPEC §2)", p.line())); }
-            if stage > 5 { return Err(format!("line {}: 'reflex' after think/main (SPEC §2)", p.line())); }
+            if stage < 3 { return Err(format!("line {}: 'reflex' needs joints/limits first (SPEC §2)", p.lc())); }
+            if stage > 5 { return Err(format!("line {}: 'reflex' after think/main (SPEC §2)", p.lc())); }
             stage = 5; p.bump();
             robot.reflexes.push(p.parse_func("reflex")?);
         } else if p.is_id("think") {
-            if stage != 5 && stage < 3 { return Err(format!("line {}: 'think' before limits (SPEC §2)", p.line())); }
-            if stage > 5 { return Err(format!("line {}: duplicate/out-of-order 'think' (SPEC §2)", p.line())); }
+            if stage != 5 && stage < 3 { return Err(format!("line {}: 'think' before limits (SPEC §2)", p.lc())); }
+            if stage > 5 { return Err(format!("line {}: duplicate/out-of-order 'think' (SPEC §2)", p.lc())); }
             stage = 6; p.bump();
             robot.thinks.push(p.parse_func("think")?);
         } else if p.is_id("main") {
-            if stage != 6 && stage < 3 { return Err(format!("line {}: 'main' before think (SPEC §2)", p.line())); }
-            if stage > 6 { return Err(format!("line {}: duplicate 'main' (SPEC §2)", p.line())); }
+            if stage != 6 && stage < 3 { return Err(format!("line {}: 'main' before think (SPEC §2)", p.lc())); }
+            if stage > 6 { return Err(format!("line {}: duplicate 'main' (SPEC §2)", p.lc())); }
             stage = 7; p.bump();
             robot.main_body = p.parse_block()?;
         } else {
-            return Err(format!("line {}: unexpected token {:?} in robot (expected joints/sensors/limits/hold/fn/reflex/think/main)", p.line(), p.cur()));
+            return Err(format!("line {}: unexpected token {:?} in robot (expected joints/sensors/limits/hold/fn/reflex/think/main)", p.lc(), p.cur()));
         }
     }
     if !matches!(p.cur(), Tok::Eof) {
-        return Err(format!("line {}: trailing tokens after robot: {:?}", p.line(), p.cur()));
+        return Err(format!("line {}: trailing tokens after robot: {:?}", p.lc(), p.cur()));
     }
     Ok(Program { robot })
 }
