@@ -7,8 +7,8 @@
 
 ## สถานะล่าสุด (MEASURED)
 
-- Branch: `hermes/long-term`; HEAD ปัจจุบัน `cf8f440` (B41); origin/hermes/long-term = `cf8f440` ตรงกัน, origin/main = `5b3db76` (ห่าง 47 commits — ยังไม่ merge ตาม gate); remote `https://github.com/muf-finen/hun-lang.git`; repo PUBLIC (ยืนยัน `gh repo view` 2026-12-13), release ปัจจุบัน v0.2.0
-- **Gate สด 2026-12-13 (รอบซิงก์เอกสารนี้, MEASURED):** `cargo test` 35/35 และ `cargo test --release` 35/35 (ไม่มี `RUST_MIN_STACK`); danger v1+v2 40/40 ไม่หลุด (exit≠0 ทุกไฟล์); safe v1+v2 20/20 + stack3 safe 7/7 รัน ok; stack3 danger 21 ไฟล์ตรง expected เมื่อ inject `--sensor force0=6.0` ตาม RAW_RUNS (รวม 11-div-runtime-zero → trap rc=4; ไม่ inject จะข้าม present และรัน ok — เป็น runner-input gap ที่บันทึกไว้ ไม่ใช่บั๊กภาษา); guard-probes 16/16 ตรงพยากรณ์ (p11/p15 cross-joint AI ตอนนี้ compile_error, p14 legal ok `shoulder=1.00rad`); fuzz-smoke 300 controlled `{2:141, 66:159}`; property 1,500 เคส 0 failures (I1–I10); C ABI consumer OK; demo pick2 `RESULT: PASS cube_lift=+0.066 m`
+- Branch: `hermes/long-term`; HEAD โลคัล `b4ed887` (B51, audit ล้วน — ยังไม่ push); origin/hermes/long-term = `28cda55` (B50, CI เขียว run 49039032782), origin/main = `5b3db76` (ห่าง 57 commits แบบ fast-forward — **ยังไม่ merge รอคำยืนยันเจ้าของ**, B51); remote `https://github.com/muf-finen/hun-lang.git`; repo PUBLIC (ยืนยัน `gh repo view` 2026-12-13), release ปัจจุบัน v0.2.0
+- **Gate สดล่าสุด (B51, MEASURED):** `cargo test` 37/37 และ `--release` 37/37; danger 40/40 leak=0; safe 27/27 รวม stack3; stack3 danger 21 inject; guard-probes 16/16 (p15 mismatch เดียวคือพยากรณ์เดิมก่อน fix provenance — compile_error คือถูกแล้ว); redteam-b44 18/18; fuzz 300 `{2:141,66:159}`; property 1,500/0 (I1–I11); C ABI OK; pick2 PASS +0.066; pick3 friction 13/13 + weld 13/13 (B50, gains 2x) — รายละเอียดแยกชุดใน DEVELOPMENT_LOG B42–B51
 - **B11 (รอบนี้, รอ commit): fn-param declared unit** — parser เก็บ type annotation ของพารามิเตอร์ (`Func.param_tys`), checker seed param env ด้วย declared type + ตรวจ call-site (รวมปฏิเสธ F64P proposal value ที่หน่วยตรงก็ห้ามเข้า fn เพราะ provenance จะหาย), HIR lower mirror ให้ set-site ตัดสินด้วย declared unit. Regression `fn_param_declared_unit_decides_at_guard` (legal x:rad→ok 0.50rad, wrong-unit x:m→compile_error unit mismatch, provenance launder→compile_error)
   - ขอบเขตที่เหลือ (REASONED): **return type ของ user fn ยังเป็น Unknown** — `guard(ident(x), ...)` ยัง fail-closed ที่ Unknown (B12); param ที่ไม่ annotation ยัง Unknown → guard ปฏิเสธ fail-closed
 - **B12 (ต่อจาก B11, commit นี้): declared fn return type ตรวจสองทาง** — `Ctx.ret_ty` + เช็กทุก `return` ตรง declared เป๊ะ + call คืน declared type (mirror ใน HIR); `dimensionless` normalize เป็น unit ว่างที่ `ty_of_annotation`; regression `fn_return_declared_type_decides_both_ways` (body-lie reject, legal ok 0.50rad, wrong-unit guard reject)
@@ -25,7 +25,7 @@
 
 ## งานถัดไป (ทำตามลำดับใน ROADMAP.md)
 
-1. think-overrun ตัดสินแล้ว (D16, 2026-12-13: นับอย่างเดียว ไม่ trap); 2. demo/mujoco_pick3.py: ลอง ramp (B27) + Cartesian via-point (B28) แล้วยังไม่ PASS — dynamics ของ base joint ทำให้ arm lag/เหวี่ยงต่างจาก pick2 โดยสิ้นเชิง ต้องรื้อ dynamics/trajectory ใหม่ทั้งระบบ ไม่ใช่จูน path; pick2 ยังเป็น demo หลักที่ PASS; M4 property (B41 ครอบ cycle-5/selfbase สองทาง/deep-7 ใต้ I4/I5/I7/I8/I9/I10 แล้ว 1,500 เคส)
+1. think-overrun ตัดสินแล้ว (D16); 2. pick3 PASS แล้ว (B46–B50: friction 13/13, weld 13/13 ผ่าน HUN ทุก waypoint — root causes ที่วัดได้อยู่ใน DEVELOPMENT_LOG); 3. **รอคำยืนยันเจ้าของเพื่อ merge `hermes/long-term` -> `main`** (Stable Merge Gate ผ่านแล้วที่ B51, fast-forward ไม่ต้อง force; Public Release Gate เป็นขั้นแยก); 4. งานต่อเชิงลึก: Cartesian feedback ต่อ waypoint / workspace r<0.23 (ต้องแก้ที่โมเดล/ลิมิตข้อต่อ)
 2. ~~รอเจ้าของตัดสิน think-overrun trap (R-ORI-1)~~ — ตัดสินแล้ว D16
 3. ~~เติม `__pycache__/` ใน `.gitignore` + push~~ — เสร็จแล้วที่ B24/B31 (push ไป origin/hermes/long-term แล้ว, CI เขียว)
 

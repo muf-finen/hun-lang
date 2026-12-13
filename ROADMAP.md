@@ -1,4 +1,4 @@
-# ROADMAP — HUN (อัปเดตล่าสุด 2026-12-13, HEAD `cf8f440` B41)
+# ROADMAP — HUN (อัปเดตล่าสุด 2026-12-13, HEAD `28cda55` B50 บน origin / โลคัล `b4ed887` B51)
 
 > ไฟล์นี้สะท้อนโค้ดจริง ณ 2026-12-13 ไม่ใช่คำเคลม เอกสารลำดับงานเดิมยังอยู่ที่
 > `docs/LONG_TERM_PLAN.md` (Phase A–E) และ `DEVELOPMENT_ROADMAP.md` (M0–M2 done)
@@ -7,13 +7,13 @@
 
 | รายการ | สถานะ | หลักฐาน |
 |---|---|---|
-| Branch/HEAD | `hermes/long-term` @ `cf8f440` (B41) = origin/hermes/long-term; origin/main `5b3db76` ห่าง 47 commits | `git rev-parse HEAD origin/hermes/long-term origin/main` |
-| cargo test (debug+release, ไม่มี `RUST_MIN_STACK`) | **35/35 ทั้งสองแบบ** (B23 ถอด AST ออกจาก pipeline แล้ว, HIR เป็น gate เดียว — DECISIONS D15) | รันจริง 2026-12-13 รอบซิงก์เอกสาร |
+| Branch/HEAD | `hermes/long-term` @ `28cda55` (B50) = origin/hermes/long-term (โลคัล `b4ed887` B51 ยังไม่ push); origin/main `5b3db76` ห่าง 57 commits แบบ fast-forward — **รอคำยืนยัน merge** | `git rev-parse HEAD origin/hermes/long-term origin/main` |
+| cargo test (debug+release, ไม่มี `RUST_MIN_STACK`) | **37/37 ทั้งสองแบบ** (B43 pin think-overrun + B44 fn-return regression; B23 HIR เป็น gate เดียว — D15) | รันจริง B51 + CI run 49039032782 เขียว |
 | Safety suites v1+v2 danger / safe | **danger 40/40 ไม่หลุด, safe 20/20**; stack3 danger 21 ตรง expected (ต้อง inject `--sensor force0=6.0` ตาม RAW_RUNS), stack3 safe 7/7 | รันจริง 2026-12-13; ตัวเลข "66/66" ใน log เก่าคือ v1+v2+stack3 61 + poc-userfn danger 4 + ไฟล์เกรดอื่น — โปรดอ้างแยกชุดเสมอ (ดู SESSION_HANDOFF) |
 | Independent guard probes (16 ไฟล์) | ตรงพยากรณ์ทุกไฟล์: p00/p14 ok (legal), อื่น ๆ compile_error รวม p11/p15 cross-joint AI | `adversarial/guard-probes/REPORT.md` + รันซ้ำ 2026-12-13 |
 | Fuzz smoke | 300 controlled `{2:141, 66:159}` (รันสด 2026-12-13; การกระจายต่างจากรอบก่อนตาม seed/เวอร์ชัน — อ้าง distribution ล่าสุดเสมอ) | `fuzz-smoke.py` |
-| Property harness | 1,500 เคส 0 failures (I1–I10, seed 20261213) | `scripts/property_smoke.py --cases 1500` รันสด 2026-12-13 |
-| MuJoCo demo (`demo/mujoco_pick2.py`) | **ถึง RESULT: PASS**, friction default, `cube_lift=+0.066 m` | รันจริงรอบนี้ (`.venv` mujoco 4.1.0) |
+| Property harness | 1,500 เคส 0 failures (I1–I11 รวม fn-return laundering, seed 20261213) | `scripts/property_smoke.py --cases 1500` รันสด B45/B51 |
+| MuJoCo demos | pick2 friction PASS +0.066; **pick3 friction 13/13 + weld 13/13** (B46–B50, ผ่าน HUN ทุก waypoint; workspace r<0.23 ยังนอกขอบเขต) | `scripts/mujoco_pick3_seeds.py` รันสด B50 |
 | `ai()` runtime | ยังเป็น harness stub: คืนค่าที่ inject ผ่านช่อง `ai:<joint>` หรือ `0.0` ถ้าไม่มี (ไม่ใช่ LLM จริง) | `src/checker.rs` Propose; SPEC §6 |
 
 ## Milestone (ตามโจทย์ระยะยาว, ไม่ข้าม gate)
@@ -42,4 +42,5 @@
 - **B26–B28**: pick3 (base rotation + 3D IK) — ไม่ PASS (บันทึกเป็นข้อจำกัด ณ ขณะนั้น)
 - **B46**: pick3 friction **PASS** แล้ว (4 ตำแหน่ง friction + weld, cube_lift +0.065..+0.067m ผ่าน HUN ทุก waypoint) — root cause ที่วัดได้: (1) ik3 seed ตกกิ่ง elbow-flip ต้องใช้ seed กิ่ง pick2, (2) base joint ไม่มี damping/armature ทำให้แกว่งอิสระภายใต้โหลด ดู DEVELOPMENT_LOG B46; วัดสถิติ multi-position แล้ว (B47): friction 10/13, weld 12/13 — ตกที่ x=0.24 (IK ชน elbow clip, fail-closed STOP ถูกต้อง) และ corners (0.34,+-0.08) friction (tracking lag)
 - **B29–B41**: property harness ขยายต่อเนื่อง (fn/if/for/sense, indirect chains 2–6 hops, mutual/self cycles ถึง 5 ฟังก์ชัน, self-recursion base-case สองทาง, deep nesting ถึง 7 ชั้น) — 1,500 เคส 0 invariant violations ภายใต้ I1–I10 (scripts/property_smoke.py)
-- Repository **PUBLIC** แล้ว (ยืนยันด้วย `gh repo view` ซ้ำ 2026-12-13), License เป็น MIT ในไฟล์ `LICENSE`; release ล่าสุด v0.2.0 บน `main` (`5b3db76`) — branch พัฒนา `hermes/long-term` ห่าง main 47 commits (B23–B41) **ยังไม่ merge จนกว่า Stable Merge Gate จะตรวจครบและเจ้าของอนุมัติ** (ดู §8 โจทย์: ห้ามถือว่าผ่านบางชุด = พร้อม release)
+- **B42–B51**: ซิงก์เอกสาร (B42) + think-overrun D16 (B43) + red-team ชุดสดพบ/ปิด fn-return laundering (B44) + property I11 (B45) + pick3 PASS และสถิติครบ (B46–B50) + Stable Merge Gate audit ผ่าน รอคำยืนยัน merge (B51)
+- Repository **PUBLIC** แล้ว (ยืนยันด้วย `gh repo view` ซ้ำ 2026-12-13), License เป็น MIT ในไฟล์ `LICENSE`; release ล่าสุด v0.2.0 บน `main` (`5b3db76`) — branch พัฒนา `hermes/long-term` ห่าง main 57 commits (B23–B51) — Stable Merge Gate **ตรวจครบแล้วที่ B51** (โลคัล+CI+clean clone+secret scan) แต่ **ยังไม่ merge รอคำยืนยันเจ้าของ**; Public Release Gate แยกอีกขั้น (ดู §8)
