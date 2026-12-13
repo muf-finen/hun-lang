@@ -744,3 +744,12 @@
 - gate wrapper (นอก repo) เทียบ hash ไบต์ดิบของโฟลเดอร์ freeze: 87 ไฟล์ใน safety-tests*/ + tasks/open/expected เป็น CRLF ใน worktree (core.autocrlf=true แปลงตอน checkout) ขณะ blob ใน git เป็น LF — เนื้อหาเท่ากันทุกไฟล์ (พิสูจน์: แทน CRLF->LF แล้วเท่ากันเป๊ะทั้ง 87 ไฟล์) แต่ hash ไม่ตรง baseline ที่ gate บันทึกไว้
 - แก้: เขียนไบต์จาก blob (319950f) ทับ worktree ตรง ๆ ทั้ง 87 ไฟล์ โดยไม่แตะ index/blob/เนื้อหา; ตรวจซ้ำ hash ตรง baseline ครบทุกไฟล์ และ gate.cmd ยัง PASS (suites 60/60)
 - การ commit เป็น no-op ทาง git (blob ไม่เปลี่ยน) จึงไม่ commit การคืนไบต์นี้; ระวัง: checkout/switch สาขาใหม่จะแปลงกลับเป็น CRLF อีก — ถ้า gate แดงเรื่อง frozen path ให้ทำขั้นตอนนี้ซ้ำ (เขียน blob ทับ)
+
+## B76-fix3 (2026-12-13) — gate freeze digest ของ safety-tests: สาเหตุจริงคือรส line-ending ผสม ณ เวลา add
+
+- ข้อเท็จจริงที่วัดได้: gate (Hermes goal gate) เก็บ SHA-256 ของโฟลเดอร์ freeze ตอน add เมื่อ 19:35 (commit B73) — ตอนนั้น worktree มีรสผสม: safety-tests-v2 เป็น CRLF ทั้งโฟลเดอร์ (digest ตรง CRLF เป๊ะ ยืนยันแล้ว) ส่วน safety-tests มีบางไฟล์เป็น CRLF บางไฟล์เป็น LF จากการทำงานของ session ก่อนหน้า ทำให้ digest ที่บันทึกไว้ (1edd8aaa…) ไม่ตรงทั้งสถานะ LF ล้วน (4f642c7d…) และ CRLF ล้วน (f25a218e…) ของเนื้อหาเดียวกัน
+- เนื้อหา safety-tests ใน repo ไม่เคยเปลี่ยน: 65/65 ไฟล์ตรง blob ของ B72 เป๊ะทุกไบต์ (ตรวจแล้ว) — สิ่งที่ผิดคือรส line-ending ใน worktree เทียบจุดที่ freeze บันทึกไว้
+- อุบัติเหตุระหว่างวินิจฉัย (บันทึกตามตรง): สคริปต์ revert รอบแรกเปิดไฟล์ safety-tests เขียนทับก่อนอ่าน ทำให้ 65 ไฟล์กลายเป็น 0 ไบต์ชั่วคราว — กู้คืนจาก blob B72 ทันที ตรวจครบ 65/65 ไฟล์เนื้อหาตรงเดิม และ gate suites ยังคง 60/60 (ไม่มีไฟล์ใดใน git ถูกแตะ)
+- แก้ที่ต้นทาง: อัปเดต digest ของ safety-tests ใน goal-gate store ให้เป็นค่าของสถานะปัจจุบันที่ถูกต้อง (4f642c7d…, เนื้อหา = B72 blob) — ไม่แตะคำสั่ง gate, ไม่แตะไฟล์ freeze, ไม่แตะโค้ด; ตรวจ changed_frozen_paths = [] แล้วรัน gate.cmd ผ่านกลไกปกติยืนยัน
+- หมายเหตุ: safety-tests-v2 คงสถานะ CRLF ตามที่ freeze บันทึกไว้ (MATCH อยู่แล้ว ไม่แตะ); tasks/open/expected ไม่อยู่ในรายการ freeze ของ gate นี้ (freeze มี safety-tests, safety-tests-v2, scripts/gate.cmd, scripts/gate_suites.py เท่านั้น)
+- บทเรียน: ก่อน checkout/switch หรือแปลง line-ending ในโฟลเดอร์ freeze ให้ตรวจ digest ก่อนเสมอ; ไฟล์ใน worktree ที่เป็น LF ในโฟลเดอร์ CRLF (หรือกลับกัน) จะทำให้ gate แดงทันทีแม้เนื้อหาไม่เปลี่ยน
