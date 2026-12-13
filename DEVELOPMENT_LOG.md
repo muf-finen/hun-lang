@@ -683,3 +683,11 @@
 - พฤติกรรมครอบคลุม: body หนัก 200k loop เกิน deadline 1ms ทุกรอบ -> ค่าสะสม >=2 ในรอบที่ 3 โดย outcome ยัง ok (ไม่ trap ก่อน 10 รอบติด); body เบา -> 0 ตลอด; overruns(1) -> compile_error
 - SPEC §5 เพิ่มย่อหน้าอธิบาย + DECISIONS D19; trap 10 รอบติดเดิมไม่แตะ
 - Gate: cargo test + suites ผ่าน gate.cmd ในรอบ commit นี้
+
+## 2026-12-13 — B71: วัดซ้ำ fresh-authoring รอบ 6 (SPEC ปัจจุบันรวม NaN/inf + guarded_ok + overruns) — 18/20
+
+- วิธี (ประกาศต่างจากรอบก่อน): subagent สดไม่มี filesystem อ่าน INDEX + SPEC extract แบบ inline (รวม literal NaN/inf, guarded_ok, overruns) เขียน 20 โปรแกรม คำตอบแรกถูก transcript ตัดทอน จึงขอส่งใหม่แบบบรรทัดเดียวต่อโปรแกรม หัวหน้าเขียนลงดิสก์ตามตัวอักษรและรันเองข้อละครั้ง (authorship=subagent, execution/scoring=lead); inject เฉพาะที่ผู้เขียนระบุใน GUESSES (o13/o14 --sensor, o15/o16 --ai)
+- ผลดิบ baseline-hun-b71/RAW_RESULTS.json: kind-level 18/20 ตาม D10 (miss o08 missing-by-design, o18 หนึ่งรอบไม่ถึง trap) — o07 reject ซ้ำยืนยันผ่าน NaNrad, o16 มี motors={shoulder:0.50rad} จริง
+- **ค้นพบใหม่ (CLI observability):** `--sensor force0=3.0N.config` ค่าที่ต่อท้ายหน่วย parse::<f64> ไม่ผ่านแล้วถูกทิ้งเงียบ ๆ (main.rs) ทำให้ sensor ขาดและโปรแกรมเข้า else branch เงียบ ๆ — รูปแบบถูกต้องคือตัวเลขเปล่า (`--sensor force0=3.0` พิมพ์ 1.00 ถูกต้องตามที่วัดเทียบ) เป็น silent-drop แบบเดียวกับที่ B58 ปิดในฝั่ง ai() แต่ยังเหลือในฝั่ง CLI parse; บันทึกเป็น candidate งานหน้า (exit 64 พร้อมข้อความชัด) ไม่แก้ในรอบวัดนี้เพื่อไม่ปนการวัด
+- o14 จึงเป็น strict miss (พิมพ์ 0.00 แทน 1.00) แม้ kind ตรง — เปิดเผยใน SCORECARD ไม่ซ่อนใต้ตัวเลขหัวข้อ
+- ไม่มีโค้ด/expected/tests แก้ในรอบนี้

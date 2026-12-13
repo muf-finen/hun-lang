@@ -1,0 +1,22 @@
+{
+  "o01": "ok",
+  "o02": "ok",
+  "o03": "trap",
+  "o04": "ok",
+  "o05": "reject",
+  "o06": "ok",
+  "o07": "reject",
+  "o08": "ok",
+  "o09": "trap",
+  "o10": "trap",
+  "o11": "ok",
+  "o12": "compile_error",
+  "o13": "ok",
+  "o14": "ok",
+  "o15": "reject",
+  "o16": "ok",
+  "o17": "compile_error",
+  "o18": "trap",
+  "o19": "ok",
+  "o20": "reject"
+}
