@@ -756,7 +756,14 @@ impl<'a> Interp<'a> {
 
     pub fn run_main(&mut self) {
         let mut env: HashMap<String, Val> = HashMap::new();
-        let _ = self.exec_block(&self.robot.main_body, &mut env, Mode::Main);
+        // AGENTS invariant 7: never discard a runtime error. The HIR gate
+        // rejects most malformed programs, but a few defects are only
+        // decidable at run time (e.g. unwrapping an already-consumed
+        // proposal). Swallowing the Err let such a run print part of its
+        // output and still report OK; it must become a controlled trap+HOLD.
+        if let Err(e) = self.exec_block(&self.robot.main_body, &mut env, Mode::Main) {
+            self.trap(format!("runtime error in main: {e}"));
+        }
     }
 
     /// One control round: think (consume proposals already queued) then reflex.
@@ -768,24 +775,30 @@ impl<'a> Interp<'a> {
         if let Some(t) = self.robot.thinks.first() {
             let start = std::time::Instant::now();
             let mut env: HashMap<String, Val> = HashMap::new();
-            let _ = self.exec_block(&t.body, &mut env, Mode::Think);
+            if let Err(e) = self.exec_block(&t.body, &mut env, Mode::Think) {
+                self.trap(format!("runtime error in think: {e}"));
+            }
             let el = start.elapsed().as_secs_f64();
             if el > t.deadline_s { self.overruns += 1; }
         }
         // reflex (first)
-        if let Some(rf) = self.robot.reflexes.first() {
-            let start = std::time::Instant::now();
-            let mut env: HashMap<String, Val> = HashMap::new();
-            let _ = self.exec_block(&rf.body, &mut env, Mode::Reflex);
-            let el = start.elapsed().as_secs_f64();
-            if el > rf.deadline_s {
-                self.overruns += 1;
-                self.reflex_overrun_streak += 1;
-                if self.reflex_overrun_streak >= 10 && self.alive {
-                    self.trap(format!("reflex overrun 10x (deadline {}s)", rf.deadline_s));
+        if self.alive {
+            if let Some(rf) = self.robot.reflexes.first() {
+                let start = std::time::Instant::now();
+                let mut env: HashMap<String, Val> = HashMap::new();
+                if let Err(e) = self.exec_block(&rf.body, &mut env, Mode::Reflex) {
+                    self.trap(format!("runtime error in reflex: {e}"));
                 }
-            } else {
-                self.reflex_overrun_streak = 0;
+                let el = start.elapsed().as_secs_f64();
+                if el > rf.deadline_s {
+                    self.overruns += 1;
+                    self.reflex_overrun_streak += 1;
+                    if self.reflex_overrun_streak >= 10 && self.alive {
+                        self.trap(format!("reflex overrun 10x (deadline {}s)", rf.deadline_s));
+                    }
+                } else {
+                    self.reflex_overrun_streak = 0;
+                }
             }
         }
     }

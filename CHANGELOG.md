@@ -122,7 +122,20 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ## [Unreleased]
 
-### Fixed (2026-12-14)
+### Fixed (2026-12-14, 2)
+- **Runtime errors were silently discarded** — a run that hit a decidable-only-at-runtime
+  defect printed part of its output and still reported `ok` / rc=0, violating
+  AGENTS invariant 7 ("anything unclear fails closed: compile error, reject or trap").
+  Reachable example: `if present(proposal_j) { ... unwrap_untrusted(proposal_j) ... unwrap_untrusted(proposal_j) ... }`
+  — the second unwrap finds the proposal already consumed (§6 use-once) and raised an
+  interpreter error that `run_main` / `run_round` dropped with `let _ =`. Those drivers
+  now convert the error into a controlled trap+HOLD (`runtime error in <mode>: line N: ...`),
+  so the CLI prints `TRAP` (rc=4) with HOLD evidence instead of a truncated `OK`.
+  Regression test: `runtime_error_traps_instead_of_silently_truncating` (RED: outcome `ok`,
+  lines `["1","FIRST"]`; GREEN: `trap`, rc=4, motor held at the last guarded value).
+  Safety suites unchanged (60/60) — no corpus program depended on the swallow.
+
+
 - **Proposal use-once was bypassable through an alias** (SPEC §6: "ข้อเสนอถูกใช้แล้วเคลียร์ (ใช้ครั้งเดียว)").
   `unwrap_untrusted` cleared the queue entry only when its argument was
   spelled `proposal_<joint>`; the SPEC's own example form

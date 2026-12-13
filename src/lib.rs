@@ -1222,6 +1222,32 @@ robot r {{
         }
     }
 
+    // AGENTS invariant 7: anything unclear fails closed — compile error,
+    // reject or trap, never a silently truncated run. A second
+    // unwrap_untrusted of an already-consumed proposal is a legal-looking
+    // program (HIR narrows by present(), which does not model consumption),
+    // so the interpreter raises a runtime error. run_main/run_round used to
+    // discard that Err (`let _ = ...`), so the run printed part of its
+    // output and still reported OK / rc=0 — the worst possible shape for a
+    // safety-first language. It must become a controlled trap+HOLD.
+    #[test]
+    fn runtime_error_traps_instead_of_silently_truncating() {
+        let src = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s\n    if present(proposal_shoulder) {\n      set shoulder = guard(unwrap_untrusted(proposal_shoulder), shoulder)\n      print(\"FIRST\")\n      set shoulder = guard(unwrap_untrusted(proposal_shoulder), shoulder)\n      print(\"SECOND\")\n    }\n    print(\"AFTER\")\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0 }\n  main { print(1) }\n}\n";
+        let mut ai = HashMap::new();
+        ai.insert("shoulder".to_string(), 0.5);
+        let out = run_source(src, 1, &ai, &HashMap::new());
+        assert_eq!(out.outcome, "trap", "a swallowed runtime error must trap, got {:?}", out);
+        assert_eq!(out.exit_code(), 4, "{out:?}");
+        assert!(out.hold.iter().any(|h| h.contains("HOLD")), "trap must record HOLD evidence: {out:?}");
+        assert!(out.lines.contains(&"FIRST".to_string()), "output before the error stays: {out:?}");
+        assert!(!out.lines.contains(&"SECOND".to_string()),
+            "nothing after the failing statement may print: {out:?}");
+        assert_eq!(out.motors.get("shoulder").map(|s| s.as_str()), Some("0.50rad"),
+            "the first guarded command is kept (hold: keep): {out:?}");
+        let msg = out.trap.clone().unwrap_or_default();
+        assert!(msg.contains("unwrap_untrusted"), "trap must name the cause: {msg}");
+    }
+
     #[test]
     fn guarded_var_is_bound_to_its_joint() {
         let prog = |body: &str| format!(
