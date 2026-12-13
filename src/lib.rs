@@ -198,6 +198,27 @@ pub fn run_file(path: &str, rounds: usize) -> Result<Outcome, String> {
 mod tests {
     use super::*;
 
+    // B58 (fail-closed ai stub): with NO ai channel value for a joint,
+    // `propose` must yield Missing — never a silent 0.0 that looks like
+    // a real AI answer of zero. The motor must not move; an explicitly
+    // injected 0.0 remains a legitimate value that DOES move it.
+    #[test]
+    fn ai_without_provider_is_missing_not_zero() {
+        // NOTE: examples/pick.hun sets shoulder=0.5rad directly in main,
+        // so it cannot isolate the proposal path — use a minimal program
+        // whose only shoulder command comes through present(proposal_).
+        let src = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s\n    if present(proposal_shoulder) {\n      set shoulder = guard(unwrap_untrusted(proposal_shoulder), shoulder)\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0 }\n  main { print(1) }\n}\n";
+        let none = run_source(src, 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(none.outcome, "ok");
+        assert!(!none.motors.contains_key("shoulder"),
+            "no ai provider value must leave the motor unset (Missing), got {:?}", none.motors);
+        let mut ai = HashMap::new();
+        ai.insert("shoulder".to_string(), 0.0);
+        let zero = run_source(src, 1, &ai, &HashMap::new());
+        assert_eq!(zero.motors.get("shoulder").map(|s| s.as_str()), Some("0.00rad"),
+            "explicit ai=0.0 is a real proposal and must go through guard");
+    }
+
     #[test]
     fn guarded_set_passes_and_reject_out_of_range() {
         let src = std::fs::read_to_string("examples/pick.hun").expect("pick.hun");

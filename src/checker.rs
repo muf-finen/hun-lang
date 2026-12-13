@@ -743,13 +743,19 @@ impl<'a> Interp<'a> {
                 Ok(Flow::Normal)
             }
             Stmt::Propose(joint, text, _) => {
-                // The harness model for ai(): compile-time canned text maps to a
-                // deterministic Untrusted value supplied via sensors channel `ai:<joint>`.
+                // B58 (fail-closed ai stub): the harness model for ai() maps
+                // canned text to a deterministic Untrusted value supplied via
+                // the sensors channel `ai:<joint>`. With NO provider value
+                // for this joint the proposal is Missing (nothing inserted,
+                // so present(proposal_<j>) is false) — never a silent 0.0
+                // that masquerades as a real AI answer of zero. An explicit
+                // ai:<joint>=0.0 still arrives as a legitimate 0.0 proposal.
                 let key = format!("ai:{joint}");
-                let raw = self.sensors.get(&key).copied().unwrap_or(0.0);
                 let unit = joint_unit(self.robot, joint).unwrap_or("").to_string();
                 let _ = text;
-                self.proposals.insert(joint.clone(), Val::UntrustedVal(raw, joint.clone(), unit));
+                if let Some(raw) = self.sensors.get(&key).copied() {
+                    self.proposals.insert(joint.clone(), Val::UntrustedVal(raw, joint.clone(), unit));
+                }
                 Ok(Flow::Normal)
             }
             Stmt::If(cond, then, els, _) => {

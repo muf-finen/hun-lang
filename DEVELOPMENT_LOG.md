@@ -570,3 +570,11 @@
 - ดาวน์โหลด hun-interp-linux-x86_64 + .sha256 และ hun-interp-macos-x86_64 + .sha256 จาก Release v0.3.0 จริง: sha256sum -c ผ่านทั้งคู่ (OK) — assets ไม่เสียหายระหว่างทาง
 - โครงสร้างไฟล์: linux เป็น ELF (class 64-bit), macOS เป็น Mach-O — ตรงกับปลายทางที่ตั้งใจ; windows ตรวจรันจริงแล้วใน B54
 - ข้อจำกัดที่วัดได้: เครื่องนี้ไม่มี WSL distro และไม่มี Docker จึงรัน Linux/macOS binary โดยตรงไม่ได้ในรอบนี้ — การยืนยันว่า binary สองตัวนั้นรันได้อาศัย CI release workflow ที่ build+publish สำเร็จ (49091247363) ไม่ใช่การรันในเครื่องนี้
+
+## 2026-12-13 — B58: ai() ไม่มี provider = Missing ไม่ใช่ 0.0 เงียบ ๆ (DECISIONS D17)
+
+- วัดช่องโหว่เดิม: โปรแกรม propose อย่างเดียวโดยไม่ inject --ai ได้ outcome ok พร้อม motors shoulder=0.00rad (แยกจาก AI ตอบ 0 จริงไม่ได้) — silent-default ขัด fail-closed
+- RED: regression ai_without_provider_is_missing_not_zero (มอเตอร์ต้องว่างเมื่อไม่มีค่า; inject 0.0 ชัดเจนต้องได้ 0.00rad จริง) — fail ก่อนแก้ด้วยอาการข้างบน (รอบแรกเทสต์อ้าง examples/pick.hun ซึ่งมี main set ตรง 0.5rad อยู่แล้ว จึงเปลี่ยนไปใช้โปรแกรมแยก proposal path อย่างเดียว)
+- GREEN ขั้นต่ำ: Stmt::Propose ใน checker.rs ไม่ insert proposal เมื่อไม่มีค่าในช่อง ai:<joint> (present = false โดยธรรมชาติ) — ไม่แตะ API/CLI/schema ใด
+- Gate หลังแก้: cargo test + --release 38/38, danger 40/40 leak=0, safe 27/27, property 1,500/0, fuzz 300 controlled, pick2 PASS +0.066, pick3 corner PASS +0.067 (inject ผ่าน guard เหมือนเดิมทุก waypoint), examples ที่ set ตรงใน main ไม่เปลี่ยนผล
+- บันทึก DECISIONS D17; ยังไม่มี LLM provider จริง — ช่อง ai:<joint> ยังเป็น harness injection เท่านั้น
