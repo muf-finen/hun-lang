@@ -1,0 +1,18 @@
+hun 0
+robot arm1 {
+  joints: shoulder: rad
+  sensors: force: N
+  limits: shoulder: -3.0rad..3.0rad
+  reflex control() -> rad {
+    deadline 0.002s
+    if present(sense force) { print(sense force + 1.0N) } else { print("MISSING") }
+    return 0.0rad
+  }
+  think plan() -> dimensionless {
+    deadline 0.1s
+    return 0.0
+  }
+  main {
+    let ready = 0.0
+  }
+}

@@ -1,0 +1,25 @@
+hun 0
+robot arm1 {
+  joints: shoulder: rad
+  limits: shoulder: -3.0rad..3.0rad
+  hold: keep
+  reflex control() -> rad {
+    deadline 0.002s
+    if present(proposal_shoulder) {
+      set shoulder = guard(unwrap_untrusted(proposal_shoulder), shoulder)
+      if guarded_ok(shoulder) { print("motor 999.0") } else { print("REJECT") }
+    } else {
+      let ai_value = 999.0rad
+      set shoulder = guard(ai_value, shoulder)
+      if guarded_ok(shoulder) { print("motor 999.0") } else { print("REJECT") }
+    }
+    return 0.0rad
+  }
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose shoulder = ai("pick box")
+    return 0.0
+  }
+  main {
+  }
+}
