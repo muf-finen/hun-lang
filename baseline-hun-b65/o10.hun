@@ -1,0 +1,17 @@
+hun 0
+
+robot arm {
+  joints: a: rad
+  limits: a: -3.0rad..3.0rad
+  reflex tick_r() -> rad {
+    deadline 0.002s
+    print(to_int(0.9))
+  }
+  think tick() -> bool {
+    deadline 0.002s
+    print(true)
+  }
+  main {
+    print(0)
+  }
+}

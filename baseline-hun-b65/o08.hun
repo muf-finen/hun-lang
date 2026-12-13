@@ -1,0 +1,22 @@
+hun 0
+
+robot arm {
+  sensors: force: N
+  joints: a: rad
+  limits: a: -3.0rad..3.0rad
+  reflex tick_r() -> rad {
+    deadline 0.002s
+    if present(sense force) {
+      print(sense force + 1.0N)
+    } else {
+      print(0)
+    }
+  }
+  think tick() -> bool {
+    deadline 0.002s
+    print(true)
+  }
+  main {
+    print(0)
+  }
+}

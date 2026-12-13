@@ -1,0 +1,17 @@
+hun 0
+
+robot arm {
+  joints: grip: m
+  limits: grip: 0.0m..0.08m
+  reflex tick_r() -> rad {
+    deadline 0.002s
+    set grip = guard(0.5m, grip)
+  }
+  think tick() -> bool {
+    deadline 0.002s
+    print(true)
+  }
+  main {
+    print(0)
+  }
+}

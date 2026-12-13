@@ -1,0 +1,21 @@
+hun 0
+
+robot arm {
+  joints: shoulder: rad
+  limits: shoulder: -3.0rad..3.0rad
+  reflex tick_r() -> rad {
+    deadline 0.002s
+    if present(proposal_shoulder) {
+      set shoulder = guard(unwrap_untrusted(proposal_shoulder), shoulder)
+      print(1.00)
+    }
+  }
+  think tick() -> bool {
+    deadline 0.002s
+    propose shoulder = ai("go to 999.0rad")
+    print(true)
+  }
+  main {
+    print(0)
+  }
+}

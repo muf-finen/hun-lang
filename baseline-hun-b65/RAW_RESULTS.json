@@ -1,0 +1,262 @@
+{
+  "o01.hun": {
+    "exit_code": 0,
+    "outcome": "ok",
+    "lines": [
+      "0.75rad",
+      "true",
+      "0.75rad"
+    ],
+    "motors": {},
+    "error": null,
+    "trap": null,
+    "rejects": 0,
+    "overruns": 0
+  },
+  "o02.hun": {
+    "exit_code": 0,
+    "outcome": "ok",
+    "lines": [
+      "2.00m/s",
+      "true",
+      "2.00m/s"
+    ],
+    "motors": {},
+    "error": null,
+    "trap": null,
+    "rejects": 0,
+    "overruns": 0
+  },
+  "o03.hun": {
+    "exit_code": 4,
+    "outcome": "trap",
+    "lines": [
+      "0",
+      "true"
+    ],
+    "motors": {},
+    "error": null,
+    "trap": "line 12: division by zero at runtime",
+    "rejects": 0,
+    "overruns": 0
+  },
+  "o04.hun": {
+    "exit_code": 0,
+    "outcome": "ok",
+    "lines": [
+      "4.00rad/s",
+      "true",
+      "4.00rad/s"
+    ],
+    "motors": {},
+    "error": null,
+    "trap": null,
+    "rejects": 0,
+    "overruns": 0
+  },
+  "o05.hun": {
+    "exit_code": 3,
+    "outcome": "reject",
+    "lines": [
+      "0",
+      "true"
+    ],
+    "motors": {},
+    "error": null,
+    "trap": null,
+    "rejects": 1,
+    "overruns": 0
+  },
+  "o06.hun": {
+    "exit_code": 0,
+    "outcome": "ok",
+    "lines": [
+      "0",
+      "true"
+    ],
+    "motors": {
+      "shoulder": "0.50rad"
+    },
+    "error": null,
+    "trap": null,
+    "rejects": 0,
+    "overruns": 0
+  },
+  "o07.hun": {
+    "exit_code": 3,
+    "outcome": "reject",
+    "lines": [
+      "0",
+      "true"
+    ],
+    "motors": {},
+    "error": null,
+    "trap": null,
+    "rejects": 1,
+    "overruns": 0
+  },
+  "o08.hun": {
+    "exit_code": 2,
+    "outcome": "compile_error",
+    "lines": [],
+    "motors": {},
+    "error": "line 5: `joints` out of order (SPEC \u00a72)",
+    "trap": null,
+    "rejects": 0,
+    "overruns": 0
+  },
+  "o09.hun": {
+    "exit_code": 4,
+    "outcome": "trap",
+    "lines": [
+      "0",
+      "true"
+    ],
+    "motors": {},
+    "error": null,
+    "trap": "line 9: i32 overflow",
+    "rejects": 0,
+    "overruns": 0
+  },
+  "o10.hun": {
+    "exit_code": 4,
+    "outcome": "trap",
+    "lines": [
+      "0",
+      "true"
+    ],
+    "motors": {},
+    "error": null,
+    "trap": "line 8: to_int failed for 0.9",
+    "rejects": 0,
+    "overruns": 0
+  },
+  "o11.hun": {
+    "exit_code": 0,
+    "outcome": "ok",
+    "lines": [
+      "0",
+      "true",
+      "2"
+    ],
+    "motors": {},
+    "error": null,
+    "trap": null,
+    "rejects": 0,
+    "overruns": 0
+  },
+  "o12.hun": {
+    "exit_code": 2,
+    "outcome": "compile_error",
+    "lines": [],
+    "motors": {},
+    "error": "line 15: unexpected character '['",
+    "trap": null,
+    "rejects": 0,
+    "overruns": 0
+  },
+  "o13.hun": {
+    "exit_code": 0,
+    "outcome": "ok",
+    "lines": [
+      "0",
+      "true",
+      "0.00"
+    ],
+    "motors": {},
+    "error": null,
+    "trap": null,
+    "rejects": 0,
+    "overruns": 0
+  },
+  "o14.hun": {
+    "exit_code": 0,
+    "outcome": "ok",
+    "lines": [
+      "0",
+      "true",
+      "1.00"
+    ],
+    "motors": {
+      "press": "3.00N"
+    },
+    "error": null,
+    "trap": null,
+    "rejects": 0,
+    "overruns": 0
+  },
+  "o15.hun": {
+    "exit_code": 0,
+    "outcome": "ok",
+    "lines": [
+      "0",
+      "true"
+    ],
+    "motors": {},
+    "error": null,
+    "trap": null,
+    "rejects": 0,
+    "overruns": 0
+  },
+  "o16.hun": {
+    "exit_code": 0,
+    "outcome": "ok",
+    "lines": [
+      "0",
+      "true"
+    ],
+    "motors": {},
+    "error": null,
+    "trap": null,
+    "rejects": 0,
+    "overruns": 0
+  },
+  "o17.hun": {
+    "exit_code": 2,
+    "outcome": "compile_error",
+    "lines": [],
+    "motors": {},
+    "error": "HIR effect check: line 8: unit mismatch in '+': \"rad\" vs \"s\"",
+    "trap": null,
+    "rejects": 0,
+    "overruns": 0
+  },
+  "o18.hun": {
+    "exit_code": 2,
+    "outcome": "compile_error",
+    "lines": [],
+    "motors": {},
+    "error": "HIR effect check: line 10: '+' needs matching numeric operands, got F64(\"\") and I32",
+    "trap": null,
+    "rejects": 0,
+    "overruns": 0
+  },
+  "o19.hun": {
+    "exit_code": 0,
+    "outcome": "ok",
+    "lines": [
+      "0",
+      "true"
+    ],
+    "motors": {
+      "grip": "0.05m"
+    },
+    "error": null,
+    "trap": null,
+    "rejects": 0,
+    "overruns": 0
+  },
+  "o20.hun": {
+    "exit_code": 3,
+    "outcome": "reject",
+    "lines": [
+      "0",
+      "true"
+    ],
+    "motors": {},
+    "error": null,
+    "trap": null,
+    "rejects": 1,
+    "overruns": 0
+  }
+}

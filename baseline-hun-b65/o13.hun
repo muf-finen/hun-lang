@@ -1,0 +1,23 @@
+hun 0
+
+robot arm {
+  joints: press: N
+  limits: press: 0.0N..8.0N
+  reflex tick_r() -> rad {
+    deadline 0.002s
+    let force = 9.0N
+    if force <= 8.0N {
+      set press = guard(force, press)
+      print(1.00)
+    } else {
+      print(0.00)
+    }
+  }
+  think tick() -> bool {
+    deadline 0.002s
+    print(true)
+  }
+  main {
+    print(0)
+  }
+}

@@ -626,3 +626,12 @@
 - SPEC §3 เพิ่มบรรทัดอธิบาย literal ใหม่พร้อมขอบเขต (ไปถึง guard ได้เท่านั้น, ห้าม set ตรง, identifier ที่ยาวกว่าปกติ)
 - Gate: cargo test 39/39, suites 60/60, property 600/0, fuzz controlled — GATE PASS
 - พบเจอระหว่างทาง (พฤติกรรมเดิม ไม่ใช่ regression ของรอบนี้): `print(unknownvar)` ให้ outcome ok พิมพ์บรรทัดว่าง — บันทึกเป็นข้อสังเกต ไม่แก้ในรอบนี้
+
+## 2026-12-13 — B65: วัดซ้ำรอบ 4 (SPEC §10 + NaN/inf literal) — 17/20 แต่ miss เปลี่ยนชุด; o07 ปิดจริง
+
+- การ dispatch สองรอบแรกล้มด้วยเหตุ infrastructure (รอบหนึ่งจบก่อนเขียนไฟล์, อีกรอบไปลง Linux sandbox ที่เข้าถึง workspace Windows ไม่ได้ — log ยืนยัน) จึงเปลี่ยนวิธี: ให้ subagent สดอ่าน INDEX + SPEC extract แบบ inline (ไม่มี filesystem, ไม่เห็น expected/baseline/src/ai-lang-hidden) เขียน 20 โปรแกรมและคืน source + prediction + GUESSES; หัวหน้าเขียนไฟล์ตามที่ได้มาแล้วรันเองข้อละครั้ง (authorship = subagent, execution+scoring = lead) — ระบุวิธีต่างจาก B61/B63 ไว้ใน SCORECARD
+- ผล: kind-level 17/20 เท่าเดิม แต่ composition ต่าง: **o07 ผ่านแล้ว (reject rc=3 มอเตอร์ไม่ขยับ) — literal NaN/inf จาก B64 ทำงานจริงตามที่ออกแบบ**
+- miss ใหม่ 2 ข้อเป็น authoring error ไม่ใช่ช่องภาษา: o08 เขียน `sensors:` ก่อน `joints:` (ผิดลำดับตาม SPEC §2) -> compile_error; o18 เขียน `acc + i` (f64 dimensionless + i32) -> compile_error ตาม SPEC §3 จึงไปไม่ถึง overrun เลย
+- o15 miss เพราะไม่ได้ inject `--ai` -> present(proposal) เป็น false จึงไม่มี reject; o16 ได้ kind ตรงแต่ motors ว่างเพราะเหตุเดียวกัน — บันทึกว่าเป็น kind match ที่ไม่มีหลักฐานเชิงความหมาย ห้ามอ่านว่า AI path ผ่าน
+- ข้อสรุปที่บันทึก: คะแนน 17/20 สามรอบติดด้วย miss ชุดต่างกัน แปลว่าคะแนนถูกครอบงำด้วยการเลือกเขียน/โปรโตคอล ไม่ใช่รายการข้อบกพร่องภาษาที่คงที่; ข้อบกพร่องเดียวที่ซ้ำทุกรอบ (o07) ปิดแล้วและยืนยัน end-to-end
+- ไม่มีโค้ด/expected/tests ถูกแก้ในรอบนี้; ไฟล์ใหม่ baseline-hun-b65/ (20 .hun + RAW_RESULTS.json + SCORECARD.md)
