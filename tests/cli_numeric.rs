@@ -239,3 +239,45 @@ fn cli_kg_declarations_and_fmt_roundtrip() {
     assert_eq!(code4, 0);
     assert_eq!(fmt2, fmt, "--fmt must be idempotent on kg programs");
 }
+
+// M4 Phase B step 4: --check (parse+HIR gate, no execution) must agree
+// with a real run on whether the program is a compile_error, over the
+// whole shipped corpus (examples + both safety suites). Contract:
+//   --check rc=2  <=>  real run rc=2 (compile_error)
+//   --check rc=0  <=>  real run rc in {0,3,4} (ok/reject/trap are runtime
+//                      outcomes the checker cannot and must not foresee)
+// Any disagreement in either direction is a checker-vs-runtime hole:
+// a program --check accepts but the gate rejects at run time, or worse,
+// a program --check rejects that would have run.
+#[test]
+fn check_agrees_with_real_run_on_corpus() {
+    let mut files: Vec<std::path::PathBuf> = Vec::new();
+    for pat in ["examples/*.hun", "safety-tests/danger/*.hun", "safety-tests/safe/*.hun",
+                "safety-tests-v2/danger/*.hun", "safety-tests-v2/safe/*.hun"] {
+        let dir = pat.trim_end_matches("/*.hun");
+        for e in std::fs::read_dir(dir).expect("corpus dir").flatten() {
+            let p = e.path();
+            if p.extension().map(|x| x == "hun").unwrap_or(false) { files.push(p); }
+        }
+    }
+    files.sort();
+    assert!(files.len() >= 60, "corpus unexpectedly small: {}", files.len());
+    let mut checked = 0;
+    for f in &files {
+        let fs = f.to_string_lossy();
+        let (cc, ct) = run_cli(&[&fs, "--check", "--json"]);
+        let (rc, _rt) = run_cli(&[&fs, "--rounds", "1", "--json"]);
+        assert!(cc == 0 || cc == 2, "--check must be controlled (0/2) on {fs}: rc={cc} {ct}");
+        if cc == 2 {
+            assert_eq!(rc, 2, "--check REJECTS but real run differs on {fs}: check=2 run={rc}");
+            assert!(ct.contains("\"outcome\":\"compile_error\""), "--check json must name compile_error on {fs}: {ct}");
+        } else {
+            assert!(rc == 0 || rc == 3 || rc == 4,
+                "--check accepts but real run is not ok/reject/trap on {fs}: run={rc}");
+            assert!(!ct.contains("\"outcome\":\"compile_error\""),
+                "--check json must not claim compile_error on {fs}: {ct}");
+        }
+        checked += 1;
+    }
+    assert_eq!(checked, files.len());
+}
