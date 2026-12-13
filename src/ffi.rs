@@ -19,6 +19,10 @@ use std::ffi::{CStr, CString};
 use std::os::raw::{c_char, c_int};
 
 fn parse_kv(s: Option<&str>) -> HashMap<String, f64> {
+    // B80 (Phase C hostile-host test): unparseable / overflow / malformed
+    // entries are DROPPED, never silently 0.0 — mirror CLI B72 fail-closed
+    // (a silent 0.0 looks exactly like a real AI answer). Literal
+    // nan/inf/-inf spellings remain valid (documented FFI forms).
     let mut out = HashMap::new();
     let Some(s) = s else { return out };
     for part in s.split(',') {
@@ -26,15 +30,21 @@ fn parse_kv(s: Option<&str>) -> HashMap<String, f64> {
         if part.is_empty() {
             continue;
         }
-        if let Some((k, v)) = part.split_once('=') {
-            let val: f64 = match v.trim() {
-                "nan" => f64::NAN,
-                "inf" => f64::INFINITY,
-                "-inf" => f64::NEG_INFINITY,
-                other => other.parse().unwrap_or(0.0),
-            };
-            out.insert(k.trim().to_string(), val);
+        let Some((k, v)) = part.split_once('=') else { continue };
+        let k = k.trim();
+        if k.is_empty() {
+            continue;
         }
+        let val: f64 = match v.trim() {
+            "nan" => f64::NAN,
+            "inf" => f64::INFINITY,
+            "-inf" => f64::NEG_INFINITY,
+            other => match other.parse::<f64>() {
+                Ok(x) if x.is_finite() => x,
+                _ => continue,
+            },
+        };
+        out.insert(k.to_string(), val);
     }
     out
 }
@@ -85,6 +95,11 @@ fn outcome_to_json(o: &crate::Outcome) -> String {
         hold.join(","),
         err
     )
+}
+
+#[cfg(test)]
+pub fn parse_kv_for_test(s: &str) -> HashMap<String, f64> {
+    parse_kv(Some(s))
 }
 
 #[no_mangle]

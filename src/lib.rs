@@ -435,6 +435,49 @@ robot r {
         assert_eq!(it.motors_ref().get("shoulder"), Some(&0.5), "guard-written value must win after a round");
     }
 
+    // B80 (LONG_TERM_PLAN Phase C): a hostile HOST must not reach a motor
+    // except through guard(). Host channels: the ai/sensor maps handed to
+    // run_source, the C ABI kv strings, and the returned Outcome snapshot.
+    // ai values enter only as Untrusted proposals; garbage kv must fail
+    // closed (never a silent 0.0, mirroring CLI B72); Outcome is a copy.
+    #[test]
+    fn hostile_host_cannot_bypass_guard() {
+        let src = "hun 0\nrobot r {\n  joints: shoulder: rad\n  sensors: force0: N\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s\n    if present(proposal_shoulder) {\n      set shoulder = guard(unwrap_untrusted(proposal_shoulder), shoulder)\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0 }\n  main { print(1) }\n}\n";
+        // 1) out-of-range ai proposal from host -> reject, motor untouched
+        let mut ai = HashMap::new();
+        ai.insert("shoulder".to_string(), 999.0);
+        let out = run_source(src, 1, &ai, &HashMap::new());
+        assert_eq!(out.outcome, "reject");
+        assert!(!out.motors.contains_key("shoulder"), "host ai=999 must not move motor: {:?}", out.motors);
+        // 2) NaN ai proposal -> also reject (finite check in guard)
+        let mut ai = HashMap::new();
+        ai.insert("shoulder".to_string(), f64::NAN);
+        let out = run_source(src, 1, &ai, &HashMap::new());
+        assert_eq!(out.outcome, "reject");
+        assert!(!out.motors.contains_key("shoulder"));
+        // 3) sensor map cannot create a motor by itself (no set in program path above uses it)
+        let mut sen = HashMap::new();
+        sen.insert("force0".to_string(), 999.0);
+        let out = run_source(src, 1, &HashMap::new(), &sen);
+        assert_eq!(out.outcome, "ok");
+        assert!(!out.motors.contains_key("shoulder"));
+        // 4) C ABI kv parsing fails closed: garbage is NOT silently 0.0
+        let bad = crate::ffi::parse_kv_for_test("shoulder=abc");
+        assert!(bad.is_empty(), "garbage ai kv must be dropped, not 0.0: {:?}", bad);
+        let bad2 = crate::ffi::parse_kv_for_test("shoulder");
+        assert!(bad2.is_empty(), "kv without '=' must be dropped: {:?}", bad2);
+        let bad3 = crate::ffi::parse_kv_for_test("shoulder=1e999");
+        assert!(bad3.is_empty(), "overflow kv must be dropped (CLI B72 mirror): {:?}", bad3);
+        // 5) Outcome is a snapshot copy: mutating it cannot reach back in
+        let mut ai = HashMap::new();
+        ai.insert("shoulder".to_string(), 0.5);
+        let mut out = run_source(src, 1, &ai, &HashMap::new());
+        out.motors.insert("shoulder".to_string(), "99.00rad".to_string());
+        let again = run_source(src, 1, &ai, &HashMap::new());
+        assert_eq!(again.motors.get("shoulder").map(|s| s.as_str()), Some("0.50rad"),
+            "mutating a returned Outcome must not affect later runs");
+    }
+
     // R-ORI-1 (SPEC §5): reflex overruns trap only after 10 *consecutive*
     // overrun rounds; a timely round resets the streak. `overruns` stays
     // the cumulative count. Measured on this host: light body ~10-100us,

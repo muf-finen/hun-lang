@@ -775,3 +775,11 @@
 - กฎเดิมทุกข้อ: deterministic seed, rc ต้องอยู่ใน {0,2,3,4,64,66} ไม่งั้น FAIL และบันทึกไฟล์ต้นเหตุลง tmp-fuzz/crashes/ (byte-c<N>/grammar-g<N>-seed<S>.hun) เป็น regression file แทนการทิ้งข้อมูล
 - ผลวัด: --cases 300 --grammar 300 -> byte {2:141,66:159} (เท่า baseline เป๊ะ), grammar {0:154,2:84,3:62} 0 crashes; รัน grammar-only 500 เคสเสริมก็ controlled ทั้งหมด
 - ไม่แตะ src/expected/tests/gate ใด ๆ — เปลี่ยนเฉพาะสคริปต์วัด + RESULTS/log
+
+## B80 (2026-12-13) — Phase C: hostile-host tests + ปิด silent-drop ฝั่ง C ABI (parse_kv)
+
+- RED: hostile_host_cannot_bypass_guard ล้มที่ข้อ 4 — `parse_kv("shoulder=abc")` คืน {"shoulder": 0.0} (unwrap_or(0.0) เดิม) คือ silent-default แบบเดียวกับ B58/B72 แต่เหลือฝั่ง FFI
+- GREEN ขั้นต่ำ: parse_kv ใน src/ffi.rs ทิ้ง entry ที่ parse ไม่ได้/ไม่มี '=' /คีย์ว่าง/ล้นช่วงเป็น inf (finite check) — รูปแบบ nan/inf/-inf ที่เอกสารไว้ยังใช้ได้; ไม่แตะลายเซ็น C ABI หรือ JSON schema
+- ข้อเทสต์ครอบ 5 ช่องทาง host: (1) ai=999 -> reject มอเตอร์ไม่ขยับ (2) ai=NaN -> reject (3) sensor map สร้างมอเตอร์เองไม่ได้ (4) kv garbage/overflow/no-= ถูกทิ้ง ไม่ใช่ 0.0 (5) แก้ Outcome ที่คืนมาไม่กระทบรันถัดไป (snapshot แยกตัว)
+- SPEC §12 ขยายย่อหน้า trust boundary ให้ตรงหลักฐานชุดนี้ + ระบุข้อจำกัด process เดียวกันชัด ๆ
+- Gate: cargo test 43 lib (+ hostile test) เขียวทั้ง profile ผ่าน gate.cmd; C ABI consumer PASS (reject/compile_error เหมือนเดิม)

@@ -1,4 +1,4 @@
-# SESSION_HANDOFF — HUN (อัปเดต 2026-12-13, HEAD 8615067 + B79)
+# SESSION_HANDOFF — HUN (อัปเดต 2026-12-13, HEAD cb1e5b0 + B80)
 
 ## อ่านก่อนเริ่มทุก session
 1. `AGENTS.md` (invariants + gate) — ห้ามแก้ expected/tests/เกณฑ์เพื่อให้ผ่าน
