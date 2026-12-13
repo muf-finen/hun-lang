@@ -54,14 +54,15 @@ fn print_help() {
     println!("HUN interpreter v{} (lexer/parser/checker/interpreter, Rust std only, no LLVM)", env!("CARGO_PKG_VERSION"));
     println!();
     println!("USAGE");
-    println!("  hun <file.hun> [--rounds N] [--sensor NAME=VALUE]... [--ai JOINT=VALUE]... [--json]");
+    println!("  hun <file.hun> [--rounds N] [--sensor NAME=VALUE]... [--ai JOINT=VALUE]... [--json] [--check]");
     println!("  hun --help | --version");
     println!();
     println!("OPTIONS");
     println!("  --rounds N       reflex/think rounds after main (default 1)");
     println!("  --sensor K=V     sensor reading for this run (repeatable; V may be nan/inf)");
     println!("  --ai JOINT=V     untrusted AI proposal value for JOINT (repeatable)");
-    println!("  --json           single JSON object on stdout (schema v1; exit codes unchanged)");
+    println!("  --json           single JSON object on stdout (schema v1; exit codes unchanged)
+  --check          validate only (parse+HIR gate); never executes the program");
     println!("  --help, -h       show this help");
     println!("  --version, -V    show version");
     println!();
@@ -104,6 +105,7 @@ fn main_inner(args: Vec<String>) {
     let file = &args[0];
     let mut rounds: usize = 1;
     let mut json_mode = false;
+    let mut check_mode = false;
     let mut sensors: HashMap<String, f64> = HashMap::new();
     // B72: an unparseable numeric flag value is a usage error (exit 64),
     // never a silent drop/default — a dropped sensor looks exactly like a
@@ -137,6 +139,8 @@ fn main_inner(args: Vec<String>) {
     while i < args.len() {
         match args[i].as_str() {
             "--json" => { json_mode = true; i += 1; }
+            // B82 (Phase D): --check = parse + HIR gate only, never execute.
+            "--check" => { check_mode = true; i += 1; }
             "--rounds" => {
                 let v = match args.get(i + 1) {
                     Some(v) => v.clone(),
@@ -196,6 +200,12 @@ fn main_inner(args: Vec<String>) {
         }
     }
 
+    if check_mode {
+        // B82: stop after the compile gate — no Interp, no execution.
+        if json_mode { print_json("ok", &[], &HashMap::new(), None, 0, 0, None, &[], None, 0); }
+        println!("CHECK OK");
+        return;
+    }
     let mut interp = Interp::new(&prog.robot);
     interp.sensors = sensors;
     interp.run_main();

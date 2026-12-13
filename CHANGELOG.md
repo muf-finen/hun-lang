@@ -74,6 +74,10 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ## [Unreleased]
 
+### Added (B82, 2026-12-13)
+- `--check` CLI mode: validates parse+HIR gate only and never executes the
+  program (exit 0 `CHECK OK` / exit 2 `COMPILE_ERROR`, `--json` compatible).
+
 ### Fixed (B73–B76, 2026-12-13, branch hermes/long-term)
 - HIR now rejects undeclared variable names fail-closed: `print(unknownvar)`
   was a silent `ok` with an empty line (B74).

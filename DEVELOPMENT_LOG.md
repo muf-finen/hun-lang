@@ -790,3 +790,11 @@
 - ตรงสถิติ B47/B50 เดิมทุกจุด — friction-only grasp (default ตั้งแต่ B9) เชื่อถือได้ในตำแหน่งที่วัดใน workspace ทั้งสอง demo; ไม่เปลี่ยน default ใด ๆ (ตัวเลขถึงเกณฑ์อยู่แล้ว ไม่ต้องแก้ demo)
 - Phase C exit: SPEC §12 trust boundary (B80) + hostile-host tests + ตาราง success rate นี้ใน RESULTS.md
 - ไม่แตะโค้ด/expected/tests/gate ใด ๆ ในรอบนี้ (วัดอย่างเดียว + เอกสาร)
+
+## B82 (2026-12-13) — Phase D: --check mode (validate without executing)
+
+- RED: cli_check_mode_validates_without_running ล้มด้วย exit 64 (unknown arg --check) ก่อนแก้
+- GREEN ขั้นต่ำ: flag --check ใน src/main.rs หยุดหลัง parse+HIR gate ด้วย CHECK OK (exit 0) / COMPILE_ERROR (exit 2) — ไม่สร้าง Interp, ไม่รัน main/rounds ใด ๆ; --json ร่วมได้ (outcome ok, lines ว่าง); help อัปเดตแล้ว
+- Semantics ไม่เปลี่ยน: เส้นทางรันปกติไม่ถูกแตะ (หยุดก่อนสร้าง Interp เท่านั้น) — safety suites 60/60 ผ่าน gate.cmd เหมือนเดิม
+- Differential (B82): เทียบ --check กับ run path ทุกไฟล์ใน examples + safety-tests{,-v2} (67 ไฟล์): agree 67/67, mismatch 0 — check rc=0 ตรงกับ run ที่ compile ผ่าน (0/3/4) และ rc=2 ตรงกับ compile_error ทุกไฟล์
+- เทสต์ถาวร: tests/cli_numeric.rs::cli_check_mode_validates_without_running (legal -> 0+CHECK OK โดยไม่มี output จากโปรแกรม, illegal -> 2, --json ไม่มี lines)

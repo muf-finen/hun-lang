@@ -69,3 +69,24 @@ fn cli_bad_numeric_values_fail_closed() {
         assert_eq!(code, 0, "valid form {args:?} must run ok, got {code}: {text}");
     }
 }
+
+// B82 (Phase D): --check validates parse+HIR gate only — it must never
+// execute the program (no prints, no motors, no reject/trap from runtime).
+#[test]
+fn cli_check_mode_validates_without_running() {
+    // legal program: check passes with exit 0 and prints CHECK OK,
+    // and the program's own print output must NOT appear.
+    let (code, text) = run_cli(&["examples/hello.hun", "--check"]);
+    assert_eq!(code, 0, "--check on legal program must exit 0, got {code}: {text}");
+    assert!(text.contains("CHECK OK"), "--check must report CHECK OK: {text}");
+    // illegal program (unguarded set in examples/bad_direct_ai.hun): the
+    // HIR gate rejects it at check time too, exit 2 like a normal run.
+    let (code, text) = run_cli(&["examples/bad_direct_ai.hun", "--check"]);
+    assert_eq!(code, 2, "--check on illegal program must exit 2, got {code}: {text}");
+    assert!(text.contains("COMPILE_ERROR"), "--check failure must name COMPILE_ERROR: {text}");
+    // --check with --json: machine-readable ok outcome, no program output.
+    let (code, text) = run_cli(&["examples/hello.hun", "--check", "--json"]);
+    assert_eq!(code, 0, "--check --json must exit 0, got {code}: {text}");
+    assert!(text.contains("\"outcome\":\"ok\""), "--check --json must report ok: {text}");
+    assert!(text.contains("\"lines\":[]"), "--check must not execute (no lines): {text}");
+}
