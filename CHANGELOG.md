@@ -3,6 +3,28 @@
 All notable changes to HUN. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*.md`).
 
+## [0.3.1] - 2026-12-13
+
+### Fixed
+- `ai()` stub no longer invents 0.0: a proposal with no provider value is
+  Missing (motor does not move) instead of a silent 0.00 rad that looked
+  like a real AI answer (DECISIONS D17).
+- `--version` / `--help` now take the version from Cargo.toml
+  (`env!("CARGO_PKG_VERSION")`) instead of a hardcoded 0.2.0, with a
+  regression test that re-reads Cargo.toml so it cannot drift again.
+- Release `.sha256` files now name the artifact bare (no `dist/` prefix),
+  so `sha256sum -c` works next to the downloaded file.
+
+### Added
+- `scripts/gate.cmd` project gate (owner-confirmed release condition):
+  sets project-local CARGO_HOME/RUSTUP_HOME, then requires `cargo test`
+  to pass AND both safety suites (60 files) to match `expected/*.json`
+  outcome kind + exit code. Gate result is recorded in release notes.
+
+### Known limitations (unchanged)
+- Same as 0.3.0: workspace r < ~0.23 m out of reach (fail-closed STOP),
+  servo gains 2x not swept, `ai()` still a harness stub (now fail-closed).
+
 ## [0.3.0] - 2026-12-13
 
 ### Added
