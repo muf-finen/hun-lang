@@ -72,16 +72,26 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 - Servo gains are a single-probe choice (2x), not swept.
 - `ai()` is still a harness stub (injected values / 0.0), not an LLM.
 
-## [Unreleased]
+## [0.3.3] - 2026-12-13
 
-### Added (B82–B84, 2026-12-13)
+### Added
 - `--fmt` CLI mode: reprints a parsed program in canonical form without
   executing it (round-trip verified on the full example/safety corpus) (B84).
+- `--check` CLI mode: validates parse+HIR gate only and never executes the
+  program (exit 0 `CHECK OK` / exit 2 `COMPILE_ERROR`, `--json` compatible) (B82).
+
+### Changed
 - Compile-error messages now carry a one-line fix hint for the common rules
   (guard unit mismatch, missing deadline, unguarded set, unknown name/call);
   outcome and exit codes unchanged (B83).
-- `--check` CLI mode: validates parse+HIR gate only and never executes the
-  program (exit 0 `CHECK OK` / exit 2 `COMPILE_ERROR`, `--json` compatible).
+
+### Fixed
+- C ABI `parse_kv` no longer turns garbage values into a silent 0.0
+  (mirrors the CLI B72 fail-closed behavior) (B80).
+
+## [Unreleased]
+
+### Added (B82–B84, 2026-12-13)
 
 ### Fixed (B73–B76, 2026-12-13, branch hermes/long-term)
 - HIR now rejects undeclared variable names fail-closed: `print(unknownvar)`
