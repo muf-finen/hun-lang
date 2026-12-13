@@ -4,6 +4,12 @@ All notable changes to HUN. Format follows [Keep a Changelog](https://keepachang
 versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*.md`).
 
 ## [0.3.6] - 2026-12-13
+- M4 evolution loop (`scripts/evolution_loop.py`): propose a gate-breaking
+  mutation → measure with the real test suite on a scratch tree →
+  accept/reject by a rule frozen (SHA-256) before the run; judge drift
+  voids verdicts. First round: 5/5 proposals killed, 0 survivors
+  (`evolution/README.md`). Also added D25 ordering asserts the loop
+  exposed (legacychannel closed while a provider is present).
 - Host `AiProvider` seam (D25, ROADMAP #4): Rust hosts can plug a real
   answerer for `ai("...")` via `checker::AiProvider` +
   `run_source_with_provider`. The interpreter consults it once per

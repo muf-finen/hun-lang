@@ -2034,5 +2034,18 @@ robot r {{
         // default run_source (no provider) stays Missing even with ai text
         let out = run_source(src, 1, &HashMap::new(), &HashMap::new());
         assert!(out.motors.is_empty(), "{out:?}");
+        // D25 ordering: with a provider present the legacy ai map must NOT
+        // be consulted (a provider can never be silently bypassed). The ai
+        // map holds a hostile 999.0 while the provider answers 0.5 — if the
+        // legacy channel leaked through, the outcome would be reject.
+        let legacy: HashMap<String, f64> = [("shoulder".to_string(), 999.0)].into_iter().collect();
+        let out = run_source_with_provider(src, 1, &legacy, &HashMap::new(), |_j: &str, _p: &str| Some(0.5));
+        assert_eq!(out.outcome, "ok", "{out:?}");
+        assert_eq!(out.motors.get("shoulder").map(|s| s.as_str()), Some("0.50rad"), "{out:?}");
+        // and provider None must stay Missing even when the legacy map has
+        // a value (provider present == legacy channel closed)
+        let out = run_source_with_provider(src, 1, &legacy, &HashMap::new(), |_j: &str, _p: &str| None);
+        assert_eq!(out.outcome, "ok", "{out:?}");
+        assert!(out.motors.is_empty(), "{out:?}");
     }
 }

@@ -1,0 +1,34 @@
+{
+ "accept_if": "KILLED",
+ "killed": [
+  "hold_zero_trap",
+  "hold_zero_reject",
+  "d24_proposal_times_proposal",
+  "d25_provider_bypass_untrusted",
+  "guard_finite_check"
+ ],
+ "survived": [],
+ "mutation_broken": [],
+ "verdicts": {
+  "hold_zero_trap": {
+   "verdict": "KILLED",
+   "accepted": true
+  },
+  "hold_zero_reject": {
+   "verdict": "KILLED",
+   "accepted": true
+  },
+  "d24_proposal_times_proposal": {
+   "verdict": "KILLED",
+   "accepted": true
+  },
+  "d25_provider_bypass_untrusted": {
+   "verdict": "KILLED",
+   "accepted": true
+  },
+  "guard_finite_check": {
+   "verdict": "KILLED",
+   "accepted": true
+  }
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "accept_if": "KILLED",
+ "files": {
+  "scripts\\evolution_loop.py": "11eb55803e29be707e27a00dc26de124ff6ba4c6e69f5fdb4f76fd9459566064",
+  "scripts\\gate.cmd": "4399739e41be07b50abf3dd5c542d676bb4af7b52f393a0f18f1ee19c2869a4d",
+  "Cargo.toml": "0dcea8fe656ef4d17f967c66553b86a7e357d781de5f87d21e5665c09eb3d058",
+  "src\\checker.rs": "28ae869881652f0c2be967e7ae225863ac3b99b962644c7b4b3801b5397d6ee7",
+  "src\\hir.rs": "68ba6f24a18a9fd95e8a720ab9107e4029534dced71fd9192789f3cfb616aeba"
+ },
+ "proposals": [
+  "hold_zero_trap",
+  "hold_zero_reject",
+  "d24_proposal_times_proposal",
+  "d25_provider_bypass_untrusted",
+  "guard_finite_check"
+ ]
+}
