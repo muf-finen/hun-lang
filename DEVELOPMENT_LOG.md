@@ -724,3 +724,10 @@
 - GREEN ขั้นต่ำจุดเดียว: walk_expr ใน hir.rs เพิ่มด่านชื่อ — Var ที่ไม่ใช่ joint/sensor/proposal_<joint> และไม่มีชนิดที่อนุมานได้ (Ty::Unknown จาก env ว่าง) คือ unknown variable -> violation compile_error; ชื่อที่ถูกกฎเดิม (joint read B7b, sensor/proposal ซึ่งเป็น Var เช่นกันแต่ call arm ตรวจชื่อเอง, ตัวแปรที่มีชนิดอนุมาน) ไม่กระทบ — ไม่แตะ invariant ใด ๆ แค่ทำให้ gate เดียว fail-closed ตรง checker เดิม
 - ผลหลังแก้: probe CLI ได้ compile_error rc=2 ข้อความ "line 7: unknown variable unknownvar"; cargo test 42/42 + release 42/42 (รวมเทสต์ใหม่), suites 60/60 ผ่าน gate.cmd
 - ข้อจำกัดที่รู้: ตัวแปรที่อนุมานชนิดเป็น Unknown เพราะต้นกำเนิดอื่น (เช่น คืนจาก fn ที่ไม่ประกาศชนิด) ยังคง unchecked ตามดีไซน์ Unknown เดิมของ HIR — งานนี้ปิดเฉพาะชื่อที่ไม่มีแหล่งกำเนิดเลย
+
+## B75 (2026-12-13) — แก้เทสต์ B72 ที่ทำให้ CI แดงบน checkout สด (CARGO_BIN_EXE fallback)
+
+- อาการ MEASURED: CI runs 49106088082 (B72) และ 49110854830 (B74) แดงที่ tests::cli_bad_numeric_values_fail_closed panicked "run hun-interp: NotFound" ที่ src/main.rs — CI รัน cargo test --release บนเครื่องสดซึ่งไม่มี target/debug/hun-interp.exe และ env CARGO_BIN_EXE_hun-interp ของ bin unit test เป็น path แบบไม่มี .exe ที่ Windows spawn ไม่ได้; โลคัลผ่านเพราะ debug binary มีอยู่แล้วจาก cargo build ก่อนหน้า
+- Root cause จริง (วัดซ้ำสด): cargo ไม่ตั้ง CARGO_BIN_EXE_* ให้ unit test ในไฟล์ bin ตัวเอง (มีเฉพาะ integration test) และ cargo test ไม่สร้าง binary แยกใน target/<profile>/ เลย (มีแค่ test harness) — โลคัลเขียวเพราะมี binary เก่าค้างจาก cargo build; env!() ก็ใช้ไม่ได้ (compile error "may not be available for the current Cargo target")
+- แก้ที่ต้นทาง: ย้ายเทสต์ B72 จาก src/main.rs unit test ไป tests/cli_numeric.rs (integration test) ซึ่ง cargo ตั้ง CARGO_BIN_EXE_hun-interp ให้ที่ compile time ถูกต้องทุกโปรไฟล์; ตัวเทสต์/เกณฑ์/exit 64 ไม่เปลี่ยนแม้แต่บรรทัดเดียว
+- พิสูจน์: cargo clean แล้ว cargo test + --release สดทั้งคู่เขียว (lib 42 + bin 1 + cli_numeric 1); gate.cmd ผ่านบน commit นี้
