@@ -55,6 +55,19 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ## [Unreleased]
 
+### Fixed (B73–B76, 2026-12-13, branch hermes/long-term)
+- HIR now rejects undeclared variable names fail-closed: `print(unknownvar)`
+  was a silent `ok` with an empty line (B74).
+- B72 CLI test moved to `tests/cli_numeric.rs`: cargo only sets
+  `CARGO_BIN_EXE_*` for integration tests, so CI had been red on fresh
+  checkouts since B72 while local runs stayed green; CI green again (B75).
+
+### Changed (B73–B76)
+- SPEC consolidation: `SPEC-v0.md`/`v0.1`/`v0.2` archived to `docs/archive/`
+  (content untouched); `SPEC.md` is the single canonical spec (B76).
+- Fresh-authoring round 7 measured with `scripts/measure_open.py`:
+  HUN kind-level 18/20, Python strict 17/20 (different criteria, D10) (B73).
+
 ### Changed (B23–B31, 2026-12-13, branch hermes/long-term)
 - Typed-HIR is now the sole compile gate (AST checker removed from the
   pipeline, code kept for differential/rollback — DECISIONS D15).
