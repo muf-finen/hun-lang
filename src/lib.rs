@@ -247,6 +247,57 @@ mod tests {
     // write path. `guarded_ok(<joint>)` is a read-only builtin (bool):
     // true iff that joint has been commanded through a successful guard in
     // this run and has not been rejected since. It cannot write motors.
+    // B70 (measured gap o18 in B61/B63/B65/B68): a program must be able to
+    // OBSERVE reflex overruns as they accumulate, without any new write
+    // path. `overruns()` is a read-only builtin returning i32 (cumulative
+    // count this run). The trap after 10 consecutive overruns already
+    // exists (SPEC §5); programs simply could not see the counter coming.
+    #[test]
+    fn overruns_builtin_observes_reflex_deadline_misses() {
+        let src = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.001s\n    for i in 0..<200000 { let x = 0.001rad }\n    print(overruns())\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(0) }\n}\n";
+        let out = run_source(src, 3, &HashMap::new(), &HashMap::new());
+        // heavy body measures >>1ms on any host (200k iterations), so each
+        // of the 3 rounds overruns and the counter printed in round 3 is >=2
+        assert!(out.outcome == "ok", "3 rounds must not trap yet, got {:?}", out);
+        let nums: Vec<i64> = out.lines.iter().filter_map(|l| l.trim().parse().ok()).collect();
+        assert!(nums.iter().any(|n| *n >= 2), "overruns() must expose accumulated misses, lines={:?}", out.lines);
+        // light body never overruns: counter stays 0
+        let light = src.replace("for i in 0..<200000 { let x = 0.001rad }", "let x = 0.001rad");
+        let out2 = run_source(&light, 3, &HashMap::new(), &HashMap::new());
+        assert!(out2.lines.iter().all(|l| l.trim() == "0"), "light body must never overrun, lines={:?}", out2.lines);
+        // arity fail-closed at compile time
+        let bad = src.replace("overruns()", "overruns(1)");
+        let out3 = run_source(&bad, 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(out3.outcome, "compile_error", "overruns(1) must fail closed, got {:?}", out3);
+        // HIR alone must reject a renamed/nonexistent counter builtin
+        // (mirror mutation, same style as the guarded_ok test above).
+        let prog = crate::parser::parse(src).expect("parse");
+        assert!(crate::checker::check_program(&prog).is_ok());
+        let mut hir = crate::hir::lower(&prog.robot);
+        assert!(crate::hir::effect_violations(&hir).is_empty(), "control must pass HIR: {:?}", crate::hir::effect_violations(&hir));
+        fn rename_call(body: &mut [crate::hir::HStmt], from: &str, to: &str) -> bool {
+            for s in body.iter_mut() {
+                let exprs: Vec<&mut crate::hir::HExpr> = match &mut s.kind {
+                    crate::hir::HStmtKind::If(c, t, el) => {
+                        if rename_call(t, from, to) || rename_call(el, from, to) { return true; }
+                        vec![c]
+                    }
+                    crate::hir::HStmtKind::Let(_, e) | crate::hir::HStmtKind::Return(e) | crate::hir::HStmtKind::Print(e) => vec![e],
+                    _ => vec![],
+                };
+                for e in exprs {
+                    if let crate::hir::HExprKind::Call(n, _) = &mut e.kind {
+                        if n == from { *n = to.to_string(); return true; }
+                    }
+                }
+            }
+            false
+        }
+        assert!(rename_call(&mut hir.reflexes[0].body, "overruns", "overrunz"));
+        assert!(crate::hir::effect_violations(&hir).iter().any(|m| m.contains("unknown call")),
+            "HIR alone must reject renamed counter builtin: {:?}", crate::hir::effect_violations(&hir));
+    }
+
     #[test]
     fn guarded_ok_observes_last_guard_outcome() {
         let base = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s\n    if guarded_ok(shoulder) { print(1) } else { print(0) }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(0) }\n}\n";

@@ -674,3 +674,12 @@
 - SECURITY.md: บรรทัด supported versions อัปเดต v0.2.0+ -> v0.3.1+
 - GitHub About ผ่าน gh repo edit: description คงเดิมที่ถูกต้อง, homepage ตั้งเป็น https://muf-finen.github.io/hun-lang/ (เดิมว่าง), topics เพิ่ม safety + mujoco (เดิมมี embedded-safety/interpreter/programming-language/robot-control/robotics/rust)
 - ไม่มีโค้ด/expected/tests ถูกแตะ; gate.cmd ผ่านบน commit นี้ก่อน push
+
+## 2026-12-13 — B70: เพิ่ม `overruns()` ช่องสังเกตตัวนับ deadline แบบอ่านอย่างเดียว (ปิดช่อง o18 ที่วัดซ้ำทุกครั้ง)
+
+- RED: overruns_builtin_observes_reflex_deadline_misses ล้มด้วย `unknown call 'overruns'` (HIR) — ไม่มีช่องทางสังเกตเลยทั้งที่ตัวนับมีอยู่ภายใน outcome มาโดยตลอด
+- GREEN สามชั้นแบบเดียวกับ guarded_ok: AST (I32 + arity fail-closed), interpreter (คืน self.overruns จำกัด i32::MAX), HIR (BUILTINS + walk ตรวจ arity + lower I32) — เขียนสถานะไม่ได้
+- Mutation: เปลี่ยนชื่อ builtin ใน HIR เป็น overrunz -> HIR reject unknown call เอง (กดชั้นที่สองเดี่ยว ๆ)
+- พฤติกรรมครอบคลุม: body หนัก 200k loop เกิน deadline 1ms ทุกรอบ -> ค่าสะสม >=2 ในรอบที่ 3 โดย outcome ยัง ok (ไม่ trap ก่อน 10 รอบติด); body เบา -> 0 ตลอด; overruns(1) -> compile_error
+- SPEC §5 เพิ่มย่อหน้าอธิบาย + DECISIONS D19; trap 10 รอบติดเดิมไม่แตะ
+- Gate: cargo test + suites ผ่าน gate.cmd ในรอบ commit นี้

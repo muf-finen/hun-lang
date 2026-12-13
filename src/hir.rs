@@ -369,7 +369,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                 // where the checker also leaves them to the next gate.
                 {
                     use crate::checker::Ty;
-                    const BUILTINS: &[&str] = &["sense", "present", "ai", "guard", "guarded_ok", "unwrap_untrusted", "to_int", "print", "__true", "__false"];
+                    const BUILTINS: &[&str] = &["sense", "present", "ai", "guard", "guarded_ok", "overruns", "unwrap_untrusted", "to_int", "print", "__true", "__false"];
                     let is_user_fn = p.fns.iter().any(|f| &f.name == name);
                     if !BUILTINS.contains(&name.as_str()) && !is_user_fn {
                         out.push(format!("line {}: unknown call '{name}'", e.line));
@@ -401,6 +401,12 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                                 }
                             } else {
                                 out.push(format!("line {}: guarded_ok argument must be a joint name", e.line));
+                            }
+                        }
+                        "overruns" => {
+                            // B70 mirror: read-only counter, takes no arguments.
+                            if !args.is_empty() {
+                                out.push(format!("line {}: overruns takes no arguments", e.line));
                             }
                         }
                         "guard" => {
@@ -1029,6 +1035,7 @@ pub fn lower(r: &Robot) -> HProgram {
                 }
                 "present" => Ty::Bool,
                 "guarded_ok" => Ty::Bool,
+                "overruns" => Ty::I32,
                 "guard" => Ty::Unknown, // unreachable: handled in Call-kind branch below
                 // B19: unwrap of a present-narrowed proposal carries
                 // provenance from the env-seeded Untrusted type —

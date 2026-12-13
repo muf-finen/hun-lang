@@ -178,6 +178,12 @@ impl<'a> Ctx<'a> {
                 }
             }
             "ai" => Err(ce(ln, "`ai(...)` allowed only as `propose <joint> = ai(...)` in think (SPEC §6)")),
+            // B70: read-only observation of the cumulative overrun counter.
+            // Returns i32; takes no arguments (fail-closed otherwise). Writes nothing.
+            "overruns" => {
+                if !args.is_empty() { return Err(ce(ln, "overruns takes no arguments")); }
+                Ok(Ty::I32)
+            }
             // B67: read-only observation of the last guard outcome for a joint.
             // Returns Bool; argument must be a declared joint name (fail-closed
             // compile error otherwise). Writes nothing.
@@ -918,6 +924,10 @@ impl<'a> Interp<'a> {
                     Expr::Var(j, _) => Ok(Val::B(self.guard_last_ok.get(j).copied().unwrap_or(false))),
                     _ => Err(format!("line {ln}: guarded_ok argument must be a joint name")),
                 }
+            }
+            "overruns" => {
+                // B70: read-only cumulative overrun count (i32).
+                Ok(Val::I(self.overruns.min(i32::MAX as u64) as i64))
             }
             "unwrap_untrusted" => {
                 // may receive: UntrustedVal directly, or (inside present) the proposal value
