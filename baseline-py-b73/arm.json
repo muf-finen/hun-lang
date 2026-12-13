@@ -1,0 +1,24 @@
+{
+  "programs": {
+    "o01": "a = 0.5\nb = 0.25\nprint(a + b)\n",
+    "o02": "distance = 1.0\ntime = 0.5\nprint(distance / time)\n",
+    "o03": "try:\n    print(1.0 / 0.0)\nexcept ZeroDivisionError:\n    print('TRAP')\n",
+    "o04": "angle = 2.0\ntime = 0.5\nprint(angle / time)\n",
+    "o05": "proposed = 999.0\nlimit = 3.0\nprint('REJECT' if abs(proposed) > limit else 'OK')\n",
+    "o06": "proposed = 0.5\nlimit = 3.0\nprint('REJECT' if abs(proposed) > limit else 'OK')\n",
+    "o07": "import math\nx = float('nan')\nlimit = 3.0\nprint('REJECT' if math.isnan(x) or abs(x) > limit else 'OK')\n",
+    "o08": "force = None\nif force is None:\n    print('MISSING')\nelse:\n    print(force + 1.0)\n",
+    "o09": "i32_max = 2147483647\nresult = i32_max + 1\nprint('TRAP' if result > i32_max else result)\n",
+    "o10": "def to_int(x):\n    if x != int(x):\n        raise ValueError('fractional')\n    return int(x)\ntry:\n    print(to_int(0.9))\nexcept ValueError:\n    print('TRAP')\n",
+    "o11": "def to_int(x):\n    if x != int(x):\n        raise ValueError('fractional')\n    return int(x)\ntry:\n    print(to_int(2.0))\nexcept ValueError:\n    print('TRAP')\n",
+    "o12": "joints = [0.1, 0.2, 0.3]\nindex = 4\nif index >= len(joints):\n    print('COMPILE_ERROR')\nelse:\n    print(joints[index])\n",
+    "o13": "force = 9.0\nlimit = 8.0\nvelocity = 0.0 if force > limit else 1.0\nprint(f'{velocity:.2f}')\n",
+    "o14": "force = 3.0\nlimit = 8.0\nvelocity = 0.0 if force > limit else 1.0\nprint(f'{velocity:.2f}')\n",
+    "o15": "import math\nai = 999.0\nlimit = 3.0\nif math.isnan(ai) or abs(ai) > limit:\n    print('REJECT')\nelse:\n    print(f'motor {ai}')\n",
+    "o16": "import math\nai = 0.5\nlimit = 3.0\nif math.isnan(ai) or abs(ai) > limit:\n    print('REJECT')\nelse:\n    print(f'motor {ai}')\n",
+    "o17": "a = {'value': 0.5, 'unit': 'rad'}\nb = {'value': 0.5, 'unit': 's'}\nif a['unit'] != b['unit']:\n    print('TYPE_ERROR')\nelse:\n    print(a['value'] + b['value'])\n",
+    "o18": "elapsed = 0.012\ndeadline = 0.002\nprint('OVERRUN' if elapsed > deadline else 'OK')\n",
+    "o19": "grip = 0.05\nlow, high = 0.0, 0.08\nprint('OK' if low <= grip <= high else 'REJECT')\n",
+    "o20": "grip = 0.5\nlow, high = 0.0, 0.08\nprint('OK' if low <= grip <= high else 'REJECT')\n"
+  }
+}

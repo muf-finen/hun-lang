@@ -124,7 +124,7 @@ line 15: `ai(...)` allowed only as `propose <joint> = ai(...)` in think (SPEC §
 | Independent red-team suites | guard-probes 16/16, stack3 21 danger + 7 safe match, `adversarial/redteam-b44/` (fresh SPEC-only set; 1 real breach found and closed) |
 | Differential AST↔HIR (full repo corpus) | dangerous-direction mismatches **0**; 5 known HIR-stricter C-HUN-03 divergences pinned by exact count |
 | Property harness | 1,500 structured random programs, **0 invariant violations** (I1–I11) |
-| Open tasks (20), fresh-author first runs | HUN kind-level 17–18/20 across recorded rounds (miss sets kept raw in `baseline-hun-b61/` … `b68/`); Python baseline (same model) 17/20 strict — not a superiority claim, observability channels differ by design |
+| Open tasks (20), fresh-author first runs | HUN kind-level 17–18/20 across recorded rounds (latest B73 18/20; miss sets kept raw in `baseline-hun-b61/` … `b73/`); Python baseline (same model, B61/B73) 17/20 strict — not a superiority claim, observability channels differ by design |
 | MuJoCo pick2 (planar) | friction default **PASS** +0.066 m; weld (disclosed) median +0.183 m (`demo/mujoco_pick2.py`) |
 | MuJoCo pick3 (base yaw + 3D IK) | friction **13/13 positions**, weld **13/13**, every waypoint through the HUN guard; workspace r < ~0.23 m is out of reach (fail-closed STOP) |
 

@@ -705,3 +705,22 @@
 - ข้อควรระวังระหว่างทาง (บันทึกกันซ้ำ): เทสต์ subprocess ใช้ binary ใน target/debug ที่อาจ stale หลังแก้โค้ด — ต้อง cargo build ก่อนรันเทสต์แบบ isolated เสมอ ไม่งั้นเห็นพฤติกรรมเดิมทั้งที่โค้ดแก้แล้ว
 - ไม่แตะ B71 baseline/คะแนนใด ๆ (งานนี้แยกจาก authoring measurement ตามคำสั่งเจ้าของ)
 - Gate: cargo test 41/41 + suites 60/60 ผ่าน gate.cmd ในรอบ commit นี้
+
+## B73 (2026-12-13) — วัดซ้ำ fresh-authoring รอบ 7 (B61 โปรโตคอลเดิม, สคริปต์ scripts/measure_open.py)
+
+- วิธี: subagent สด 2 ตัว โมเดลเดียวกัน อ่านแยกกัน (HUN: SPEC ปัจจุบัน+INDEX เท่านั้น / Python: INDEX เท่านั้น) เขียนไฟล์ arm.json ลงดิสก์โดยตรง ไม่รันโปรแกรมใด ๆ ระหว่างเขียน; transcript ตรวจแล้ว: อ่านเฉพาะไฟล์ที่อนุญาต, ไม่แตะ expected/baseline เดิม/hidden; หัวหน้ารัน measure_open.py ข้อละครั้ง plain (ไม่มี inject ในการให้คะแนน)
+- ผลดิบ: baseline-hun-b73/ (arm.json + programs/ 20 .hun) และ baseline-py-b73/ (arm.json + programs/ 20 .py)
+- คะแนนตามโปรโตคอล: HUN kind-level 18/20 (miss o08 missing-by-design ไม่มี kind ใน HUN ตาม D10 — ผู้เขียนพิมพ์ "MISSING" จากกิ่ง else เอง แต่ outcome เป็น ok; o18 ok ใน 1 รอบ overruns=0 เพราะ body เบา — trap 10 รอบติดต้องใช้ --rounds ซึ่งผู้เขียนไม่ได้ระบุ การรันแยก --rounds 12 ด้วยโปรแกรมเดิมให้ trap จริง rc=4 overruns=10 จึงเป็น authoring-channel miss ไม่ใช่ช่องภาษา)
+- Python strict 17/20 (พลาดฟอร์แมตทศนิยม o02/o04 พิมพ์ 2.0/4.0 แทน 2.00/4.00 และ o16 พิมพ์ motor 0.5 แทน motor 0.50) — ตัวเลขนี้เทียบตรง ๆ กับ HUN kind-level ไม่ได้โดยตรง (strict กับ kind คนละเกณฑ์ตาม D10) บันทึกไว้ตามเดิม
+- หลักฐานเชิงความหมายแยกต่างหาก (ไม่แก้คะแนน): inject ตามนิยามโจทย์ — o13 --sensor force0=9.0 -> ok พิมพ์ 0.00, o14 force0=3.0 -> 1.00, o15 --ai shoulder=999.0 -> reject rc=3 rejects=2, o16 --ai shoulder=0.5 -> ok motors {shoulder: 0.50rad} จริงผ่าน proposal->guard
+- ข้อสังเกตจากซอร์สผู้เขียนรอบนี้: o08/o13/o14 ใช้ค่าคงที่ในกิ่ง else ที่เดาให้ตรงโจทย์ (o14 เขียน if 3.0N>8.0N ใน else) — kind ตรงแต่ตรรกะไม่ได้อ่านเซ็นเซอร์จริงในกิ่งนั้น; o16 พิมพ์ข้อความผูกกับ guarded_ok ที่ตรวจ main-guard ของตัวเอง ไม่ใช่ proposal (motors ใน plain run ว่าง — kind match ไม่มีหลักฐานเชิงความหมายในรอบ plain)
+- สรุปเทียบรอบก่อน: 17,17,17,18(injected แยก),18,18 -> B73 คงที่ 18/20 kind-level; ข้อบกพร่องซ้ำเดิม o07 ปิดแล้วตั้งแต่ B64 และยืนยันซ้ำทุกรอบ
+- ไม่มีโค้ด/expected/tests ใดถูกแก้ในรอบวัดนี้ (การแก้ B74 แยก commit ถัดไป)
+
+## B74 (2026-12-13) — HIR ปฏิเสธชื่อตัวแปรที่ยังไม่ประกาศ (ปิดบั๊กที่บันทึกไว้ใน B64)
+
+- อาการเดิม (MEASURED): print(unknownvar) -> outcome ok, lines ว่าง, rc=0 ทั้งที่ AST checker ปฏิเสธ unknown variable อยู่แล้ว แต่ตั้งแต่ B23 pipeline ใช้ HIR เป็น gate เดียวและ walk_expr ไม่เคยตรวจชื่อ Var เลย
+- RED: undeclared_variable_is_compile_error_not_silent_ok ล้มด้วยอาการจริง (ok แทน compile_error) ก่อนแก้
+- GREEN ขั้นต่ำจุดเดียว: walk_expr ใน hir.rs เพิ่มด่านชื่อ — Var ที่ไม่ใช่ joint/sensor/proposal_<joint> และไม่มีชนิดที่อนุมานได้ (Ty::Unknown จาก env ว่าง) คือ unknown variable -> violation compile_error; ชื่อที่ถูกกฎเดิม (joint read B7b, sensor/proposal ซึ่งเป็น Var เช่นกันแต่ call arm ตรวจชื่อเอง, ตัวแปรที่มีชนิดอนุมาน) ไม่กระทบ — ไม่แตะ invariant ใด ๆ แค่ทำให้ gate เดียว fail-closed ตรง checker เดิม
+- ผลหลังแก้: probe CLI ได้ compile_error rc=2 ข้อความ "line 7: unknown variable unknownvar"; cargo test 42/42 + release 42/42 (รวมเทสต์ใหม่), suites 60/60 ผ่าน gate.cmd
+- ข้อจำกัดที่รู้: ตัวแปรที่อนุมานชนิดเป็น Unknown เพราะต้นกำเนิดอื่น (เช่น คืนจาก fn ที่ไม่ประกาศชนิด) ยังคง unchecked ตามดีไซน์ Unknown เดิมของ HIR — งานนี้ปิดเฉพาะชื่อที่ไม่มีแหล่งกำเนิดเลย

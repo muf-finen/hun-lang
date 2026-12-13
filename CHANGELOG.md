@@ -98,3 +98,8 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 - Two independent safety suites (dangerous 20 rejected, safe 10 accepted each).
 - MuJoCo bridge slice 1 (`demo/mujoco_pick.py`).
 - CI safety gates on GitHub Actions. MIT license.
+
+## B73/B74 (2026-12-13)
+
+- B73: วัดซ้ำ fresh-authoring รอบ 7 ผ่าน scripts/measure_open.py — HUN kind-level 18/20, Python strict 17/20 (เกณฑ์คนละชั้นตาม D10 เทียบตรงกันข้ามตรง ๆ ไม่ได้) ผลดิบ baseline-hun-b73/ + baseline-py-b73/; miss HUN คือ o08 (missing ไม่มี kind — D10) และ o18 (1 รอบไม่ถึง trap; รันแยก --rounds 12 trap จริง) หลักฐานเชิงความหมายด้วย inject: o15 reject rc=3, o16 motors {shoulder: 0.50rad} จริง
+- B74: ปิดบั๊ก print(unknownvar) -> ok เงียบ ๆ (บันทึกไว้ตั้งแต่ B64): HIR walk_expr ตรวจชื่อ Var ที่ไม่ประกาศ -> compile_error rc=2; RED test undeclared_variable_is_compile_error_not_silent_ok; cargo test 42/42 ทั้ง debug/release, gate 60/60
