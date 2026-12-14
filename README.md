@@ -121,7 +121,7 @@ line 15: `ai(...)` allowed only as `propose <joint> = ai(...)` in think (SPEC §
 |---|---|---|
 | Safety suites | 40/40 dangerous rejected, 20/20 safe accepted (outcome kind + exit code) | `scripts/gate.cmd` |
 | Tests | 68 tests (54 lib + 1 bin + 8 integration + 5 M5 differential), debug and release | `cargo test && cargo test --release` |
-| M5 slice 1 (`.hun -> Rust`, no LLVM) | `hun-interp <file.hun> --compile <out.rs>` then `rustc -O`: byte-identical `--json` to the interpreter on all 177 corpus programs (examples + both safety suites + adversarial/); multi-reflex mirrors first-only; CI arg forms (`--rounds/--ai/--sensor`), default text mode, and full CLI surfaces (`--help/--version/--check/--fmt`, exit 64/66) differential-tested (motor-listing order differs by design: HashMap vs declaration order) | `tests/m5_diff.rs`, `DECISIONS.md` D34 |
+| M5 slice 1 (`.hun -> Rust`, no LLVM) | `hun-interp <file.hun> --compile <out.rs>` then `rustc -O`: byte-identical `--json` to the interpreter on all 177 corpus programs (examples + both safety suites + adversarial/); multi-reflex mirrors first-only; CI arg forms (`--rounds/--ai/--sensor`), default text mode, and full CLI surfaces (`--help/--version/--check/--fmt`, exit 64/66) differential-tested (motor listing in joint declaration order on both sides, D35.7) | `tests/m5_diff.rs`, `DECISIONS.md` D34 |
 | AI-authoring exam (M3, sets 7–9) | HUN 20/20 = Python 20/20 on unseen problems, strict criterion, 3 sets in a row | `DECISIONS.md` D30–D33; raw results in `_internal/exam/set7..set9` (owner machine) |
 | MuJoCo pick demo | planar pick with friction grasp, every waypoint through the guard | `demo/mujoco_pick2.py` |
 

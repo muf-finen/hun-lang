@@ -386,7 +386,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                 // where the checker also leaves them to the next gate.
                 {
                     use crate::checker::Ty;
-                    const BUILTINS: &[&str] = &["sense", "present", "ai", "guard", "guarded_ok", "overruns", "unwrap_untrusted", "to_int", "print", "__true", "__false"];
+                    const BUILTINS: &[&str] = &["sense", "present", "ai", "guard", "guarded_ok", "overruns", "unwrap_untrusted", "to_int", "isfinite", "to_rad", "to_deg", "to_m", "to_mm", "print", "__true", "__false"];
                     let is_user_fn = p.fns.iter().any(|f| &f.name == name);
                     if !BUILTINS.contains(&name.as_str()) && !is_user_fn {
                         out.push(format!("line {}: unknown call '{name}'", e.line));
@@ -474,6 +474,29 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                                     && !matches!(args[0].ty, Ty::Untrusted(_, _))
                                     && !matches!(args[0].ty, Ty::Missing) {
                                     out.push(format!("line {}: unwrap_untrusted expects Untrusted<T> (from a present proposal), got {:?}", e.line, args[0].ty));
+                                }
+                            }
+                        }
+                        "isfinite" => {
+                            // D35.3 mirror: exactly 1 numeric argument.
+                            if args.len() != 1 {
+                                out.push(format!("line {}: isfinite needs exactly 1 argument", e.line));
+                            } else if matches!(args[0].ty, Ty::Untrusted(_, _) | Ty::Guarded(_, _) | Ty::Missing | Ty::Str | Ty::Bool) {
+                                out.push(format!("line {}: isfinite expects a numeric value", e.line));
+                            }
+                        }
+                        "to_rad" | "to_deg" | "to_m" | "to_mm" => {
+                            // D35.4 mirror: exactly 1 arg of the exact source unit.
+                            if args.len() != 1 {
+                                out.push(format!("line {}: {name} needs exactly 1 argument", e.line));
+                            } else {
+                                let src_u = match name.as_str() { "to_rad" => "deg", "to_deg" => "rad", "to_m" => "mm", _ => "m" };
+                                if let Ty::F64(u) = &args[0].ty {
+                                    if u != src_u {
+                                        out.push(format!("line {}: {name} expects a {src_u} value, got F64({u:?})", e.line));
+                                    }
+                                } else if !matches!(args[0].ty, Ty::Unknown) {
+                                    out.push(format!("line {}: {name} expects a {src_u} value", e.line));
                                 }
                             }
                         }
@@ -688,10 +711,27 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
             }
             ">" | "<" | ">=" | "<=" | "==" | "!=" => {
                 if matches!(lt, Ty::Unknown) || matches!(rt, Ty::Unknown) { return; }
-                let ok = (matches!((lt, rt), (Ty::F64(a), Ty::F64(b)) if a == b))
-                    || matches!((lt, rt), (Ty::I32, Ty::I32) | (Ty::Bool, Ty::Bool));
+                // D35.2 mirror: F64P compares with same-unit F64 (either
+                // order) and with same-origin F64P; cross-origin never.
+                fn num_unit(t: &Ty) -> Option<(&str, Option<&str>)> {
+                    match t {
+                        Ty::F64(u) => Some((u.as_str(), None)),
+                        Ty::F64P(u, o) => Some((u.as_str(), Some(o.as_str()))),
+                        _ => None,
+                    }
+                }
+                let ok = matches!((lt, rt), (Ty::I32, Ty::I32) | (Ty::Bool, Ty::Bool))
+                    || matches!((lt, rt), (Ty::F64(a), Ty::F64(b)) if a == b)
+                    || match (num_unit(lt), num_unit(rt)) {
+                        (Some((ua, oa)), Some((ub, ob))) if ua == ub => match (oa, ob) {
+                            (Some(_), None) | (None, Some(_)) => true,
+                            (Some(x), Some(y)) => x == y,
+                            (None, None) => true,
+                        },
+                        _ => false,
+                    };
                 if !ok {
-                    out.push(format!("line {line}: comparison '{op}' needs matching types, got {lt:?} and {rt:?}"));
+                    out.push(format!("line {line}: comparison '{op}' needs matching types, got {lt:?} and {rt:?} [hint: convert with to_rad/to_m/to_deg/to_mm so both sides carry the same unit, and compare a proposal only against its own joint's values (SPEC section 3/6, D35)]"));
                 }
             }
             _ => {}
@@ -1112,7 +1152,15 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                     }
                     walk_expr(e, s.effect, out, eff_of, p, present);
                 }
-                HStmtKind::Print(es) => { for e in es { walk_expr(e, s.effect, out, eff_of, p, present); } }
+                HStmtKind::Print(es) => {
+                    // D35.5 mirror: no bare possibly-Missing print.
+                    for e in es {
+                        if matches!(e.ty, crate::checker::Ty::Missing) {
+                            out.push(format!("line {}: cannot print a possibly-Missing value: check present(...) first, e.g. if present(shoulder) {{ print(shoulder) }} else {{ print(\"UNSET\") }} (SPEC section 4/6, D35)", e.line));
+                        }
+                        walk_expr(e, s.effect, out, eff_of, p, present);
+                    }
+                }
                 HStmtKind::Expr(e) => walk_expr(e, s.effect, out, eff_of, p, present),
                 HStmtKind::If(c, t, el) => {
                     walk_expr(c, s.effect, out, eff_of, p, present);
@@ -1202,13 +1250,17 @@ pub fn lower(r: &Robot) -> HProgram {
             }
             Expr::StrLit(_, _) => Ty::Str,
             Expr::Var(name, _) => {
-                // B7b: a bare joint var reads as its unit-typed value, so
-                // `guard(x, j)` / `let v = j` infer like the checker
-                // (ty_of_var resolves joints before user vars). Without
-                // this, `target` in `set elbow = guard(target, elbow)`
-                // was I32 in safety-tests-v2/safe/t10.hun.
-                if let Some((_, u)) = r.joints.iter().find(|(n, _)| n == name) {
-                    return Ty::F64(u.clone());
+                // D35.5: a bare joint read is Possibly-Missing (its current
+                // guarded value exists only after a successful guard), so
+                // lowering types it Missing outside present() — uses then
+                // fail closed in binop/guard checks like sensor reads.
+                // Inside present(<joint>) lower_stmts seeds env[joint] with
+                // F64(unit), which the env lookup below returns first.
+                if env.contains_key(name) {
+                    return env.get(name).cloned().unwrap_or(Ty::Unknown);
+                }
+                if r.joints.iter().any(|(n, _)| n == name) {
+                    return Ty::Missing;
                 }
                 env.get(name).cloned().unwrap_or(Ty::Unknown)
             }
@@ -1248,6 +1300,11 @@ pub fn lower(r: &Robot) -> HProgram {
                     },
                     None => Ty::Unknown,
                 },
+                "isfinite" => Ty::Bool,
+                "to_rad" => Ty::F64("rad".into()),
+                "to_deg" => Ty::F64("deg".into()),
+                "to_m" => Ty::F64("m".into()),
+                "to_mm" => Ty::F64("mm".into()),
                 "to_int" => Ty::I32,
                 "__true" | "__false" => Ty::Bool,
                 // B12: a user-fn call carries its DECLARED return type
@@ -1447,6 +1504,9 @@ pub fn lower(r: &Robot) -> HProgram {
                                 let inner = if let Some(j) = name.strip_prefix("proposal_") {
                                     r.joints.iter().find(|(n, _)| n == j).map(|(_, u)| Ty::Untrusted(j.to_string(), u.clone()))
                                 } else if let Some((_, u)) = r.sensors.iter().find(|(n, _)| n == &name) {
+                                    Some(Ty::F64(u.clone()))
+                                } else if let Some((_, u)) = r.joints.iter().find(|(n, _)| n == &name) {
+                                    // D35.5: present(<joint>) narrows like a sensor.
                                     Some(Ty::F64(u.clone()))
                                 } else {
                                     env.get(&name).cloned()

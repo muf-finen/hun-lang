@@ -134,6 +134,10 @@ impl<'a> P<'a> {
             if self.eat_sym("/") { self.expect_id("s")?; return Ok("N/s".into()); }
             return Ok("N".into());
         }
+        // D35.4: deg/mm are checked units of their own (same dimension
+        // as rad/m, never interchangeable without to_rad/to_m etc.).
+        if self.eat_id("deg") { return Ok("deg".into()); }
+        if self.eat_id("mm") { return Ok("mm".into()); }
         if self.eat_id("s") { return Ok("s".into()); }
         if self.eat_id("J") { return Ok("J".into()); }
         Err(format!("line {}: expected unit", self.lc()))

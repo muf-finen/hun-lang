@@ -186,11 +186,9 @@ fn compiled_matches_interpreter_with_cli_args() {
 
 // M5 slice 2 (text mode): compiled binaries must match the interpreter
 // in default human-readable mode too (stdout lines + decision token +
-// stderr rejects/overruns line + exit code), not only --json. One
-// documented divergence: the ok-with-no-prints motor listing. The
-// interpreter iterates a HashMap (no defined order); compiled binaries
-// print in declaration order (JOINTS). The SET of lines must match;
-// order is compared as a set only for that listing case.
+// stderr rejects/overruns line + exit code), not only --json. Since
+// D35.7 the interpreter lists motors in JOINT DECLARATION order too, so
+// text mode must now match byte-for-byte, order included.
 #[test]
 fn compiled_matches_interpreter_in_text_mode() {
     let rustc = std::env::var("HUN_RUSTC").ok().filter(|s| !s.is_empty())
@@ -222,13 +220,8 @@ fn compiled_matches_interpreter_in_text_mode() {
         assert!(r.status.success(), "rustc {file}: {}", String::from_utf8_lossy(&r.stderr));
         let (grc, gtext) = run(&exe_path.to_string_lossy(), &refs);
         assert_eq!(grc, want_rc, "{file} text rc compiled={grc} interp={want_rc}\ncompiled: {gtext}\ninterp: {want_text}");
-        if gtext.trim() != want_text.trim() {
-            // documented divergence: motor-listing order only (HashMap vs JOINTS order)
-            let mut a: Vec<&str> = want_text.lines().collect();
-            let mut b: Vec<&str> = gtext.lines().collect();
-            a.sort(); b.sort();
-            assert_eq!(a, b, "{file} text mismatch beyond motor-listing order");
-        }
+        // D35.7: declaration-order listing on both sides — byte equality.
+        assert_eq!(gtext.trim(), want_text.trim(), "{file} text mismatch (incl. motor-listing order)");
     }
 }
 

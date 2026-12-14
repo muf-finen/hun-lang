@@ -3,6 +3,24 @@
 All notable changes to HUN. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*.md`).
 
+## [Unreleased]
+- Author-first-run fixes (DECISIONS D35, not yet released; v0.4.2 was
+  CI-only and folds into the next release): lexer accepts a leading
+  UTF-8 BOM; unwrapped proposals may be compared against same-unit
+  values (range-check before guard) with fix hints in the error;
+  SPEC now states the comparison operators and NaN/inf semantics and
+  the fail-closed `isfinite(x)` probe; checked `deg`/`mm` units with
+  `to_rad`/`to_deg`/`to_m`/`to_mm` as the only conversions; bare joint
+  reads are current-value-or-Missing (`present(<joint>)`, bare use is
+  a compile error); new `AUTHOR_GUIDE.md` (examples machine-tested);
+  motor listings in joint declaration order everywhere; new
+  `--json` measurement harness `scripts/measure_v2.py` with frozen
+  hashes, per-task injection tables, anti-vacuous validation and
+  mutation self-tests. Blind single-shot measurement (10 fresh tasks,
+  21 injected cases, same author/model both arms): HUN 10/10
+  (silent 0, caught 0, 870 tokens) = Python 10/10 (silent 0, caught 0,
+  3890 tokens) — raw numbers only, no superiority claim.
+
 ## [0.4.4] - 2026-12-14
 - M5 slice 1 CLI surfaces: compiled binaries now match the
   interpreter command-line contract — `--version` tracks Cargo.toml

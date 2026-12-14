@@ -19,6 +19,9 @@ pub struct Token {
 }
 
 pub fn lex(src: &str) -> Result<Vec<Token>, String> {
+    // D35.1: a UTF-8 BOM at position 0 (PowerShell 5.1 writes one) is
+    // skipped, never an error; a BOM anywhere else stays unexpected.
+    let src = src.strip_prefix('\u{feff}').unwrap_or(src);
     let chars: Vec<char> = src.chars().collect();
     let mut out = Vec::new();
     let mut i = 0usize;
@@ -55,7 +58,7 @@ pub fn lex(src: &str) -> Result<Vec<Token>, String> {
                     let after_lit = i + lit.chars().count();
                     let rest: String = chars[after_lit..].iter().take(8).collect();
                     let mut unit: Option<&str> = None;
-                    for u in ["rad/s2", "rad/s", "m/s2", "m/s", "kg/s", "N/s", "rad", "kg", "m", "s", "N", "J"] {
+                    for u in ["rad/s2", "rad/s", "m/s2", "m/s", "kg/s", "N/s", "deg", "rad", "kg", "mm", "m", "s", "N", "J"] {
                         if rest.starts_with(u) {
                             let after = chars.get(after_lit + u.chars().count()).copied();
                             if !matches!(after, Some(ch) if is_id_char(ch)) {
@@ -103,7 +106,7 @@ pub fn lex(src: &str) -> Result<Vec<Token>, String> {
             // unit suffix: longest match rad, m/s, rad/s, N, m, s
             let rest: String = chars[i..].iter().take(8).collect();
             let mut unit = String::new();
-            for u in ["rad/s2", "rad/s", "m/s2", "m/s", "kg/s", "N/s", "rad", "kg", "m", "s", "N", "J"] {
+            for u in ["rad/s2", "rad/s", "m/s2", "m/s", "kg/s", "N/s", "deg", "rad", "kg", "mm", "m", "s", "N", "J"] {
                 if rest.starts_with(u) {
                     let after = chars.get(i + u.chars().count()).copied();
                     // unit must not be glued to identifier chars (e.g. `1sec` is not `1s`)
@@ -173,5 +176,20 @@ mod tests {
         assert_eq!(j.line, 3, "joints is on line 3");
         assert_eq!(j.col, 3, "joints starts at column 3 of line 3 (two spaces, then text); got {}", j.col);
         assert_eq!((toks[0].line, toks[0].col), (1, 1), "first token is line 1 col 1");
+    }
+
+    // D35.1: a UTF-8 BOM (PowerShell 5.1 writes one) at the very start of
+    // the file must be accepted, not a COMPILE_ERROR. Only the first
+    // character is stripped; a BOM elsewhere stays an error.
+    #[test]
+    fn leading_bom_is_accepted() {
+        let plain = "hun 0\nrobot r {\n  joints: s: rad\n}\n";
+        let with_bom = format!("\u{feff}{plain}");
+        let a = lex(plain).expect("plain lexes");
+        let b = lex(&with_bom).expect("BOM-prefixed source must lex");
+        assert_eq!(a.len(), b.len());
+        assert_eq!((b[0].line, b[0].col), (1, 1), "first real token stays at line 1 col 1");
+        // a mid-file BOM is not whitespace: still an error, never eaten
+        assert!(lex("hun 0\n\u{feff}robot r {}\n").is_err(), "mid-file BOM must stay an error");
     }
 }

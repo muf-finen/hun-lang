@@ -28,6 +28,9 @@ pub struct Outcome {
     pub lines: Vec<String>,
     /// Last guarded value per joint, formatted like `0.50rad`.
     pub motors: HashMap<String, String>,
+    /// Joint names in declaration order (D35.7): the canonical order for
+    /// every motor listing surface. Empty on compile_error (no program).
+    pub joint_order: Vec<String>,
     pub rejects: u64,
     pub overruns: u64,
     /// Trap reason when outcome == "trap".
@@ -36,6 +39,15 @@ pub struct Outcome {
     pub hold: Vec<String>,
     /// Compile error message when outcome == "compile_error".
     pub error: Option<String>,
+}
+
+/// `joint=value` strings in declaration order (D35.7) — the one order
+/// every listing surface (CLI text, compiled binaries, hosts) must use.
+pub fn motor_listing(out: &Outcome) -> Vec<String> {
+    out.joint_order
+        .iter()
+        .filter_map(|j| out.motors.get(j).map(|v| format!("{j}={v}")))
+        .collect()
 }
 
 impl Outcome {
@@ -170,6 +182,7 @@ fn run_source_inner(
                 outcome: "compile_error".into(),
                 lines: vec![],
                 motors: HashMap::new(),
+                joint_order: vec![],
                 rejects: 0,
                 overruns: 0,
                 trap: None,
@@ -192,6 +205,7 @@ fn run_source_inner(
                 outcome: "compile_error".into(),
                 lines: vec![],
                 motors: HashMap::new(),
+                joint_order: vec![],
                 rejects: 0,
                 overruns: 0,
                 trap: None,
@@ -240,6 +254,7 @@ fn run_source_inner(
         outcome: outcome.into(),
         lines: interp.out.clone(),
         motors,
+        joint_order: prog.robot.joints.iter().map(|(n, _)| n.clone()).collect(),
         rejects: interp.rejects,
         overruns: interp.overruns,
         trap: interp.trap_msg.clone(),
@@ -2261,5 +2276,205 @@ robot r {{
         let out = run_source_with_provider(src, 1, &legacy, &HashMap::new(), |_j: &str, _p: &str| None);
         assert_eq!(out.outcome, "ok", "{out:?}");
         assert!(out.motors.is_empty(), "{out:?}");
+    }
+
+    // ---- D35 author-first-run fixes (RED first, see DECISIONS D35) ----
+
+    fn d35_prog(main_body: &str) -> String {
+        format!(
+            "hun 0\nrobot r {{\n  joints: shoulder: rad\n  sensors: extdeg: deg, extmm: mm\n  limits: shoulder: -3.14159rad..3.14159rad\n  reflex c() -> rad {{ deadline 0.002s return 0.0rad }}\n  think p() -> dimensionless {{ deadline 0.1s return 0.0 }}\n  main {{\n{main_body}\n  }}\n}}\n"
+        )
+    }
+
+    fn d35_prop_prog(reflex_body: &str) -> String {
+        format!(
+            "hun 0\nrobot r {{\n  joints: shoulder: rad, elbow: rad\n  limits: shoulder: -3.0rad..3.0rad, elbow: -3.0rad..3.0rad\n  reflex c() -> rad {{ deadline 0.002s\n    if present(proposal_shoulder) {{\n{reflex_body}\n    }}\n    return 0.0rad }}\n  think p() -> dimensionless {{ deadline 0.1s\n    propose shoulder = ai(\"x\")\n    propose elbow = ai(\"y\")\n    return 0.0 }}\n  main {{ print(0) }}\n}}\n"
+        )
+    }
+
+    // D35.2: an unwrapped proposal (F64P) must compare against an ordinary
+    // same-unit value (both orders, all six operators), so the natural
+    // pre-guard range check compiles. guard still decides at the set site:
+    // out-of-range after the check still rejects, cross-joint still errors.
+    #[test]
+    fn unwrapped_proposal_compares_against_plain_value() {
+        let mut ai = HashMap::new();
+        ai.insert("shoulder".to_string(), 0.5);
+        let src = d35_prop_prog(
+            "      let raw = unwrap_untrusted(proposal_shoulder)\n      if raw >= -1.0rad && raw <= 1.0rad { set shoulder = guard(raw, shoulder) } else { print(\"OUT\") }",
+        );
+        let out = run_source(&src, 1, &ai, &HashMap::new());
+        assert_eq!(out.outcome, "ok", "in-range proposal range-check must compile and run: {out:?}");
+        assert_eq!(out.motors.get("shoulder").map(|s| s.as_str()), Some("0.50rad"));
+
+        // reversed operand order + equality
+        let src = d35_prop_prog(
+            "      let raw = unwrap_untrusted(proposal_shoulder)\n      if 0.5rad == raw { print(\"EQ\") } else { print(\"NE\") }",
+        );
+        let out = run_source(&src, 1, &ai, &HashMap::new());
+        assert_eq!(out.lines.last().map(|s| s.as_str()), Some("EQ"), "{out:?}");
+
+        // out-of-range proposal: the check refuses it BEFORE guard, and the
+        // motor must not move (this is the pattern the fix exists to enable)
+        let mut big = HashMap::new();
+        big.insert("shoulder".to_string(), 2.0);
+        let src = d35_prop_prog(
+            "      let raw = unwrap_untrusted(proposal_shoulder)\n      if raw >= -1.0rad && raw <= 1.0rad { set shoulder = guard(raw, shoulder) } else { print(\"OUT\") }",
+        );
+        let out = run_source(&src, 1, &big, &HashMap::new());
+        assert_eq!(out.outcome, "ok", "own range check caught it; no guard reject expected: {out:?}");
+        assert!(!out.motors.contains_key("shoulder"), "out-of-range proposal must not move motor: {out:?}");
+        assert_eq!(out.lines.last().map(|s| s.as_str()), Some("OUT"));
+
+        // wrong unit still a compile error, and the message must say how to fix it
+        let src = d35_prop_prog(
+            "      let raw = unwrap_untrusted(proposal_shoulder)\n      if raw > 0.5m { print(\"BIG\") }",
+        );
+        let out = run_source(&src, 1, &ai, &HashMap::new());
+        assert_eq!(out.outcome, "compile_error", "{out:?}");
+        let err = out.error.clone().unwrap_or_default();
+        assert!(err.contains("hint:"), "comparison error must carry a fix hint: {err}");
+
+        // two different origins still never compare (provenance mixing)
+        let src = d35_prop_prog(
+            "      let a = unwrap_untrusted(proposal_shoulder)\n      if present(proposal_elbow) { let b = unwrap_untrusted(proposal_elbow) if a > b { print(\"GT\") } }",
+        );
+        let out = run_source(&src, 1, &ai, &HashMap::new());
+        assert_eq!(out.outcome, "compile_error", "cross-origin comparison must stay rejected: {out:?}");
+
+        // comparison must not launder provenance: checked value still cannot
+        // drive the other joint through guard
+        let src = d35_prop_prog(
+            "      let raw = unwrap_untrusted(proposal_shoulder)\n      if raw > 0.0rad { set elbow = guard(raw, elbow) }",
+        );
+        let out = run_source(&src, 1, &ai, &HashMap::new());
+        assert_eq!(out.outcome, "compile_error", "compared proposal still bound to its joint: {out:?}");
+        assert!(out.motors.is_empty());
+    }
+
+    // D35.3: isfinite(x) is fail-closed (false for NaN and ±inf) and the
+    // documented NaN comparison semantics hold (IEEE): ordered comparisons
+    // and == are false, != is true. Arithmetic NaN still reaches guard and
+    // rejects there.
+    #[test]
+    fn isfinite_is_fail_closed_and_nan_comparisons_are_ieee() {
+        let src = d35_prog(
+            "    let n = NaNrad\n    print(isfinite(n), isfinite(1.0rad), isfinite(infrad), isfinite(-infrad))\n    print(n > 1.0rad, n == n, n != 1.0rad)",
+        );
+        let out = run_source(&src, 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "ok", "{out:?}");
+        assert_eq!(out.lines.first().map(|s| s.as_str()), Some("false true false false"), "{out:?}");
+        assert_eq!(out.lines.get(1).map(|s| s.as_str()), Some("false false true"), "{out:?}");
+
+        // isfinite does not bypass guard: a value that passes isfinite but
+        // is out of range still rejects at guard; NaN guarded directly rejects
+        let src = d35_prog(
+            "    set shoulder = guard(NaNrad, shoulder)\n    if guarded_ok(shoulder) { print(\"MOTOR\") } else { print(\"NOP\") }",
+        );
+        let out = run_source(&src, 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "reject", "{out:?}");
+        assert!(!out.motors.contains_key("shoulder"), "{out:?}");
+
+        // wrong arity fails closed at compile time; i32 is always finite
+        // (it cannot be NaN), so isfinite(1) is true, not an error (D35.3)
+        for bad in ["print(isfinite())", "print(isfinite(1.0rad, 2.0rad))"] {
+            let out = run_source(&d35_prog(&format!("    {bad}")), 0, &HashMap::new(), &HashMap::new());
+            assert_eq!(out.outcome, "compile_error", "{bad} must fail closed: {out:?}");
+        }
+        let out = run_source(&d35_prog("    print(isfinite(1))"), 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.lines.first().map(|s| s.as_str()), Some("true"), "i32 is always finite: {out:?}");
+    }
+
+    // D35.4: deg and mm are their own checked units; the only conversions
+    // are to_rad/to_deg/to_m/to_mm with exact source units. Mixing deg with
+    // rad (or mm with m) in arithmetic stays a compile error.
+    #[test]
+    fn deg_and_mm_units_convert_only_through_checked_converters() {
+        let src = d35_prog(
+            "    print(to_rad(180.0deg), to_deg(3.14159rad), to_m(150.0mm), to_mm(0.15m))",
+        );
+        let out = run_source(&src, 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "ok", "{out:?}");
+        assert_eq!(out.lines.first().map(|s| s.as_str()), Some("3.14rad 180.00deg 0.15m 150.00mm"), "{out:?}");
+
+        // a deg sensor converts and guards as rad end-to-end
+        let mut sens = HashMap::new();
+        sens.insert("extdeg".to_string(), 90.0);
+        let src = "hun 0\nrobot r {\n  joints: shoulder: rad\n  sensors: extdeg: deg\n  limits: shoulder: -3.14159rad..3.14159rad\n  reflex c() -> rad { deadline 0.002s\n    if present(sense extdeg) { set shoulder = guard(to_rad(sense extdeg), shoulder) }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(0) }\n}\n";
+        let out = run_source(&src, 1, &HashMap::new(), &sens);
+        assert_eq!(out.outcome, "ok", "{out:?}");
+        assert_eq!(out.motors.get("shoulder").map(|s| s.as_str()), Some("1.57rad"), "{out:?}");
+
+        // unchecked mixing stays rejected; converter with wrong source unit too
+        for bad in [
+            "    print(90.0deg + 1.0rad)",
+            "    print(150.0mm + 1.0m)",
+            "    print(to_rad(1.0rad))",
+            "    print(to_m(1.0m))",
+            "    set shoulder = guard(90.0deg, shoulder)",
+        ] {
+            let out = run_source(&d35_prog(bad), 0, &HashMap::new(), &HashMap::new());
+            assert_eq!(out.outcome, "compile_error", "{bad} must stay rejected: {out:?}");
+        }
+    }
+
+    // D35.5: reading a bare joint name is its current guarded value when
+    // one exists, and Possibly-Missing before the first successful guard
+    // (same rule as sensors/proposals). Uses outside present() are compile
+    // errors; inside present(joint) they narrow like any other value.
+    #[test]
+    fn bare_joint_read_is_current_value_or_missing() {
+        // The gate is compile-time: even after a `set` earlier in the same
+        // block, a bare joint read is Possibly-Missing until present()
+        // narrows it (D35.5) — exactly like a sensor read. The legal shape
+        // is present(<joint>) { ... <joint> ... }.
+        let src = d35_prog(
+            "    set shoulder = guard(0.5rad, shoulder)\n    if present(shoulder) { print(shoulder) }\n    if present(shoulder) { let cur = shoulder + 0.25rad\n    print(cur) }",
+        );
+        let out = run_source(&src, 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "ok", "{out:?}");
+        assert_eq!(out.lines.first().map(|s| s.as_str()), Some("0.50rad"), "{out:?}");
+        assert_eq!(out.lines.get(1).map(|s| s.as_str()), Some("0.75rad"), "{out:?}");
+
+        // before any guard: print still works via present-gating, raw uses fail closed
+        let src = d35_prog(
+            "    if present(shoulder) { print(shoulder) } else { print(\"UNSET\") }",
+        );
+        let out = run_source(&src, 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "ok", "{out:?}");
+        assert_eq!(out.lines.first().map(|s| s.as_str()), Some("UNSET"), "{out:?}");
+
+        for bad in [
+            "    let x = shoulder\n    print(x)",
+            "    print(shoulder + 1.0rad)",
+            "    print(shoulder)",
+            "    if shoulder > 1.0rad { print(1) }",
+            "    set shoulder = guard(shoulder, shoulder)",
+        ] {
+            let out = run_source(&d35_prog(bad), 0, &HashMap::new(), &HashMap::new());
+            assert_eq!(out.outcome, "compile_error", "{bad} must fail closed before first guard: {out:?}");
+        }
+
+        // after a REJECTED guard there is still no current value: the read
+        // stays Missing (only present() may observe it), motor untouched
+        let src = d35_prog(
+            "    set shoulder = guard(99.0rad, shoulder)\n    if present(shoulder) { print(shoulder) } else { print(\"UNSET\") }",
+        );
+        let out = run_source(&src, 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.lines.last().map(|s| s.as_str()), Some("UNSET"), "rejected guard must not create a current value: {out:?}");
+        assert!(!out.motors.contains_key("shoulder"), "{out:?}");
+    }
+
+    // D35.7: the motor listing (Outcome::motors iteration is a map, but the
+    // CLI text listing is built from declaration order) — pinned at the
+    // library level by joining motors in joint declaration order.
+    #[test]
+    fn motors_listing_follows_declaration_order() {
+        let src = "hun 0\nrobot r {\n  joints: zeta: rad, alpha: rad, mid: m\n  limits: zeta: -3.0rad..3.0rad, alpha: -3.0rad..3.0rad, mid: 0.0m..1.0m\n  reflex c() -> rad { deadline 0.002s return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main {\n    set alpha = guard(0.2rad, alpha)\n    set zeta = guard(0.1rad, zeta)\n    set mid = guard(0.3m, mid)\n  }\n}\n";
+        let out = run_source(src, 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "ok", "{out:?}");
+        let listing = crate::motor_listing(&out);
+        assert_eq!(listing, vec!["zeta=0.10rad", "alpha=0.20rad", "mid=0.30m"],
+            "listing must follow joints declaration order, got {listing:?}");
     }
 }

@@ -139,6 +139,11 @@ impl<'a> Ctx<'a> {
         }
         if let Some(t) = self.vars.get(name) { return Ok(t.clone()); }
         if self.is_sensor(name) { return Ok(Ty::Missing); }
+        // D35.5: a bare joint name reads as its current guarded value,
+        // which is Possibly-Missing until the first successful guard —
+        // same rule as sensors/proposals (use only under present()).
+        // Inside present(joint) the present map above narrows it to F64(unit).
+        if let Some(u) = joint_unit(self.robot, name) { let _ = u; return Ok(Ty::Missing); }
         Err(ce(ln, format!("unknown variable '{name}'")))
     }
 
@@ -171,7 +176,7 @@ impl<'a> Ctx<'a> {
                         Ok(Ty::Bool)
                     }
                     Expr::Var(v, _) => {
-                        if v.starts_with("proposal_") || self.is_sensor(v) || self.vars.contains_key(v) { Ok(Ty::Bool) }
+                        if v.starts_with("proposal_") || self.is_sensor(v) || self.vars.contains_key(v) || self.is_joint(v) { Ok(Ty::Bool) }
                         else { Err(ce(ln, format!("present on unknown '{v}'"))) }
                     }
                     _ => Err(ce(ln, "present argument must be sense <sensor> or proposal_<joint>")),
@@ -254,6 +259,33 @@ impl<'a> Ctx<'a> {
                     Ty::Untrusted(j, u) if !j.is_empty() => Ok(Ty::F64P(u, j)),
                     Ty::Missing if is_proposal => Err(ce(ln, "proposal may be Missing: use inside present(...) first")),
                     _ => Err(ce(ln, "unwrap_untrusted expects Untrusted<T> (from a present proposal)")),
+                }
+            }
+            // D35.3: read-only finiteness probe. false for NaN and +/-inf,
+            // true for every finite f64 (any unit) and every i32. Never a
+            // path around guard: the set site still requires guard(...).
+            "isfinite" => {
+                if args.len() != 1 { return Err(ce(ln, "isfinite needs exactly 1 argument")); }
+                let at = self.ty_of_expr(&args[0])?;
+                match at {
+                    Ty::F64(_) | Ty::F64P(_, _) | Ty::I32 => Ok(Ty::Bool),
+                    _ => Err(ce(ln, format!("isfinite expects a numeric value, got {at:?}"))),
+                }
+            }
+            // D35.4: the ONLY deg<->rad / mm<->m conversions. Exact source
+            // unit required; the result carries the target unit.
+            "to_rad" | "to_deg" | "to_m" | "to_mm" => {
+                if args.len() != 1 { return Err(ce(ln, format!("{name} needs exactly 1 argument"))); }
+                let (src_u, dst_u) = match name {
+                    "to_rad" => ("deg", "rad"),
+                    "to_deg" => ("rad", "deg"),
+                    "to_m" => ("mm", "m"),
+                    _ => ("m", "mm"),
+                };
+                let at = self.ty_of_expr(&args[0])?;
+                match at {
+                    Ty::F64(u) if u == src_u => Ok(Ty::F64(dst_u.into())),
+                    _ => Err(ce(ln, format!("{name} expects a {src_u} value, got {at:?} [hint: {name}(x) converts only {src_u} to {dst_u}; convert the value to {src_u} first (SPEC section 3, D35)]"))),
                 }
             }
             "to_int" => {
@@ -436,11 +468,39 @@ impl<'a> Ctx<'a> {
                 }
             }
             ">" | "<" | ">=" | "<=" | "==" | "!=" => {
+                // D35.2: an unwrapped proposal (F64P) may be COMPARED with an
+                // ordinary same-unit value (and with a same-origin proposal)
+                // so authors can range-check before guard. Comparison yields
+                // bool only — it cannot launder provenance into a motor
+                // command; guard at the set site still decides (D35).
+                fn num_unit(t: &Ty) -> Option<(&str, Option<&str>)> {
+                    match t {
+                        Ty::F64(u) => Some((u.as_str(), None)),
+                        Ty::F64P(u, o) => Some((u.as_str(), Some(o.as_str()))),
+                        _ => None,
+                    }
+                }
                 match (&lt, &rt) {
                     (Ty::F64(a), Ty::F64(b)) if a == b => Ok(Ty::Bool),
                     (Ty::I32, Ty::I32) => Ok(Ty::Bool),
                     (Ty::Bool, Ty::Bool) => Ok(Ty::Bool),
-                    _ => Err(ce(ln, format!("comparison '{op}' needs matching types, got {:?} and {:?}", lt, rt))),
+                    _ => {
+                        let ok = match (num_unit(&lt), num_unit(&rt)) {
+                            (Some((ua, oa)), Some((ub, ob))) if ua == ub => match (oa, ob) {
+                                (Some(_), None) | (None, Some(_)) => true,
+                                (Some(x), Some(y)) => x == y,
+                                (None, None) => true,
+                            },
+                            _ => false,
+                        };
+                        if ok {
+                            Ok(Ty::Bool)
+                        } else if num_unit(&lt).is_some() && num_unit(&rt).is_some() {
+                            Err(ce(ln, format!("comparison '{op}' needs matching types, got {lt:?} and {rt:?} [hint: convert with to_rad/to_m/to_deg/to_mm so both sides carry the same unit, and compare a proposal only against its own joint's values (SPEC section 3/6, D35)]")))
+                        } else {
+                            Err(ce(ln, format!("comparison '{op}' needs matching types, got {lt:?} and {rt:?} [hint: compare only values of the same type and unit, e.g. raw > 0.5rad (SPEC section 3, D35)]")))
+                        }
+                    }
                 }
             }
             "&&" | "||" => Ok(Ty::Bool),
@@ -560,7 +620,19 @@ impl<'a> Ctx<'a> {
                 }
                 Ok(())
             }
-            Stmt::Print(es) => { for e in es { let _ = self.ty_of_expr(e)?; } Ok(()) }
+            Stmt::Print(es) => {
+                // D35.5: printing a possibly-Missing value bare is a compile
+                // error (it used to print the word Missing and look like a
+                // real answer); gate it with present(...) like every use.
+                for e in es {
+                    let at = self.ty_of_expr(e)?;
+                    if matches!(at, Ty::Missing) {
+                        let ln = expr_line(e);
+                        return Err(ce(ln, "cannot print a possibly-Missing value: check present(...) first, e.g. if present(shoulder) { print(shoulder) } else { print(\"UNSET\") } (SPEC section 4/6, D35)"));
+                    }
+                }
+                Ok(())
+            }
             Stmt::ExprStmt(e) => { let _ = self.ty_of_expr(e)?; Ok(()) }
         }
     }
@@ -586,6 +658,8 @@ fn inner_ty_of_present_target(name: &str, ctx: &Ctx) -> Option<Ty> {
         return None;
     }
     if let Some(u) = sensor_unit(ctx.robot, name) { return Some(Ty::F64(u.into())); }
+    // D35.5: present(<joint>) narrows a bare joint read to its current value.
+    if let Some(u) = joint_unit(ctx.robot, name) { return Some(Ty::F64(u.into())); }
     ctx.vars.get(name).cloned()
 }
 
@@ -1013,6 +1087,11 @@ impl<'a> Interp<'a> {
                         Ok(Val::B(self.proposals.contains_key(j)))
                     }
                     Expr::Var(v, _) => {
+                        // D35.5: a bare joint name is present iff it holds a
+                        // current guarded value (first successful guard).
+                        if joint_unit(self.robot, v).is_some() && !env.contains_key(v) {
+                            return Ok(Val::B(self.motors.contains_key(v)));
+                        }
                         let uv = env.get(v).cloned().unwrap_or(Val::Missing);
                         // bare sensor name also lands here if someone wrote present(force0)
                         if self.sensors.contains_key(v) { return Ok(Val::B(true)); }
@@ -1081,6 +1160,27 @@ impl<'a> Interp<'a> {
                         Ok(Val::F(x, u))
                     }
                     _ => Err(format!("line {ln}: unwrap_untrusted on non-Untrusted at runtime")),
+                }
+            }
+            "isfinite" => {
+                // D35.3 fail-closed probe: NaN and +/-inf are false.
+                let v = self.eval(&args[0], env, mode)?;
+                match v {
+                    Val::F(x, _) => Ok(Val::B(x.is_finite())),
+                    Val::I(_) => Ok(Val::B(true)),
+                    _ => Err(format!("line {ln}: isfinite needs a numeric value")),
+                }
+            }
+            "to_rad" | "to_deg" | "to_m" | "to_mm" => {
+                // D35.4: exact-unit conversion only (checker already proved
+                // the source unit); a wrong runtime shape fails closed.
+                let v = self.eval(&args[0], env, mode)?;
+                match (&*name, v) {
+                    ("to_rad", Val::F(x, _)) => Ok(Val::F(x * std::f64::consts::PI / 180.0, "rad".into())),
+                    ("to_deg", Val::F(x, _)) => Ok(Val::F(x * 180.0 / std::f64::consts::PI, "deg".into())),
+                    ("to_m", Val::F(x, _)) => Ok(Val::F(x / 1000.0, "m".into())),
+                    ("to_mm", Val::F(x, _)) => Ok(Val::F(x * 1000.0, "mm".into())),
+                    _ => Err(format!("line {ln}: {name} needs a numeric value")),
                 }
             }
             "to_int" => {
