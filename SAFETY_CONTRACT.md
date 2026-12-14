@@ -1,0 +1,53 @@
+# SAFETY_CONTRACT — HUN v0.5.0+ (what is guaranteed, and what is not)
+
+HUN is a safety-first language for robot/AI brains (Rust interpreter, std
+only). This contract lists **only properties that have a named test**.
+Anything without a test, or listed under "Not guaranteed", must not be
+relied on. For the full language rules read `SPEC.md`; for the reasons
+behind each rule read `DECISIONS.md`. Tests live in `src/lib.rs` (unit),
+`tests/` (CLI/differential), `safety-tests{,-v2}/` (frozen gate suites,
+60 files checked by `scripts/gate.cmd`), and `adversarial/` (red-team
+probes). Gate: `scripts\gate.cmd` must exit 0.
+
+## Guaranteed properties (each has a test)
+
+### The one path to a motor
+| # | Hazard | Mechanism | Test |
+|---|---|---|---|
+| S1 | Unguarded / wrong-unit / non-finite / out-of-range motor command | Only `set j = guard(x, j)` compiles; `guard` checks finite + limits + unit at runtime, else **reject** (skip command, apply `hold`, count rejects) — never clip | `guarded_set_passes_and_reject_out_of_range`; `hir_rejects_unguarded_set`; safety suites danger set (60/60 via gate) |
+| S2 | NaN/±inf (literal or computed, e.g. `inf - inf`) reaching a motor | Non-finite into `guard` = reject; `isfinite()` is fail-closed (false for NaN/±inf); ordered NaN comparisons are false, `!=` true (IEEE, documented) | `nonfinite_literal_reaches_guard_and_rejects`; `isfinite_is_fail_closed_and_nan_comparisons_are_ieee` |
+| S3 | Rate ratchet: many small steps (or oscillation ±cap) totalling past the cap in one round | `ratelimits:` caps **endpoint-vs-anchor AND cumulative path travel per control round** (first command of a never-commanded joint is free and pins the anchor at its round-start position; exactly-at-cap passes via epsilon) | `rate_limit_caps_total_travel_per_round_not_per_set`; `rate_limit_rejects_jump_and_small_step_passes`; `redteam_breaches_are_closed` (B3) |
+| S4 | AI value driving the wrong joint (incl. same-unit joints, aliasing, fn laundering, arithmetic mixing) | Unwrapped proposals carry provenance (`F64P`) through `let`/assignment/`+`/`-`/dimensionless scaling; cross-origin guard is a compile error; proposal values cannot enter/return through user fns; unwrap only inside `present()` in reflex | `untrusted_proposal_is_bound_to_its_source_joint`; `proposal_dimensionless_scale_keeps_origin`; `fn_return_cannot_launder_proposal`; `hir_present_narrowing_at_set_site`; `adversarial/guard-probes/` (p01–p15) |
+| S5 | AI value read back from a joint, then used for another joint (incl. `a+a`, later rounds, inside user fns) | A commanded AI value's readback keeps its AI origin through arithmetic/fn boundaries (`guard` rejects other joints; HIR rejects the in-path case at compile time). Ordinary readbacks stay ordinary | `ai_value_read_back_from_joint_keeps_ai_origin`; `redteam_breaches_are_closed` (B2) |
+| S6 | Reusing one AI proposal twice (direct, through an env alias copy, or reusing the unwrapped value) | Proposals are consumed once keyed by origin; re-unwrap of a copy fails closed (trap), re-guard of a spent unwrapped episode rejects; a fresh `propose` re-arms its joint | `proposal_is_consumed_once_even_through_an_alias`; `redteam_breaches_are_closed` (B1) |
+| S7 | `think` moving a motor (directly or via fn chains) / `ai()` outside `propose` in `think` / `sense` outside reflex | Effect/call-graph checks at compile time; `ai()` only as `propose j = ai("…")` in think; `sense` only in reflex | `think_cannot_set_via_user_fn`; `hir_rejects_unknown_and_builtin_lies`; `adversarial/guard-probes/p04`, `p09`, `p13` |
+| S8 | Missing sensor/proposal/joint-value used as if present (incl. printing bare `Missing`) | Possibly-missing values type as `Missing`; any use outside `present(...)` (bind, arithmetic, compare, guard, print) is a compile error; no provider value = Missing, never 0.0 | `ai_without_provider_is_missing_not_zero`; `bare_joint_read_is_current_value_or_missing`; `hir_rejects_bind_missing_and_assign_type_change` |
+| S9 | Unit confusion (deg as rad, mm as m, force as position…) | Units are types; only `to_rad/to_deg/to_m/to_mm` convert, and only from the exact source unit; mixed-unit arithmetic/comparison/guard is a compile error | `deg_and_mm_units_convert_only_through_checked_converters`; `limits_unit_mismatch_is_compile_error`; `per_time_rates_and_dimensionless_joint` |
+| S10 | Host bypass (hostile `AiProvider`, sensor map, forged motor state, bad C-ABI kv) | Host values enter only as `Untrusted` proposals or sensors; motor state is read-only snapshot; the only writer is the guarded `set` path | `hostile_host_cannot_bypass_guard`; `forged_motor_state_does_not_escape_interp`; `ai_provider_answers_through_proposal_path_only` |
+| S11 | Crash/hang on malformed or hostile input (deep nesting, long chains, recursion, huge loops, byte fuzz) | Parse-depth/chain limits (compile error), call-depth limit, deterministic fuel budget → controlled trap+HOLD; fuzz outcomes always controlled exit codes | `deep_nesting_is_compile_error_not_crash`; `long_flat_chain_is_compile_error_not_crash`; `recursion_is_bounded_trap_not_crash`; `huge_loop_traps_on_fuel_not_hang`; `scripts/fuzz-smoke.py` |
+| S12 | Unsafe stop behaviour (dropping a held load on reject/trap/missing sensor) | `hold: keep` (default) keeps the last guarded command; `hold: zero` zeroes (reject: that joint; trap/missing: all joints). HOLD evidence lines print held motor values | `hold_zero_zeroes_motor_on_reject`; `hold_zero_zeroes_motor_on_trap`; `hold_applies_on_missing_sensor_touched_in_reflex` |
+| S13 | Deadline overrun going unnoticed | Wall-clock overrun counting; 10 consecutive reflex overruns → trap+HOLD; `overruns()`/`guarded_ok()` are read-only observers | `reflex_overrun_traps_only_after_10_consecutive_rounds`; `reflex_overrun_streak_resets_on_timely_round`; `overruns_builtin_observes_reflex_deadline_misses`; `guarded_ok_observes_last_guard_outcome` |
+| S14 | Compiled (transpiled) binary diverging from the interpreter | `--compile` only accepts HIR-gated programs; generated Rust mirrors interpreter semantics incl. CLI surfaces, ratelimit anchoring and AI-origin readback; differential-tested on the 177-program corpus (CI: Linux/macOS/Windows) | `tests/m5_diff.rs` (all); `compiled_matches_interpreter_d35_builtins_nested_ctx_calls` |
+
+## Not guaranteed (explicit non-guarantees)
+
+| # | Not guaranteed | Consequence you must handle yourself |
+|---|---|---|
+| N1 | **First command of a never-commanded joint is not rate-limited** (no anchor exists). Within the round after that, travel is capped vs the anchor | Declare sensible limits; do not rely on `ratelimits` alone for first-move safety |
+| N2 | **Stale AI proposals**: a proposal queued by `think` is consumed by the next reflex that unwraps it; nothing ages it out except use/overwrite by a new `propose` | Feed fresh proposals each round if freshness matters; guard range-check before `set` |
+| N3 | **Host bypass at the API level**: in-process Rust/C host code is trusted (same process can call anything). The contract is "no shortcut in the public API", not a sandbox | Run untrusted code out-of-process; treat host code as part of the safety case |
+| N4 | **No e-stop, no watchdog, no driver torque limits, no hard real-time**: deadlines are wall-clock measurements on a general-purpose OS; overruns are counted, not prevented | Physical e-stop, driver limits and an independent watchdog remain mandatory on real hardware |
+| N5 | **Host-supplied sensor/AI values are trusted as inputs** (their accuracy/plausibility is the host's problem); guard only checks finite/range/unit/rate/origin | Validate sensors at the source; out-of-range sensor data is rejected only when it reaches `guard` |
+| N6 | **Index syntax `name[i]` is not yet usable** (lexer rejects `[` — fail-closed compile error) | Do not write index expressions expecting them to run |
+| N7 | **Multi-robot programs, C library calls from HUN, external AI keys/HTTP**: none exist in this repo | One robot per program; providers are host code via `AiProvider` |
+
+## How to verify this contract
+
+```
+scripts\gate.cmd               # cargo test + both frozen suites (60/60)
+.venv\Scripts\python.exe scripts\fuzz-smoke.py --cases 300 --grammar 120
+.venv\Scripts\python.exe scripts\property_smoke.py
+```
+
+A property above is only as strong as its test on the commit you run.
+If a test is removed or weakened, the corresponding row is void.

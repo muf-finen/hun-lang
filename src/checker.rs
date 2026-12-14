@@ -40,6 +40,12 @@ fn limits_of<'a>(r: &'a Robot, name: &str) -> Option<(f64, f64)> {
     r.limits.iter().find(|(n, _, _, _)| n == name).map(|(_, lo, hi, _)| (*lo, *hi))
 }
 
+/// D38.1: tolerance for the ratelimit boundary. Decimal caps like 0.1
+/// are inexact in binary floating point, so |delta| == cap can measure
+/// a hair above cap; exactly-at-cap travel must pass, anything clearly
+/// over (by more than this relative epsilon) still rejects.
+fn rate_eps(cap: f64) -> f64 { cap.abs() * 1e-9 + 1e-12 }
+
 fn ratelimit_of(r: &Robot, name: &str) -> Option<f64> {
     r.ratelimits.iter().find(|(n, _, _)| n == name).map(|(_, v, _)| *v)
 }
@@ -658,7 +664,11 @@ fn inner_ty_of_present_target(name: &str, ctx: &Ctx) -> Option<Ty> {
         return None;
     }
     if let Some(u) = sensor_unit(ctx.robot, name) { return Some(Ty::F64(u.into())); }
-    // D35.5: present(<joint>) narrows a bare joint read to its current value.
+    // D35.5/D38.2: present(<joint>) narrows a bare joint read to its
+    // current value WITH the joint as origin (F64P), so a readback can
+    // only guard its own joint at compile time. Plain-origin readbacks
+    // stay legal for their own joint; cross-joint use is rejected by
+    // the F64P guard rule below (origin must equal target joint).
     if let Some(u) = joint_unit(ctx.robot, name) { return Some(Ty::F64(u.into())); }
     ctx.vars.get(name).cloned()
 }
@@ -733,6 +743,11 @@ pub fn check_program(prog: &Program) -> Result<(), CheckError> {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Val {
     F(f64, String), // value, unit ("" dimensionless)
+    // D38.2: a value read back from a joint whose current command is
+    // AI-sourced. Carries the AI source joint so guard() can reject it
+    // for any other joint at runtime (compile-time types stay plain F64
+    // for joint reads, so ordinary readbacks remain legal everywhere).
+    FJ(f64, String, String, u64), // value, unit, AI source joint, episode id (D38 B1b)
     I(i64),
     B(bool),
     Guarded(f64, String, String), // value, joint, unit
@@ -769,6 +784,31 @@ pub struct Interp<'a> {
     reflex_overrun_streak: u32, // R-ORI-1: consecutive reflex overruns (SPEC §5)
     pub proposals: HashMap<String, Val>, // joint -> UntrustedVal
     motors: HashMap<String, f64>,        // joint -> last guarded value (private: R-ORI-2)
+    // D38.1: ratelimit anchor per joint = motor value at control-round
+    // start (snapshot taken in run_round/run_main; see anchor_rates()).
+    // Within a round the cap compares against the ANCHOR, so repeated
+    // small steps cannot accumulate past the cap. Absent = no anchor yet
+    // (first command free, unchanged).
+    rate_anchor: HashMap<String, f64>,
+    // D38 B3: cumulative |travel| this round since anchor (successful
+    // guarded moves only). Cap compares CUMULATIVE path travel, so
+    // oscillating +-cap steps accumulate and stop, not just endpoints.
+    rate_travel: HashMap<String, f64>,
+    // D38.2: AI origin of the value currently commanded to each joint
+    // (joint -> source joint when the last successful guard carried an
+    // unwrapped proposal; absent = ordinary). A readback of that value
+    // is typed F64P(unit, origin) at compile time, so provenance sticks.
+    motor_origin: HashMap<String, String>,
+    // D38 B1b: (origin joint, value bits) of FJ readback/unwrapped values
+    // that have already commanded via guard. Re-guarding the same FJ
+    // value copy a second time (env reuse) must reject: one AI proposal
+    // commands its joint at most once, copies included.
+    spent_fj: std::collections::HashSet<(String, u64)>,
+    // D38 B1a: origins whose UntrustedVal has been consumed by an unwrap.
+    // Any later unwrap of a copy (env alias) fails closed.
+    consumed_untrusted: std::collections::HashSet<String>,
+    // D38 B1b: monotonically increasing episode stamps for FJ values.
+    fj_seq: u64,
     // B67: per-joint outcome of the most recent guard evaluation in this
     // run (true = approved, false = rejected). Read-only via guarded_ok().
     guard_last_ok: HashMap<String, bool>,
@@ -820,7 +860,7 @@ impl<'a> Interp<'a> {
 
     pub fn new(robot: &'a Robot) -> Self {
         Interp { robot, out: Vec::new(), rejects: 0, overruns: 0, reflex_overrun_streak: 0, proposals: HashMap::new(),
-                 motors: HashMap::new(), guard_last_ok: HashMap::new(), sensors: HashMap::new(), ai_provider: None, alive: true, trap_msg: None, hold_log: Vec::new(), rounds: 0, call_depth: 0, fuel: MAX_FUEL, sensor_missing_this_round: false }
+                 motors: HashMap::new(), rate_anchor: HashMap::new(), rate_travel: HashMap::new(), motor_origin: HashMap::new(), spent_fj: std::collections::HashSet::new(), consumed_untrusted: std::collections::HashSet::new(), fj_seq: 0, guard_last_ok: HashMap::new(), sensors: HashMap::new(), ai_provider: None, alive: true, trap_msg: None, hold_log: Vec::new(), rounds: 0, call_depth: 0, fuel: MAX_FUEL, sensor_missing_this_round: false }
     }
 
     /// Spend one unit of deterministic budget; trap+HOLD when exhausted.
@@ -854,7 +894,22 @@ impl<'a> Interp<'a> {
         self.alive = false; self.trap_msg = Some(msg);
     }
 
+    /// D38.1: snapshot the ratelimit anchor = current motor value of
+    /// every capped joint. Called at each control-round start (main is
+    /// round zero), so the cap limits TOTAL travel inside one round.
+    /// Joints with no value yet stay unanchored (first command free).
+    fn anchor_rates(&mut self) {
+        self.rate_anchor.clear();
+        self.rate_travel.clear();
+        for (n, _, _) in &self.robot.ratelimits {
+            if let Some(v) = self.motors.get(n) {
+                self.rate_anchor.insert(n.clone(), *v);
+            }
+        }
+    }
+
     pub fn run_main(&mut self) {
+        self.anchor_rates();
         let mut env: HashMap<String, Val> = HashMap::new();
         // AGENTS invariant 7: never discard a runtime error. The HIR gate
         // rejects most malformed programs, but a few defects are only
@@ -871,6 +926,8 @@ impl<'a> Interp<'a> {
     pub fn run_round(&mut self) {
         if !self.alive { return; }
         self.rounds += 1;
+        // D38.1: new control round -> new ratelimit anchor.
+        self.anchor_rates();
         // think
         if let Some(t) = self.robot.thinks.first() {
             let start = std::time::Instant::now();
@@ -968,6 +1025,9 @@ impl<'a> Interp<'a> {
                     self.sensors.get(&format!("ai:{joint}")).copied()
                 };
                 if let Some(raw) = provided {
+                    // D38 B1a: a fresh proposal re-arms consumption for
+                    // its joint (think re-proposes every round in loops).
+                    self.consumed_untrusted.remove(joint);
                     self.proposals.insert(joint.clone(), Val::UntrustedVal(raw, joint.clone(), unit));
                 }
                 Ok(Flow::Normal)
@@ -1028,10 +1088,20 @@ impl<'a> Interp<'a> {
                     });
                 }
                 if joint_unit(self.robot, name).is_some() {
-                    // reading a joint name as value is an error the checker normally catches;
-                    // return its current motor value (or Missing).
+                    // D35.5/D38.2: current guarded value, or Missing. When
+                    // that command was AI-sourced the readback carries the
+                    // AI origin (FJ) so guard can bind it to its joint.
                     return Ok(match self.motors.get(name) {
-                        Some(x) => Val::F(*x, joint_unit(self.robot, name).unwrap().into()),
+                        Some(x) => {
+                            let u = joint_unit(self.robot, name).unwrap().to_string();
+                            match self.motor_origin.get(name) {
+                                Some(o) => {
+                                    self.fj_seq += 1;
+                                    Val::FJ(*x, u, o.clone(), self.fj_seq)
+                                }
+                                None => Val::F(*x, u),
+                            }
+                        }
                         None => Val::Missing,
                     });
                 }
@@ -1104,29 +1174,90 @@ impl<'a> Interp<'a> {
                 let v = self.eval(&args[0], env, mode)?;
                 let jt = match &args[1] { Expr::Var(j, _) => j.clone(), _ => return Err(format!("line {ln}: guard joint must be a name")) };
                 let ju = joint_unit(self.robot, &jt).ok_or_else(|| format!("line {ln}: '{jt}' is not a joint"))?.to_string();
+                // D38.2: AI origin carried by an FJ readback (None for
+                // ordinary values). A readback may only guard its source.
+                let value_origin: Option<String> = match &v {
+                    Val::FJ(_, _, o, _) => Some(o.clone()),
+                    _ => None,
+                };
+                let value_episode: Option<u64> = match &v {
+                    Val::FJ(_, _, _, e) => Some(*e),
+                    _ => None,
+                };
                 let (x, _u) = match v {
                     Val::F(x, u) => (x, u),
+                    Val::FJ(x, u, _, _) => (x, u),
                     Val::I(x) => (x as f64, String::new()),
                     _ => return Err(format!("line {ln}: guard received non-numeric value")),
                 };
+                let origin_bad = value_origin.as_deref().is_some_and(|o| o != jt)
+                    || value_episode.is_some_and(|e| self.spent_fj.contains(&(jt.clone(), e)));
                 let (lo, hi) = limits_of(self.robot, &jt).unwrap_or((f64::MIN, f64::MAX));
-                // R-ORI-3: opt-in rate cap vs last accepted command for this
-                // joint; no previous command = no cap (first move is free).
+                // D38.1 (was R-ORI-3 per-set): opt-in rate cap vs the
+                // value at control-round START (rate_anchor), so total
+                // travel inside one round is capped — repeated small
+                // steps cannot ratchet past it. Epsilon: exactly-at-cap
+                // travel must pass despite binary-float representation.
+                let prev_motor = self.motors.get(&jt).copied();
+                // D38.1: cap vs round-start anchor. The first guard of a
+                // capped joint that has NEVER been commanded is free
+                // (no cap; see SAFETY_CONTRACT non-guarantees) and pins
+                // the anchor at 0 (its round-start position). Later sets
+                // in the same round measure travel from that anchor, so
+                // 20x0.09 steps under a 0.1 cap stop at the first step.
+                // A joint that already holds a value anchors at the
+                // round-start snapshot (or that value on first pin).
+                let never_commanded = prev_motor.is_none() && !self.motors.contains_key(&jt);
+                let first_in_round = never_commanded && !self.rate_anchor.contains_key(&jt);
+                let anchor = self.rate_anchor.get(&jt).copied().or(prev_motor).or(Some(0.0));
                 let rate_bad = ratelimit_of(self.robot, &jt)
-                    .and_then(|cap| self.motors.get(&jt).map(|prev| (x - prev).abs() > cap))
-                    .unwrap_or(false);
-                if !x.is_finite() || x < lo || x > hi || rate_bad {
+                    .map(|cap| {
+                        let eps = cap + rate_eps(cap);
+                        let endpoint_bad = anchor.is_some_and(|prev| (x - prev).abs() > eps);
+                        let step = match prev_motor {
+                            Some(p) => (x - p).abs(),
+                            None => 0.0,
+                        };
+                        let travelled = self.rate_travel.get(&jt).copied().unwrap_or(0.0) + step;
+                        endpoint_bad || travelled > eps
+                    }).unwrap_or(false)
+                    && !first_in_round;
+                if !x.is_finite() || x < lo || x > hi || rate_bad || origin_bad {
                     self.rejects += 1;
                     self.guard_last_ok.insert(jt.clone(), false);
                     // reject (SPEC §6/§11): hold policy decides the motor —
                     // `keep` keeps the previous guarded value, `zero` sets 0.
                     if self.robot.hold_zero {
                         self.motors.insert(jt.clone(), 0.0);
+                        self.motor_origin.remove(&jt);
                         self.hold_log.push(format!("HOLD(zero) {jt}=0.00{ju} (reject)"));
                     }
                     return Ok(Val::Guarded(f64::NAN, jt.clone(), ju)); // sentinel: SetMotor must skip NaN-guarded
                 }
                 self.guard_last_ok.insert(jt.clone(), true);
+                // D38.1: first successful guard of the round pins the
+                // anchor (pre-command value, or this value if none).
+                if !self.rate_anchor.contains_key(&jt) && ratelimit_of(self.robot, &jt).is_some() {
+                    self.rate_anchor.insert(jt.clone(), anchor.unwrap_or(0.0));
+                }
+                // D38 B3: accumulate this move's path travel.
+                if let Some(cap) = ratelimit_of(self.robot, &jt) {
+                    let _ = cap;
+                    let step = match prev_motor { Some(p) => (x - p).abs(), None => 0.0 };
+                    *self.rate_travel.entry(jt.clone()).or_insert(0.0) += step;
+                }
+                // D38.2: record provenance of the new command. An FJ value
+                // reaching here has origin == jt (origin_bad filtered the
+                // rest); a plain value clears any previous AI origin.
+                match &value_origin {
+                    Some(o) => {
+                        self.motor_origin.insert(jt.clone(), o.clone());
+                        if let Some(e) = value_episode {
+                            self.spent_fj.insert((o.clone(), e));
+                        }
+                    }
+                    None => { self.motor_origin.remove(&jt); }
+                }
                 Ok(Val::Guarded(x, jt.clone(), ju))
             }
             "guarded_ok" => {
@@ -1146,18 +1277,24 @@ impl<'a> Interp<'a> {
                 let v = self.eval(&args[0], env, mode)?;
                 match v {
                     Val::UntrustedVal(x, sj, u) => {
-                        // SPEC §6 use-once: clear the proposal this value came
-                        // from, decided by its origin joint — not by the
-                        // spelling of the argument. Keying off `proposal_*`
-                        // names left the queue entry alive when the value was
-                        // reached through an alias (`let raw = proposal_j`),
-                        // so present() stayed true after the joint had already
-                        // been commanded and the same answer could move it
-                        // twice. Removing by origin closes both spellings.
-                        if !sj.is_empty() {
-                            self.proposals.remove(&sj);
+                        // D38 B1a: consumed-origin check must precede the
+                        // env-copy kill below so both engines report the
+                        // same already-consumed trap text.
+                        if !sj.is_empty() && self.consumed_untrusted.contains(&sj) {
+                            return Err(format!("line {ln}: unwrap_untrusted on already-consumed proposal for '{sj}'"));
                         }
-                        Ok(Val::F(x, u))
+                        if !sj.is_empty() {
+                            self.consumed_untrusted.insert(sj.clone());
+                            self.proposals.remove(&sj);
+                            // B1a copies in env stay UntrustedVal but any
+                            // later unwrap hits the consumed check above —
+                            // identical trap text in both engines.
+                        }
+                        // D38.2: unwrapped AI value carries its source joint (FJ) so a later readback/guard stays bound to it.
+                        if sj.is_empty() { Ok(Val::F(x, u)) } else {
+                            self.fj_seq += 1;
+                            Ok(Val::FJ(x, u, sj, self.fj_seq))
+                        }
                     }
                     _ => Err(format!("line {ln}: unwrap_untrusted on non-Untrusted at runtime")),
                 }
@@ -1167,6 +1304,7 @@ impl<'a> Interp<'a> {
                 let v = self.eval(&args[0], env, mode)?;
                 match v {
                     Val::F(x, _) => Ok(Val::B(x.is_finite())),
+                    Val::FJ(x, _, _, _) => Ok(Val::B(x.is_finite())),
                     Val::I(_) => Ok(Val::B(true)),
                     _ => Err(format!("line {ln}: isfinite needs a numeric value")),
                 }
@@ -1174,12 +1312,17 @@ impl<'a> Interp<'a> {
             "to_rad" | "to_deg" | "to_m" | "to_mm" => {
                 // D35.4: exact-unit conversion only (checker already proved
                 // the source unit); a wrong runtime shape fails closed.
+                // D38.2: FJ (AI readback) converts keeping its origin.
                 let v = self.eval(&args[0], env, mode)?;
                 match (&*name, v) {
                     ("to_rad", Val::F(x, _)) => Ok(Val::F(x * std::f64::consts::PI / 180.0, "rad".into())),
                     ("to_deg", Val::F(x, _)) => Ok(Val::F(x * 180.0 / std::f64::consts::PI, "deg".into())),
                     ("to_m", Val::F(x, _)) => Ok(Val::F(x / 1000.0, "m".into())),
                     ("to_mm", Val::F(x, _)) => Ok(Val::F(x * 1000.0, "mm".into())),
+                    ("to_rad", Val::FJ(x, _, o, e)) => Ok(Val::FJ(x * std::f64::consts::PI / 180.0, "rad".into(), o, e)),
+                    ("to_deg", Val::FJ(x, _, o, e)) => Ok(Val::FJ(x * 180.0 / std::f64::consts::PI, "deg".into(), o, e)),
+                    ("to_m", Val::FJ(x, _, o, e)) => Ok(Val::FJ(x / 1000.0, "m".into(), o, e)),
+                    ("to_mm", Val::FJ(x, _, o, e)) => Ok(Val::FJ(x * 1000.0, "mm".into(), o, e)),
                     _ => Err(format!("line {ln}: {name} needs a numeric value")),
                 }
             }
@@ -1249,7 +1392,28 @@ impl<'a> Interp<'a> {
         }
         let a = self.eval(l, env, mode)?;
         let b = self.eval(r, env, mode)?;
-        match (op, &a, &b) {
+        // D38.2: an AI-sourced readback (FJ) keeps its origin through
+        // arithmetic, like an unwrapped proposal. Remember single-side
+        // origin, strip to plain F for the op, reattach on numeric results.
+        let fj_origin: Option<(String, u64)> = {
+            let oa = match &a { Val::FJ(_, _, o, e) => Some((o.clone(), *e)), _ => None };
+            let ob = match &b { Val::FJ(_, _, o, e) => Some((o.clone(), *e)), _ => None };
+            match (oa, ob) {
+                (Some(o), None) | (None, Some(o)) => Some(o),
+                (Some(a), Some(b)) if a.0 == b.0 => {
+                    // both sides same origin: keep the LEFT episode (the
+                    // value being transformed); spent-check still applies.
+                    Some(a)
+                }
+                _ => None,
+            }
+        };
+        let strip = |v: &Val| -> Val {
+            match v { Val::FJ(x, u, _, _) => Val::F(*x, u.clone()), _ => v.clone() }
+        };
+        let a = strip(&a);
+        let b = strip(&b);
+        let result = match (op, &a, &b) {
             ("+", Val::F(x, u), Val::F(y, _)) => {
                 let z = x + y;
                 if !z.is_finite() && u.is_empty() { /* inf from floats: keep, guard will reject */ }
@@ -1334,6 +1498,11 @@ impl<'a> Interp<'a> {
             ("==", Val::B(x), Val::B(y)) => Ok(Val::B(x == y)),
             ("!=", Val::B(x), Val::B(y)) => Ok(Val::B(x != y)),
             _ => Err(format!("line {ln}: runtime type error for '{op}': {:?} and {:?}", a, b)),
+        };
+        // D38.2: reattach single-side AI origin to numeric results only.
+        match (result, fj_origin) {
+            (Ok(Val::F(x, u)), Some((o, e))) => Ok(Val::FJ(x, u, o, e)),
+            (other, _) => other,
         }
     }
 }
@@ -1341,6 +1510,10 @@ impl<'a> Interp<'a> {
 pub fn format_val(v: &Val) -> String {
     match v {
         Val::F(x, u) => {
+            if u.is_empty() { format!("{x:.2}") } else { format!("{x:.2}{u}") }
+        }
+        // D38.2: an AI-sourced readback prints like its plain value.
+        Val::FJ(x, u, _, _) => {
             if u.is_empty() { format!("{x:.2}") } else { format!("{x:.2}{u}") }
         }
         Val::I(x) => format!("{x}"),

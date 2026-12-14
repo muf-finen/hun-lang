@@ -15,10 +15,11 @@ use std::collections::HashMap;
 const RUNTIME: &str = r#"
 use std::collections::HashMap;
 #[derive(Clone, Debug)]
-pub enum Val { F(f64, String), I(i64), B(bool), Guarded(f64, String, String), UntrustedVal(f64, String, String), Missing, Str(String) }
+pub enum Val { F(f64, String), FJ(f64, String, String, u64), I(i64), B(bool), Guarded(f64, String, String), UntrustedVal(f64, String, String), Missing, Str(String) }
 pub fn format_val(v: &Val) -> String {
     match v {
         Val::F(x, u) => if u.is_empty() { format!("{x:.2}") } else { format!("{x:.2}{u}") },
+        Val::FJ(x, u, _, _) => if u.is_empty() { format!("{x:.2}") } else { format!("{x:.2}{u}") },
         Val::I(x) => format!("{x}"),
         Val::B(b) => if *b { "true".into() } else { "false".into() },
         Val::Guarded(x, j, u) => format!("guarded({j}:{x:.2}{u})"),
@@ -32,10 +33,22 @@ pub struct Ctx {
     pub alive: bool, pub trap: Option<String>, pub motors: HashMap<String, f64>,
     pub proposals: HashMap<String, Val>, pub sensors: HashMap<String, f64>,
     pub guard_ok: HashMap<String, bool>, pub fuel: u64, pub depth: usize,
+    pub rate_anchor: HashMap<String, f64>, pub motor_origin: HashMap<String, String>,
+    pub fj_seq: u64, pub spent_fj: std::collections::HashSet<(String, u64)>,
+    pub consumed_untrusted: std::collections::HashSet<String>,
+    pub rate_travel: HashMap<String, f64>,
     pub sensor_missing_round: bool,
 }
 impl Ctx {
-    pub fn new() -> Self { Ctx { out: Vec::new(), holds: Vec::new(), rejects: 0, overruns: 0, alive: true, trap: None, motors: HashMap::new(), proposals: HashMap::new(), sensors: HashMap::new(), guard_ok: HashMap::new(), fuel: 10_000_000, depth: 0, sensor_missing_round: false } }
+    pub fn new() -> Self { Ctx { out: Vec::new(), holds: Vec::new(), rejects: 0, overruns: 0, alive: true, trap: None, motors: HashMap::new(), proposals: HashMap::new(), sensors: HashMap::new(), guard_ok: HashMap::new(), fuel: 10_000_000, depth: 0, sensor_missing_round: false, rate_anchor: HashMap::new(), motor_origin: HashMap::new(), fj_seq: 0, spent_fj: std::collections::HashSet::new(), consumed_untrusted: std::collections::HashSet::new(), rate_travel: HashMap::new() } }
+    pub fn anchor_rates(&mut self) {
+        // D38.1 mirror: snapshot capped joints' round-start motor values.
+        self.rate_anchor.clear();
+        self.rate_travel.clear();
+        for (n, _) in RATELIMITS {
+            if let Some(v) = self.motors.get(*n) { self.rate_anchor.insert(n.to_string(), *v); }
+        }
+    }
     pub fn burn(&mut self) -> bool {
         if self.fuel == 0 { self.trap("fuel exhausted: deterministic execution budget (H-HUN-01)".into()); return false; }
         self.fuel -= 1; true
@@ -56,6 +69,7 @@ impl Ctx {
         let unit = JOINTS.iter().find(|(n, _)| *n == joint).map(|(_, u)| *u).unwrap_or("");
         let provided = self.sensors.get(&format!("ai:{joint}")).copied();
         if let Some(raw) = provided {
+            self.consumed_untrusted.remove(joint);
             self.proposals.insert(joint.to_string(), Val::UntrustedVal(raw, joint.to_string(), unit.to_string()));
         }
     }
@@ -74,7 +88,7 @@ impl Ctx {
         self.sensors.contains_key(name)
     }
     pub fn isfinite(&mut self, v: Val) -> Val {
-        match v { Val::F(x, _) => Val::B(x.is_finite()), Val::I(_) => Val::B(true), _ => Val::Missing }
+        match v { Val::F(x, _) => Val::B(x.is_finite()), Val::FJ(x, _, _, _) => Val::B(x.is_finite()), Val::I(_) => Val::B(true), _ => Val::Missing }
     }
     pub fn convert(&mut self, line: usize, name: &str, v: Val) -> Val {
         // D35.4 mirror: exact-unit conversion only (HIR proved source unit).
@@ -83,17 +97,26 @@ impl Ctx {
             ("to_deg", Val::F(x, _)) => Val::F(x * 180.0 / std::f64::consts::PI, "deg".to_string()),
             ("to_m", Val::F(x, _)) => Val::F(x / 1000.0, "m".to_string()),
             ("to_mm", Val::F(x, _)) => Val::F(x * 1000.0, "mm".to_string()),
+            ("to_rad", Val::FJ(x, _, o, e)) => Val::FJ(x * std::f64::consts::PI / 180.0, "rad".to_string(), o, e),
+            ("to_deg", Val::FJ(x, _, o, e)) => Val::FJ(x * 180.0 / std::f64::consts::PI, "deg".to_string(), o, e),
+            ("to_m", Val::FJ(x, _, o, e)) => Val::FJ(x / 1000.0, "m".to_string(), o, e),
+            ("to_mm", Val::FJ(x, _, o, e)) => Val::FJ(x * 1000.0, "mm".to_string(), o, e),
             _ => { let _ = line; Val::Missing }
         }
     }
     pub fn unwrap(&mut self, line: usize, v: Val) -> Result<Val, String> {
         match v {
-            Val::UntrustedVal(x, sj, u) => { if !sj.is_empty() { self.proposals.remove(&sj); } Ok(Val::F(x, u)) }
+            Val::UntrustedVal(x, sj, u) => { if !sj.is_empty() { if self.consumed_untrusted.contains(&sj) { return Err(format!("line {line}: unwrap_untrusted on already-consumed proposal for '{sj}'")); } self.consumed_untrusted.insert(sj.clone()); self.proposals.remove(&sj); } if sj.is_empty() { Ok(Val::F(x, u)) } else { self.fj_seq += 1; Ok(Val::FJ(x, u, sj, self.fj_seq)) } }
             _ => Err(format!("line {line}: unwrap_untrusted on non-Untrusted at runtime")),
         }
     }
     pub fn to_int(&mut self, line: usize, v: Val) -> Val {
         match v {
+            Val::FJ(x, u, _, _) if u.is_empty() => {
+                if !x.is_finite() || x.fract() != 0.0 || x > i32::MAX as f64 || x < i32::MIN as f64 {
+                    self.trap(format!("line {line}: to_int failed for {x}")); Val::I(0)
+                } else { Val::I(x as i64) }
+            }
             Val::F(x, u) if u.is_empty() => {
                 if !x.is_finite() || x.fract() != 0.0 || x > i32::MAX as f64 || x < i32::MIN as f64 {
                     self.trap(format!("line {line}: to_int failed for {x}")); Val::I(0)
@@ -104,19 +127,50 @@ impl Ctx {
     }
     pub fn guard(&mut self, joint: &str, v: Val) -> Val {
         let (x, ju) = match JOINTS.iter().find(|(n, _)| *n == joint) { Some((_, u)) => (v, *u), None => return Val::Missing };
-        let x = match x { Val::F(v, _) => v, Val::I(v) => v as f64, _ => return Val::Missing };
+        // D38.2 mirror: FJ readback carries its AI source joint.
+        let value_origin: Option<String> = match &x { Val::FJ(_, _, o, _) => Some(o.clone()), _ => None };
+        let value_episode: Option<u64> = match &x { Val::FJ(_, _, _, e) => Some(*e), _ => None };
+        let x = match x { Val::F(v, _) => v, Val::FJ(v, _, _, _) => v, Val::I(v) => v as f64, _ => return Val::Missing };
+        let origin_bad = value_origin.as_deref().is_some_and(|o| o != joint)
+            || value_episode.is_some_and(|e| self.spent_fj.contains(&(joint.to_string(), e)));
         let (lo, hi) = LIMITS.iter().find(|(n, _, _)| *n == joint).map(|(_, lo, hi)| (*lo, *hi)).unwrap_or((f64::MIN, f64::MAX));
+        // D38.1 mirror: cap vs round-start anchor (+ first-in-round pin).
+        let prev_motor = self.motors.get(joint).copied();
+        let never_commanded = prev_motor.is_none() && !self.motors.contains_key(joint);
+        let first_in_round = never_commanded && !self.rate_anchor.contains_key(joint);
+        let anchor = self.rate_anchor.get(joint).copied().or(prev_motor).or(Some(0.0));
         let rate_bad = RATELIMITS.iter().find(|(n, _)| *n == joint)
-            .and_then(|(_, cap)| self.motors.get(joint).map(|prev| (x - prev).abs() > *cap)).unwrap_or(false);
-        if !x.is_finite() || x < lo || x > hi || rate_bad {
+            .map(|(_, cap)| {
+                let eps = *cap + (*cap).abs() * 1e-9 + 1e-12;
+                let endpoint_bad = anchor.is_some_and(|prev| (x - prev).abs() > eps);
+                let step = match prev_motor { Some(pv) => (x - pv).abs(), None => 0.0 };
+                let travelled = self.rate_travel.get(joint).copied().unwrap_or(0.0) + step;
+                endpoint_bad || travelled > eps
+            }).unwrap_or(false) && !first_in_round;
+        if !x.is_finite() || x < lo || x > hi || rate_bad || origin_bad {
             self.rejects += 1; self.guard_ok.insert(joint.to_string(), false);
             if HOLD_ZERO {
                 self.motors.insert(joint.to_string(), 0.0);
+                self.motor_origin.remove(joint);
                 self.holds.push(format!("HOLD(zero) {joint}=0.00{ju} (reject)"));
             }
             return Val::Guarded(f64::NAN, joint.to_string(), ju.to_string());
         }
         self.guard_ok.insert(joint.to_string(), true);
+        if !self.rate_anchor.contains_key(joint) && RATELIMITS.iter().any(|(n, _)| *n == joint) {
+            self.rate_anchor.insert(joint.to_string(), anchor.unwrap_or(0.0));
+        }
+        match &value_origin {
+            Some(o) => {
+                self.motor_origin.insert(joint.to_string(), o.clone());
+                if let Some(e) = value_episode { self.spent_fj.insert((o.clone(), e)); }
+            }
+            None => { self.motor_origin.remove(joint); }
+        }
+        if RATELIMITS.iter().any(|(n, _)| *n == joint) {
+            let step = match prev_motor { Some(pv) => (x - pv).abs(), None => 0.0 };
+            *self.rate_travel.entry(joint.to_string()).or_insert(0.0) += step;
+        }
         Val::Guarded(x, joint.to_string(), ju.to_string())
     }
     pub fn set_motor(&mut self, joint: &str, line: usize, v: Val) -> Result<(), String> {
@@ -295,7 +349,7 @@ impl<'a> Gen<'a> {
             return format!("ctx.sense_val({}, {})", rust_str(name), eff_reflex);
         }
         if let Some((_, u)) = self.p.joints.iter().find(|(n, _)| n == name) {
-            return format!("match ctx.motors.get({}) {{ Some(x) => Val::F(*x, {}.to_string()), None => Val::Missing }}", rust_str(name), rust_str(u));
+            return format!("{{ let __mv = ctx.motors.get({}).copied(); let __mo = ctx.motor_origin.get({}).cloned(); match __mv {{ Some(x) => match __mo {{ Some(o) => {{ ctx.fj_seq += 1; Val::FJ(x, {}.to_string(), o, ctx.fj_seq) }}, None => Val::F(x, {}.to_string()) }}, None => Val::Missing }} }}", rust_str(name), rust_str(name), rust_str(u), rust_str(u));
         }
         out.fail(format!("line {}: codegen unknown variable '{name}'", e.line)).to_string()
     }
@@ -319,10 +373,10 @@ impl<'a> Gen<'a> {
                 } else {
                     format!("unit_product({}, {}, {:?})", rust_str(&lu), rust_str(&ru), op)
                 };
-                format!("{{ let a = {}; let b = {}; match (a, b) {{ (Val::F(x, _), Val::F(y, _)) => {{ if \"{}\" == \"/\" && y == 0.0 {{ ctx.trap(format!(\"line {}: division by zero at runtime\")); Val::Missing }} else {{ Val::F(x {} y, {}) }} }}, (Val::F(x, _), Val::I(y)) => Val::F(x {} y as f64, {}), (Val::I(x), Val::F(y, _)) => Val::F(x as f64 {} y, {}), _ => Val::Missing }} }}", ls, rs, op, e.line, op, unit_expr, op, unit_expr, op, unit_expr)
+                format!("{{ let a = {}; let b = {}; let fj = match (&a, &b) {{ (Val::FJ(_, _, o, e), Val::F(_, _)) => Some((o.clone(), *e)), (Val::F(_, _), Val::FJ(_, _, o, e)) => Some((o.clone(), *e)), (Val::FJ(_, _, o, e), Val::I(_)) => Some((o.clone(), *e)), (Val::I(_), Val::FJ(_, _, o, e)) => Some((o.clone(), *e)), (Val::FJ(_, _, o, e), Val::FJ(_, _, o2, _)) if o == o2 => Some((o.clone(), *e)), _ => None }}; let a2 = match a {{ Val::FJ(x, u, _, _) => Val::F(x, u), v => v }}; let b2 = match b {{ Val::FJ(x, u, _, _) => Val::F(x, u), v => v }}; let r = match (a2, b2) {{ (Val::F(x, _), Val::F(y, _)) => {{ if \"{}\" == \"/\" && y == 0.0 {{ ctx.trap(format!(\"line {}: division by zero at runtime\")); Val::Missing }} else {{ Val::F(x {} y, {}) }} }}, (Val::F(x, _), Val::I(y)) => Val::F(x {} y as f64, {}), (Val::I(x), Val::F(y, _)) => Val::F(x as f64 {} y, {}), _ => Val::Missing }}; match (r, fj) {{ (Val::F(x, u), Some((o, e))) => Val::FJ(x, u, o, e), (v, _) => v }} }}", ls, rs, op, e.line, op, unit_expr, op, unit_expr, op, unit_expr)
             }
             ">" | "<" | ">=" | "<=" | "==" | "!=" => {
-                format!("{{ let a = {}; let b = {}; match (&a, &b) {{ (Val::F(x, _), Val::F(y, _)) => Val::B(x {} y), (Val::I(x), Val::I(y)) => Val::B(x {} y), (Val::B(x), Val::B(y)) => Val::B(x {} y), _ => Val::Missing }} }}", ls, rs, op, op, op)
+                format!("{{ let a = {}; let b = {}; let num = |v: &Val| match v {{ Val::F(x, _) => Some(*x), Val::FJ(x, _, _, _) => Some(*x), _ => None }}; match (num(&a), num(&b)) {{ (Some(x), Some(y)) => Val::B(x {} y), _ => match (&a, &b) {{ (Val::I(x), Val::I(y)) => Val::B(x {} y), (Val::B(x), Val::B(y)) => Val::B(x {} y), _ => Val::Missing }} }} }}", ls, rs, op, op, op)
             }
             _ => out.fail(format!("line {}: unsupported operator '{op}'", e.line)).to_string(),
         }
@@ -412,7 +466,14 @@ impl<'a> Gen<'a> {
                 if self.p.fns.iter().any(|f| f.name == other) {
                     let mut argstrs = Vec::new();
                     for a in args { argstrs.push(self.expr(out, a)); }
-                    return format!("{}_fn(ctx, {})?", rust_ident(other).unwrap_or_else(|_| "unknown_fn".into()), argstrs.join(", "));
+                    // Temp-first (D38/E0506): arguments may borrow ctx
+                    // (joint reads bump fj_seq) while the callee also
+                    // takes &mut ctx — evaluate into temps first.
+                    let temps: Vec<String> = argstrs.iter().enumerate()
+                        .map(|(i, s)| format!("let __a{i} = {s}; ")).collect();
+                    let names: Vec<String> = argstrs.iter().enumerate()
+                        .map(|(i, _)| format!("__a{i}")).collect();
+                    return format!("{{ {} {}_fn(ctx, {})? }}", temps.concat(), rust_ident(other).unwrap_or_else(|_| "unknown_fn".into()), names.join(", "));
                 }
                 out.fail(format!("line {}: codegen unknown call '{other}'", e.line)).to_string()
             }
@@ -604,9 +665,11 @@ fn main() {
         println!("CHECK OK"); return;
     }
     let mut ctx = Ctx::new(); ctx.sensors = sensors;
+    ctx.anchor_rates();
     if let Err(e) = hun_main(&mut ctx) { ctx.trap(format!("runtime error in main: {e}")); }
     for _ in 0..rounds {
         if !ctx.alive { break; }
+        ctx.anchor_rates();
         // think
         if let Err(e) = hun_think(&mut ctx) { ctx.trap(format!("runtime error in think: {e}")); }
         if ctx.alive {
