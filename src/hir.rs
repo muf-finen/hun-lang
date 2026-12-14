@@ -982,14 +982,84 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
         }
         None
     }
-    fn walk_stmts(body: &[HStmt], out: &mut Vec<String>, eff_of: &dyn Fn(&str) -> Option<Eff>, p: &HProgram, present: &mut std::collections::HashMap<String, String>, guarded: &mut std::collections::HashMap<String, String>, ret_of: Option<(&str, &crate::checker::Ty)>, var_tys: &mut std::collections::HashMap<String, crate::checker::Ty>, var_origins: &mut std::collections::HashMap<String, String>) {
+    fn rhs_origin_assign(e: &HExpr, var_origins: &std::collections::HashMap<String, String>, ai_joints: &std::collections::HashMap<String, String>, p: &HProgram) -> Option<String> {
+        // D38.2: same origin rules as the Let arm's rhs_origin, for Assign.
+        match &e.kind {
+            HExprKind::Call(n, inner) if n == "unwrap_untrusted" && inner.len() == 1 => {
+                if let HExprKind::Var(v) = &inner[0].kind {
+                    if let Some(o) = v.strip_prefix("proposal_") { return Some(o.to_string()); }
+                    return var_origins.get(v).cloned();
+                }
+                None
+            }
+            HExprKind::Var(v) => {
+                if let Some(o) = var_origins.get(v) { return Some(o.clone()); }
+                if p.joints.iter().any(|(jn, _)| jn == v) { return ai_joints.get(v).cloned(); }
+                None
+            }
+            HExprKind::Bin(op, l, r) if matches!(*op, "+" | "-" | "*" | "/") => {
+                let lo = rhs_origin_assign(l, var_origins, ai_joints, p);
+                let ro = rhs_origin_assign(r, var_origins, ai_joints, p);
+                match (lo, ro) { (Some(a), None) | (None, Some(a)) => Some(a), (Some(a), Some(b)) if a == b => Some(a), _ => None }
+            }
+            _ => None,
+        }
+    }
+    fn walk_stmts(body: &[HStmt], out: &mut Vec<String>, eff_of: &dyn Fn(&str) -> Option<Eff>, p: &HProgram, present: &mut std::collections::HashMap<String, String>, guarded: &mut std::collections::HashMap<String, String>, ret_of: Option<(&str, &crate::checker::Ty)>, var_tys: &mut std::collections::HashMap<String, crate::checker::Ty>, var_origins: &mut std::collections::HashMap<String, String>, ai_joints: &mut std::collections::HashMap<String, String>) {
         for s in body {
             match &s.kind {
                 HStmtKind::SetMotor(joint, e) => {
                     if !s.effect.allows_set() {
                         out.push(format!("line {}: think cannot `set` a motor (effect={})", s.line, s.effect.name()));
                     }
+                    // D38.2 compile-time readback origin: a bare joint read
+                    // (possibly via let/arith) of a joint whose current
+                    // command was AI-sourced in this path may only guard
+                    // that same joint. var_origins carries proposal origins
+                    // from unwrap; ai_joints carries set-by-AI joints.
+                    fn guard_arg_origin(e: &HExpr, var_origins: &std::collections::HashMap<String, String>, ai_joints: &std::collections::HashMap<String, String>, p: &HProgram) -> Option<String> {
+                        match &e.kind {
+                            HExprKind::Var(n) => {
+                                if let Some(o) = var_origins.get(n) { return Some(o.clone()); }
+                                if p.joints.iter().any(|(jn, _)| jn == n) { return ai_joints.get(n).cloned(); }
+                                None
+                            }
+                            HExprKind::Bin(op, l, r) if matches!(*op, "+" | "-" | "*" | "/") => {
+                                let lo = guard_arg_origin(l, var_origins, ai_joints, p);
+                                let ro = guard_arg_origin(r, var_origins, ai_joints, p);
+                                match (lo, ro) { (Some(a), None) | (None, Some(a)) => Some(a), (Some(a), Some(b)) if a == b => Some(a), _ => None }
+                            }
+                            HExprKind::Call(n, inner) if n == "unwrap_untrusted" && inner.len() == 1 => {
+                                match &inner[0].kind {
+                                    HExprKind::Var(v) => {
+                                        if let Some(o) = v.strip_prefix("proposal_") { return Some(o.to_string()); }
+                                        var_origins.get(v).cloned()
+                                    }
+                                    _ => None,
+                                }
+                            }
+                            _ => None,
+                        }
+                    }
+                    let is_guard = matches!(&e.kind, HExprKind::Call(n, a) if n == "guard" && a.len() == 2);
+                    let arg_is_ai = is_guard && matches!(&e.kind, HExprKind::Call(_, a) if guard_arg_origin(&a[0], var_origins, ai_joints, p).is_some());
+                    if is_guard {
+                        if let HExprKind::Call(_, ga) = &e.kind {
+                            if let Some(src) = guard_arg_origin(&ga[0], var_origins, ai_joints, p) {
+                                if src != *joint {
+                                    out.push(format!("line {}: value read back from joint '{src}' (AI-sourced) cannot drive joint '{joint}': its AI origin is '{src}' (SPEC section 6, D38)", s.line));
+                                }
+                            }
+                        }
+                    }
                     out.extend(set_guard_violations(joint, e, s.line, p, present, guarded, var_origins));
+                    // Record provenance of this set for later readbacks:
+                    // AI arg -> this joint is AI-sourced; plain -> clears.
+                    if arg_is_ai {
+                        ai_joints.insert(joint.clone(), joint.clone());
+                    } else {
+                        ai_joints.remove(joint);
+                    }
                     walk_expr(e, s.effect, out, eff_of, p, present);
                 }
                 HStmtKind::Propose(_, _) => {
@@ -1034,7 +1104,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                     // +/- or dimensionless scaling) a proposal for that joint.
                     // Any other RHS drops the entry (fail-closed).
                     {
-                        fn rhs_origin(e: &HExpr, var_origins: &std::collections::HashMap<String, String>) -> Option<String> {
+                        fn rhs_origin(e: &HExpr, var_origins: &std::collections::HashMap<String, String>, ai_joints: &std::collections::HashMap<String, String>, p: &HProgram) -> Option<String> {
                             match &e.kind {
                                 HExprKind::Call(n, inner) if n == "unwrap_untrusted" && inner.len() == 1 => {
                                     if let HExprKind::Var(v) = &inner[0].kind {
@@ -1043,10 +1113,15 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                                     }
                                     None
                                 }
-                                HExprKind::Var(v) => var_origins.get(v).cloned(),
+                                HExprKind::Var(v) => {
+                                    if let Some(o) = var_origins.get(v) { return Some(o.clone()); }
+                                    // D38.2: readback of an AI-set joint keeps origin.
+                                    if p.joints.iter().any(|(jn, _)| jn == v) { return ai_joints.get(v).cloned(); }
+                                    None
+                                }
                                 HExprKind::Bin(op, l, r) if matches!(*op, "+" | "-") => {
-                                    let lo = rhs_origin(l, var_origins);
-                                    let ro = rhs_origin(r, var_origins);
+                                    let lo = rhs_origin(l, var_origins, ai_joints, p);
+                                    let ro = rhs_origin(r, var_origins, ai_joints, p);
                                     match (lo, ro) {
                                         (Some(a), None) | (None, Some(a)) => Some(a),
                                         (Some(a), Some(b)) if a == b => Some(a),
@@ -1054,22 +1129,22 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                                     }
                                 }
                                 HExprKind::Bin("*", l, r) => {
-                                    let lo = rhs_origin(l, var_origins);
-                                    let ro = rhs_origin(r, var_origins);
+                                    let lo = rhs_origin(l, var_origins, ai_joints, p);
+                                    let ro = rhs_origin(r, var_origins, ai_joints, p);
                                     let dimless = |t: &Ty| matches!(t, Ty::F64(u) if u.is_empty()) || matches!(t, Ty::I32);
                                     if lo.is_some() && ro.is_none() && dimless(&r.ty) { lo }
                                     else if ro.is_some() && lo.is_none() && dimless(&l.ty) { ro }
                                     else { None }
                                 }
                                 HExprKind::Bin("/", l, r) => {
-                                    let lo = rhs_origin(l, var_origins);
+                                    let lo = rhs_origin(l, var_origins, ai_joints, p);
                                     let dimless = matches!(&r.ty, Ty::F64(u) if u.is_empty()) || matches!(r.ty, Ty::I32);
                                     if lo.is_some() && dimless { lo } else { None }
                                 }
                                 _ => None,
                             }
                         }
-                        match rhs_origin(e, var_origins) {
+                        match rhs_origin(e, var_origins, ai_joints, p) {
                             Some(o) => { var_origins.insert(name.clone(), o); }
                             None => { var_origins.remove(name); }
                         }
@@ -1110,6 +1185,11 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                     }
                     walk_expr(e, s.effect, out, eff_of, p, present);
                     var_tys.insert(name.clone(), e.ty.clone());
+                    // D38.2 mirror of Let origin tracking for assignment.
+                    match rhs_origin_assign(e, var_origins, ai_joints, p) {
+                        Some(o) => { var_origins.insert(name.clone(), o); }
+                        None => { var_origins.remove(name); }
+                    }
                     // B9/B8 tracking mirrors the Let arm: rebinding to
                     // a non-guard/plain RHS drops guarded/present alias.
                     match &e.kind {
@@ -1170,6 +1250,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                     let saved: Vec<String> = present.keys().cloned().collect();
                     let saved_g: Vec<(String, String)> = guarded.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
                     let saved_o: Vec<String> = var_origins.keys().cloned().collect();
+                    let saved_ai: Vec<String> = ai_joints.keys().cloned().collect();
                     if let Some(name) = present_target_of(c) {
                         let unit = proposal_unit(&name, p).unwrap_or_default();
                         // B10: encode source joint + unit ("joint\u{1}unit")
@@ -1181,25 +1262,29 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                         };
                         present.insert(name, enc);
                     }
-                    walk_stmts(t, out, eff_of, p, present, guarded, ret_of, var_tys, var_origins);
+                    walk_stmts(t, out, eff_of, p, present, guarded, ret_of, var_tys, var_origins, ai_joints);
                     // checker: narrowing removed after then-block; block
                     // -local aliases must not leak into else/siblings.
                     present.retain(|k, _| saved.contains(k));
                     guarded.clear(); guarded.extend(saved_g.iter().cloned());
                     var_origins.retain(|k, _| saved_o.contains(k));
-                    walk_stmts(el, out, eff_of, p, present, guarded, ret_of, var_tys, var_origins);
+                    ai_joints.retain(|k, _| saved_ai.contains(k));
+                    walk_stmts(el, out, eff_of, p, present, guarded, ret_of, var_tys, var_origins, ai_joints);
                     present.retain(|k, _| saved.contains(k));
                     guarded.clear(); guarded.extend(saved_g);
                     var_origins.retain(|k, _| saved_o.contains(k));
+                    ai_joints.retain(|k, _| saved_ai.contains(k));
                 }
                 HStmtKind::For(_, _, _, b) => {
                     let saved: Vec<String> = present.keys().cloned().collect();
                     let saved_g: Vec<(String, String)> = guarded.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
                     let saved_o: Vec<String> = var_origins.keys().cloned().collect();
-                    walk_stmts(b, out, eff_of, p, present, guarded, ret_of, var_tys, var_origins);
+                    let saved_ai: Vec<String> = ai_joints.keys().cloned().collect();
+                    walk_stmts(b, out, eff_of, p, present, guarded, ret_of, var_tys, var_origins, ai_joints);
                     present.retain(|k, _| saved.contains(k));
                     guarded.clear(); guarded.extend(saved_g);
                     var_origins.retain(|k, _| saved_o.contains(k));
+                    ai_joints.retain(|k, _| saved_ai.contains(k));
                 }
                 HStmtKind::Deadline(_) | HStmtKind::Break => {}
                 HStmtKind::Unresolved(why) => {
@@ -1218,13 +1303,13 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
     }
     for f in p.fns.iter().chain(p.reflexes.iter()) {
         let mut var_tys = seed_params(f);
-        walk_stmts(&f.body, &mut out, &eff_of, p, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new(), Some((f.name.as_str(), &f.ret)), &mut var_tys, &mut std::collections::HashMap::new());
+        walk_stmts(&f.body, &mut out, &eff_of, p, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new(), Some((f.name.as_str(), &f.ret)), &mut var_tys, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new());
     }
     if let Some(t) = &p.think {
         let mut var_tys = seed_params(t);
-        walk_stmts(&t.body, &mut out, &eff_of, p, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new(), Some((t.name.as_str(), &t.ret)), &mut var_tys, &mut std::collections::HashMap::new());
+        walk_stmts(&t.body, &mut out, &eff_of, p, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new(), Some((t.name.as_str(), &t.ret)), &mut var_tys, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new());
     }
-    walk_stmts(&p.main_body, &mut out, &eff_of, p, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new(), None, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new());
+    walk_stmts(&p.main_body, &mut out, &eff_of, p, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new(), None, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new());
     out
 }
 
@@ -1506,7 +1591,9 @@ pub fn lower(r: &Robot) -> HProgram {
                                 } else if let Some((_, u)) = r.sensors.iter().find(|(n, _)| n == &name) {
                                     Some(Ty::F64(u.clone()))
                                 } else if let Some((_, u)) = r.joints.iter().find(|(n, _)| n == &name) {
-                                    // D35.5: present(<joint>) narrows like a sensor.
+                                    // D35.5/D38.2: present(<joint>) narrows to
+                                    // F64P(unit, joint) — a readback keeps its
+                                    // joint as origin (see checker mirror).
                                     Some(Ty::F64(u.clone()))
                                 } else {
                                     env.get(&name).cloned()

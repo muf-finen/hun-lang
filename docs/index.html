@@ -22,14 +22,14 @@
 <a class="badge" href="https://github.com/muf-finen/hun-lang/releases">Releases / binaries</a>
 <a class="badge" href="https://github.com/muf-finen/hun-lang/actions/workflows/ci.yml">CI status</a></p>
 
-<p>HUN (หุ่น = "robot" in Thai) is a new, safety-first language for robot
+<p><strong>Current release: v0.5.0.</strong> HUN (หุ่น = "robot" in Thai) is a new, safety-first language for robot
 control, built from scratch: its own lexer, parser, unit/safety checker and
 interpreter in Rust (std only, no LLVM).</p>
 
 <h2>Why HUN exists</h2>
 <ul>
   <li><strong>Units are types</strong> — <code>0.5rad + 2.0s</code> is a compile error; <code>N × m = J</code> is fine.</li>
-  <li><strong>The only path to a motor is <code>guard()</code></strong> — finite + range + unit checks, for human and AI values alike. No silent clipping: out-of-range is a counted <em>reject</em>.</li>
+  <li><strong>The only path to a motor is <code>guard()</code></strong> — finite + range + unit checks plus the optional per-round <code>ratelimits</code> travel cap, for human and AI values alike. No silent clipping: out-of-range is a counted <em>reject</em>.</li>
   <li><strong>AI output is <code>Untrusted&lt;T&gt;</code></strong> — it cannot reach a motor directly. It flows <code>propose → present → unwrap_untrusted → guard → set</code>.</li>
   <li><strong>Two clocks</strong> — <code>reflex</code> (deadline-bound fast loop) and <code>think</code> (slow planner) cannot write each other's state.</li>
   <li><strong>Stop means HOLD</strong> — on trap/reject the robot keeps its last guarded pose (<code>hold: keep</code>, default) instead of cutting torque and dropping the load.</li>
@@ -48,14 +48,14 @@ cargo build --release
 at compile time:</p>
 <pre><code>$ hun-interp examples/bad_direct_ai.hun
 COMPILE_ERROR
-HIR effect check: line 15: set needs Guarded&lt;T&gt; from guard(..., shoulder), got Unknown [hint: route the value through guard(...): set &lt;joint&gt; = guard(&lt;value&gt;, &lt;joint&gt;)] (SPEC §6)</code></pre>
+HIR effect check: line 15: set needs Guarded&lt;T&gt; from guard(..., shoulder), got Unknown [hint: route the value through guard(...): set &lt;joint&gt; = guard(&lt;value&gt;, &lt;joint&gt;)]</code></pre>
 
 <h2>Demo (MuJoCo)</h2>
 <p><img src="https://raw.githubusercontent.com/muf-finen/hun-lang/main/demo/pick2_sheet.png" alt="HUN MuJoCo pick demo storyboard" style="max-width:100%"></p>
-<p>Guarded descent + tendon pinch + lift. <strong>Disclosure:</strong> the lift uses a
-weld grasp model (rigid connect after pinch) in the default demo path;
-<code>GRASP=friction</code> is a measured friction-only path (CI friction job
-requires a positive lift). Both behaviours are measured
+<p>Guarded descent + tendon pinch + lift. <strong>Disclosure:</strong> the demo
+defaults to a friction grasp (<code>GRASP=friction</code>, the path the CI job
+measures: friction-only lift); <code>GRASP=weld</code> is an opt-in rigid-connect
+model kept for comparison. Both behaviours are measured
 and documented in <code>demo/mujoco_pick2.py</code>.</p>
 
 <h2>Deployment</h2>
@@ -74,14 +74,16 @@ and documented in <code>demo/mujoco_pick2.py</code>.</p>
   <li><code>KNOWN_ISSUES.md</code> — what does not work yet.</li>
   <li><code>DECISIONS.md</code> — every design decision with its reason.</li>
   <li><code>SPEC.md</code> — the language specification.</li>
+  <li><code>SAFETY_CONTRACT.md</code> — every guaranteed property, its test, and what is NOT guaranteed (no e-stop/watchdog replacement).</li>
+  <li><code>AUTHOR_GUIDE.md</code> — authoring guide with machine-tested examples.</li>
 </ul>
 
 <h2>Roadmap</h2>
 <ol>
-  <li>Real AI provider path through the same Untrusted &#8594; present &#8594; unwrap &#8594; guard chain (host code; the <code>AiProvider</code> seam exists, D25).</li>
+  <li>Real AI provider path through the same Untrusted &#8594; present &#8594; unwrap &#8594; guard chain (host code; the <code>AiProvider</code> seam landed in D25 — no key/HTTP in this repo).</li>
   <li>Codegen beyond M5 slice 1 (the <code>.hun &#8594; Rust</code> transpiler with no LLVM is proven on 177 programs; further slices need an ADR).</li>
   <li>Perception / memory / planning layers above the reflex/think split.</li>
-  <li>C library calls through the same guard path; a friction grasp in the default MuJoCo demo path (contact research).</li>
+  <li>C library calls through the same guard path; contact/grasp research beyond the current friction-default demo.</li>
 </ol>
 
 <p>License: MIT. Contributions: see <code>CONTRIBUTING.md</code> on GitHub — including the

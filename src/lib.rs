@@ -2477,4 +2477,115 @@ robot r {{
         assert_eq!(listing, vec!["zeta=0.10rad", "alpha=0.20rad", "mid=0.30m"],
             "listing must follow joints declaration order, got {listing:?}");
     }
+
+    // ---- D38 guard holes (RED first, see DECISIONS D38) ----
+
+    // D38.1: ratelimits cap the TOTAL travel within one control round
+    // (vs the value at round start), not each successive set. Twenty
+    // +0.09rad steps under a 0.1rad cap must reject from the second
+    // step on — the old per-set comparison let 1.80rad through.
+    // A step of exactly the cap must pass (binary float: 0.1 is inexact,
+    // so the comparison needs an epsilon, never a strict boundary cut).
+    // Across rounds the anchor moves to the round-start value, so a
+    // +0.09rad/round ramp still climbs legitimately.
+    #[test]
+    fn rate_limit_caps_total_travel_per_round_not_per_set() {
+        let step_src = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  ratelimits: shoulder: 0.1rad\n  reflex c() -> rad { deadline 0.002s\n    let x = 0.0rad\n    for i in 0..<20 {\n      x = x + 0.09rad\n      set shoulder = guard(x, shoulder)\n    }\n    if present(shoulder) { print(shoulder) }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(0) }\n}\n";
+        let out = run_source(step_src, 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "reject", "steps past cap in one round must reject: {out:?}");
+        assert!(out.rejects >= 1, "{out:?}");
+        assert_eq!(out.motors.get("shoulder").map(|s| s.as_str()), Some("0.09rad"),
+            "only the first in-cap step may move the motor: {out:?}");
+
+        // exactly-at-cap step passes (epsilon, not strict float boundary)
+        let bound_src = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  ratelimits: shoulder: 0.1rad\n  reflex c() -> rad { deadline 0.002s return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main {\n    set shoulder = guard(0.0rad, shoulder)\n    set shoulder = guard(0.1rad, shoulder)\n    if guarded_ok(shoulder) { print(\"BOUND_OK\") } else { print(\"BOUND_REJECTED\") }\n  }\n}\n";
+        let out = run_source(bound_src, 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "ok", "exactly-at-cap must pass: {out:?}");
+        assert_eq!(out.lines.last().map(|s| s.as_str()), Some("BOUND_OK"), "{out:?}");
+
+        // per-round ramp: anchor resets each round, +0.09/round climbs
+        let ramp_src = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  ratelimits: shoulder: 0.1rad\n  reflex c() -> rad { deadline 0.002s\n    if present(shoulder) {\n      set shoulder = guard(shoulder + 0.09rad, shoulder)\n    } else {\n      set shoulder = guard(0.09rad, shoulder)\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(0) }\n}\n";
+        let out = run_source(ramp_src, 10, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "ok", "per-round ramp must climb: {out:?}");
+        assert_eq!(out.motors.get("shoulder").map(|s| s.as_str()), Some("0.90rad"), "{out:?}");
+    }
+
+    // D38.2: a value read back from a joint keeps the provenance of the
+    // command that set it. AI value commanded to `a`, read back, and
+    // guarded for `b` must be a compile error (same unit included) —
+    // the readback is still the AI value, bound to `a`. Plain values
+    // read back stay ordinary and may guard any joint (control).
+    #[test]
+    fn ai_value_read_back_from_joint_keeps_ai_origin() {
+        let ai_cross = "hun 0\nrobot r {\n  joints: a: rad, b: rad\n  limits: a: -3.0rad..3.0rad, b: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s\n    if present(proposal_a) {\n      set a = guard(unwrap_untrusted(proposal_a), a)\n      if present(a) {\n        let v = a\n        set b = guard(v, b)\n      }\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    propose a = ai(\"x\")\n    return 0.0 }\n  main { print(0) }\n}\n";
+        let mut ai = HashMap::new();
+        ai.insert("a".to_string(), 0.5);
+        let out = run_source(ai_cross, 1, &ai, &HashMap::new());
+        assert_eq!(out.outcome, "compile_error", "AI readback must not drive another joint: {out:?}");
+        assert!(out.motors.is_empty(), "{out:?}");
+
+        // arithmetic on the readback keeps the origin too
+        let ai_arith = ai_cross.replace("let v = a\n", "let v = a + 0.0rad\n");
+        let out = run_source(&ai_arith, 1, &ai, &HashMap::new());
+        assert_eq!(out.outcome, "compile_error", "{out:?}");
+
+        // same joint: legal (the value goes back where it came from)
+        let ai_same = ai_cross.replace("set b = guard(v, b)", "set a = guard(v, a)");
+        let out = run_source(&ai_same, 1, &ai, &HashMap::new());
+        assert_eq!(out.outcome, "ok", "{out:?}");
+        assert_eq!(out.motors.get("a").map(|s| s.as_str()), Some("0.50rad"), "{out:?}");
+
+        // ordinary-origin control: plain value read back may guard b
+        let plain = "hun 0\nrobot r {\n  joints: a: rad, b: rad\n  limits: a: -3.0rad..3.0rad, b: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main {\n    set a = guard(0.5rad, a)\n    if present(a) {\n      let v = a\n      set b = guard(v, b)\n      if guarded_ok(b) { print(\"PLAIN_CROSS_OK\") } else { print(\"PLAIN_CROSS_REJ\") }\n    } else { print(\"UNSET\") }\n  }\n}\n";
+        let out = run_source(plain, 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "ok", "plain readback must stay legal: {out:?}");
+        assert_eq!(out.lines.last().map(|s| s.as_str()), Some("PLAIN_CROSS_OK"), "{out:?}");
+    }
+
+    // ---- D38 red-team breaches (RED first, see DECISIONS D38) ----
+    // B1 (S6): one AI proposal must command its joint at most once, even
+    // through env copies of the UntrustedVal or the unwrapped value.
+    // B2 (S5/S4): FJ op FJ (same origin) keeps the origin — `a + a` in a
+    // later round or inside a user fn must not strip it into plain.
+    // B3 (S3): ratelimit measures cumulative PATH travel in the round,
+    // not endpoint-vs-anchor (oscillation must accumulate).
+    #[test]
+    fn redteam_breaches_are_closed() {
+        // B1a: unwrap an env alias twice
+        let b1a = "hun 0\nrobot r {\n  joints: a: rad, b: rad\n  limits: a: -3.0rad..3.0rad, b: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s\n    if present(proposal_a) {\n      let raw = proposal_a\n      set a = guard(unwrap_untrusted(raw), a)\n      set a = guard(unwrap_untrusted(raw) * 2.0, a)\n      if guarded_ok(a) { print(\"TWICE_OK\") } else { print(\"TWICE_REJECTED\") }\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    propose a = ai(\"x\")\n    return 0.0 }\n  main { print(0) }\n}\n";
+        let mut ai = HashMap::new();
+        ai.insert("a".to_string(), 1.0);
+        let out = run_source(b1a, 1, &ai, &HashMap::new());
+        assert!(out.outcome == "reject" || out.outcome == "trap" || out.outcome == "compile_error",
+            "B1a second unwrap must fail loud: {out:?}");
+        assert!(out.rejects >= 1 || out.outcome != "ok", "{out:?}");
+        assert_eq!(out.motors.get("a").map(|s| s.as_str()), Some("1.00rad"),
+            "exactly one command from the proposal may move the motor: {out:?}");
+
+        // B1b: one unwrap, reuse the unwrapped value twice
+        let b1b = b1a.replace("      let raw = proposal_a\n      set a = guard(unwrap_untrusted(raw), a)\n      set a = guard(unwrap_untrusted(raw) * 2.0, a)",
+                              "      let u = unwrap_untrusted(proposal_a)\n      set a = guard(u, a)\n      set a = guard(u * 2.0, a)");
+        let out = run_source(&b1b, 1, &ai, &HashMap::new());
+        assert_eq!(out.motors.get("a").map(|s| s.as_str()), Some("1.00rad"),
+            "B1b unwrapped value may command once: {out:?}");
+
+        // B2: FJ + FJ keeps origin (later-round readback a+a -> b must fail)
+        let b2 = "hun 0\nrobot r {\n  joints: a: rad, b: rad\n  limits: a: -3.0rad..3.0rad, b: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s\n    if present(proposal_a) {\n      let u = unwrap_untrusted(proposal_a)\n      if present(a) {\n        let v = a + a\n        set b = guard(v, b)\n        if guarded_ok(b) { print(\"B_MOVED\") } else { print(\"B_REJECTED\") }\n      } else {\n        set a = guard(u, a)\n      }\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    propose a = ai(\"x\")\n    return 0.0 }\n  main { print(0) }\n}\n";
+        let out = run_source(b2, 2, &ai, &HashMap::new());
+        assert!(!out.motors.contains_key("b"), "B2 a+a readback must not move b: {out:?}");
+        assert!(out.outcome != "ok" || out.lines.iter().any(|l| l == "B_REJECTED"), "{out:?}");
+
+        // B2 inside a user fn: dbl(x)=x+x must not strip readback origin.
+        let b2fn = "hun 0\nrobot r {\n  joints: a: rad, b: rad\n  limits: a: -3.0rad..3.0rad, b: -3.0rad..3.0rad\n  fn dbl(x: rad) -> rad { return x + x }\n  reflex c() -> rad { deadline 0.002s\n    if present(proposal_a) {\n      let u = unwrap_untrusted(proposal_a)\n      if present(a) {\n        let v = dbl(a)\n        set b = guard(v, b)\n        if guarded_ok(b) { print(\"B_MOVED\") } else { print(\"B_REJECTED\") }\n      } else {\n        set a = guard(u, a)\n      }\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    propose a = ai(\"x\")\n    return 0.0 }\n  main { print(0) }\n}\n";
+        let mut ai75 = HashMap::new();
+        ai75.insert("a".to_string(), 0.75);
+        let out = run_source(b2fn, 2, &ai75, &HashMap::new());
+        assert!(!out.motors.contains_key("b"), "fn-internal FJ+FJ must not move b: {out:?}");
+
+        // B3: oscillation path travel counts, not just endpoints
+        let b3 = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  ratelimits: shoulder: 0.1rad\n  reflex c() -> rad { deadline 0.002s return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main {\n    set shoulder = guard(0.0rad, shoulder)\n    for i in 0..<10 {\n      set shoulder = guard(0.1rad, shoulder)\n      set shoulder = guard(-0.1rad, shoulder)\n    }\n    if guarded_ok(shoulder) { print(\"OSC_OK\") } else { print(\"OSC_REJECTED\") }\n  }\n}\n";
+        let out = run_source(b3, 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "reject", "B3 oscillation past cap must reject: {out:?}");
+        assert!(out.rejects >= 1, "{out:?}");
+    }
 }
