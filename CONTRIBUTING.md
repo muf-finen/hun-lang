@@ -20,9 +20,16 @@ contributions right now are: failing cases, examples, and spec clarity.
 
 ```bash
 cargo build
+cargo test
 # gates must stay green:
 # safety-tests/ + safety-tests-v2/: dangerous rejected, safe accepted
+# full local gate: scripts\gate.cmd (Windows) — exit 0 only if tests + suites pass
 ```
 
 Open an issue before large changes. Small fixes + new test cases are welcome
 as-is.
+
+Key docs: [`SPEC.md`](SPEC.md) (normative), [`AUTHOR_GUIDE.md`](AUTHOR_GUIDE.md)
+(how to write correct programs — every example is machine-run),
+[`DECISIONS.md`](DECISIONS.md), [`ROADMAP.md`](ROADMAP.md), [`SECURITY.md`](SECURITY.md).
+Host language rules from `AGENTS.md` apply to code changes.

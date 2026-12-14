@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 340" role="img" aria-label="HUN hero banner">
+  <title>HUN — a safety-first programming language for robot/AI control</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0B1220"/><stop offset="1" stop-color="#0E1E33"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="340" fill="url(#bg)"/>
+  <rect x="0" y="336" width="1280" height="4" fill="#22D3EE"/>
+  <!-- joint diagram motif -->
+  <g stroke="#22D3EE" stroke-width="3" fill="none" stroke-linecap="round">
+    <circle cx="980" cy="190" r="14" fill="#0B1220"/>
+    <circle cx="1100" cy="110" r="12" fill="#0B1220"/>
+    <circle cx="1180" cy="210" r="10" fill="#0B1220"/>
+    <path d="M980 190 L1100 110 L1180 210"/>
+    <path d="M980 190 L980 290"/>
+  </g>
+  <g font-family="Segoe UI, Arial, Helvetica, sans-serif">
+    <text x="64" y="128" font-size="92" font-weight="800" fill="#E6EDF3" letter-spacing="3">HUN</text>
+    <text x="66" y="168" font-size="24" fill="#7DD3FC">a safety-first programming language for robot/AI control</text>
+    <text x="66" y="205" font-size="16" fill="#8B98A9">Units as types · guard() before every motor · AI output is Untrusted · reflex/think separation</text>
+    <text x="66" y="250" font-size="15" fill="#64748B">Rust std only · no LLVM · interpreter + .hun → Rust transpiler (M5 slice 1)</text>
+  </g>
+</svg>

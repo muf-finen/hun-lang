@@ -1,6 +1,6 @@
 # ROADMAP — HUN
 
-อัปเดต 2026-12-13 (v0.3.3) ลำดับงานมีที่เดียวคือไฟล์นี้
+อัปเดต 2026-12-15 (v0.5.0) ลำดับงานมีที่เดียวคือไฟล์นี้
 ห้ามข้าม milestone ที่ยังไม่ผ่านเกณฑ์ ปรับลำดับได้เมื่อบันทึกเหตุผลใน `DECISIONS.md`
 
 ## ทำถัดไป (เรียงตามความเสี่ยง)
@@ -19,7 +19,7 @@
 | M2 | Safety และ effect system | ผ่านระดับ interpreter (K-01 ปิดแล้ว) | invariant ใน `AGENTS.md` ทุกข้อมี test ที่พิสูจน์ได้ |
 | M3 | AI-native language | ผ่าน (ชุดสอบที่ 4: HUN 20/20 = Python 20/20 บนโจทย์ใหม่, SPEC ล็อก 107bb2d2) | ผลวัดข้อ 2 และ provider จริงข้อ 4 |
 | M4 | Learning และ evolution | วงจรแรกวัดแล้ว 5/5 killed | วงรอบเสนอ วัด รับหรือทิ้ง ที่ตัวตัดสินแก้ข้อสอบตัวเองไม่ได้ |
-| M5 | Native compiler | ยังไม่เริ่ม | ผลตรงกับ interpreter ทุกโปรแกรมทดสอบ ไม่ใช้ LLVM |
+| M5 | Native compiler | slice 1 ผ่าน (`.hun → Rust` transpiler, ไม่ใช้ LLVM) | ผลตรงกับ interpreter ทุกโปรแกรมทดสอบ |
 | M6 | AI brain | ยังไม่เริ่ม | perception, memory, planning ทำงานในจำลองพร้อมเกณฑ์วัด |
 | M7 | Robotics simulation | มี demo หยิบของ | งานหลายขั้นใน MuJoCo ที่ทุก waypoint ผ่าน HUN |
 | M8 | Advanced robotics | ยังไม่เริ่ม | ทรงตัวและประสานหลายข้อต่อในจำลอง |

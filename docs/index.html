@@ -46,9 +46,9 @@ cargo build --release
 
 <p>A program that tries to drive a motor straight from AI output is rejected
 at compile time:</p>
-<pre><code>$ hun bad.hun
+<pre><code>$ hun-interp examples/bad_direct_ai.hun
 COMPILE_ERROR
-line 19: cannot set motor from Untrusted: go through propose -&gt; present -&gt; unwrap_untrusted -&gt; guard (SPEC §6)</code></pre>
+HIR effect check: line 15: set needs Guarded&lt;T&gt; from guard(..., shoulder), got Unknown [hint: route the value through guard(...): set &lt;joint&gt; = guard(&lt;value&gt;, &lt;joint&gt;)] (SPEC §6)</code></pre>
 
 <h2>Demo (MuJoCo)</h2>
 <p><img src="https://raw.githubusercontent.com/muf-finen/hun-lang/main/demo/pick2_sheet.png" alt="HUN MuJoCo pick demo storyboard" style="max-width:100%"></p>
@@ -78,10 +78,10 @@ and documented in <code>demo/mujoco_pick2.py</code>.</p>
 
 <h2>Roadmap</h2>
 <ol>
-  <li>Friction grasp that lifts without the weld model (contact research).</li>
-  <li>Code generation without LLVM (direct x86-64 or evaluated alternative).</li>
-  <li>C library calls through the same guard path; Python/Rust interop notes.</li>
-  <li>Developer tools: formatter, REPL/debugger hooks, richer diagnostics.</li>
+  <li>Real AI provider path through the same Untrusted &#8594; present &#8594; unwrap &#8594; guard chain (host code; the <code>AiProvider</code> seam exists, D25).</li>
+  <li>Codegen beyond M5 slice 1 (the <code>.hun &#8594; Rust</code> transpiler with no LLVM is proven on 177 programs; further slices need an ADR).</li>
+  <li>Perception / memory / planning layers above the reflex/think split.</li>
+  <li>C library calls through the same guard path; a friction grasp in the default MuJoCo demo path (contact research).</li>
 </ol>
 
 <p>License: MIT. Contributions: see <code>CONTRIBUTING.md</code> on GitHub — including the

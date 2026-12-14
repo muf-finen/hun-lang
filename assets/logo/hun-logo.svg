@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="HUN logo">
+  <title>HUN</title>
+  <rect x="8" y="8" width="240" height="240" rx="44" fill="#0B1220"/>
+  <rect x="8" y="8" width="240" height="240" rx="44" fill="none" stroke="#22D3EE" stroke-width="3"/>
+  <!-- guard arc: the only path to a motor -->
+  <path d="M128 52 L176 72 V122 C176 158 156 184 128 198 C100 184 80 158 80 122 V72 Z" fill="none" stroke="#22D3EE" stroke-width="7" stroke-linejoin="round"/>
+  <text x="128" y="152" text-anchor="middle" font-family="Segoe UI, Arial, Helvetica, sans-serif" font-size="72" font-weight="800" fill="#E6EDF3" letter-spacing="2">H</text>
+  <circle cx="128" cy="168" r="5" fill="#22D3EE"/>
+</svg>

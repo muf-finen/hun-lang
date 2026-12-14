@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" role="img" aria-label="Reflex think two clocks">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#22D3EE"/></marker></defs>
+<rect width="1200" height="360" fill="#0B1220"/>
+<text x="36" y="44" font-family="Segoe UI,Arial,sans-serif" font-size="26" font-weight="700" fill="#E6EDF3">Two clocks — reflex / think, separated by construction</text>
+<text x="36" y="70" font-family="Segoe UI,Arial,sans-serif" font-size="14" fill="#8B98A9">SPEC §5. Runtime order per round: think (only with a fresh proposal) then reflex. Neither clock writes the other’s state.</text>
+<rect x="36" y="100" width="360" height="170" rx="12" fill="#0F1B2D" stroke="#22D3EE" stroke-width="2"/>
+<text x="216" y="134" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="20" font-weight="700" fill="#22D3EE">reflex</text>
+<text x="216" y="158" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" fill="#8B98A9">deadline-bound fast loop · every round</text>
+<text x="56" y="186" font-family="Segoe UI,Arial,sans-serif" font-size="13.5" fill="#E6EDF3">sense &lt;sensor&gt;  (present-gated)</text>
+<text x="56" y="208" font-family="Segoe UI,Arial,sans-serif" font-size="13.5" fill="#E6EDF3">consume proposal_&lt;joint&gt;</text>
+<text x="56" y="230" font-family="Segoe UI,Arial,sans-serif" font-size="13.5" fill="#E6EDF3">guard(...) → set &lt;joint&gt;  (only motor write)</text>
+<text x="56" y="252" font-family="Segoe UI,Arial,sans-serif" font-size="13.5" fill="#E6EDF3">for i in A..&lt;B only · no ai()</text>
+<rect x="804" y="100" width="360" height="170" rx="12" fill="#0F1B2D" stroke="#FBBF24" stroke-width="2"/>
+<text x="984" y="134" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="20" font-weight="700" fill="#FBBF24">think</text>
+<text x="984" y="158" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" fill="#8B98A9">slow planner · only when a proposal is fresh</text>
+<text x="824" y="186" font-family="Segoe UI,Arial,sans-serif" font-size="13.5" fill="#E6EDF3">propose &lt;joint&gt; = ai(“…”)  (only ai() site)</text>
+<text x="824" y="208" font-family="Segoe UI,Arial,sans-serif" font-size="13.5" fill="#E6EDF3">deadline 0.1s typical</text>
+<text x="824" y="230" font-family="Segoe UI,Arial,sans-serif" font-size="13.5" fill="#E6EDF3">no sense · no set</text>
+<text x="824" y="252" font-family="Segoe UI,Arial,sans-serif" font-size="13.5" fill="#E6EDF3">return value is not a motor command</text>
+<line x1="396" y1="150" x2="470" y2="150" stroke="#22D3EE" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="433" y="138" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12" fill="#7DD3FC">fresh proposal</text>
+<line x1="804" y1="210" x2="730" y2="210" stroke="#22D3EE" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="767" y="232" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12" fill="#7DD3FC">next round</text>
+<text x="600" y="310" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" fill="#8B98A9">main runs once before the loop · deadline overrun 10× consecutive = trap + HOLD (SPEC §5/§11)</text>
+</svg>
