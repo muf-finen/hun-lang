@@ -3,6 +3,15 @@
 All notable changes to HUN. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*.md`).
 
+## [0.4.1] - 2026-12-14
+- M5 slice 1 hardening: differential corpus widened from 67 to 177
+  programs (adds adversarial/guard-probes, hun-poc, poc-userfn,
+  redteam-b44, redteam-m4, stack3) plus exact CI CLI-argument forms
+  (`--rounds/--ai/--sensor`). Found and fixed at the root: user-fn
+  bodies containing `set` (closure return-type mismatch), trap
+  mid-block must stop later statements (motors must not move after
+  a trap), and NaN/inf literals must lower as `Val::F`, not bare f64.
+
 ## [0.4.0] - 2026-12-14
 - M5 slice 1 (D34): `--compile <out.rs>` transpiles a HIR-gated program
   to self-contained Rust (std only, no LLVM); `rustc -O` output is

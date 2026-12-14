@@ -217,8 +217,8 @@ fn rust_ident(s: &str) -> Result<String, String> {
 fn rust_str(s: &str) -> String { format!("{:?}", s) }
 
 fn num_lit(v: f64, unit: &str, is_int: bool) -> String {
-    if v.is_nan() { return "f64::NAN".to_string(); }
-    if v.is_infinite() { return if v > 0.0 { "f64::INFINITY".to_string() } else { "f64::NEG_INFINITY".to_string() }; }
+    if v.is_nan() { return format!("Val::F(f64::NAN, {}.to_string())", rust_str(unit)); }
+    if v.is_infinite() { return format!("Val::F({}, {}.to_string())", if v > 0.0 { "f64::INFINITY" } else { "f64::NEG_INFINITY" }, rust_str(unit)); }
     if is_int && unit.is_empty() {
         format!("Val::I({}i64)", v as i64)
     } else {
@@ -394,12 +394,17 @@ impl<'a> Gen<'a> {
 
     fn stmts(&mut self, out: &mut Out, body: &[HStmt], indent: usize, in_fn_ret: Option<&Ty>) {
         let pad = "    ".repeat(indent);
+        let ret_ok: &str = if in_fn_ret.is_some() { "Ok(Val::Missing)" } else { "Ok(())" };
+        let _ = ret_ok;
         for s in body {
             if out.err.is_some() { return; }
             if !ctx_alive_check(out, s.line) { return; }
+            // Interpreter exec_block stops when !alive (trap/fuel). Mirror:
+            // after any trap mid-block, later statements must not run.
+            out.push(format!("{}if !ctx.alive {{ return {}; }}", pad, ret_ok));
             let _ = pad.as_str();
             match &s.kind {
-                HStmtKind::Deadline(_) => { out.push(format!("{}if !ctx.burn() {{ return Ok(()); }}", pad)); }
+                HStmtKind::Deadline(_) => { out.push(format!("{}if !ctx.burn() {{ return {}; }}", pad, ret_ok)); }
                 HStmtKind::Break => { out.push(format!("{}break;", pad)); }
                 HStmtKind::Let(name, e) => {
                     let es = self.expr(out, e);
@@ -414,35 +419,35 @@ impl<'a> Gen<'a> {
                 HStmtKind::Assign(name, e) => {
                     let es = self.expr(out, e);
                     let rn = self.lookup(out, name);
-                    out.push(format!("{}if !ctx.burn() {{ return Ok(()); }} {} = {};", pad, rn, es));
+                    out.push(format!("{}if !ctx.burn() {{ return {}; }} {} = {};", pad, ret_ok, rn, es));
                 }
                 HStmtKind::SetMotor(joint, e) => {
                     let es = self.expr(out, e);
-                    out.push(format!("{}if !ctx.burn() {{ return Ok(()); }} {{ let __v = {}; ctx.set_motor({}, {}, __v)?; }}", pad, es, rust_str(joint), s.line));
+                    out.push(format!("{}if !ctx.burn() {{ return {}; }} {{ let __v = {}; ctx.set_motor({}, {}, __v)?; }}", pad, ret_ok, es, rust_str(joint), s.line));
                 }
                 HStmtKind::Propose(joint, text) => {
-                    out.push(format!("{}if !ctx.burn() {{ return Ok(()); }} ctx.prop({}, {});", pad, rust_str(joint), rust_str(text)));
+                    out.push(format!("{}if !ctx.burn() {{ return {}; }} ctx.prop({}, {});", pad, ret_ok, rust_str(joint), rust_str(text)));
                 }
                 HStmtKind::Print(es) => {
                     let mut parts = Vec::new();
                     for e in es { parts.push(self.expr(out, e)); }
-                    out.push(format!("{}if !ctx.burn() {{ return Ok(()); }} {{ let mut __parts: Vec<String> = Vec::new(); {} if ctx.alive {{ ctx.out.push(__parts.join(\" \")); }} }}", pad, parts.iter().map(|p| format!("__parts.push(format_val(&{}));", p)).collect::<String>()));
+                    out.push(format!("{}if !ctx.burn() {{ return {}; }} {{ let mut __parts: Vec<String> = Vec::new(); {} if ctx.alive {{ ctx.out.push(__parts.join(\" \")); }} }}", pad, ret_ok, parts.iter().map(|p| format!("__parts.push(format_val(&{}));", p)).collect::<String>()));
                 }
                 HStmtKind::Expr(e) => {
                     let es = self.expr(out, e);
-                    out.push(format!("{}if !ctx.burn() {{ return Ok(()); }} let _ = {};", pad, es));
+                    out.push(format!("{}if !ctx.burn() {{ return {}; }} let _ = {};", pad, ret_ok, es));
                 }
                 HStmtKind::Return(e) => {
                     let es = self.expr(out, e);
                     if in_fn_ret.is_some() {
                         out.push(format!("{}return Ok({});", pad, es));
                     } else {
-                        out.push(format!("{}let _ = {}; return Ok(());", pad, es));
+                        out.push(format!("{}let _ = {}; return {};", pad, es, ret_ok));
                     }
                 }
                 HStmtKind::If(c, t, el) => {
                     let cs = self.expr(out, c);
-                    out.push(format!("{}if !ctx.burn() {{ return Ok(()); }} if matches!({}, Val::B(true)) {{", pad, cs));
+                    out.push(format!("{}if !ctx.burn() {{ return {}; }} if matches!({}, Val::B(true)) {{", pad, ret_ok, cs));
                     self.stmts(out, t, indent + 1, in_fn_ret);
                     out.push(format!("{}}} else {{", pad));
                     self.stmts(out, el, indent + 1, in_fn_ret);
@@ -453,7 +458,7 @@ impl<'a> Gen<'a> {
                     let saved = self.vars.get(var).map(|v| v.len()).unwrap_or(0);
                     self.bind(out, var, &format!("{}_val", rn));
                     out.push(format!("{}for {} in {}..{} {{", pad, rn, *start, start + *count));
-                    out.push(format!("{}    if !ctx.burn() {{ return Ok(()); }}", pad));
+                    out.push(format!("{}    if !ctx.burn() {{ return {}; }}", pad, ret_ok));
                     out.push(format!("{}    let mut {}_val = Val::I({} as i64);", pad, rn, rn));
                     self.stmts(out, b, indent + 1, in_fn_ret);
                     out.push(format!("{}}}", pad));
@@ -521,7 +526,11 @@ fn main() {
     if args.len() == 1 && (args[0] == "--version" || args[0] == "-V") {
         println!("hun-compiled 0.3.7"); return;
     }
-    if args.is_empty() { eprintln!("usage: hun-compiled <file.hun> [--rounds N] [--sensor K=V]... [--ai JOINT=V]... [--json]"); std::process::exit(64); }
+    if args.is_empty() { eprintln!("usage: hun-compiled <file.hun> [--rounds N] [--sensor NAME=VALUE]... [--ai JOINT=VALUE]... [--json]"); std::process::exit(64); }
+    // Mirror interpreter main.rs: args[0] is the program path (ignored by
+    // the compiled binary, which is already specialised); a leading flag
+    // therefore loses its value to the path slot and the orphan value is
+    // an unknown-arg usage error (exit 64), exactly like the interpreter.
     let _file = &args[0];
     let _ = _file;
     let mut rounds: usize = 1; let mut json_mode = false;
