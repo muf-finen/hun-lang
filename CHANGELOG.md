@@ -3,6 +3,18 @@
 All notable changes to HUN. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*.md`).
 
+## [0.4.4] - 2026-12-14
+- M5 slice 1 CLI surfaces: compiled binaries now match the
+  interpreter command-line contract — `--version` tracks Cargo.toml
+  (embedded at transpile time), `--help` mirrors the interpreter,
+  `--check` validates without executing, `--fmt` reprints without
+  executing, unreadable program path exits 66, bad flag values and
+  no-args exit 64. Differential test:
+  `compiled_matches_interpreter_cli_surfaces`. Contract note: a
+  compiled binary is specialised to its source program (which passed
+  the HIR gate at `--compile` time); `--check` on it validates that
+  embedded program, it does not re-gate arbitrary argv files.
+
 ## [0.4.3] - 2026-12-14
 - M5 slice 1: text-mode differential. Compiled binaries now proven
   byte-identical to the interpreter in default human-readable mode
