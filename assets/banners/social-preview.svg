@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" role="img" aria-label="HUN social preview">
+  <title>HUN — safety-first language for robot/AI control</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0B1220"/><stop offset="1" stop-color="#0E1E33"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="640" fill="url(#bg)"/>
+  <rect x="0" y="632" width="1280" height="8" fill="#22D3EE"/>
+  <g stroke="#22D3EE" stroke-width="3" fill="none" stroke-linecap="round">
+    <circle cx="950" cy="360" r="16" fill="#0B1220"/><circle cx="1090" cy="250" r="13" fill="#0B1220"/><circle cx="1180" cy="400" r="11" fill="#0B1220"/>
+    <path d="M950 360 L1090 250 L1180 400"/><path d="M950 360 L950 520"/>
+  </g>
+  <g font-family="Segoe UI, Arial, Helvetica, sans-serif">
+    <text x="80" y="230" font-size="150" font-weight="800" fill="#E6EDF3" letter-spacing="4">HUN</text>
+    <text x="82" y="292" font-size="34" fill="#7DD3FC">a safety-first programming language for robot/AI control</text>
+    <text x="82" y="350" font-size="22" fill="#8B98A9">Units as types · guard() before every motor · AI output is Untrusted</text>
+    <text x="82" y="520" font-size="20" fill="#64748B">github.com/muf-finen/hun-lang · Rust std only · no LLVM</text>
+  </g>
+</svg>
