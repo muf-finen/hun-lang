@@ -292,3 +292,23 @@ log, audit, ผลการทดลองดิบ, บันทึก session 
 หลัง D32 (print หลายค่า, for A..<B, แก้บั๊ก lexer rad/s2, quotient X/(X/Y)) ล็อก SPEC 34949078 และสอบชุดใหม่สามชุดโดยไม่แก้ภาษาระหว่างสอบ: ชุดที่ 7 HUN 20/20 = Python 20/20, ชุดที่ 8 HUN 20/20 = Python 20/20, ชุดที่ 9 HUN 20/20 = Python 20/20 (เกณฑ์ kind+rc+last-line เดียวกัน, fresh-author รันครั้งเดียว, ผลดิบใน _internal/exam/set7..set9)
 หมายเหตุวิธีวัดที่บันทึกตามจริง: ชุดที่ 8/9 รอบออกแบบแรกกลับมาเป็น pseudo-code/พาธผิดและ kind label ไม่ตรง จึงออกแบบใหม่และ normalize เฉพาะ label (numeric/ai_reject/overrun/motor -> value/reject/trap/value) โดยไม่แตะข้อความโจทย์หรือ expected; ชุดที่ 9 ผู้เขียนเก็บไฟล์ไว้ใต้ author_fresh/ แทนชื่อมาตรฐาน ไม่กระทบผล
 สรุปภาพรวม: ชุดที่ 1-6 เป็นชุดฝึกทั้งหมด (17/20, 18/20, 18/20, 20/20, 18/20, 17/20) ชุดที่ 7-9 ผ่านเกณฑ์เข้มงวด "ไม่น้อยกว่า Python ทั้ง 3 รอบบนชุดใหม่" พร้อมหลักฐานครบ
+
+## D34 — M5 native compiler: แผน transpiler ไป Rust (ไม่ใช้ LLVM) (2026-12-14)
+
+ที่มา: เฟส C ของงานเจ้าของกำหนดให้เริ่ม M5 เฉพาะเมื่อเฟส B ผ่าน — เฟส B ปิดครบ (ชุดสอบที่ 10 วัดแล้ว tie 20/20 ไม่แยกทิศ, red-team breach 35 แก้แล้ว ba5c212, differential --check + fuzz ผ่าน) จึงเริ่มแผนนี้ก่อนโค้ดตามเงื่อนไข
+
+การตัดสิน:
+- **ไม่ใช้ LLVM** ตามโจทย์และ D2; **interpreter เป็นตัวอ้างอิงความหมาย** (SPEC + ผลรันจริง) — โค้ดที่คอมไพล์ต้องตรงกับ interpreter ทั้งผลลัพธ์และชนิดการปฏิเสธบนทุกโปรแกรมใน examples/, tasks/ และ safety-tests{,-v2}/
+- กลไกส่วนแรก: **transpile `.hun` → Rust source (std only) แล้วให้ `rustc` คอมไพล์** — ใช้ toolchain เดียวกับ gate/CI ที่มีอยู่แล้ว ไม่ต้องพึ่ง C compiler ภายนอกเครื่อง (เครื่องนี้ไม่มี gcc ใน PATH; โหต์ที่ใช้ mingw gnu toolchain มีแต่ linker) และไม่มี dependency ใหม่นอก std
+- **ห้ามถอด AST checker/HIR gate ออกจาก pipeline** จนกว่าจะพิสูจน์ความเท่าเทียมครบตามเกณฑ์ข้างล่าง — transpiler รับเฉพาะโปรแกรมที่ผ่าน HIR gate เดียวกันเป๊ะ (compile_error ของ interpreter ต้องเป็น compile_error ของตัวคอมไพล์ด้วยข้อความ/ชนิดเดียวกันในระดับ outcome+rc)
+- ทำทีละส่วนเล็ก ปล่อยเป็นเวอร์ชันย่อยเฉพาะส่วนที่ผ่านเกณฑ์ของมัน (ดูขั้นข้างล่าง) — ไม่ข้ามไปทำทั้งภาษาทีเดียว
+
+ขั้นและเกณฑ์ผ่าน (แต่ละขั้นต้องมี differential test เทียบ interpreter บน corpus ที่ขั้นนั้นอ้าง):
+1. **เฉพาะกิจ (pure expressions)**: โปรแกรมที่ main/reflex คำนวณและ print โดยไม่แตะมอเตอร์/sensor/proposal — literals พร้อมหน่วย, `+ - * /` ตามตารางมิติ, เทียบ, `print` หลายค่า, `for A..<B`, `let` — ผลลัพธ์และ trap (หารศูนย์, to_int) ต้องตรงตัวต่อตัว
+2. **มอเตอร์ผ่าน guard**: เพิ่ม `set j = guard(x, j)` ใน reflex/main — reject (นอกช่วง/ไม่ finite) ต้องเป็น reject ที่ guard เดียวกัน, hold semantics เดียวกัน
+3. **sensor/proposal**: `present(sense/proposal_)`, `unwrap_untrusted`, `propose` + provider seam ขั้นต่ำ (ไม่มี provider = Missing เหมือน D17)
+4. **ฟังก์ชันผู้ใช้ + think/reflex rounds เต็มรูป**: call/return ตามชนิดที่ประกาศ, deadline/overrun คงเป็น wall-clock รายงานเหมือน interpreter (ไม่สัญญา hard-RT ใหม่)
+
+เกณฑ์จบ M5: differential ผ่าน 100% บน examples + tasks + safety-tests ทั้งผลลัพธ์ (stdout lines) และชนิดการปฏิเสธ (compile_error/reject/trap + rc) — ก่อนครบเกณฑ์นี้ ห้ามอ้างว่าโค้ดคอมไพล์แทน interpreter ได้ และห้ามถอด checker ตัวใดออก
+
+ข้อแลกเปลี่ยนที่ยอมรับ: โค้ด Rust ที่ generate จะใหญ่และช้ากว่า codegen ตรง (runtime helper ต่อหน่วย/การพิมพ์คงอยู่ในโค้ดที่ generate) — ยอมแลกกับความถูกต้องที่พิสูจน์ได้ด้วย differential test ตั้งแต่วันแรก; ถ้าเฟรมต่อชั้นโตจนต้องทำ iterative/codegen จริง ให้ตัดสินใหม่ใน DECISIONS แยกต่างหาก
