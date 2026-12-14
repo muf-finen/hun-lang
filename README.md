@@ -113,15 +113,15 @@ COMPILE_ERROR
 line 15: `ai(...)` allowed only as `propose <joint> = ai(...)` in think (SPEC §6)
 ```
 
-## Measured state (v0.4.0)
+## Measured state (v0.4.1)
 
 ![HUN MuJoCo pick demo: arm descends under guard, pinches, and lifts the cube](demo/pick2_sheet.png)
 
 | Area | Result | Reproduce |
 |---|---|---|
 | Safety suites | 40/40 dangerous rejected, 20/20 safe accepted (outcome kind + exit code) | `scripts/gate.cmd` |
-| Tests | 65 tests (54 lib + 1 bin + 8 integration + 2 M5 differential), debug and release | `cargo test && cargo test --release` |
-| M5 slice 1 (`.hun -> Rust`, no LLVM) | `hun-interp <file.hun> --compile <out.rs>` then `rustc -O`: byte-identical `--json` to the interpreter on all 67 corpus programs (examples + both safety suites); multi-reflex mirrors first-only | `tests/m5_diff.rs`, `DECISIONS.md` D34 |
+| Tests | 66 tests (54 lib + 1 bin + 8 integration + 3 M5 differential), debug and release | `cargo test && cargo test --release` |
+| M5 slice 1 (`.hun -> Rust`, no LLVM) | `hun-interp <file.hun> --compile <out.rs>` then `rustc -O`: byte-identical `--json` to the interpreter on all 177 corpus programs (examples + both safety suites + adversarial/); multi-reflex mirrors first-only; CI arg forms (`--rounds/--ai/--sensor`) differential-tested | `tests/m5_diff.rs`, `DECISIONS.md` D34 |
 | AI-authoring exam (M3, sets 7–9) | HUN 20/20 = Python 20/20 on unseen problems, strict criterion, 3 sets in a row | `DECISIONS.md` D30–D33; raw results in `_internal/exam/set7..set9` (owner machine) |
 | MuJoCo pick demo | planar pick with friction grasp, every waypoint through the guard | `demo/mujoco_pick2.py` |
 

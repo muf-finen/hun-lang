@@ -46,7 +46,10 @@ fn compiled_matches_interpreter_on_corpus() {
         .unwrap_or_else(|| "rustc".to_string());
     let mut files: Vec<PathBuf> = Vec::new();
     for dir in ["examples", "safety-tests/danger", "safety-tests/safe",
-                "safety-tests-v2/danger", "safety-tests-v2/safe"] {
+                "safety-tests-v2/danger", "safety-tests-v2/safe",
+                "adversarial/guard-probes", "adversarial/hun-poc", "adversarial/poc-userfn",
+                "adversarial/redteam-b44", "adversarial/redteam-m4",
+                "adversarial/stack3/danger", "adversarial/stack3/safe"] {
         for e in std::fs::read_dir(dir).expect(dir).flatten() {
             let p = e.path();
             if p.extension().map(|x| x == "hun").unwrap_or(false) && p.file_name().map(|n| !n.to_string_lossy().starts_with("_")).unwrap_or(true) {
@@ -136,4 +139,47 @@ fn multi_reflex_matches_interpreter_first_only() {
     let (grc, gtext) = run(&exe_path.to_string_lossy(), &["--json"]);
     assert_eq!(grc, want_rc);
     assert_eq!(gtext.trim(), want_json);
+}
+
+// M5 slice 2 gap (found by manual probe 2026-12-14): compiled binaries
+// ignored --rounds/--ai/--sensor values (first arg taken as file path,
+// value args then rejected as unknown). The interpreter accepts flags
+// in any position after the file. Differential must cover the exact
+// CI invocations: pick_phases in-range (rounds=2), out-of-range
+// (rounds=1, REJECT rc3), and pick with sensor present.
+#[test]
+fn compiled_matches_interpreter_with_cli_args() {
+    let rustc = std::env::var("HUN_RUSTC").ok().filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "rustc".to_string());
+    let cases: &[(&str, &[&str])] = &[
+        ("examples/pick_phases.hun", &["--rounds", "2", "--ai", "shoulder=0.61", "--ai", "elbow=2.35", "--ai", "grip=0.02", "--json"]),
+        ("examples/pick_phases.hun", &["--rounds", "1", "--ai", "shoulder=9.9", "--json"]),
+        ("examples/pick.hun", &["--rounds", "1", "--ai", "shoulder=0.5", "--sensor", "force0=9.0", "--json"]),
+        ("examples/pick.hun", &["--rounds", "1", "--ai", "shoulder=0.5", "--json"]),
+    ];
+    let interp = env!("CARGO_BIN_EXE_hun-interp").to_string();
+    let tmp = std::env::temp_dir().join("hun-m5-args");
+    std::fs::create_dir_all(&tmp).unwrap();
+    for (idx, (file, _args)) in cases.iter().enumerate() {
+        let mut full: Vec<String> = vec![file.to_string()];
+        full.extend(_args.iter().map(|s| s.to_string()));
+        let refs: Vec<&str> = full.iter().map(|s| s.as_str()).collect();
+        let (want_rc, want_text) = run(&interp, &refs);
+        let stem = format!("args{idx}");
+        let rs_path = tmp.join(format!("{stem}.rs"));
+        let (crc, ctext) = run(&interp, &[file, "--compile", &rs_path.to_string_lossy()]);
+        assert_eq!(crc, 0, "{file} --compile: {ctext}");
+        let exe_path = tmp.join(format!("{stem}.exe"));
+        let r = Command::new(&rustc)
+            .args(["-O", &rs_path.to_string_lossy(), "-o", &exe_path.to_string_lossy()])
+            .output().expect("rustc");
+        assert!(r.status.success(), "rustc {file}: {}", String::from_utf8_lossy(&r.stderr));
+        // compiled binary is invoked the same way CI invokes the interpreter
+        let mut cargs: Vec<String> = vec![file.to_string()];
+        cargs.extend(_args.iter().map(|s| s.to_string()));
+        let crefs: Vec<&str> = cargs.iter().map(|s| s.as_str()).collect();
+        let (grc, gtext) = run(&exe_path.to_string_lossy(), &crefs);
+        assert_eq!(grc, want_rc, "{file} {_args:?}: rc compiled={grc} interp={want_rc}\ncompiled: {gtext}\ninterp: {want_text}");
+        assert_eq!(gtext.trim(), want_text.trim(), "{file} {_args:?} json mismatch");
+    }
 }
