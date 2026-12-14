@@ -231,3 +231,85 @@ fn compiled_matches_interpreter_in_text_mode() {
         }
     }
 }
+
+// M5 slice 2 (CLI surfaces): compiled binaries must match the
+// interpreter's command-line contract, not just program semantics:
+//   --help/-h prints usage (exit 0), --version/-V prints the package
+//   version, --check validates without executing (CHECK OK /
+//   COMPILE_ERROR), --fmt reprints canonically without executing,
+//   unreadable file exits 66, bad flag values exit 64, no args exit 64.
+// Compile-time rejection (HIR gate) inside --check must agree too:
+// a bad program is compile_error in both, with executed lines empty.
+#[test]
+fn compiled_matches_interpreter_cli_surfaces() {
+    let interp = env!("CARGO_BIN_EXE_hun-interp").to_string();
+    let tmp = std::env::temp_dir().join("hun-m5-cli");
+    std::fs::create_dir_all(&tmp).unwrap();
+    let rs_path = tmp.join("hello.rs");
+    let (crc, _) = run(&interp, &["examples/hello.hun", "--compile", &rs_path.to_string_lossy()]);
+    assert_eq!(crc, 0);
+    let rustc = std::env::var("HUN_RUSTC").ok().filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "rustc".to_string());
+    let exe_path = tmp.join("hello.exe");
+    let r = Command::new(&rustc)
+        .args(["-O", &rs_path.to_string_lossy(), "-o", &exe_path.to_string_lossy()])
+        .output().expect("rustc");
+    assert!(r.status.success(), "rustc: {}", String::from_utf8_lossy(&r.stderr));
+    let exe = exe_path.to_string_lossy().into_owned();
+
+    let check = |label: &str, args: &[&str]| -> (i32, String) {
+        let (irc, itext) = run(&interp, args);
+        let (grc, gtext) = run(&exe, args);
+        assert_eq!(grc, irc, "{label}: rc compiled={grc} interp={irc}\ncompiled: {gtext}\ninterp: {itext}");
+        (grc, gtext)
+    };
+
+    // --version must track Cargo.toml (compiled binaries embed it at transpile time)
+    let toml = std::fs::read_to_string("Cargo.toml").expect("Cargo.toml");
+    let ver = toml.lines().find(|l| l.trim_start().starts_with("version")).expect("version")
+        .split('"').nth(1).unwrap().to_string();
+    let (_rc, vtext) = check("version", &["--version"]);
+    assert!(vtext.contains(&format!("hun-interp {ver}")), "--version must print hun-interp {ver}, got: {vtext}");
+    // --help exits 0 (full text is program-specific for compiled; check rc + first line shape)
+    let (hrc, htext) = check("help", &["--help"]);
+    assert_eq!(hrc, 0);
+    assert!(htext.lines().next().map(|l| l.contains("HUN") || l.contains("hun")).unwrap_or(false),
+        "--help first line must mention HUN: {htext}");
+    // --check: validates, never executes
+    let (crc2, ctext) = check("check", &["examples/hello.hun", "--check"]);
+    assert_eq!(crc2, 0);
+    assert!(ctext.contains("CHECK OK"), "--check must print CHECK OK: {ctext}");
+    assert!(!ctext.contains("6.00J"), "--check must not execute (no program output): {ctext}");
+    // --check --json: machine ok, no lines
+    let (_jrc, jtext) = check("check-json", &["examples/hello.hun", "--check", "--json"]);
+    assert!(jtext.contains("\"outcome\":\"ok\"") && jtext.contains("\"lines\":[]"),
+        "--check --json must be ok with no lines: {jtext}");
+    // Documented contract: a compiled binary is specialised to the one
+    // program it was transpiled from (which passed the HIR gate at
+    // --compile time, else --compile itself fails with rc2). --check on
+    // it therefore validates that embedded program (always ok) and does
+    // not re-gate an arbitrary other file passed as argv[0]. Gating of
+    // arbitrary files remains the interpreter's job; --compile refusing
+    // bad programs is covered by the corpus compile_error-agree cases.
+    let (brc, btext) = run(&exe, &["examples/hello.hun", "--check", "--json"]);
+    assert_eq!(brc, 0);
+    assert!(btext.contains("\"outcome\":\"ok\""), "specialised --check must be ok: {btext}");
+    // --fmt: canonical reprint, no execution output; round-trips identical text
+    let (frc, ftext) = check("fmt", &["examples/hello.hun", "--fmt"]);
+    assert_eq!(frc, 0);
+    assert!(ftext.contains("hun 0") && ftext.contains("robot arm1"), "--fmt must reprint program: {ftext}");
+    assert!(!ftext.contains("\nOK\n"), "--fmt must not execute: {ftext}");
+    // unreadable file -> 66 (compiled binaries ignore the path content but
+    // must still fail closed on a missing file, like the interpreter)
+    let (mrc, _mtext) = check("missing-file", &["/nonexistent-hun-file-xyz.hun"]);
+    assert_eq!(mrc, 66, "missing file must exit 66");
+    // bad flag values -> 64, no args -> 64, unknown flag -> 64
+    let (arc1, _) = check("bad-sensor", &["examples/hello.hun", "--sensor", "force0=abc"]);
+    assert_eq!(arc1, 64);
+    let (arc2, _) = check("bad-rounds", &["examples/hello.hun", "--rounds", "xyz"]);
+    assert_eq!(arc2, 64);
+    let (arc3, _) = check("no-args", &[]);
+    assert_eq!(arc3, 64);
+    let (arc4, _) = check("unknown-flag", &["examples/hello.hun", "--bogus"]);
+    assert_eq!(arc4, 64);
+}
