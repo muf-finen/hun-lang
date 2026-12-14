@@ -61,7 +61,7 @@ def mutate(rng: random.Random, data: bytes) -> bytes:
     return bytes(b)
 
 def gen_structured(rng):
-    units = ["rad", "m", "N", "s"]
+    units = ["rad", "m", "N", "s", "kg", "m/s", "rad/s", "m/s2", "rad/s2", "kg/s", "N/s", "J"]
     jn = rng.randrange(1, 4)
     joints = [f"j{k}" for k in range(jn)]
     ju = {j: rng.choice(units) for j in joints}
@@ -75,6 +75,8 @@ def gen_structured(rng):
     lims = []
     for j in joints:
         lo, hi = (-3.0, 3.0) if ju[j] != "m" else (0.0, 0.08)
+        if ju[j] in ("m/s2", "rad/s2", "m/s", "rad/s"):
+            lo, hi = (-10.0, 10.0)
         lims.append(f"{j}: {lo}{ju[j]}..{hi}{ju[j]}")
     lines.append("  limits: " + ", ".join(lims))
     if rng.random() < 0.3:
@@ -97,7 +99,10 @@ def gen_structured(rng):
         elif r < 0.5:
             body.append(f"print({val(j)})")
     if rng.random() < 0.4:
-        body.append("for i in 0..<3 { print(i) }")
+        lo = rng.choice([0, 0, 1, 2])
+        body.append(f"for i in {lo}..<3 {{ print(i) }}")
+    if rng.random() < 0.25:
+        body.append('print("x", 1.0, 2.0rad)')
     if rng.random() < 0.3:
         body.append(f"print(guarded_ok({joints[0]}))")
     if rng.random() < 0.3:

@@ -1,0 +1,24 @@
+hun 0
+// PREDICTED: compile_error - SPEC S6 D21 proposal binding to shoulder survives fn return (plain rad param/return), guard to elbow forbidden
+robot arm1 {
+  joints: shoulder: rad, elbow: rad, grip: m
+  sensors: force0: N
+  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..0.08m
+  hold: keep
+  fn ident(x: rad) -> rad { return x }
+  reflex control() -> rad {
+    deadline 0.002s
+    if present(proposal_shoulder) {
+      let s = ident(unwrap_untrusted(proposal_shoulder))
+      set elbow = guard(s, elbow)
+    }
+    return 0.0rad
+  }
+  think plan() -> dimensionless {
+    deadline 0.1s
+    return 0.0
+  }
+  main {
+    set shoulder = guard(0.5rad, shoulder)
+  }
+}

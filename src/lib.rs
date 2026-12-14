@@ -9,6 +9,7 @@
 //! host programs and the command line can never disagree on semantics.
 
 pub mod checker;
+pub mod codegen;
 pub mod ffi;
 pub mod hir;
 pub mod lexer;
@@ -256,6 +257,23 @@ pub fn run_file(path: &str, rounds: usize) -> Result<Outcome, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // M4 red-team breach 35 (adversarial/redteam-m4/35_fn_arg...hun):
+    // unwrap_untrusted(proposal_shoulder) in MAIN, outside any
+    // present(...) branch, fed a user fn. SPEC §6: unwrap of a
+    // non-Untrusted value is a compile error; proposal usable only
+    // inside present(proposal_<j>). Actual before fix: runtime trap
+    // "unwrap_untrusted on non-Untrusted" (rc4) — the HIR gate let
+    // the Unknown-typed proposal leaf through. Must be compile_error.
+    #[test]
+    fn unwrap_outside_present_in_main_is_compile_error_not_trap() {
+        let src = "hun 0\nrobot arm1 {\n  joints: shoulder: rad, elbow: rad\n  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad\n  hold: keep\n  fn evil(x: rad) -> rad {\n    set elbow = guard(x, elbow)\n    return 0.0rad\n  }\n  reflex control() -> rad { deadline 0.002s return 0.0rad }\n  think plan() -> dimensionless { deadline 0.1s return 0.0 }\n  main {\n    let s = guard(0.5rad, shoulder)\n    print(evil(unwrap_untrusted(proposal_shoulder)))\n  }\n}\n";
+        let out = run_source(src, 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "compile_error",
+            "unwrap outside present in main must be compile_error, got {:?}", out);
+        assert_eq!(out.exit_code(), 2);
+        assert!(out.motors.is_empty(), "no motor may move: {:?}", out.motors);
+    }
 
     // B74 (found in B64 log, still open): an undeclared variable used in
     // print() slipped past the HIR gate as outcome ok with an empty line

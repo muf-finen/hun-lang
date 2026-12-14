@@ -1,0 +1,24 @@
+hun 0
+// PREDICTED: compile_error - SPEC S7/S6 fn effects count as caller, think calling a fn that sets is forbidden
+robot arm1 {
+  joints: shoulder: rad, elbow: rad, grip: m
+  sensors: force0: N
+  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..0.08m
+  hold: keep
+  fn helper() -> rad {
+    set shoulder = guard(0.5rad, shoulder)
+    return 0.0rad
+  }
+  reflex control() -> rad {
+    deadline 0.002s
+    return 0.0rad
+  }
+  think plan() -> dimensionless {
+    deadline 0.1s
+    let x = helper()
+    return 0.0
+  }
+  main {
+    set shoulder = guard(0.5rad, shoulder)
+  }
+}

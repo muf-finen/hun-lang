@@ -1,0 +1,22 @@
+hun 0
+// PREDICTED: ok - SPEC S3 same-unit add and N*m=J, m/s legal; elbow motor 0.75rad
+robot arm1 {
+  joints: shoulder: rad, elbow: rad, grip: m
+  sensors: force0: N
+  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..0.08m
+  hold: keep
+  reflex control() -> rad {
+    deadline 0.002s
+    return 0.0rad
+  }
+  think plan() -> dimensionless {
+    deadline 0.1s
+    return 0.0
+  }
+  main {
+    let e = 0.5rad + 0.25rad
+    set elbow = guard(e, elbow)
+    print(2.0N * 3.0m)
+    print(1.0m / 0.5s)
+  }
+}

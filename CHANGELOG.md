@@ -3,6 +3,17 @@
 All notable changes to HUN. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*.md`).
 
+## [0.4.0] - 2026-12-14
+- M5 slice 1 (D34): `--compile <out.rs>` transpiles a HIR-gated program
+  to self-contained Rust (std only, no LLVM); `rustc -O` output is
+  byte-identical in `--json` outcome to the interpreter on all 67
+  corpus programs (examples + safety-tests + safety-tests-v2,
+  including reject/trap/compile_error agreement). Differential test:
+  `tests/m5_diff.rs`. Also fixes the m4 red-team breach 35 follow-up
+  surface in codegen (unwrap outside present() stays compile_error)
+  and mirrors multi-reflex first-only semantics exactly.
+- Interpreter unchanged; AST checker/HIR gate not removed.
+
 ## [0.3.7] - 2026-12-14
 - Public-release hygiene: README/docs/numbers reconciled with the measured
   state (D33 M3 result stated as a tie with Python on AI-authored problems

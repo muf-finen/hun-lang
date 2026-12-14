@@ -356,7 +356,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
     // (bounded by the interpreter call-depth trap, C-HUN-01) add nothing.
     let eff_of = |name: &str| -> Option<Eff> { fn_index.get(name).map(|&i| summary[i]) };
 
-    fn walk_expr(e: &HExpr, eff: Effect, out: &mut Vec<String>, eff_of: &dyn Fn(&str) -> Option<Eff>, p: &HProgram) {
+    fn walk_expr(e: &HExpr, eff: Effect, out: &mut Vec<String>, eff_of: &dyn Fn(&str) -> Option<Eff>, p: &HProgram, present: &std::collections::HashMap<String, String>) {
         // B74: an undeclared variable name must fail closed — mirror
         // checker ty_of_var. Joint/sensor/proposal_<joint> names and
         // arguments of sense/guard etc. are Var nodes too, but those
@@ -453,14 +453,26 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                                 out.push(format!("line {}: `unwrap_untrusted` is not allowed inside a user fn: proposals must be unwrapped in reflex inside present(...) (provenance cannot cross a fn boundary; SPEC §6)", e.line));
                             } else if args.len() != 1 {
                                 out.push(format!("line {}: unwrap_untrusted needs 1 argument", e.line));
-                            } else if !matches!(args[0].ty, Ty::Unknown) && !matches!(args[0].ty, Ty::Untrusted(_, _)) {
-                                // lower() annotates proposal vars in a
-                                // present-branch as Untrusted only via the
-                                // env seed; a concrete non-Untrusted type
-                                // here is a lie the checker would reject.
-                                // (Missing outside present is decided by
-                                // the set-site check in set_guard_violations.)
-                                if !matches!(args[0].ty, Ty::Missing) {
+                            } else {
+                                // M4 red-team breach 35: outside a
+                                // present() branch the proposal leaf is
+                                // Unknown in lower(), and the old
+                                // Unknown/Missing skip let
+                                // unwrap_untrusted(proposal_<j>) in main
+                                // through to a runtime trap. SPEC §6:
+                                // unwrap is legal ONLY on a value
+                                // narrowed by present() in this block —
+                                // decide structurally from the threaded
+                                // `present` map, never from .ty alone.
+                                let narrowed = matches!(&args[0].kind,
+                                    HExprKind::Var(n) if present.contains_key(n));
+                                let concrete_ok = matches!(args[0].ty, Ty::Untrusted(_, _));
+                                if !narrowed && !concrete_ok {
+                                    out.push(format!("line {}: unwrap_untrusted({}) outside present() branch (SPEC §6)", e.line,
+                                        match &args[0].kind { HExprKind::Var(n) => n.clone(), _ => "?".to_string() }));
+                                } else if !matches!(args[0].ty, Ty::Unknown)
+                                    && !matches!(args[0].ty, Ty::Untrusted(_, _))
+                                    && !matches!(args[0].ty, Ty::Missing) {
                                     out.push(format!("line {}: unwrap_untrusted expects Untrusted<T> (from a present proposal), got {:?}", e.line, args[0].ty));
                                 }
                             }
@@ -531,7 +543,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                     }
                 }
                 for a in args {
-                    walk_expr(a, eff, out, eff_of, p);
+                    walk_expr(a, eff, out, eff_of, p, present);
                 }
             }
             HExprKind::Num(v, unit, is_int) => {
@@ -560,10 +572,10 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                 // Unknown operands stay unchecked (unannotated
                 // param/return producers are fail-closed at guard).
                 binop_violations(op, l, r, e.line, out);
-                walk_expr(l, eff, out, eff_of, p);
-                walk_expr(r, eff, out, eff_of, p);
+                walk_expr(l, eff, out, eff_of, p, present);
+                walk_expr(r, eff, out, eff_of, p, present);
             }
-            HExprKind::Index(_, i) => walk_expr(i, eff, out, eff_of, p),
+            HExprKind::Index(_, i) => walk_expr(i, eff, out, eff_of, p, present),
             _ => {}
         }
     }
@@ -938,7 +950,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                         out.push(format!("line {}: think cannot `set` a motor (effect={})", s.line, s.effect.name()));
                     }
                     out.extend(set_guard_violations(joint, e, s.line, p, present, guarded, var_origins));
-                    walk_expr(e, s.effect, out, eff_of, p);
+                    walk_expr(e, s.effect, out, eff_of, p, present);
                 }
                 HStmtKind::Propose(_, _) => {
                     if !s.effect.allows_propose() {
@@ -956,7 +968,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                         out.push(format!("line {}: binding a possibly-Missing value without present() check (SPEC §4)", s.line));
                     }
                     var_tys.insert(name.clone(), e.ty.clone());
-                    walk_expr(e, s.effect, out, eff_of, p);
+                    walk_expr(e, s.effect, out, eff_of, p, present);
                     // B9 guarded-var tracking (sequential, same block):
                     // bound to guard(x, j) -> guarded[name]=j; bound to
                     // another guarded var -> copy its joint; any other
@@ -1056,7 +1068,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                     } else {
                         out.push(format!("line {}: assignment to undeclared '{name}'", s.line));
                     }
-                    walk_expr(e, s.effect, out, eff_of, p);
+                    walk_expr(e, s.effect, out, eff_of, p, present);
                     var_tys.insert(name.clone(), e.ty.clone());
                     // B9/B8 tracking mirrors the Let arm: rebinding to
                     // a non-guard/plain RHS drops guarded/present alias.
@@ -1098,12 +1110,12 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                             out.push(format!("line {}: return type mismatch in '{fname}': declared {:?}, got {:?}", e.line, want, e.ty));
                         }
                     }
-                    walk_expr(e, s.effect, out, eff_of, p);
+                    walk_expr(e, s.effect, out, eff_of, p, present);
                 }
-                HStmtKind::Print(es) => { for e in es { walk_expr(e, s.effect, out, eff_of, p); } }
-                HStmtKind::Expr(e) => walk_expr(e, s.effect, out, eff_of, p),
+                HStmtKind::Print(es) => { for e in es { walk_expr(e, s.effect, out, eff_of, p, present); } }
+                HStmtKind::Expr(e) => walk_expr(e, s.effect, out, eff_of, p, present),
                 HStmtKind::If(c, t, el) => {
-                    walk_expr(c, s.effect, out, eff_of, p);
+                    walk_expr(c, s.effect, out, eff_of, p, present);
                     // B8: present(x) narrows x only in the then-branch
                     // (checker: removed after then-block; else-branch is
                     // not narrowed). Nested present() accumulates.
