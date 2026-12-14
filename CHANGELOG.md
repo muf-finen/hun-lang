@@ -3,9 +3,9 @@
 All notable changes to HUN. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*.md`).
 
-## [Unreleased]
-- Author-first-run fixes (DECISIONS D35, not yet released; v0.4.2 was
-  CI-only and folds into the next release): lexer accepts a leading
+## [0.5.0] - 2026-12-14
+- Author-first-run fixes (DECISIONS D35; folds in the CI-only v0.4.2
+  evidence): lexer accepts a leading
   UTF-8 BOM; unwrapped proposals may be compared against same-unit
   values (range-check before guard) with fix hints in the error;
   SPEC now states the comparison operators and NaN/inf semantics and
