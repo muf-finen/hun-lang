@@ -108,6 +108,7 @@ fn main_inner(args: Vec<String>) {
     let mut json_mode = false;
     let mut check_mode = false;
     let mut fmt_mode = false;
+    let mut compile_out: Option<String> = None;
     let mut sensors: HashMap<String, f64> = HashMap::new();
     // B72: an unparseable numeric flag value is a usage error (exit 64),
     // never a silent drop/default — a dropped sensor looks exactly like a
@@ -143,6 +144,15 @@ fn main_inner(args: Vec<String>) {
             "--json" => { json_mode = true; i += 1; }
             // B82 (Phase D): --check = parse + HIR gate only, never execute.
             "--check" => { check_mode = true; i += 1; }
+            // M5 slice 1: transpile to self-contained Rust (no LLVM).
+            "--compile" => {
+                let v = match args.get(i + 1) {
+                    Some(v) => v.clone(),
+                    None => usage_exit("--compile", "<missing>"),
+                };
+                compile_out = Some(v);
+                i += 2;
+            }
             // B84 (Phase D): --fmt reprints the parsed program canonically.
             "--fmt" => { fmt_mode = true; i += 1; }
             "--rounds" => {
@@ -204,6 +214,29 @@ fn main_inner(args: Vec<String>) {
         }
     }
 
+    if let Some(out_path) = &compile_out {
+        // M5 slice 1: HIR gate above already passed (same verdict as the
+        // interpreter). Refuse anything outside the slice as compile_error.
+        let hir = hun_interp::hir::lower(&prog.robot);
+        match hun_interp::codegen::transpile(&hir) {
+            Ok(rs) => {
+                if let Err(e) = std::fs::write(out_path, rs) {
+                    eprintln!("cannot write {out_path}: {e}");
+                    std::process::exit(66);
+                }
+                println!("COMPILED {out_path}");
+                return;
+            }
+            Err(msg) => {
+                if json_mode {
+                    print_json("compile_error", &[], &HashMap::new(), None, 0, 0, None, &[], Some(&msg), 2);
+                }
+                println!("COMPILE_ERROR");
+                eprintln!("{msg}");
+                std::process::exit(2);
+            }
+        }
+    }
     if fmt_mode {
         // B84: reprint only — never execute, never gate-check beyond parse.
         print!("{}", hun_interp::parser::format_program(&prog));

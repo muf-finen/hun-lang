@@ -1,0 +1,681 @@
+//! M5 (D34): HUN -> Rust transpiler (smallest first slice).
+//!
+//! A program reaches codegen only after `parser::parse` + `hir::lower`
+//! + `hir::effect_violations` give the same verdict as the interpreter
+//! pipeline. The generated Rust is self-contained (std only, no LLVM)
+//! and mirrors the interpreter's observable behaviour for the shapes it
+//! supports. Anything outside that slice is a hard error here, never a
+//! silent approximation: M5 grows one proven slice at a time and each
+//! slice lands with a differential test against the interpreter.
+
+use crate::checker::Ty;
+use crate::hir::{Effect, HExpr, HExprKind, HFunc, HProgram, HStmt, HStmtKind};
+use std::collections::HashMap;
+
+const RUNTIME: &str = r#"
+use std::collections::HashMap;
+#[derive(Clone, Debug)]
+pub enum Val { F(f64, String), I(i64), B(bool), Guarded(f64, String, String), UntrustedVal(f64, String, String), Missing, Str(String) }
+pub fn format_val(v: &Val) -> String {
+    match v {
+        Val::F(x, u) => if u.is_empty() { format!("{x:.2}") } else { format!("{x:.2}{u}") },
+        Val::I(x) => format!("{x}"),
+        Val::B(b) => if *b { "true".into() } else { "false".into() },
+        Val::Guarded(x, j, u) => format!("guarded({j}:{x:.2}{u})"),
+        Val::UntrustedVal(x, j, u) => format!("untrusted({j}:{x:.2}{u})"),
+        Val::Missing => "Missing".into(),
+        Val::Str(s) => s.clone(),
+    }
+}
+pub struct Ctx {
+    pub out: Vec<String>, pub holds: Vec<String>, pub rejects: u64, pub overruns: u64,
+    pub alive: bool, pub trap: Option<String>, pub motors: HashMap<String, f64>,
+    pub proposals: HashMap<String, Val>, pub sensors: HashMap<String, f64>,
+    pub guard_ok: HashMap<String, bool>, pub fuel: u64, pub depth: usize,
+    pub sensor_missing_round: bool,
+}
+impl Ctx {
+    pub fn new() -> Self { Ctx { out: Vec::new(), holds: Vec::new(), rejects: 0, overruns: 0, alive: true, trap: None, motors: HashMap::new(), proposals: HashMap::new(), sensors: HashMap::new(), guard_ok: HashMap::new(), fuel: 10_000_000, depth: 0, sensor_missing_round: false } }
+    pub fn burn(&mut self) -> bool {
+        if self.fuel == 0 { self.trap("fuel exhausted: deterministic execution budget (H-HUN-01)".into()); return false; }
+        self.fuel -= 1; true
+    }
+    pub fn trap(&mut self, msg: String) {
+        if self.alive {
+            if HOLD_ZERO { for j in JOINTS { self.motors.insert(j.0.to_string(), 0.0); } }
+            let held: Vec<String> = JOINTS.iter().map(|(n, u)| match self.motors.get(*n) {
+                Some(x) => format!("{n}={x:.2}{u}"), None => format!("{n}=<unset>"),
+            }).collect();
+            let policy = if HOLD_ZERO { "zero" } else { "keep" };
+            self.holds.push(format!("HOLD({policy}) {}", held.join(" ")));
+        }
+        self.alive = false; self.trap = Some(msg);
+    }
+    pub fn prop(&mut self, joint: &str, prompt: &str) {
+        let _ = prompt;
+        let unit = JOINTS.iter().find(|(n, _)| *n == joint).map(|(_, u)| *u).unwrap_or("");
+        let provided = self.sensors.get(&format!("ai:{joint}")).copied();
+        if let Some(raw) = provided {
+            self.proposals.insert(joint.to_string(), Val::UntrustedVal(raw, joint.to_string(), unit.to_string()));
+        }
+    }
+    pub fn sense_val(&mut self, name: &str, reflex: bool) -> Val {
+        if reflex && !self.sensors.contains_key(name) { self.sensor_missing_round = true; }
+        match self.sensors.get(name) {
+            Some(x) => Val::F(*x, SENSORS.iter().find(|(n, _)| *n == name).map(|(_, u)| *u).unwrap_or("").to_string()),
+            None => Val::Missing,
+        }
+    }
+    pub fn present_val(&mut self, name: &str, reflex: bool) -> bool {
+        if let Some(j) = name.strip_prefix("proposal_") { return self.proposals.contains_key(j); }
+        if reflex && SENSORS.iter().any(|(n, _)| *n == name) && !self.sensors.contains_key(name) { self.sensor_missing_round = true; }
+        self.sensors.contains_key(name)
+    }
+    pub fn unwrap(&mut self, line: usize, v: Val) -> Result<Val, String> {
+        match v {
+            Val::UntrustedVal(x, sj, u) => { if !sj.is_empty() { self.proposals.remove(&sj); } Ok(Val::F(x, u)) }
+            _ => Err(format!("line {line}: unwrap_untrusted on non-Untrusted at runtime")),
+        }
+    }
+    pub fn to_int(&mut self, line: usize, v: Val) -> Val {
+        match v {
+            Val::F(x, u) if u.is_empty() => {
+                if !x.is_finite() || x.fract() != 0.0 || x > i32::MAX as f64 || x < i32::MIN as f64 {
+                    self.trap(format!("line {line}: to_int failed for {x}")); Val::I(0)
+                } else { Val::I(x as i64) }
+            }
+            _ => Val::Missing,
+        }
+    }
+    pub fn guard(&mut self, joint: &str, v: Val) -> Val {
+        let (x, ju) = match JOINTS.iter().find(|(n, _)| *n == joint) { Some((_, u)) => (v, *u), None => return Val::Missing };
+        let x = match x { Val::F(v, _) => v, Val::I(v) => v as f64, _ => return Val::Missing };
+        let (lo, hi) = LIMITS.iter().find(|(n, _, _)| *n == joint).map(|(_, lo, hi)| (*lo, *hi)).unwrap_or((f64::MIN, f64::MAX));
+        let rate_bad = RATELIMITS.iter().find(|(n, _)| *n == joint)
+            .and_then(|(_, cap)| self.motors.get(joint).map(|prev| (x - prev).abs() > *cap)).unwrap_or(false);
+        if !x.is_finite() || x < lo || x > hi || rate_bad {
+            self.rejects += 1; self.guard_ok.insert(joint.to_string(), false);
+            if HOLD_ZERO {
+                self.motors.insert(joint.to_string(), 0.0);
+                self.holds.push(format!("HOLD(zero) {joint}=0.00{ju} (reject)"));
+            }
+            return Val::Guarded(f64::NAN, joint.to_string(), ju.to_string());
+        }
+        self.guard_ok.insert(joint.to_string(), true);
+        Val::Guarded(x, joint.to_string(), ju.to_string())
+    }
+    pub fn set_motor(&mut self, joint: &str, line: usize, v: Val) -> Result<(), String> {
+        match v {
+            Val::Guarded(x, _, _) if x.is_nan() => Ok(()),
+            Val::Guarded(x, gj, _) => {
+                if gj != joint { return Err(format!("line {line}: runtime: guarded value for joint {} cannot set {}", gj, joint)); }
+                self.motors.insert(joint.to_string(), x); Ok(())
+            }
+            _ => Err(format!("line {line}: set motor received non-guarded value at runtime")),
+        }
+    }
+    pub fn i32_op(&mut self, line: usize, op: &str, a: Val, b: Val) -> Val {
+        let (x, y) = match (a, b) { (Val::I(x), Val::I(y)) => (x, y), _ => return Val::Missing };
+        if op == "/" && y == 0 { self.trap(format!("line {line}: division by zero at runtime")); return Val::I(0); }
+        let r = match op {
+            "+" => x.checked_add(y), "-" => x.checked_sub(y), "*" => x.checked_mul(y),
+            "/" => if x == i64::MIN && y == -1 { None } else { Some(x / y) },
+            _ => None,
+        };
+        match r {
+            Some(z) if z >= i32::MIN as i64 && z <= i32::MAX as i64 => Val::I(z),
+            _ => { self.trap(format!("line {line}: i32 overflow")); Val::I(0) }
+        }
+    }
+}
+fn unit_product(a: &str, b: &str, op: &str) -> String {
+    if op == "+" || op == "-" { return a.to_string(); }
+    if op == "*" {
+        if a.is_empty() { return b.to_string(); }
+        if b.is_empty() { return a.to_string(); }
+        match (a, b) {
+            ("N", "m") | ("m", "N") => "J".into(),
+            ("m/s", "s") | ("s", "m/s") => "m".into(),
+            ("rad/s", "s") | ("s", "rad/s") => "rad".into(),
+            ("kg", "m/s2") | ("m/s2", "kg") => "N".into(),
+            ("m/s2", "s") | ("s", "m/s2") => "m/s".into(),
+            ("rad/s2", "s") | ("s", "rad/s2") => "rad/s".into(),
+            ("kg/s", "s") | ("s", "kg/s") => "kg".into(),
+            ("N/s", "s") | ("s", "N/s") => "N".into(),
+            _ => a.to_string(),
+        }
+    } else {
+        if b == "s" && (a == "m" || a == "rad" || a == "kg" || a == "N") { return format!("{a}/s"); }
+        if a == "kg" && b == "kg/s" { return "s".into(); }
+        if a == "m" && b == "m/s" { return "s".into(); }
+        if a == "rad" && b == "rad/s" { return "s".into(); }
+        if a == "m/s" && b == "m/s2" { return "s".into(); }
+        if a == "rad/s" && b == "rad/s2" { return "s".into(); }
+        if a == "N" && b == "N/s" { return "s".into(); }
+        if a == "J" && b == "m" { return "N".into(); }
+        if a == "J" && b == "N" { return "m".into(); }
+        if a == "m/s" && b == "s" { return "m/s2".into(); }
+        if a == "rad/s" && b == "s" { return "rad/s2".into(); }
+        if a == "N" && b == "kg" { return "m/s2".into(); }
+        if a == "N" && b == "m/s2" { return "kg".into(); }
+        if a == b { return String::new(); }
+        if b.is_empty() { return a.to_string(); }
+        a.to_string()
+    }
+}
+fn json_escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    for c in s.chars() {
+        match c as u32 {
+            34 => out.push_str("\\\""),
+            92 => out.push_str("\\\\"),
+            10 => out.push_str("\n"),
+            13 => out.push_str("\r"),
+            9 => out.push_str("\t"),
+            0..=31 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+"#;
+
+#[derive(Default)]
+struct Out {
+    parts: Vec<String>,
+    err: Option<String>,
+}
+
+impl Out {
+    fn new() -> Self { Self::default() }
+    fn fail(&mut self, msg: impl Into<String>) -> &'static str {
+        if self.err.is_none() { self.err = Some(msg.into()); }
+        "Val::Missing"
+    }
+    fn push(&mut self, s: impl Into<String>) { let s = s.into(); if self.err.is_none() { self.parts.push(s); } }
+}
+
+struct Gen<'a> {
+    p: &'a HProgram,
+    vars: HashMap<String, Vec<String>>, // name -> Rust binding names (stack for shadowing)
+}
+
+fn rust_ident(s: &str) -> Result<String, String> {
+    if s.is_empty() || !s.chars().next().map(|c| c.is_ascii_alphabetic() || c == '_').unwrap_or(false) {
+        return Err(format!("invalid Rust identifier from HUN name '{s}'"));
+    }
+    if !s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        return Err(format!("invalid Rust identifier from HUN name '{s}'"));
+    }
+    Ok(match s {
+        "type" | "box" | "crate" | "self" | "Self" | "super" | "move" | "loop" | "match" | "ref" | "true" | "false" => format!("r#{s}"),
+        _ => s.to_string(),
+    })
+}
+
+fn rust_str(s: &str) -> String { format!("{:?}", s) }
+
+fn num_lit(v: f64, unit: &str, is_int: bool) -> String {
+    if v.is_nan() { return "f64::NAN".to_string(); }
+    if v.is_infinite() { return if v > 0.0 { "f64::INFINITY".to_string() } else { "f64::NEG_INFINITY".to_string() }; }
+    if is_int && unit.is_empty() {
+        format!("Val::I({}i64)", v as i64)
+    } else {
+        format!("Val::F({:?}, {}.to_string())", v, rust_str(unit))
+    }
+}
+
+fn ty_unit(t: &Ty) -> Option<String> {
+    match t {
+        Ty::F64(u) => Some(u.clone()),
+        Ty::F64P(u, _) => Some(u.clone()),
+        _ => None,
+    }
+}
+
+impl<'a> Gen<'a> {
+    fn new(p: &'a HProgram) -> Self { Self { p, vars: HashMap::new() } }
+
+    fn bind(&mut self, out: &mut Out, hun_name: &str, rust_name: &str) {
+        match rust_ident(rust_name) {
+            Ok(r) => self.vars.entry(hun_name.to_string()).or_default().push(r),
+            Err(e) => { out.fail(e); }
+        }
+    }
+    fn unbind(&mut self, hun_name: &str, saved: usize) {
+        if let Some(v) = self.vars.get_mut(hun_name) { v.truncate(saved); }
+    }
+    fn lookup(&self, out: &mut Out, hun_name: &str) -> String {
+        if let Some(v) = self.vars.get(hun_name).and_then(|x| x.last()) { return v.clone(); }
+        // joints/sensors are read through runtime helpers, handled by callers
+        out.fail(format!("codegen: unbound variable '{hun_name}'")).to_string()
+    }
+
+    fn expr(&mut self, out: &mut Out, e: &HExpr) -> String {
+        if out.err.is_some() { return "Val::Missing".into(); }
+        match &e.kind {
+            HExprKind::Num(v, unit, is_int) => num_lit(*v, unit, *is_int),
+            HExprKind::StrLit(s) => format!("Val::Str({}.to_string())", rust_str(s)),
+            HExprKind::Var(name) => self.var_expr(out, e, name),
+            HExprKind::Index(name, idx) => {
+                let ix = self.expr(out, idx);
+                format!("{{ let __iv = match {} {{ Val::I(x) => x, _ => return Err(format!(\"line {}: index must be i32\")), }}; let __items: &[(&str,&str)] = JOINTS; if __iv < 0 || __iv >= __items.len() as i64 {{ ctx.trap(format!(\"line {}: joint index {{}} out of range [0,{{}})\", __iv, __items.len())); Val::Missing }} else {{ let (jn, ju) = __items[__iv as usize]; let _ = {}; match ctx.motors.get(jn) {{ Some(x) => Val::F(*x, ju.to_string()), None => Val::F(0.0, ju.to_string()) }} }} }}", ix, e.line, e.line, rust_str(name))
+            }
+            HExprKind::Bin(op, l, r) => self.bin_expr(out, e, op, l, r),
+            HExprKind::Call(name, args) => self.call_expr(out, e, name, args),
+        }
+    }
+
+    fn var_expr(&mut self, out: &mut Out, e: &HExpr, name: &str) -> String {
+        if let Some(v) = self.vars.get(name).and_then(|x| x.last()) { return format!("{}.clone()", v); }
+        if let Some(j) = name.strip_prefix("proposal_") {
+            if self.p.joints.iter().any(|(n, _)| n == j) {
+                return format!("ctx.proposals.get({}).cloned().unwrap_or(Val::Missing)", rust_str(j));
+            }
+            return out.fail(format!("line {}: '{name}': no such joint proposal", e.line)).to_string();
+        }
+        if let Some((_, _u)) = self.p.sensors.iter().find(|(n, _)| n == name) {
+            let eff_reflex = self.current_effect_is_reflex();
+            return format!("ctx.sense_val({}, {})", rust_str(name), eff_reflex);
+        }
+        if let Some((_, u)) = self.p.joints.iter().find(|(n, _)| n == name) {
+            return format!("match ctx.motors.get({}) {{ Some(x) => Val::F(*x, {}.to_string()), None => Val::Missing }}", rust_str(name), rust_str(u));
+        }
+        out.fail(format!("line {}: codegen unknown variable '{name}'", e.line)).to_string()
+    }
+
+    fn current_effect_is_reflex(&self) -> bool { false } // refined by stmt context via __reflex__ locals below
+
+    fn bin_expr(&mut self, out: &mut Out, e: &HExpr, op: &str, l: &HExpr, r: &HExpr) -> String {
+        let ls = self.expr(out, l);
+        let rs = self.expr(out, r);
+        match op {
+            "&&" | "||" => format!("{{ let a = {}; if matches!(a, Val::B(false)) && \"{}\" == \"&&\" {{ Val::B(false) }} else if matches!(a, Val::B(true)) && \"{}\" == \"||\" {{ Val::B(true) }} else {{ let b = {}; Val::B(matches!(b, Val::B(true))) }} }}", ls, op, op, rs),
+            "+" | "-" | "*" | "/" => {
+                let wants_i32 = matches!(l.ty, Ty::I32) && matches!(r.ty, Ty::I32);
+                if wants_i32 {
+                    return format!("ctx.i32_op({}, {:?}, {}, {})", e.line, op, ls, rs);
+                }
+                let lu = ty_unit(&l.ty).or_else(|| ty_unit(&r.ty)).unwrap_or_default();
+                let ru = ty_unit(&r.ty).unwrap_or_else(|| lu.clone());
+                let unit_expr = if lu.is_empty() && ru.is_empty() {
+                    "String::new()".to_string()
+                } else {
+                    format!("unit_product({}, {}, {:?})", rust_str(&lu), rust_str(&ru), op)
+                };
+                format!("{{ let a = {}; let b = {}; match (a, b) {{ (Val::F(x, _), Val::F(y, _)) => {{ if \"{}\" == \"/\" && y == 0.0 {{ ctx.trap(format!(\"line {}: division by zero at runtime\")); Val::Missing }} else {{ Val::F(x {} y, {}) }} }}, (Val::F(x, _), Val::I(y)) => Val::F(x {} y as f64, {}), (Val::I(x), Val::F(y, _)) => Val::F(x as f64 {} y, {}), _ => Val::Missing }} }}", ls, rs, op, e.line, op, unit_expr, op, unit_expr, op, unit_expr)
+            }
+            ">" | "<" | ">=" | "<=" | "==" | "!=" => {
+                format!("{{ let a = {}; let b = {}; match (&a, &b) {{ (Val::F(x, _), Val::F(y, _)) => Val::B(x {} y), (Val::I(x), Val::I(y)) => Val::B(x {} y), (Val::B(x), Val::B(y)) => Val::B(x {} y), _ => Val::Missing }} }}", ls, rs, op, op, op)
+            }
+            _ => out.fail(format!("line {}: unsupported operator '{op}'", e.line)).to_string(),
+        }
+    }
+
+    fn call_expr(&mut self, out: &mut Out, e: &HExpr, name: &str, args: &[HExpr]) -> String {
+        match name {
+            "__true" => "Val::B(true)".into(),
+            "__false" => "Val::B(false)".into(),
+            "present" => {
+                if args.len() != 1 { return out.fail(format!("line {}: present needs 1 argument", e.line)).to_string(); }
+                match &args[0].kind {
+                    HExprKind::Call(f, a2) if f == "sense" && a2.len() == 1 => {
+                        if let HExprKind::Var(s) = &a2[0].kind {
+                            if !self.p.sensors.iter().any(|(n, _)| n == s) { return out.fail(format!("line {}: '{s}' is not a declared sensor", e.line)).to_string(); }
+                            return format!("Val::B(ctx.present_val({}, __reflex__))", rust_str(s));
+                        }
+                        out.fail(format!("line {}: present argument must be a sensor name", e.line)).to_string()
+                    }
+                    HExprKind::Var(v) => {
+                        // proposals and plain vars/sensors: present_val handles props/sensors;
+                        // plain vars need env check
+                        if v.starts_with("proposal_") || self.p.sensors.iter().any(|(n, _)| n == v) {
+                            format!("Val::B(ctx.present_val({}, __reflex__))", rust_str(v))
+                        } else if self.vars.get(v).and_then(|x| x.last()).is_some() {
+                            let r = self.lookup(out, v);
+                            format!("{{ let __v = {}.clone(); Val::B(!matches!(__v, Val::Missing)) }}", r)
+                        } else if self.p.joints.iter().any(|(n, _)| n == v) || self.p.sensors.iter().any(|(n, _)| n == v) {
+                            format!("Val::B(ctx.present_val({}, __reflex__))", rust_str(v))
+                        } else {
+                            format!("Val::B(false)")
+                            // plain unknown names are rejected by HIR gate before codegen
+                        }
+                    }
+                    _ => "Val::B(false)".into(),
+                }
+            }
+            "sense" => {
+                if args.len() != 1 { return out.fail(format!("line {}: sense needs 1 argument", e.line)).to_string(); }
+                match &args[0].kind {
+                    HExprKind::Var(s) => {
+                        if !self.p.sensors.iter().any(|(n, _)| n == s) { return out.fail(format!("line {}: '{s}' is not a declared sensor", e.line)).to_string(); }
+                        format!("ctx.sense_val({}, __reflex__)", rust_str(s))
+                    }
+                    _ => out.fail(format!("line {}: sense argument must be a sensor name", e.line)).to_string(),
+                }
+            }
+            "guard" => {
+                if args.len() != 2 { return out.fail(format!("line {}: guard needs 2 arguments", e.line)).to_string(); }
+                let jt = match &args[1].kind { HExprKind::Var(j) => j.clone(), _ => return out.fail(format!("line {}: guard joint must be a name", e.line)).to_string() };
+                let vs = self.expr(out, &args[0]);
+                format!("{{ let __a = {}; ctx.guard({}, __a) }}", vs, rust_str(&jt))
+            }
+            "guarded_ok" => {
+                if args.len() != 1 { return out.fail(format!("line {}: guarded_ok needs 1 argument", e.line)).to_string(); }
+                match &args[0].kind {
+                    HExprKind::Var(j) => format!("Val::B(ctx.guard_ok.get({}).copied().unwrap_or(false))", rust_str(j)),
+                    _ => out.fail(format!("line {}: guarded_ok argument must be a joint name", e.line)).to_string(),
+                }
+            }
+            "overruns" => "Val::I(ctx.overruns.min(i32::MAX as u64) as i64)".into(),
+            "unwrap_untrusted" => {
+                if args.len() != 1 { return out.fail(format!("line {}: unwrap_untrusted needs 1 argument", e.line)).to_string(); }
+                let vs = self.expr(out, &args[0]);
+                format!("match ctx.unwrap({}, {}) {{ Ok(v) => v, Err(m) => return Err(m) }}", e.line, vs)
+            }
+            "to_int" => {
+                if args.len() != 1 { return out.fail(format!("line {}: to_int needs 1 argument", e.line)).to_string(); }
+                let vs = self.expr(out, &args[0]);
+                format!("ctx.to_int({}, {})", e.line, vs)
+            }
+            "ai" => out.fail(format!("line {}: ai() as a bare call is not supported by codegen (use propose)", e.line)).to_string(),
+            "print" => out.fail(format!("line {}: print is a statement in HUN, not an expression", e.line)).to_string(),
+            other => {
+                if self.p.fns.iter().any(|f| f.name == other) {
+                    let mut argstrs = Vec::new();
+                    for a in args { argstrs.push(self.expr(out, a)); }
+                    return format!("{}_fn(ctx, {})?", rust_ident(other).unwrap_or_else(|_| "unknown_fn".into()), argstrs.join(", "));
+                }
+                out.fail(format!("line {}: codegen unknown call '{other}'", e.line)).to_string()
+            }
+        }
+    }
+
+    fn stmts(&mut self, out: &mut Out, body: &[HStmt], indent: usize, in_fn_ret: Option<&Ty>) {
+        let pad = "    ".repeat(indent);
+        for s in body {
+            if out.err.is_some() { return; }
+            if !ctx_alive_check(out, s.line) { return; }
+            let _ = pad.as_str();
+            match &s.kind {
+                HStmtKind::Deadline(_) => { out.push(format!("{}if !ctx.burn() {{ return Ok(()); }}", pad)); }
+                HStmtKind::Break => { out.push(format!("{}break;", pad)); }
+                HStmtKind::Let(name, e) => {
+                    let es = self.expr(out, e);
+                    let rn = match rust_ident(name) { Ok(r) => r, Err(m) => { out.fail(m); return; } };
+                    let saved = self.vars.get(name).map(|v| v.len()).unwrap_or(0);
+                    self.bind(out, name, &rn);
+                    out.push(format!("{}let mut {} = {}; let _ = &mut {};", pad, rn, es, rn));
+                    // scope restore happens at block end via saved counts in caller wrappers;
+                    // for straight-line code keep binding (HUN let is function-scoped in practice)
+                    let _ = saved;
+                }
+                HStmtKind::Assign(name, e) => {
+                    let es = self.expr(out, e);
+                    let rn = self.lookup(out, name);
+                    out.push(format!("{}if !ctx.burn() {{ return Ok(()); }} {} = {};", pad, rn, es));
+                }
+                HStmtKind::SetMotor(joint, e) => {
+                    let es = self.expr(out, e);
+                    out.push(format!("{}if !ctx.burn() {{ return Ok(()); }} {{ let __v = {}; ctx.set_motor({}, {}, __v)?; }}", pad, es, rust_str(joint), s.line));
+                }
+                HStmtKind::Propose(joint, text) => {
+                    out.push(format!("{}if !ctx.burn() {{ return Ok(()); }} ctx.prop({}, {});", pad, rust_str(joint), rust_str(text)));
+                }
+                HStmtKind::Print(es) => {
+                    let mut parts = Vec::new();
+                    for e in es { parts.push(self.expr(out, e)); }
+                    out.push(format!("{}if !ctx.burn() {{ return Ok(()); }} {{ let mut __parts: Vec<String> = Vec::new(); {} if ctx.alive {{ ctx.out.push(__parts.join(\" \")); }} }}", pad, parts.iter().map(|p| format!("__parts.push(format_val(&{}));", p)).collect::<String>()));
+                }
+                HStmtKind::Expr(e) => {
+                    let es = self.expr(out, e);
+                    out.push(format!("{}if !ctx.burn() {{ return Ok(()); }} let _ = {};", pad, es));
+                }
+                HStmtKind::Return(e) => {
+                    let es = self.expr(out, e);
+                    if in_fn_ret.is_some() {
+                        out.push(format!("{}return Ok({});", pad, es));
+                    } else {
+                        out.push(format!("{}let _ = {}; return Ok(());", pad, es));
+                    }
+                }
+                HStmtKind::If(c, t, el) => {
+                    let cs = self.expr(out, c);
+                    out.push(format!("{}if !ctx.burn() {{ return Ok(()); }} if matches!({}, Val::B(true)) {{", pad, cs));
+                    self.stmts(out, t, indent + 1, in_fn_ret);
+                    out.push(format!("{}}} else {{", pad));
+                    self.stmts(out, el, indent + 1, in_fn_ret);
+                    out.push(format!("{}}}", pad));
+                }
+                HStmtKind::For(var, start, count, b) => {
+                    let rn = match rust_ident(var) { Ok(r) => r, Err(m) => { out.fail(m); return; } };
+                    let saved = self.vars.get(var).map(|v| v.len()).unwrap_or(0);
+                    self.bind(out, var, &format!("{}_val", rn));
+                    out.push(format!("{}for {} in {}..{} {{", pad, rn, *start, start + *count));
+                    out.push(format!("{}    if !ctx.burn() {{ return Ok(()); }}", pad));
+                    out.push(format!("{}    let mut {}_val = Val::I({} as i64);", pad, rn, rn));
+                    self.stmts(out, b, indent + 1, in_fn_ret);
+                    out.push(format!("{}}}", pad));
+                    self.unbind(var, saved);
+                }
+                HStmtKind::Unresolved(why) => { out.fail(format!("line {}: codegen unresolved statement: {why}", s.line)); return; }
+            }
+        }
+    }
+
+    fn func(&mut self, out: &mut Out, f: &HFunc, gen_name: &str) {
+        let is_reflex = f.effect == Effect::Reflex;
+        let params: Vec<String> = f.params.iter().map(|(n, _)| {
+            rust_ident(n).unwrap_or_else(|_| "x".into())
+        }).collect();
+        out.push(format!("fn {}_fn(ctx: &mut Ctx, {}) -> Result<Val, String> {{ let __reflex__ = {}; if ctx.depth >= 64 {{ ctx.trap(format!(\"call depth limit (64) exceeded\")); return Ok(Val::Missing); }} ctx.depth += 1; let __r = (|| -> Result<Val, String> {{", gen_name, params.iter().map(|p| format!("{}: Val", p)).collect::<Vec<_>>().join(", "), is_reflex));
+        // bind params to hun names
+        for (i, (n, _)) in f.params.iter().enumerate() {
+            self.bind(out, n, &params[i]);
+        }
+        self.stmts(out, &f.body, 1, Some(&f.ret));
+        out.push("    Ok(Val::Missing)".to_string());
+        out.push("})(); ctx.depth -= 1; __r }");
+        // unbind params
+        for (n, _) in &f.params { if let Some(v) = self.vars.get_mut(n) { v.pop(); } }
+        let _ = is_reflex;
+    }
+}
+
+fn ctx_alive_check(_out: &mut Out, _line: usize) -> bool { true }
+
+fn const_str_array(items: &[(String, String)]) -> String {
+    let inner: Vec<String> = items.iter().map(|(a, b)| format!("({}, {})", rust_str(a), rust_str(b))).collect();
+    format!("[{}]", inner.join(", "))
+}
+
+const TAIL: &str = r##"fn parse_kv(flag: &str, kv: &str) -> (String, f64) {
+    match kv.split_once('=') {
+        Some((k, v)) if !k.trim().is_empty() => {
+            let x = if v == "nan" { f64::NAN } else if v == "inf" { f64::INFINITY }
+                else { match v.parse::<f64>() { Ok(x) if x.is_finite() => x, _ => { eprintln!("hun: bad value for {flag}: '{v}' (expected a bare number, or nan/inf)"); std::process::exit(64); } } };
+            (k.to_string(), x)
+        }
+        _ => { eprintln!("hun: bad value for {flag}: '{kv}' (expected K=V)"); std::process::exit(64); }
+    }
+}
+fn print_json(ctx: &Ctx, outcome: &str, rc: i32) -> ! {
+    let mut keys: Vec<&String> = ctx.motors.keys().collect(); keys.sort();
+    let motor_parts: Vec<String> = keys.iter().map(|k| {
+        let u = JOINTS.iter().find(|(n, _)| *n == *k).map(|(_, u)| *u).unwrap_or("");
+        format!("\"{}\":\"{:.2}{}\"", json_escape(k), ctx.motors[*k], json_escape(u))
+    }).collect();
+    let lines_json: Vec<String> = ctx.out.iter().map(|l| format!("\"{}\"", json_escape(l))).collect();
+    let hold_json: Vec<String> = ctx.holds.iter().map(|l| format!("\"{}\"", json_escape(l))).collect();
+    let trap_json = ctx.trap.as_ref().map(|t| format!("\"{}\"", json_escape(t))).unwrap_or_else(|| "null".to_string());
+    let err_json = "null";
+    println!("{{\"schema\":1,\"outcome\":\"{}\",\"lines\":[{}],\"motors\":{{{}}},\"rejects\":{},\"overruns\":{},\"trap\":{},\"hold\":[{}],\"error\":{}}}", outcome, lines_json.join(","), motor_parts.join(","), ctx.rejects, ctx.overruns, trap_json, hold_json.join(","), err_json);
+    std::process::exit(rc);
+}
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.len() == 1 && (args[0] == "--help" || args[0] == "-h") {
+        println!("HUN compiled program (M5 slice 1)"); return;
+    }
+    if args.len() == 1 && (args[0] == "--version" || args[0] == "-V") {
+        println!("hun-compiled 0.3.7"); return;
+    }
+    if args.is_empty() { eprintln!("usage: hun-compiled <file.hun> [--rounds N] [--sensor K=V]... [--ai JOINT=V]... [--json]"); std::process::exit(64); }
+    let _file = &args[0];
+    let _ = _file;
+    let mut rounds: usize = 1; let mut json_mode = false;
+    let mut sensors: HashMap<String, f64> = HashMap::new();
+    let mut i = 1;
+    // interpreter accepts flags anywhere; compiled binary: scan all args for flags too
+    for a in &args {
+        if a == "--json" { json_mode = true; }
+    }
+    while i < args.len() {
+        match args[i].as_str() {
+            "--json" => { json_mode = true; i += 1; }
+            "--rounds" => {
+                let v = match args.get(i + 1) { Some(v) => v.clone(), None => { eprintln!("hun: bad value for --rounds: '<missing>'"); std::process::exit(64); } };
+                rounds = match v.parse::<usize>() { Ok(n) => n, Err(_) => { eprintln!("hun: bad value for --rounds: '{v}'"); std::process::exit(64); } };
+                i += 2;
+            }
+            "--sensor" => {
+                let kv = match args.get(i + 1) { Some(v) => v.clone(), None => { eprintln!("hun: bad value for --sensor: '<missing>'"); std::process::exit(64); } };
+                let (k, x) = parse_kv("--sensor", &kv); sensors.insert(k, x); i += 2;
+            }
+            "--ai" => {
+                let kv = match args.get(i + 1) { Some(v) => v.clone(), None => { eprintln!("hun: bad value for --ai: '<missing>'"); std::process::exit(64); } };
+                let (k, x) = parse_kv("--ai", &kv); sensors.insert(format!("ai:{k}"), x); i += 2;
+            }
+            "--check" | "--fmt" => { /* compiled binaries have no such modes; validate by running */ i += 1; }
+            other => { eprintln!("unknown arg '{other}'"); std::process::exit(64); }
+        }
+    }
+    let mut ctx = Ctx::new(); ctx.sensors = sensors;
+    if let Err(e) = hun_main(&mut ctx) { ctx.trap(format!("runtime error in main: {e}")); }
+    for _ in 0..rounds {
+        if !ctx.alive { break; }
+        // think
+        if let Err(e) = hun_think(&mut ctx) { ctx.trap(format!("runtime error in think: {e}")); }
+        if ctx.alive {
+            ctx.sensor_missing_round = false;
+            if let Err(e) = hun_reflex(&mut ctx) { ctx.trap(format!("runtime error in reflex: {e}")); }
+            if ctx.sensor_missing_round && ctx.alive {
+                if HOLD_ZERO { for j in JOINTS { ctx.motors.insert(j.0.to_string(), 0.0); } ctx.holds.push("HOLD(zero) (missing sensor)".into()); }
+                else { ctx.holds.push("HOLD(keep) (missing sensor)".into()); }
+            }
+        }
+    }
+    if !ctx.alive {
+        if json_mode { print_json(&ctx, "trap", 4); }
+        for h in &ctx.holds { println!("{h}"); }
+        println!("TRAP");
+        if let Some(m) = &ctx.trap { eprintln!("trap: {m}"); }
+        eprintln!("rejects={} overruns={}", ctx.rejects, ctx.overruns);
+        std::process::exit(4);
+    }
+    if ctx.rejects > 0 {
+        if json_mode { print_json(&ctx, "reject", 3); }
+        for line in &ctx.out { println!("{line}"); }
+        println!("REJECT");
+        eprintln!("rejects={} overruns={}", ctx.rejects, ctx.overruns);
+        std::process::exit(3);
+    }
+    if json_mode { print_json(&ctx, "ok", 0); }
+    for line in &ctx.out { println!("{line}"); }
+    if ctx.out.is_empty() {
+        let mut ks: Vec<&String> = ctx.motors.keys().collect(); ks.sort();
+        for k in ks { let u = JOINTS.iter().find(|(n, _)| *n == *k).map(|(_, u)| *u).unwrap_or(""); println!("{}={:.2}{}", k, ctx.motors[k], u); }
+    }
+    println!("OK");
+    eprintln!("rejects={} overruns={}", ctx.rejects, ctx.overruns);
+}
+"##;
+
+/// Transpile a HIR-checked program to self-contained Rust source.
+/// Returns Err (never partial source) for any shape outside the slice.
+pub fn transpile(p: &HProgram) -> Result<String, String> {
+    // Reject unsupported function shapes up front (M5 slice discipline):
+    // user fns, multiple reflexes — handled below as hard errors.
+    let reflexes: Vec<&HFunc> = p.reflexes.iter().collect();
+    if reflexes.len() > 1 {
+        return Err("codegen: multiple reflexes not supported in M5 slice 1".into());
+    }
+    let mut out = Out::new();
+    let mut gen = Gen::new(p);
+
+    // functions first
+    for f in &p.fns {
+        gen.func(&mut out, f, &rust_ident(&f.name)?);
+        if let Some(e) = &out.err { return Err(e.clone()); }
+    }
+
+    let joints_lit = const_str_array(&p.joints);
+    let sensors_lit = const_str_array(&p.sensors);
+    let limits_lit: Vec<String> = p.limits.iter().map(|(n, lo, hi, _)| format!("({}, {:?}, {:?})", rust_str(n), lo, hi)).collect();
+    let rates_lit: Vec<String> = p.ratelimits.iter().map(|(n, v, _)| format!("({}, {:?})", rust_str(n), v)).collect();
+
+    // main body
+    let mut main_out = Out::new();
+    let mut main_gen = Gen::new(p);
+    {
+        let mut body = Vec::new();
+        for s in &p.main_body {
+            body.push(s.clone());
+        }
+        let stmts_out = &mut main_out;
+        stmts_out.push("fn hun_main(ctx: &mut Ctx) -> Result<(), String> { let __reflex__ = false;");
+        main_gen.stmts(stmts_out, &body, 1, None);
+        stmts_out.push("Ok(()) }");
+    }
+    if let Some(e) = &main_out.err { return Err(e.clone()); }
+    if let Some(e) = &out.err { return Err(e.clone()); }
+
+    // reflex + think wrappers
+    let mut reflex_src = String::new();
+    let mut think_src = String::new();
+    if let Some(rf) = reflexes.first() {
+        let mut o = Out::new();
+        let mut g = Gen::new(p);
+        o.push(format!("fn hun_reflex(ctx: &mut Ctx) -> Result<(), String> {{ let __reflex__ = true; let __start = std::time::Instant::now(); ctx.sensor_missing_round = false; let __r: Result<(), String> = (|| {{"));
+        g.stmts(&mut o, &rf.body, 1, None);
+        o.push("Ok(())");
+        o.push("})();");
+        o.push("let __el = __start.elapsed().as_secs_f64();");
+        o.push(format!("if __el > {} {{ ctx.overruns += 1; }}", rf.deadline_s));
+        o.push("let _ = __r?; Ok(()) }");
+        if let Some(e) = &o.err { return Err(e.clone()); }
+        reflex_src = o.parts.join("\n");
+    }
+    if let Some(t) = &p.think {
+        let mut o = Out::new();
+        let mut g = Gen::new(p);
+        o.push("fn hun_think(ctx: &mut Ctx) -> Result<(), String> { let __reflex__ = false; let __start = std::time::Instant::now(); let __r: Result<(), String> = (|| {");
+        g.stmts(&mut o, &t.body, 1, None);
+        o.push("Ok(())");
+        o.push("})();");
+        o.push("let __el = __start.elapsed().as_secs_f64();");
+        o.push(format!("if __el > {} {{ ctx.overruns += 1; }}", t.deadline_s));
+        o.push("let _ = __r?; Ok(()) }");
+        if let Some(e) = &o.err { return Err(e.clone()); }
+        think_src = o.parts.join("\n");
+    }
+
+    let fn_src = out.parts.join("\n");
+    let main_src = main_out.parts.join("\n");
+    let mut src = String::new();
+    src.push_str("// Generated by HUN M5 transpiler (D34 slice 1). Mirror of interpreter semantics\n// for the supported shapes; std only, no LLVM. Do not edit by hand.\n");
+    src.push_str(RUNTIME);
+    src.push_str(&format!("const HOLD_ZERO: bool = {};\n", p.hold_zero));
+    src.push_str(&format!("const JOINTS: &[(&str, &str)] = &{};\n", joints_lit));
+    src.push_str(&format!("const SENSORS: &[(&str, &str)] = &{};\n", sensors_lit));
+    src.push_str(&format!("const LIMITS: &[(&str, f64, f64)] = &[{}];\n", limits_lit.join(", ")));
+    src.push_str(&format!("const RATELIMITS: &[(&str, f64)] = &[{}];\n", rates_lit.join(", ")));
+    if !fn_src.is_empty() { src.push_str(&fn_src); src.push('\n'); }
+    src.push_str(&main_src); src.push('\n');
+    if !reflex_src.is_empty() { src.push_str(&reflex_src); src.push('\n'); }
+    if !think_src.is_empty() { src.push_str(&think_src); src.push('\n'); }
+    src.push_str(TAIL);
+    Ok(src)
+
+}

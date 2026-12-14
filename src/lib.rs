@@ -9,6 +9,7 @@
 //! host programs and the command line can never disagree on semantics.
 
 pub mod checker;
+pub mod codegen;
 pub mod ffi;
 pub mod hir;
 pub mod lexer;
