@@ -4,6 +4,12 @@
 // sets; tasks/open has no .hun sources, its expected/*.json describe
 // the Python/Rust baselines and are covered by gate_suites instead).
 // Compile-rejected programs must be rejected identically by --compile.
+//
+// Exception: the JSON "overruns" counter is wall-clock dependent
+// (deadline vs Instant on two processes), so it is normalized to 0 on
+// BOTH sides before comparison (see normalize_overruns). Everything
+// else — outcome, lines, motors, rejects, trap, hold — stays
+// byte-for-byte strict.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -15,6 +21,63 @@ fn run(exe: &str, args: &[&str]) -> (i32, String) {
     let mut text = String::from_utf8_lossy(&out.stdout).into_owned();
     text.push_str(&String::from_utf8_lossy(&out.stderr));
     (code, text)
+}
+
+// Normalize the numeric "overruns" field to 0: the counter is measured
+// with Instant::now() against a deadline on both sides, so it differs
+// under load (the one observed flake: interp overruns=0 vs compiled
+// overruns=1 under 16 parallel workers on a 2ms reflex deadline).
+// Fails (None) if the field is missing or malformed on either side —
+// a missing overruns field is a real schema break, not a flake.
+fn normalize_overruns(json: &str) -> Option<String> {
+    let key = "\"overruns\":";
+    let start = json.find(key)? + key.len();
+    let rest = &json[start..];
+    let digits: usize = rest.chars().take_while(|c| c.is_ascii_digit()).count();
+    if digits == 0 { return None; }
+    let mut out = String::with_capacity(json.len());
+    out.push_str(&json[..start]);
+    out.push('0');
+    out.push_str(&rest[digits..]);
+    Some(out)
+}
+
+// Raw overruns value for mismatch reports (before normalization).
+fn raw_overruns(json: &str) -> Option<&str> {
+    let key = "\"overruns\":";
+    let start = json.find(key)? + key.len();
+    let rest = &json[start..];
+    let digits: usize = rest.chars().take_while(|c| c.is_ascii_digit()).count();
+    if digits == 0 { None } else { Some(&rest[..digits]) }
+}
+
+// Text-mode twin of normalize_overruns: the stderr summary line has the
+// exact form "rejects=N overruns=M". Normalize ONLY the number after
+// "overruns=" on that line; rejects and every other line stay strict.
+// Returns None if no such summary line (with a numeric M) is present.
+fn normalize_summary_overruns(text: &str) -> Option<String> {
+    let mut out_lines: Vec<String> = Vec::new();
+    let mut found = false;
+    for line in text.lines() {
+        if let Some(pos) = line.find("rejects=") {
+            // rest must be "<digits> overruns=<digits>" and nothing else
+            let rest = &line[pos..];
+            let after_eq = &rest["rejects=".len()..];
+            let ndig: usize = after_eq.chars().take_while(|c| c.is_ascii_digit()).count();
+            let tail = &after_eq[ndig..];
+            if let Some(mpart) = tail.strip_prefix(" overruns=") {
+                let mdig: usize = mpart.chars().take_while(|c| c.is_ascii_digit()).count();
+                if mdig > 0 && mpart[mdig..].trim().is_empty() {
+                    let pre = &line[..pos + "rejects=".len() + ndig + " overruns=".len()];
+                    out_lines.push(format!("{pre}0"));
+                    found = true;
+                    continue;
+                }
+            }
+        }
+        out_lines.push(line.to_string());
+    }
+    if found { Some(out_lines.join("\n")) } else { None }
 }
 
 fn interp_outcome(src: &str) -> (String, i32, String) {
@@ -118,8 +181,19 @@ fn compiled_matches_interpreter_on_corpus() {
         }
         let (grc, gtext) = run(&exe_path.to_string_lossy(), &["--json"]);
         let gtext = gtext.trim();
-        if grc != want_rc || gtext != want_json {
-            failures.lock().unwrap().push(format!("{fs}: interp rc={want_rc} {want_json} | compiled rc={grc} {gtext}"));
+        // Wall-clock counter: normalize both sides before comparing.
+        // Missing/malformed "overruns" on either side fails here.
+        let want_norm = normalize_overruns(&want_json);
+        let got_norm = normalize_overruns(gtext);
+        let (eq, why) = match (&want_norm, &got_norm) {
+            (Some(w), Some(g)) => (w == g, ""),
+            _ => (false, "missing/malformed overruns field"),
+        };
+        if grc != want_rc || !eq {
+            failures.lock().unwrap().push(format!(
+                "{fs}: interp rc={want_rc} {want_json} (overruns={}) | compiled rc={grc} {gtext} (overruns={}) {why}",
+                raw_overruns(&want_json).unwrap_or("<missing>"),
+                raw_overruns(gtext).unwrap_or("<missing>")));
         } else {
             checked.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         }
@@ -137,6 +211,23 @@ fn compiled_matches_interpreter_on_corpus() {
         failures.len(), failures.join("\n"));
     assert_eq!(checked + skipped_compile_error, files.len());
     let _ = Path::new("");
+
+    // Normalizer self-check (same test, no new test function): outputs
+    // differing ONLY in the wall-clock overruns counter must compare
+    // equal after normalization; outputs differing in motors or trap
+    // must still compare unequal. A missing field must not normalize.
+    let base = "{\"schema\":1,\"outcome\":\"ok\",\"lines\":[],\"motors\":{\"shoulder\":\"0.50rad\"},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}";
+    let flaked = "{\"schema\":1,\"outcome\":\"ok\",\"lines\":[],\"motors\":{\"shoulder\":\"0.50rad\"},\"rejects\":0,\"overruns\":1,\"trap\":null,\"hold\":[],\"error\":null}";
+    assert_eq!(normalize_overruns(base), normalize_overruns(flaked),
+        "overruns-only difference must normalize away");
+    let motor_diff = "{\"schema\":1,\"outcome\":\"ok\",\"lines\":[],\"motors\":{\"shoulder\":\"0.51rad\"},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}";
+    assert_ne!(normalize_overruns(base), normalize_overruns(motor_diff),
+        "motor difference must survive normalization");
+    let trap_diff = "{\"schema\":1,\"outcome\":\"trap\",\"lines\":[],\"motors\":{\"shoulder\":\"0.50rad\"},\"rejects\":0,\"overruns\":0,\"trap\":\"line 1: boom\",\"hold\":[],\"error\":null}";
+    assert_ne!(normalize_overruns(base), normalize_overruns(trap_diff),
+        "trap difference must survive normalization");
+    assert_eq!(normalize_overruns("{\"schema\":1}"), None,
+        "missing overruns field must fail normalization");
 }
 
 // M5 slice 1 gap: multiple reflexes. The interpreter runs only the
@@ -210,8 +301,32 @@ fn compiled_matches_interpreter_with_cli_args() {
         let crefs: Vec<&str> = cargs.iter().map(|s| s.as_str()).collect();
         let (grc, gtext) = run(&exe_path.to_string_lossy(), &crefs);
         assert_eq!(grc, want_rc, "{file} {_args:?}: rc compiled={grc} interp={want_rc}\ncompiled: {gtext}\ninterp: {want_text}");
-        assert_eq!(gtext.trim(), want_text.trim(), "{file} {_args:?} json mismatch");
+        // Both sides are --json here: normalize the wall-clock
+        // "overruns" counter on both; missing field fails.
+        let want_norm = normalize_overruns(want_text.trim())
+            .unwrap_or_else(|| panic!("{file} {_args:?}: interp output lacks numeric overruns field:\n{want_text}"));
+        let got_norm = normalize_overruns(gtext.trim())
+            .unwrap_or_else(|| panic!("{file} {_args:?}: compiled output lacks numeric overruns field:\n{gtext}"));
+        assert_eq!(got_norm, want_norm, "{file} {_args:?} json mismatch (overruns normalized; interp overruns={} compiled overruns={})",
+            raw_overruns(want_text.trim()).unwrap_or("<missing>"),
+            raw_overruns(gtext.trim()).unwrap_or("<missing>"));
     }
+
+    // Normalizer self-check (same test): overruns-only difference
+    // compares equal; rejects or printed-line differences do not.
+    // (Text-mode half lives in compiled_matches_interpreter_in_text_mode.)
+    let j0 = "{\"schema\":1,\"outcome\":\"ok\",\"lines\":[\"A\"],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}";
+    let j_over = "{\"schema\":1,\"outcome\":\"ok\",\"lines\":[\"A\"],\"motors\":{},\"rejects\":0,\"overruns\":3,\"trap\":null,\"hold\":[],\"error\":null}";
+    assert_eq!(normalize_overruns(j0), normalize_overruns(j_over),
+        "json overruns-only difference must normalize away");
+    let j_rej = "{\"schema\":1,\"outcome\":\"ok\",\"lines\":[\"A\"],\"motors\":{},\"rejects\":1,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}";
+    assert_ne!(normalize_overruns(j0), normalize_overruns(j_rej),
+        "json rejects difference must survive normalization");
+    let j_line = "{\"schema\":1,\"outcome\":\"ok\",\"lines\":[\"B\"],\"motors\":{},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null}";
+    assert_ne!(normalize_overruns(j0), normalize_overruns(j_line),
+        "json printed-line difference must survive normalization");
+    assert_eq!(normalize_overruns("{\"schema\":1,\"outcome\":\"ok\"}"), None,
+        "missing json overruns field must fail normalization");
 }
 
 // M5 slice 2 (text mode): compiled binaries must match the interpreter
@@ -250,9 +365,34 @@ fn compiled_matches_interpreter_in_text_mode() {
         assert!(r.status.success(), "rustc {file}: {}", String::from_utf8_lossy(&r.stderr));
         let (grc, gtext) = run(&exe_path.to_string_lossy(), &refs);
         assert_eq!(grc, want_rc, "{file} text rc compiled={grc} interp={want_rc}\ncompiled: {gtext}\ninterp: {want_text}");
-        // D35.7: declaration-order listing on both sides — byte equality.
-        assert_eq!(gtext.trim(), want_text.trim(), "{file} text mismatch (incl. motor-listing order)");
+        // D35.7 motor order stays strict. Only the wall-clock number
+        // after "overruns=" on the rejects=/overruns= summary line is
+        // normalized, on both sides; a side lacking that summary line
+        // fails. rejects and all other lines stay byte-strict.
+        let want_norm = normalize_summary_overruns(want_text.trim())
+            .unwrap_or_else(|| panic!("{file}: interp output lacks 'rejects=N overruns=M' summary line:\n{want_text}"));
+        let got_norm = normalize_summary_overruns(gtext.trim())
+            .unwrap_or_else(|| panic!("{file}: compiled output lacks 'rejects=N overruns=M' summary line:\n{gtext}"));
+        assert_eq!(got_norm, want_norm, "{file} text mismatch (incl. motor-listing order; overruns normalized)\ninterp: {want_text}\ncompiled: {gtext}");
     }
+
+    // Normalizer self-check (same test): overruns-only difference on
+    // the summary line compares equal; rejects or printed-line
+    // differences do not; a missing summary line must not normalize.
+    let t0 = "A\nrejects=0 overruns=0";
+    let t_over = "A\nrejects=0 overruns=2";
+    assert_eq!(normalize_summary_overruns(t0), normalize_summary_overruns(t_over),
+        "summary overruns-only difference must normalize away");
+    let t_rej = "A\nrejects=1 overruns=0";
+    assert_ne!(normalize_summary_overruns(t0), normalize_summary_overruns(t_rej),
+        "summary rejects difference must survive normalization");
+    let t_line = "B\nrejects=0 overruns=0";
+    assert_ne!(normalize_summary_overruns(t0), normalize_summary_overruns(t_line),
+        "printed-line difference must survive normalization");
+    assert_eq!(normalize_summary_overruns("A\nOK"), None,
+        "missing summary line must fail normalization");
+    assert_eq!(normalize_summary_overruns("A\nrejects=0"), None,
+        "partial summary line must fail normalization");
 }
 
 // M5 slice 2 (CLI surfaces): compiled binaries must match the
