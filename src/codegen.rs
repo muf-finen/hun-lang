@@ -598,9 +598,9 @@ pub fn transpile(p: &HProgram) -> Result<String, String> {
     // Reject unsupported function shapes up front (M5 slice discipline):
     // user fns, multiple reflexes — handled below as hard errors.
     let reflexes: Vec<&HFunc> = p.reflexes.iter().collect();
-    if reflexes.len() > 1 {
-        return Err("codegen: multiple reflexes not supported in M5 slice 1".into());
-    }
+    // Interpreter runs only the FIRST reflex (checker.rs run_round);
+    // later reflexes are dead code. Codegen mirrors that exactly
+    // (proven by multi_reflex_matches_interpreter_first_only).
     let mut out = Out::new();
     let mut gen = Gen::new(p);
 

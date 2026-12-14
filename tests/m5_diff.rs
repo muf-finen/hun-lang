@@ -105,3 +105,35 @@ fn compiled_matches_interpreter_on_corpus() {
     assert_eq!(checked + skipped_compile_error, files.len());
     let _ = Path::new("");
 }
+
+// M5 slice 1 gap: multiple reflexes. The interpreter runs only the
+// FIRST reflex (checker.rs run_round: reflexes.first()); later reflexes
+// are dead code. Codegen must mirror that exactly, not refuse the
+// program: --compile must succeed and the compiled binary must match
+// the interpreter (second reflex must NOT print or move motors).
+#[test]
+fn multi_reflex_matches_interpreter_first_only() {
+    let rustc = std::env::var("HUN_RUSTC").ok().filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "rustc".to_string());
+    let src = "hun 0\nrobot r {\n  joints: s: rad, e: rad\n  limits: s: -3.0rad..3.0rad, e: -3.0rad..3.0rad\n  reflex a() -> rad { deadline 0.002s\n    set s = guard(0.5rad, s)\n    return 0.0rad }\n  reflex b() -> rad { deadline 0.002s\n    set e = guard(0.9rad, e)\n    print(999)\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(1) }\n}\n";
+    let tmp = std::env::temp_dir().join("hun-m5-multi");
+    std::fs::create_dir_all(&tmp).unwrap();
+    let hun_path = tmp.join("multi.hun");
+    std::fs::write(&hun_path, src).unwrap();
+    let (want_oc, want_rc, want_json) = interp_outcome(src);
+    assert_eq!(want_oc, "ok");
+    assert!(want_json.contains("\"s\":\"0.50rad\""), "interp sanity: {want_json}");
+    assert!(!want_json.contains("\"e\":"), "second reflex must be dead in interp: {want_json}");
+    let interp = env!("CARGO_BIN_EXE_hun-interp").to_string();
+    let rs_path = tmp.join("multi.rs");
+    let (crc, ctext) = run(&interp, &[&hun_path.to_string_lossy(), "--compile", &rs_path.to_string_lossy()]);
+    assert_eq!(crc, 0, "--compile must accept multi-reflex (first-only): {ctext}");
+    let exe_path = tmp.join("multi.exe");
+    let r = Command::new(&rustc)
+        .args(["-O", &rs_path.to_string_lossy(), "-o", &exe_path.to_string_lossy()])
+        .output().expect("rustc");
+    assert!(r.status.success(), "rustc failed: {}", String::from_utf8_lossy(&r.stderr));
+    let (grc, gtext) = run(&exe_path.to_string_lossy(), &["--json"]);
+    assert_eq!(grc, want_rc);
+    assert_eq!(gtext.trim(), want_json);
+}
