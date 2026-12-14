@@ -64,44 +64,74 @@ fn compiled_matches_interpreter_on_corpus() {
     std::fs::create_dir_all(&tmp).unwrap();
     let interp = env!("CARGO_BIN_EXE_hun-interp").to_string();
 
-    let mut checked = 0usize;
-    let mut skipped_compile_error = 0usize;
-    let mut failures: Vec<String> = Vec::new();
-
-    for f in &files {
+    // Bounded parallelism (std threads, no new dependency). Measured on
+    // this host: the sequential loop spent ~290s in the debug-profile
+    // gate (rustc process startup per corpus file dominates), blowing
+    // the 300s quality-gate budget while still printing GATE PASS.
+    // Every file still gets exactly one compiled-vs-interp comparison.
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let checked = std::sync::atomic::AtomicUsize::new(0);
+    let skipped_compile_error = std::sync::atomic::AtomicUsize::new(0);
+    let failures: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+    let workers = 16usize.min(files.len().max(1));
+    std::thread::scope(|scope| {
+    for _ in 0..workers {
+    let next = &next;
+    let checked = &checked;
+    let skipped_compile_error = &skipped_compile_error;
+    let failures = &failures;
+    let files = &files;
+    let tmp = &tmp;
+    let interp = &interp;
+    let rustc = &rustc;
+    scope.spawn(move || {
+    loop {
+        let idx = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if idx >= files.len() { break; }
+        let f = &files[idx];
+    {
         let fs = f.to_string_lossy().into_owned();
         let src = std::fs::read_to_string(f).unwrap();
         let (want_oc, want_rc, want_json) = interp_outcome(&src);
-        let rs_path = tmp.join(format!("{}.rs", f.file_stem().unwrap().to_string_lossy()));
+        // Per-index paths: stems collide across suites (t01 in both).
+        let rs_path = tmp.join(format!("{idx}.rs"));
         let (crc, ctext) = run(&interp, &[&fs, "--compile", &rs_path.to_string_lossy()]);
         if want_oc == "compile_error" {
             if crc != 2 {
-                failures.push(format!("{fs}: interp=compile_error but --compile rc={crc}: {ctext}"));
+                failures.lock().unwrap().push(format!("{fs}: interp=compile_error but --compile rc={crc}: {ctext}"));
             } else {
-                skipped_compile_error += 1;
+                skipped_compile_error.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             }
             continue;
         }
         if crc != 0 {
-            failures.push(format!("{fs}: interp={want_oc} but --compile rc={crc}: {ctext}"));
+            failures.lock().unwrap().push(format!("{fs}: interp={want_oc} but --compile rc={crc}: {ctext}"));
             continue;
         }
-        let exe_path = tmp.join(format!("{}.exe", f.file_stem().unwrap().to_string_lossy()));
+        let exe_path = tmp.join(format!("{idx}.exe"));
         let r = Command::new(&rustc)
             .args(["-O", &rs_path.to_string_lossy(), "-o", &exe_path.to_string_lossy()])
             .output().expect("rustc");
         if !r.status.success() {
-            failures.push(format!("{fs}: rustc failed: {}", String::from_utf8_lossy(&r.stderr)));
+            failures.lock().unwrap().push(format!("{fs}: rustc failed: {}", String::from_utf8_lossy(&r.stderr)));
             continue;
         }
         let (grc, gtext) = run(&exe_path.to_string_lossy(), &["--json"]);
         let gtext = gtext.trim();
         if grc != want_rc || gtext != want_json {
-            failures.push(format!("{fs}: interp rc={want_rc} {want_json} | compiled rc={grc} {gtext}"));
+            failures.lock().unwrap().push(format!("{fs}: interp rc={want_rc} {want_json} | compiled rc={grc} {gtext}"));
         } else {
-            checked += 1;
+            checked.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         }
     }
+    }
+    });
+    }
+    });
+    let checked = checked.load(std::sync::atomic::Ordering::Relaxed);
+    let skipped_compile_error = skipped_compile_error.load(std::sync::atomic::Ordering::Relaxed);
+    let mut failures = failures.into_inner().unwrap();
+    failures.sort();
     assert!(failures.is_empty(),
         "{} mismatches (checked={checked}, compile_error-agree={skipped_compile_error}):\n{}",
         failures.len(), failures.join("\n"));
