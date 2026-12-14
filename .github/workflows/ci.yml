@@ -142,3 +142,17 @@ jobs:
           set -e
           echo "reject-case rc=$rc (expected 3)"
           test "$rc" -eq 3
+
+  # M5 cross-platform differential (D34 slice 1 hardening): generated
+  # Rust compiled with the runner's rustc on Linux must match the
+  # interpreter byte-for-byte (--json + exit code) over the full corpus.
+  # Additive only: existing jobs above are unchanged. A red differential
+  # fails this job; it never weakens the safety-gates criteria.
+  m5-differential-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+      - name: M5 differential (transpiled vs interpreter, all corpus)
+        run: cargo test --release --test m5_diff -- --nocapture
