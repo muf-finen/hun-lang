@@ -306,3 +306,37 @@ fn compiled_matches_interpreter_cli_surfaces() {
     let (arc4, _) = check("unknown-flag", &["examples/hello.hun", "--bogus"]);
     assert_eq!(arc4, 64);
 }
+
+// D35 follow-up regression (found after v0.5.0 by a manual codegen probe
+// the frozen corpus did not cover): nested ctx calls in new builtins —
+// `ctx.convert(..., ctx.sense_val(...))` — hit E0499 (double mutable
+// borrow of ctx) in the GENERATED code. The fix evaluates every such
+// builtin argument into a temp first. This pins compiled==interpreter
+// byte-for-byte, including --ai injection and the converted-sensor path.
+#[test]
+fn compiled_matches_interpreter_d35_builtins_nested_ctx_calls() {
+    let rustc = std::env::var("HUN_RUSTC").ok().filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "rustc".to_string());
+    let src = "hun 0\nrobot r {\n  joints: shoulder: rad, grip: m\n  sensors: extdeg: deg, extmm: mm\n  limits: shoulder: -3.14159rad..3.14159rad, grip: 0.0m..0.08m\n  reflex c() -> rad { deadline 0.002s\n    if present(sense extdeg) { set shoulder = guard(to_rad(sense extdeg), shoulder) }\n    if present(sense extmm) { set grip = guard(to_m(sense extmm), grip) }\n    if present(proposal_shoulder) {\n      let raw = unwrap_untrusted(proposal_shoulder)\n      if raw >= -1.0rad && raw <= 1.0rad { print(\"IN\") } else { print(\"OUT\") }\n    }\n    if present(shoulder) { print(shoulder) } else { print(\"UNSET\") }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0 }\n  main {\n    print(isfinite(1.0rad), isfinite(NaNrad), isfinite(infrad), isfinite(1))\n    print(to_deg(3.14159rad), to_mm(0.05m))\n    let n = NaNrad\n    print(n > 1.0rad, n != 1.0rad, n == n)\n  }\n}\n";
+    let tmp = std::env::temp_dir().join("hun-m5-d35builtins");
+    std::fs::create_dir_all(&tmp).unwrap();
+    let hun_path = tmp.join("d35builtins.hun");
+    std::fs::write(&hun_path, src).unwrap();
+    let interp = env!("CARGO_BIN_EXE_hun-interp").to_string();
+    let (want_rc, want_text) = run(&interp, &[hun_path.to_string_lossy().as_ref(), "--json", "--ai", "shoulder=0.5"]);
+    assert_eq!(want_rc, 0, "interp sanity: {want_text}");
+    let rs_path = tmp.join("d35builtins.rs");
+    let (crc, ctext) = run(&interp, &[hun_path.to_string_lossy().as_ref(), "--compile", rs_path.to_string_lossy().as_ref()]);
+    assert_eq!(crc, 0, "--compile must succeed: {ctext}");
+    let exe_path = tmp.join("d35builtins.exe");
+    let r = Command::new(&rustc)
+        .args(["-O", &rs_path.to_string_lossy(), "-o", &exe_path.to_string_lossy()])
+        .output().expect("rustc");
+    assert!(r.status.success(),
+        "generated code must compile (E0499 nested-ctx regression): {}",
+        String::from_utf8_lossy(&r.stderr));
+    let (grc, gtext) = run(&exe_path.to_string_lossy(),
+        &[hun_path.to_string_lossy().as_ref(), "--json", "--ai", "shoulder=0.5"]);
+    assert_eq!(grc, want_rc, "rc compiled={grc} interp={want_rc}");
+    assert_eq!(gtext.trim(), want_text.trim(), "json mismatch compiled vs interp");
+}
