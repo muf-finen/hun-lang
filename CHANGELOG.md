@@ -3,6 +3,13 @@
 All notable changes to HUN. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*.md`).
 
+## [0.4.2] - 2026-12-14
+- CI evidence (no interpreter/codegen change): additive
+  `m5-differential-linux` and `m5-differential-macos` jobs run the
+  full transpiler differential (177 programs + CLI args) with the
+  runner rustc, so generated code is execution-proven off Windows
+  (Linux + macOS) under DECISIONS D34. Existing CI criteria unchanged.
+
 ## [0.4.1] - 2026-12-14
 - M5 slice 1 hardening: differential corpus widened from 67 to 177
   programs (adds adversarial/guard-probes, hun-poc, poc-userfn,

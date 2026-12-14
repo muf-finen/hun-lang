@@ -156,3 +156,16 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
       - name: M5 differential (transpiled vs interpreter, all corpus)
         run: cargo test --release --test m5_diff -- --nocapture
+
+  # M5 differential on macOS (same additive contract as the Linux job):
+  # generated Rust compiled with the runner's rustc must execute
+  # byte-identically to the interpreter. Closes the D34 evidence gap
+  # (macOS was build-only until now). Existing jobs unchanged.
+  m5-differential-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+      - name: M5 differential (transpiled vs interpreter, all corpus)
+        run: cargo test --release --test m5_diff -- --nocapture
