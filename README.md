@@ -113,7 +113,7 @@ COMPILE_ERROR
 line 15: `ai(...)` allowed only as `propose <joint> = ai(...)` in think (SPEC §6)
 ```
 
-## Measured state (v0.4.1)
+## Measured state (v0.4.2)
 
 ![HUN MuJoCo pick demo: arm descends under guard, pinches, and lifts the cube](demo/pick2_sheet.png)
 
