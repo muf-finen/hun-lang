@@ -387,22 +387,24 @@ impl<'a> Gen<'a> {
             "unwrap_untrusted" => {
                 if args.len() != 1 { return out.fail(format!("line {}: unwrap_untrusted needs 1 argument", e.line)).to_string(); }
                 let vs = self.expr(out, &args[0]);
-                format!("match ctx.unwrap({}, {}) {{ Ok(v) => v, Err(m) => return Err(m) }}", e.line, vs)
+                format!("{{ let __a = {}; match ctx.unwrap({}, __a) {{ Ok(v) => v, Err(m) => return Err(m) }} }}", vs, e.line)
             }
             "isfinite" => {
                 if args.len() != 1 { return out.fail(format!("line {}: isfinite needs 1 argument", e.line)).to_string(); }
                 let vs = self.expr(out, &args[0]);
-                format!("ctx.isfinite({})", vs)
+                // temp first: the argument may itself borrow ctx mutably
+                // (sense_val/convert/...), E0499 otherwise (D35 follow-up)
+                format!("{{ let __a = {}; ctx.isfinite(__a) }}", vs)
             }
             "to_rad" | "to_deg" | "to_m" | "to_mm" => {
                 if args.len() != 1 { return out.fail(format!("line {}: {} needs 1 argument", e.line, name)).to_string(); }
                 let vs = self.expr(out, &args[0]);
-                format!("ctx.convert({}, {:?}, {})", e.line, name, vs)
+                format!("{{ let __a = {}; ctx.convert({}, {:?}, __a) }}", vs, e.line, name)
             }
             "to_int" => {
                 if args.len() != 1 { return out.fail(format!("line {}: to_int needs 1 argument", e.line)).to_string(); }
                 let vs = self.expr(out, &args[0]);
-                format!("ctx.to_int({}, {})", e.line, vs)
+                format!("{{ let __a = {}; ctx.to_int({}, __a) }}", vs, e.line)
             }
             "ai" => out.fail(format!("line {}: ai() as a bare call is not supported by codegen (use propose)", e.line)).to_string(),
             "print" => out.fail(format!("line {}: print is a statement in HUN, not an expression", e.line)).to_string(),
