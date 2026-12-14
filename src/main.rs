@@ -13,6 +13,16 @@ use hun_interp::checker::Interp;
 use hun_interp::parser::{self, parse};
 use std::collections::HashMap;
 
+/// D35.7: joint names present in `motors`, in declaration order.
+fn motor_listing_ordered(prog: &parser::Program, motors: &HashMap<String, f64>) -> Vec<String> {
+    prog.robot
+        .joints
+        .iter()
+        .map(|(n, _)| n.clone())
+        .filter(|n| motors.contains_key(n))
+        .collect()
+}
+
 fn json_escape(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
     for c in s.chars() {
@@ -283,10 +293,10 @@ fn main_inner(args: Vec<String>) {
     }
     for line in &interp.out { println!("{line}"); }
     if interp.out.is_empty() {
-        // Ran cleanly but printed nothing: motors state is the observable.
-        for (j, v) in interp.motors_ref().iter() {
-            let u = prog.robot.joints.iter().find(|(n, _)| n == j).map(|(_, u)| u.as_str()).unwrap_or("");
-            println!("{}={v:.2}{u}", j);
+        // D35.7: declaration order, never HashMap iteration order.
+        for j in motor_listing_ordered(&prog, interp.motors_ref()) {
+            let u = prog.robot.joints.iter().find(|(n, _)| n == &j).map(|(_, u)| u.as_str()).unwrap_or("");
+            println!("{}={:.2}{u}", j, interp.motors_ref()[&j]);
         }
     }
     println!("OK");

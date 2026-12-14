@@ -68,8 +68,23 @@ impl Ctx {
     }
     pub fn present_val(&mut self, name: &str, reflex: bool) -> bool {
         if let Some(j) = name.strip_prefix("proposal_") { return self.proposals.contains_key(j); }
+        // D35.5: a bare joint name is present iff it holds a current value.
+        if JOINTS.iter().any(|(n, _)| *n == name) { return self.motors.contains_key(name); }
         if reflex && SENSORS.iter().any(|(n, _)| *n == name) && !self.sensors.contains_key(name) { self.sensor_missing_round = true; }
         self.sensors.contains_key(name)
+    }
+    pub fn isfinite(&mut self, v: Val) -> Val {
+        match v { Val::F(x, _) => Val::B(x.is_finite()), Val::I(_) => Val::B(true), _ => Val::Missing }
+    }
+    pub fn convert(&mut self, line: usize, name: &str, v: Val) -> Val {
+        // D35.4 mirror: exact-unit conversion only (HIR proved source unit).
+        match (name, v) {
+            ("to_rad", Val::F(x, _)) => Val::F(x * std::f64::consts::PI / 180.0, "rad".to_string()),
+            ("to_deg", Val::F(x, _)) => Val::F(x * 180.0 / std::f64::consts::PI, "deg".to_string()),
+            ("to_m", Val::F(x, _)) => Val::F(x / 1000.0, "m".to_string()),
+            ("to_mm", Val::F(x, _)) => Val::F(x * 1000.0, "mm".to_string()),
+            _ => { let _ = line; Val::Missing }
+        }
     }
     pub fn unwrap(&mut self, line: usize, v: Val) -> Result<Val, String> {
         match v {
@@ -374,6 +389,16 @@ impl<'a> Gen<'a> {
                 let vs = self.expr(out, &args[0]);
                 format!("match ctx.unwrap({}, {}) {{ Ok(v) => v, Err(m) => return Err(m) }}", e.line, vs)
             }
+            "isfinite" => {
+                if args.len() != 1 { return out.fail(format!("line {}: isfinite needs 1 argument", e.line)).to_string(); }
+                let vs = self.expr(out, &args[0]);
+                format!("ctx.isfinite({})", vs)
+            }
+            "to_rad" | "to_deg" | "to_m" | "to_mm" => {
+                if args.len() != 1 { return out.fail(format!("line {}: {} needs 1 argument", e.line, name)).to_string(); }
+                let vs = self.expr(out, &args[0]);
+                format!("ctx.convert({}, {:?}, {})", e.line, name, vs)
+            }
             "to_int" => {
                 if args.len() != 1 { return out.fail(format!("line {}: to_int needs 1 argument", e.line)).to_string(); }
                 let vs = self.expr(out, &args[0]);
@@ -609,8 +634,8 @@ fn main() {
     if json_mode { print_json(&ctx, "ok", 0); }
     for line in &ctx.out { println!("{line}"); }
     if ctx.out.is_empty() {
-        let mut ks: Vec<&String> = ctx.motors.keys().collect(); ks.sort();
-        for k in ks { let u = JOINTS.iter().find(|(n, _)| *n == *k).map(|(_, u)| *u).unwrap_or(""); println!("{}={:.2}{}", k, ctx.motors[k], u); }
+        // D35.7: declaration order (JOINTS), matching the interpreter.
+        for (jn, ju) in JOINTS { if let Some(v) = ctx.motors.get(*jn) { println!("{}={:.2}{}", jn, v, ju); } }
     }
     println!("OK");
     eprintln!("rejects={} overruns={}", ctx.rejects, ctx.overruns);
