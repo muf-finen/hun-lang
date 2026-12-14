@@ -3,6 +3,15 @@
 All notable changes to HUN. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*.md`).
 
+## [0.4.3] - 2026-12-14
+- M5 slice 1: text-mode differential. Compiled binaries now proven
+  byte-identical to the interpreter in default human-readable mode
+  too (lines, decision token, stderr summary, exit code), not only
+  `--json`. One documented divergence: the ok-with-no-prints motor
+  listing order (interpreter iterates a HashMap; compiled binaries
+  print in joint declaration order) — sets of lines are identical.
+  Test: `compiled_matches_interpreter_in_text_mode`.
+
 ## [0.4.2] - 2026-12-14
 - CI evidence (no interpreter/codegen change): additive
   `m5-differential-linux` and `m5-differential-macos` jobs run the
