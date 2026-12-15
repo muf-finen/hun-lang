@@ -84,11 +84,17 @@ fn outcome_to_json(o: &crate::Outcome) -> String {
         .as_ref()
         .map(|t| format!("\"{}\"", esc(t)))
         .unwrap_or_else(|| "null".into());
+    let mut ekeys: Vec<&String> = o.motors_exact.keys().collect();
+    ekeys.sort();
+    let motors_exact: Vec<String> = ekeys.iter().map(|k| format!("\"{}\":\"{}\"", esc(k), esc(&o.motors_exact[*k]))).collect();
+    let reasons: Vec<String> = o.reject_reasons.iter().map(|l| format!("\"{}\"", esc(l))).collect();
     format!(
-        "{{\"schema\":1,\"outcome\":\"{}\",\"lines\":[{}],\"motors\":{{{}}},\"rejects\":{},\"overruns\":{},\"trap\":{},\"hold\":[{}],\"error\":{}}}",
+        "{{\"schema\":1,\"outcome\":\"{}\",\"lines\":[{}],\"motors\":{{{}}},\"motors_exact\":{{{}}},\"reject_reasons\":[{}],\"rejects\":{},\"overruns\":{},\"trap\":{},\"hold\":[{}],\"error\":{}}}",
         o.outcome,
         lines.join(","),
         motors.join(","),
+        motors_exact.join(","),
+        reasons.join(","),
         o.rejects,
         o.overruns,
         trap,

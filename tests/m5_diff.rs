@@ -33,8 +33,12 @@ fn interp_outcome(src: &str) -> (String, i32, String) {
             let lines = o.lines.iter().map(|l| format!("\"{}\"", l.replace('\\', "\\\\").replace('"', "\\\""))).collect::<Vec<_>>().join(",");
             let holds = o.hold.iter().map(|l| format!("\"{}\"", l.replace('\\', "\\\\").replace('"', "\\\""))).collect::<Vec<_>>().join(",");
             let trap = o.trap.as_ref().map(|t| format!("\"{}\"", t.replace('\\', "\\\\").replace('"', "\\\""))).unwrap_or_else(|| "null".into());
-            let json = format!("{{\"schema\":1,\"outcome\":\"{}\",\"lines\":[{}],\"motors\":{{{}}},\"rejects\":{},\"overruns\":{},\"trap\":{},\"hold\":[{}],\"error\":null}}",
-                o.outcome, lines, m, o.rejects, o.overruns, trap, holds);
+            let mut motors_exact: Vec<(String, String)> = o.motors_exact.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+            motors_exact.sort();
+            let me = motors_exact.iter().map(|(k, v)| format!("\"{k}\":\"{v}\"")).collect::<Vec<_>>().join(",");
+            let reasons = o.reject_reasons.iter().map(|l| format!("\"{}\"", l.replace('\\', "\\\\").replace('"', "\\\""))).collect::<Vec<_>>().join(",");
+            let json = format!("{{\"schema\":1,\"outcome\":\"{}\",\"lines\":[{}],\"motors\":{{{}}},\"motors_exact\":{{{}}},\"reject_reasons\":[{}],\"rejects\":{},\"overruns\":{},\"trap\":{},\"hold\":[{}],\"error\":null}}",
+                o.outcome, lines, m, me, reasons, o.rejects, o.overruns, trap, holds);
             (o.outcome.clone(), rc, json)
         }
     }).unwrap_or_else(|e| ("compile_error".to_string(), 2, e))

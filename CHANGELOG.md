@@ -3,6 +3,18 @@
 All notable changes to HUN. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*.md`).
 
+## [0.6.1] - 2026-12-15
+- Observability (DECISIONS D41): `--json` gains `motors_exact`
+  (full-precision commanded values, e.g. `0.0527m`; schema-v1
+  `motors` stays 2dp) and `reject_reasons` (one reason per guard
+  reject, also `REJECT_REASON` lines in text mode). Guard/limits
+  always judge full precision; compiled binaries match.
+- Same-joint re-command in one round is never silent: recorded as
+  `MULTI_SET …` for deliberate plain sequences, and rejected
+  (first command wins) when the source crosses (AI vs plain).
+- Proposal-through-fn errors now carry a `[hint:]` with the inline
+  fix. No existing test/expected/gate files changed in meaning.
+
 ## [0.6.0] - 2026-12-15
 - Session API (DECISIONS D40): `Session::open/step/close` in Rust and
   `hun_session_open/step/close` in the C ABI compile a program once

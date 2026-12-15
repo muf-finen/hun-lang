@@ -34,13 +34,14 @@ pub struct Ctx {
     pub proposals: HashMap<String, Val>, pub sensors: HashMap<String, f64>,
     pub guard_ok: HashMap<String, bool>, pub fuel: u64, pub depth: usize,
     pub rate_anchor: HashMap<String, f64>, pub motor_origin: HashMap<String, String>,
+    pub reject_reasons: Vec<String>, pub commanded_round: std::collections::HashMap<String, bool>,
     pub fj_seq: u64, pub spent_fj: std::collections::HashSet<(String, u64)>,
     pub consumed_untrusted: std::collections::HashSet<String>,
     pub rate_travel: HashMap<String, f64>,
     pub sensor_missing_round: bool,
 }
 impl Ctx {
-    pub fn new() -> Self { Ctx { out: Vec::new(), holds: Vec::new(), rejects: 0, overruns: 0, alive: true, trap: None, motors: HashMap::new(), proposals: HashMap::new(), sensors: HashMap::new(), guard_ok: HashMap::new(), fuel: 10_000_000, depth: 0, sensor_missing_round: false, rate_anchor: HashMap::new(), motor_origin: HashMap::new(), fj_seq: 0, spent_fj: std::collections::HashSet::new(), consumed_untrusted: std::collections::HashSet::new(), rate_travel: HashMap::new() } }
+    pub fn new() -> Self { Ctx { out: Vec::new(), holds: Vec::new(), rejects: 0, overruns: 0, alive: true, trap: None, motors: HashMap::new(), proposals: HashMap::new(), sensors: HashMap::new(), guard_ok: HashMap::new(), fuel: 10_000_000, depth: 0, sensor_missing_round: false, rate_anchor: HashMap::new(), motor_origin: HashMap::new(), reject_reasons: Vec::new(), commanded_round: std::collections::HashMap::new(), fj_seq: 0, spent_fj: std::collections::HashSet::new(), consumed_untrusted: std::collections::HashSet::new(), rate_travel: HashMap::new() } }
     pub fn has_ratelimit(&self, joint: &str) -> bool { RATELIMITS.iter().any(|(n, _)| *n == joint) }
     pub fn apply_hold_zero(&mut self, only: Option<&str>) {
         // D39 mirror: ratelimited joints keep their last value.
@@ -53,6 +54,7 @@ impl Ctx {
     }
     pub fn anchor_rates(&mut self) {
         // D38.1 mirror: snapshot capped joints' round-start motor values.
+        self.commanded_round.clear();
         self.rate_anchor.clear();
         self.rate_travel.clear();
         for (n, _) in RATELIMITS {
@@ -135,7 +137,7 @@ impl Ctx {
             _ => Val::Missing,
         }
     }
-    pub fn guard(&mut self, joint: &str, v: Val) -> Val {
+    pub fn guard(&mut self, joint: &str, v: Val, line: usize) -> Val {
         let (x, ju) = match JOINTS.iter().find(|(n, _)| *n == joint) { Some((_, u)) => (v, *u), None => return Val::Missing };
         // D38.2 mirror: FJ readback carries its AI source joint.
         let value_origin: Option<String> = match &x { Val::FJ(_, _, o, _) => Some(o.clone()), _ => None };
@@ -157,8 +159,21 @@ impl Ctx {
                 let travelled = self.rate_travel.get(joint).copied().unwrap_or(0.0) + step;
                 endpoint_bad || travelled > eps
             }).unwrap_or(false) && !first_in_round;
-        if !x.is_finite() || x < lo || x > hi || rate_bad || origin_bad {
+        let multi_bad = false; // D41: decided in set_motor (below)
+        if !x.is_finite() || x < lo || x > hi || rate_bad || origin_bad || multi_bad {
             self.rejects += 1; self.guard_ok.insert(joint.to_string(), false);
+            let reason = if !x.is_finite() {
+                let _ = 0; format!("line {line}: joint '{joint}' value is not finite")
+            } else if origin_bad {
+                format!("line {line}: joint '{joint}' value carries another joint's AI origin")
+            } else if rate_bad {
+                format!("line {line}: joint '{joint}' exceeds ratelimit (per-round travel cap)")
+            } else if x < lo || x > hi {
+                format!("line {line}: joint '{joint}' value {x} out of range [{lo}, {hi}] (limits)")
+            } else {
+                format!("line {line}: joint '{joint}' already commanded this round (second set in one round rejected; first command wins)")
+            };
+            self.reject_reasons.push(reason);
             if HOLD_ZERO && !self.has_ratelimit(joint) {
                 self.motors.insert(joint.to_string(), 0.0);
                 self.motor_origin.remove(joint);
@@ -188,6 +203,24 @@ impl Ctx {
             Val::Guarded(x, _, _) if x.is_nan() => Ok(()),
             Val::Guarded(x, gj, _) => {
                 if gj != joint { return Err(format!("line {line}: runtime: guarded value for joint {} cannot set {}", gj, joint)); }
+                // D41 mirror: second CHANGED command to an unratelimited
+                // joint in one round rejects (first wins, loudly).
+                let changed = self.motors.get(joint).is_none_or(|pv| pv.to_bits() != x.to_bits());
+                let first_ai = self.commanded_round.get(joint).copied().unwrap_or(false);
+                let ai_second = self.motor_origin.contains_key(joint);
+                if self.commanded_round.contains_key(joint)
+                    && !RATELIMITS.iter().any(|(n, _)| *n == joint)
+                    && changed
+                {
+                    if first_ai || ai_second {
+                        self.rejects += 1;
+                        self.guard_ok.insert(joint.to_string(), false);
+                        self.reject_reasons.push(format!("line {line}: joint '{joint}' already commanded this round (second set in one round rejected; first command wins)"));
+                        return Ok(());
+                    }
+                    self.reject_reasons.push(format!("line {line}: MULTI_SET joint '{joint}' commanded again this round (last command wins; recorded, not silent)"));
+                }
+                self.commanded_round.entry(joint.to_string()).or_insert(ai_second);
                 self.motors.insert(joint.to_string(), x); Ok(())
             }
             _ => Err(format!("line {line}: set motor received non-guarded value at runtime")),
@@ -438,7 +471,7 @@ impl<'a> Gen<'a> {
                 if args.len() != 2 { return out.fail(format!("line {}: guard needs 2 arguments", e.line)).to_string(); }
                 let jt = match &args[1].kind { HExprKind::Var(j) => j.clone(), _ => return out.fail(format!("line {}: guard joint must be a name", e.line)).to_string() };
                 let vs = self.expr(out, &args[0]);
-                format!("{{ let __a = {}; ctx.guard({}, __a) }}", vs, rust_str(&jt))
+                format!("{{ let __a = {}; ctx.guard({}, __a, {}) }}", vs, rust_str(&jt), e.line)
             }
             "guarded_ok" => {
                 if args.len() != 1 { return out.fail(format!("line {}: guarded_ok needs 1 argument", e.line)).to_string(); }
@@ -609,11 +642,16 @@ fn print_json(ctx: &Ctx, outcome: &str, rc: i32) -> ! {
         let u = JOINTS.iter().find(|(n, _)| *n == *k).map(|(_, u)| *u).unwrap_or("");
         format!("\"{}\":\"{:.2}{}\"", json_escape(k), ctx.motors[*k], json_escape(u))
     }).collect();
+    let exact_parts: Vec<String> = keys.iter().map(|k| {
+        let u = JOINTS.iter().find(|(n, _)| *n == *k).map(|(_, u)| *u).unwrap_or("");
+        format!("\"{}\":\"{}{}\"", json_escape(k), ctx.motors[*k], json_escape(u))
+    }).collect();
+    let reasons_json: Vec<String> = ctx.reject_reasons.iter().map(|l| format!("\"{}\"", json_escape(l))).collect();
     let lines_json: Vec<String> = ctx.out.iter().map(|l| format!("\"{}\"", json_escape(l))).collect();
     let hold_json: Vec<String> = ctx.holds.iter().map(|l| format!("\"{}\"", json_escape(l))).collect();
     let trap_json = ctx.trap.as_ref().map(|t| format!("\"{}\"", json_escape(t))).unwrap_or_else(|| "null".to_string());
     let err_json = "null";
-    println!("{{\"schema\":1,\"outcome\":\"{}\",\"lines\":[{}],\"motors\":{{{}}},\"rejects\":{},\"overruns\":{},\"trap\":{},\"hold\":[{}],\"error\":{}}}", outcome, lines_json.join(","), motor_parts.join(","), ctx.rejects, ctx.overruns, trap_json, hold_json.join(","), err_json);
+    println!("{{\"schema\":1,\"outcome\":\"{}\",\"lines\":[{}],\"motors\":{{{}}},\"motors_exact\":{{{}}},\"reject_reasons\":[{}],\"rejects\":{},\"overruns\":{},\"trap\":{},\"hold\":[{}],\"error\":{}}}", outcome, lines_json.join(","), motor_parts.join(","), exact_parts.join(","), reasons_json.join(","), ctx.rejects, ctx.overruns, trap_json, hold_json.join(","), err_json);
     std::process::exit(rc);
 }
 fn main() {
@@ -702,6 +740,7 @@ fn main() {
     if ctx.rejects > 0 {
         if json_mode { print_json(&ctx, "reject", 3); }
         for line in &ctx.out { println!("{line}"); }
+        for r in &ctx.reject_reasons { println!("REJECT_REASON {r}"); }
         println!("REJECT");
         eprintln!("rejects={} overruns={}", ctx.rejects, ctx.overruns);
         std::process::exit(3);
@@ -710,7 +749,7 @@ fn main() {
     for line in &ctx.out { println!("{line}"); }
     if ctx.out.is_empty() {
         // D35.7: declaration order (JOINTS), matching the interpreter.
-        for (jn, ju) in JOINTS { if let Some(v) = ctx.motors.get(*jn) { println!("{}={:.2}{}", jn, v, ju); } }
+        for (jn, ju) in JOINTS { if let Some(v) = ctx.motors.get(*jn) { println!("{}={}{}", jn, v, ju); } }
     }
     println!("OK");
     eprintln!("rejects={} overruns={}", ctx.rejects, ctx.overruns);

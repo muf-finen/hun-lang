@@ -555,7 +555,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                             if matches!(want, Ty::Unknown) { continue; }
                             match (&a.ty, want) {
                                 (Ty::F64P(u, origin), Ty::F64(wu)) if u == wu => {
-                                    out.push(format!("line {}: call to '{name}': argument {} is an unwrapped proposal for '{origin}' — proposal values cannot enter a user fn (provenance would be lost; SPEC §6)", e.line, i + 1));
+                                    out.push(format!("line {}: call to '{name}': argument {} is an unwrapped proposal for '{origin}' — proposal values cannot enter a user fn (provenance would be lost; SPEC §6) [hint: inline the scaling at the guard site instead, e.g. guard(raw * 2.0, {origin}); or pass a plain value and apply the fn to ordinary data]", e.line, i + 1));
                                 }
                                 (got, want) if got != want && !matches!(got, Ty::Unknown) => {
                                     out.push(format!("line {}: call to '{name}': argument {} does not match declared type {:?}, got {:?}", e.line, i + 1, want, got));

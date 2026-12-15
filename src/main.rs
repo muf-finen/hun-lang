@@ -39,9 +39,24 @@ fn json_escape(s: &str) -> String {
     out
 }
 
+fn print_json_motors_exact(motors: &HashMap<String, f64>, prog_ok: Option<&parser::Program>) -> Vec<String> {
+    let mut keys: Vec<&String> = motors.keys().collect();
+    keys.sort();
+    keys.iter().map(|k| {
+        let u = prog_ok.and_then(|p| p.robot.joints.iter().find(|(n, _)| n == *k).map(|(_, u)| u.as_str())).unwrap_or("");
+        format!("\"{}\":\"{}{}\"", json_escape(k), hun_interp::format_exact(motors[*k], u), "")
+    }).collect()
+}
+
 fn print_json(outcome: &str, lines: &[String], motors: &HashMap<String, f64>,
               prog_ok: Option<&parser::Program>, rejects: u64, overruns: u64,
               trap: Option<&str>, hold: &[String], error: Option<&str>, rc: i32) -> ! {
+    print_json_full(outcome, lines, motors, prog_ok, rejects, overruns, trap, hold, error, rc, &[])
+}
+
+fn print_json_full(outcome: &str, lines: &[String], motors: &HashMap<String, f64>,
+              prog_ok: Option<&parser::Program>, rejects: u64, overruns: u64,
+              trap: Option<&str>, hold: &[String], error: Option<&str>, rc: i32, reject_reasons: &[String]) -> ! {
     let mut keys: Vec<&String> = motors.keys().collect();
     keys.sort();
     let motor_parts: Vec<String> = keys.iter().map(|k| {
@@ -52,9 +67,11 @@ fn print_json(outcome: &str, lines: &[String], motors: &HashMap<String, f64>,
     let hold_json: Vec<String> = hold.iter().map(|l| format!("\"{}\"", json_escape(l))).collect();
     let trap_json = trap.map(|t| format!("\"{}\"", json_escape(t))).unwrap_or_else(|| "null".into());
     let err_json = error.map(|t| format!("\"{}\"", json_escape(t))).unwrap_or_else(|| "null".into());
+    let exact_parts = print_json_motors_exact(motors, prog_ok);
+    let reasons_json: Vec<String> = reject_reasons.iter().map(|l| format!("\"{}\"", json_escape(l))).collect();
     println!(
-        "{{\"schema\":1,\"outcome\":\"{}\",\"lines\":[{}],\"motors\":{{{}}},\"rejects\":{},\"overruns\":{},\"trap\":{},\"hold\":[{}],\"error\":{}}}",
-        outcome, lines_json.join(","), motor_parts.join(","),
+        "{{\"schema\":1,\"outcome\":\"{}\",\"lines\":[{}],\"motors\":{{{}}},\"motors_exact\":{{{}}},\"reject_reasons\":[{}],\"rejects\":{},\"overruns\":{},\"trap\":{},\"hold\":[{}],\"error\":{}}}",
+        outcome, lines_json.join(","), motor_parts.join(","), exact_parts.join(","), reasons_json.join(","),
         rejects, overruns, trap_json, hold_json.join(","), err_json
     );
     std::process::exit(rc);
@@ -268,8 +285,8 @@ fn main_inner(args: Vec<String>) {
 
     if !interp.alive {
         if json_mode {
-            print_json("trap", &interp.out, interp.motors_ref(), Some(&prog), interp.rejects, interp.overruns,
-                       interp.trap_msg.as_deref(), &interp.hold_log, None, 4);
+            print_json_full("trap", &interp.out, interp.motors_ref(), Some(&prog), interp.rejects, interp.overruns,
+                       interp.trap_msg.as_deref(), &interp.hold_log, None, 4, &interp.reject_reasons);
         }
         for h in &interp.hold_log { println!("{h}"); }
         println!("TRAP");
@@ -279,24 +296,25 @@ fn main_inner(args: Vec<String>) {
     }
     if interp.rejects > 0 {
         if json_mode {
-            print_json("reject", &interp.out, interp.motors_ref(), Some(&prog), interp.rejects, interp.overruns,
-                       None, &interp.hold_log, None, 3);
+            print_json_full("reject", &interp.out, interp.motors_ref(), Some(&prog), interp.rejects, interp.overruns,
+                       None, &interp.hold_log, None, 3, &interp.reject_reasons);
         }
         for line in &interp.out { println!("{line}"); }
+        for r in &interp.reject_reasons { println!("REJECT_REASON {r}"); }
         println!("REJECT");
         eprintln!("rejects={} overruns={}", interp.rejects, interp.overruns);
         std::process::exit(3);
     }
     if json_mode {
-        print_json("ok", &interp.out, interp.motors_ref(), Some(&prog), interp.rejects, interp.overruns,
-                   None, &interp.hold_log, None, 0);
+        print_json_full("ok", &interp.out, interp.motors_ref(), Some(&prog), interp.rejects, interp.overruns,
+                   None, &interp.hold_log, None, 0, &interp.reject_reasons);
     }
     for line in &interp.out { println!("{line}"); }
     if interp.out.is_empty() {
         // D35.7: declaration order, never HashMap iteration order.
         for j in motor_listing_ordered(&prog, interp.motors_ref()) {
             let u = prog.robot.joints.iter().find(|(n, _)| n == &j).map(|(_, u)| u.as_str()).unwrap_or("");
-            println!("{}={:.2}{u}", j, interp.motors_ref()[&j]);
+            println!("{}={}{u}", j, hun_interp::format_exact(interp.motors_ref()[&j], ""));
         }
     }
     println!("OK");

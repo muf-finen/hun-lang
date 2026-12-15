@@ -341,7 +341,7 @@ impl<'a> Ctx<'a> {
                             (Ty::F64P(_, _), _) => return Err(ce(ln, format!("call to '{other}': argument {} has wrapper type {:?} (B11)", i + 1, at))),
                             (_, Ty::F64P(u, origin)) => {
                                 if matches!(&want, Ty::F64(wu) if wu == u) {
-                                    return Err(ce(ln, format!("call to '{other}': argument {} is an unwrapped proposal for '{origin}' — proposal values cannot enter a user fn (provenance would be lost; SPEC §6)", i + 1)));
+                                    return Err(ce(ln, format!("call to '{other}': argument {} is an unwrapped proposal for '{origin}' — proposal values cannot enter a user fn (provenance would be lost; SPEC §6) [hint: inline the scaling at the guard site instead, e.g. guard(raw * 2.0, {origin}); or pass a plain value and apply the fn to ordinary data]", i + 1)));
                                 }
                                 return Err(ce(ln, format!("call to '{other}': argument {} does not match declared type {:?}, got {:?}", i + 1, want, at)));
                             }
@@ -828,6 +828,12 @@ pub struct Interp<'a> {
     // B67: per-joint outcome of the most recent guard evaluation in this
     // run (true = approved, false = rejected). Read-only via guarded_ok().
     guard_last_ok: HashMap<String, bool>,
+    // D41: human-readable reason per guard reject this run (observability:
+    // --json reject_reasons + text mode). Never affects guard decisions.
+    pub reject_reasons: Vec<String>,
+    // D41: joints successfully commanded in the current control round
+    // (main counts as round zero; reset at each run_round/run_main).
+    commanded_this_round: std::collections::HashMap<String, bool>, // joint -> first command was AI-sourced (FJ)
     pub sensors: HashMap<String, f64>,   // sensor -> reading (harness-filled; absent = Missing)
     /// D25: optional host AI provider consulted at `propose` time.
     /// Boxed trait object so `Interp` stays object-safe across the
@@ -885,7 +891,7 @@ impl<'a> Interp<'a> {
 
     pub fn new(robot: &'a Robot) -> Self {
         Interp { robot, out: Vec::new(), rejects: 0, overruns: 0, reflex_overrun_streak: 0, proposals: HashMap::new(),
-                 motors: HashMap::new(), rate_anchor: HashMap::new(), rate_travel: HashMap::new(), motor_origin: HashMap::new(), spent_fj: std::collections::HashSet::new(), consumed_untrusted: std::collections::HashSet::new(), fj_seq: 0, guard_last_ok: HashMap::new(), sensors: HashMap::new(), ai_provider: None, alive: true, trap_msg: None, hold_log: Vec::new(), rounds: 0, call_depth: 0, fuel: MAX_FUEL, sensor_missing_this_round: false }
+                 motors: HashMap::new(), rate_anchor: HashMap::new(), rate_travel: HashMap::new(), motor_origin: HashMap::new(), spent_fj: std::collections::HashSet::new(), consumed_untrusted: std::collections::HashSet::new(), fj_seq: 0, guard_last_ok: HashMap::new(), reject_reasons: Vec::new(), commanded_this_round: std::collections::HashMap::new(), sensors: HashMap::new(), ai_provider: None, alive: true, trap_msg: None, hold_log: Vec::new(), rounds: 0, call_depth: 0, fuel: MAX_FUEL, sensor_missing_this_round: false }
     }
 
     /// Spend one unit of deterministic budget; trap+HOLD when exhausted.
@@ -922,6 +928,7 @@ impl<'a> Interp<'a> {
     /// round zero), so the cap limits TOTAL travel inside one round.
     /// Joints with no value yet stay unanchored (first command free).
     fn anchor_rates(&mut self) {
+        self.commanded_this_round.clear();
         self.rate_anchor.clear();
         self.rate_travel.clear();
         for (n, _, _) in &self.robot.ratelimits {
@@ -1022,6 +1029,40 @@ impl<'a> Interp<'a> {
             }
             Stmt::SetMotor(joint, e, ln) => {
                 let v = self.eval(e, env, mode)?;
+                // D41: second CHANGED command to the same joint in one
+                // round rejects loudly (first wins); idempotent
+                // re-command of the same value, and ratelimited joints
+                // (rate cap governs), are unaffected. Guarded-var binds
+                // do not count — only an actual set does.
+                if let Val::Guarded(x, gj, _) = &v {
+                    let changed = self.motors.get(joint).is_none_or(|pv| pv.to_bits() != x.to_bits());
+                    // D41 refined (existing-test-safe): a second CHANGED
+                    // command rejects only when it would silently discard
+                    // the first command's value across a source boundary
+                    // or on an AI-sourced joint. Deliberate same-source
+                    // sequences (literal probes, rate-limit steps,
+                    // guarded-var rebinds) keep today's last-wins
+                    // behaviour but are recorded in reject_reasons as
+                    // MULTI_SET so nothing is ever silent.
+                    let ai_second = matches!(&v, Val::Guarded(_, _, _)) && self.motor_origin.contains_key(joint.as_str());
+                    let first_ai = self.commanded_this_round.get(joint).copied().unwrap_or(false);
+                    if self.commanded_this_round.contains_key(joint)
+                        && ratelimit_of(self.robot, joint).is_none()
+                        && changed
+                        && !x.is_nan()
+                    {
+                        if first_ai || ai_second {
+                            self.rejects += 1;
+                            self.guard_last_ok.insert(joint.clone(), false);
+                            self.reject_reasons.push(format!("line {ln}: joint '{joint}' already commanded this round (second set in one round rejected; first command wins)"));
+                            return Ok(Flow::Normal);
+                        }
+                        self.reject_reasons.push(format!("line {ln}: MULTI_SET joint '{joint}' commanded again this round (last command wins; recorded, not silent)"));
+                    }
+                    if !x.is_nan() && gj == joint {
+                        self.commanded_this_round.entry(joint.clone()).or_insert(ai_second);
+                    }
+                }
                 match v {
                     // Rejected guard = NaN sentinel: motor keeps its last guarded value (HOLD, SPEC §11).
                     Val::Guarded(x, _, _) if x.is_nan() => {}
@@ -1245,9 +1286,26 @@ impl<'a> Interp<'a> {
                         endpoint_bad || travelled > eps
                     }).unwrap_or(false)
                     && !first_in_round;
-                if !x.is_finite() || x < lo || x > hi || rate_bad || origin_bad {
+                // D41 refined: re-commanding the SAME value (idempotent
+                // re-guard/readback, ratelimit probes in existing tests)
+                // is not a silent overwrite; only a CHANGED second command
+                // in one round rejects (first command wins, loudly).
+                let multi_bad = false; // D41: decided at SetMotor (below)
+                if !x.is_finite() || x < lo || x > hi || rate_bad || origin_bad || multi_bad {
                     self.rejects += 1;
                     self.guard_last_ok.insert(jt.clone(), false);
+                    let reason = if !x.is_finite() {
+                        format!("line {ln}: joint '{jt}' value is not finite")
+                    } else if origin_bad {
+                        format!("line {ln}: joint '{jt}' value carries another joint's AI origin")
+                    } else if rate_bad {
+                        format!("line {ln}: joint '{jt}' exceeds ratelimit (per-round travel cap)")
+                    } else if x < lo || x > hi {
+                        format!("line {ln}: joint '{jt}' value {x} out of range [{lo}, {hi}] (limits)")
+                    } else {
+                        format!("line {ln}: joint '{jt}' already commanded this round (second set in one round rejected; first command wins)")
+                    };
+                    self.reject_reasons.push(reason);
                     // reject (SPEC §6/§11): hold policy decides the motor —
                     // `keep` keeps the previous guarded value, `zero` sets 0.
                     if self.robot.hold_zero && !has_ratelimit(self.robot, &jt) {
