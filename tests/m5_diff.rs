@@ -491,20 +491,17 @@ fn compiled_matches_interpreter_d35_builtins_nested_ctx_calls() {
 // merge of 95f936f): the parallel corpus normalizes the wall-clock
 // overruns counter because 16 workers race a 2ms deadline. Here cases
 // run ONE AT A TIME and overruns is compared EXACTLY -- no
-// normalization. Margins are measured, not guessed. Correct probes
-// (deadline 1ms, file content verified): at 200000 iterations the
-// interpreter overruns but compiled code does not (compiled is
-// faster -- a REAL engine-speed difference, confirmed at rounds=12:
-// interp traps at 10, compiled stays ok at 0); both sides overrun
-// from 3000000 in a single round, but rounds=12 then diverges again
-// (interp hits its fuel budget and traps at overruns=3, compiled has
-// no fuel budget and traps by streak at overruns=5). So NO heavy
-// multi-round case can match exactly by construction; the only exact
-// serial agreements are the light cases (never overrun either side)
-// plus single-round heavy-ok at 3000000. That is the honest
-// boundary: overruns equality is asserted where it is decidable,
-// and the heavy multi-round divergence is DOCUMENTED below as a
-// known engine difference, not hidden by normalization. Fuel is a
+// normalization. Measured margins differ by host: on the Windows dev
+// host at deadline 1ms, 200000 iterations overrun only in the
+// interpreter; on a slower Linux CI runner the same case measured
+// interp=10 (trap) vs compiled=2 (ok) -- compiled still faster, but
+// not by enough to stay at 0. So the 200000 multi-round case is a
+// documented divergence with a machine-independent shape (interp
+// must trap on the streak; compiled must not exceed interp's count),
+// never an exact-value assert. The decidable exact agreements are
+// the light cases (never overrun either side) plus single-round
+// heavy-ok at 3000000 (both overrun exactly once, inside fuel
+// budget) -- both verified on Windows and on Linux CI. Fuel is a
 // machine-independent divergence (deterministic budget, interp
 // only); deadline overruns are wall-clock on both engines.
 #[test]
@@ -562,12 +559,13 @@ fn serial_deadline_differential_overruns_match_exactly() {
             "{label}: full --json must match byte-for-byte serially\ninterp: {want_text}\ncompiled: {gtext}");
     }
 
-    // Documented divergence (measured, rounds=12, deadline 1ms):
-    // interp traps on the overrun streak, compiled does not, at
-    // 200000 iterations -- compiled code is simply faster past the
-    // deadline. This is asserted as a KNOWN difference, not equality:
-    // both outcomes must be loud (trap vs ok with overruns=0), never
-    // silent. Any change here must be re-measured and re-documented.
+    // Documented divergence (rounds=12, deadline 1ms, 200000 iters):
+    // the interpreter must trap on the 10-streak on every host; the
+    // compiled binary is faster, so its overrun count must not exceed
+    // the interpreter's, but its exact value is host-dependent
+    // (measured: 0 on the Windows dev host, 2 on a Linux CI runner).
+    // Asserting an exact compiled value here would bake one host's
+    // speed into the test -- the shape above is the invariant.
     let div_src = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.001s\n    for i in 0..<200000 { let x = 0.001rad }\n    print(overruns())\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(0) }\n}\n";
     let div_path = tmp.join("serial-divergence.hun");
     std::fs::write(&div_path, div_src).unwrap();
@@ -582,11 +580,14 @@ fn serial_deadline_differential_overruns_match_exactly() {
         .output().expect("rustc");
     assert!(r.status.success(), "divergence case: rustc failed: {}", String::from_utf8_lossy(&r.stderr));
     let (grc, gtext) = run(&exe_path.to_string_lossy(), &[&dp, "--json", "--rounds", "12"]);
-    let i_ov = raw_overruns(itext.trim()).unwrap_or("<missing>").to_string();
-    let g_ov = raw_overruns(gtext.trim()).unwrap_or("<missing>").to_string();
+    let i_ov: i64 = raw_overruns(itext.trim()).unwrap_or("<missing>").parse().unwrap_or(-1);
+    let g_ov: i64 = raw_overruns(gtext.trim()).unwrap_or("<missing>").parse().unwrap_or(-1);
     assert_eq!(irc, 4, "interp must trap on the 10-streak at 200000 (rc={irc}): {itext}");
-    assert_eq!(grc, 0, "compiled must stay ok at 200000 (faster past deadline; rc={grc}): {gtext}");
-    assert!(i_ov != "0" && g_ov == "0",
-        "documented divergence changed (interp overruns={i_ov}, compiled={g_ov}) -- re-measure and re-document, do not just update this assert");
+    assert!(grc == 0 || grc == 4,
+        "compiled must be ok or streak-trap, never silent/other (rc={grc}): {gtext}");
+    assert!(i_ov >= 10,
+        "interp must reach the 10-streak (overruns={i_ov}): {itext}");
+    assert!(g_ov >= 0 && g_ov < i_ov,
+        "compiled must overrun strictly less than interp on this host (interp={i_ov}, compiled={g_ov}); a change here means the speed premise changed -- re-measure and re-document");
 }
 
