@@ -26,8 +26,13 @@ pub struct Outcome {
     pub outcome: String,
     /// Lines printed by the program (`print(...)`), in order.
     pub lines: Vec<String>,
-    /// Last guarded value per joint, formatted like `0.50rad`.
+    /// Last guarded value per joint, formatted like `0.50rad` (2dp, schema v1).
     pub motors: HashMap<String, String>,
+    /// D41: full-precision guarded values (`0.0527m`) — observability only;
+    /// guard/limits always judge the full-precision value, never this string.
+    pub motors_exact: HashMap<String, String>,
+    /// D41: one human-readable reason per guard reject this run/step.
+    pub reject_reasons: Vec<String>,
     /// Joint names in declaration order (D35.7): the canonical order for
     /// every motor listing surface. Empty on compile_error (no program).
     pub joint_order: Vec<String>,
@@ -39,6 +44,12 @@ pub struct Outcome {
     pub hold: Vec<String>,
     /// Compile error message when outcome == "compile_error".
     pub error: Option<String>,
+}
+
+/// D41: full-precision display (`0.0527m`, `1.23456789rad`) — shortest
+/// round-trip decimal, never the 2dp schema-v1 rounding.
+pub fn format_exact(v: f64, unit: &str) -> String {
+    format!("{v}{unit}")
 }
 
 /// `joint=value` strings in declaration order (D35.7) — the one order
@@ -182,6 +193,8 @@ fn run_source_inner(
                 outcome: "compile_error".into(),
                 lines: vec![],
                 motors: HashMap::new(),
+                motors_exact: HashMap::new(),
+                reject_reasons: vec![],
                 joint_order: vec![],
                 rejects: 0,
                 overruns: 0,
@@ -205,6 +218,8 @@ fn run_source_inner(
                 outcome: "compile_error".into(),
                 lines: vec![],
                 motors: HashMap::new(),
+                motors_exact: HashMap::new(),
+                reject_reasons: vec![],
                 joint_order: vec![],
                 rejects: 0,
                 overruns: 0,
@@ -254,6 +269,11 @@ fn run_source_inner(
         outcome: outcome.into(),
         lines: interp.out.clone(),
         motors,
+        motors_exact: interp.motors_ref().iter().map(|(j, v)| {
+            let u = prog.robot.joints.iter().find(|(n, _)| n == j).map(|(_, u)| u.as_str()).unwrap_or("");
+            (j.clone(), format_exact(*v, u))
+        }).collect(),
+        reject_reasons: interp.reject_reasons.clone(),
         joint_order: prog.robot.joints.iter().map(|(n, _)| n.clone()).collect(),
         rejects: interp.rejects,
         overruns: interp.overruns,
@@ -294,6 +314,11 @@ fn session_outcome(prog: &parser::Program, interp: &Interp, lines_since: usize, 
         outcome: outcome.into(),
         lines: interp.out[lines_since..].to_vec(),
         motors,
+        motors_exact: interp.motors_ref().iter().map(|(j, v)| {
+            let u = prog.robot.joints.iter().find(|(n, _)| n == j).map(|(_, u)| u.as_str()).unwrap_or("");
+            (j.clone(), format_exact(*v, u))
+        }).collect(),
+        reject_reasons: interp.reject_reasons[rejects_before as usize..].to_vec(),
         joint_order: prog.robot.joints.iter().map(|(n, _)| n.clone()).collect(),
         rejects: interp.rejects,
         overruns: interp.overruns,
@@ -365,13 +390,13 @@ impl Session {
         let cmd = SessionCmd::Step { ai: ai.clone(), sensors: sensors.clone(), reply: rtx };
         if self.tx.send(cmd).is_err() {
             return Outcome {
-                outcome: "trap".into(), lines: vec![], motors: HashMap::new(),
+                outcome: "trap".into(), lines: vec![], motors: HashMap::new(), motors_exact: HashMap::new(), reject_reasons: vec![],
                 joint_order: self.joint_order.clone(), rejects: 0, overruns: 0,
                 trap: Some("session worker gone".into()), hold: vec![], error: None,
             };
         }
         rrx.recv().unwrap_or_else(|_| Outcome {
-            outcome: "trap".into(), lines: vec![], motors: HashMap::new(),
+            outcome: "trap".into(), lines: vec![], motors: HashMap::new(), motors_exact: HashMap::new(), reject_reasons: vec![],
             joint_order: self.joint_order.clone(), rejects: 0, overruns: 0,
             trap: Some("session worker gone".into()), hold: vec![], error: None,
         })
@@ -2870,5 +2895,54 @@ robot r {{
         let o2 = sess.step(&HashMap::new(), &sens2);
         assert_eq!(o2.outcome, "trap", "locked session must stay trapped: {o2:?}");
         assert_eq!(o2.motors, held, "locked session must not move motors: {o2:?}");
+    }
+
+    // ---- D41 observability + multi-set + fn hint (RED first) ----
+    #[test]
+    fn motors_full_precision_and_reject_reasons() {
+        let src = "hun 0\nrobot r {\n  joints: grip: m, shoulder: rad\n  limits: grip: 0.0m..0.08m, shoulder: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main {\n    set grip = guard(0.0527m, grip)\n    set shoulder = guard(1.23456789rad, shoulder)\n  }\n}\n";
+        let out = run_source(src, 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "ok", "{out:?}");
+        assert_eq!(out.motors.get("grip").map(|s| s.as_str()), Some("0.05m"), "schema v1 stays 2dp: {out:?}");
+        assert_eq!(out.motors_exact.get("grip").map(|s| s.as_str()), Some("0.0527m"), "full precision field: {out:?}");
+        assert!(out.motors_exact.get("shoulder").is_some_and(|s| s.starts_with("1.234567")), "{out:?}");
+        // limits still judged on full precision (0.05274 in, 0.05276 out of 0.05275)
+        let lim = "hun 0\nrobot r {\n  joints: grip: m\n  limits: grip: 0.0m..0.05275m\n  reflex c() -> rad { deadline 0.002s return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main {\n    set grip = guard(0.05274m, grip)\n    if guarded_ok(grip) { print(\"IN_OK\") } else { print(\"IN_REJECTED\") }\n    set grip = guard(0.05276m, grip)\n    if guarded_ok(grip) { print(\"OUT_OK\") } else { print(\"OUT_REJECTED\") }\n  }\n}\n";
+        let out = run_source(lim, 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.lines, vec!["IN_OK".to_string(), "OUT_REJECTED".to_string()], "{out:?}");
+        assert!(out.reject_reasons.iter().any(|r| r.contains("out of range") || r.contains("limits")), "reject reason required: {out:?}");
+    }
+
+    #[test]
+    fn multi_set_same_joint_one_round_rejects_with_reason() {
+        // Plain same-source sequences (existing behaviour, e.g. rate
+        // probes) keep last-wins but are never silent anymore.
+        let src = "hun 0\nrobot r {\n  joints: a: rad\n  limits: a: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s\n    set a = guard(0.5rad, a)\n    set a = guard(1.5rad, a)\n    if present(a) { print(a) }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(0) }\n}\n";
+        let out = run_source(src, 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "ok", "plain deliberate sequence keeps last-wins: {out:?}");
+        assert_eq!(out.motors.get("a").map(|s| s.as_str()), Some("1.50rad"), "{out:?}");
+        assert!(out.reject_reasons.iter().any(|r| r.contains("MULTI_SET")), "multi-set must be recorded, not silent: {out:?}");
+
+        // AI-sourced first command + plain second command in one round:
+        // cross-source overwrite rejects loudly (first wins).
+        let ai_src = "hun 0\nrobot r {\n  joints: a: rad\n  limits: a: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s\n    if present(proposal_a) {\n      set a = guard(unwrap_untrusted(proposal_a), a)\n      set a = guard(1.5rad, a)\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    propose a = ai(\"x\")\n    return 0.0 }\n  main { print(0) }\n}\n";
+        let mut ai = HashMap::new();
+        ai.insert("a".to_string(), 0.5);
+        let out = run_source(ai_src, 1, &ai, &HashMap::new());
+        assert_eq!(out.outcome, "reject", "cross-source second set must reject: {out:?}");
+        assert_eq!(out.motors.get("a").map(|s| s.as_str()), Some("0.50rad"), "first (AI) command wins: {out:?}");
+        assert!(out.reject_reasons.iter().any(|r| r.contains("already commanded")), "{out:?}");
+    }
+
+    #[test]
+    fn proposal_through_fn_error_has_hint() {
+        let src = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  fn scale2(x: rad) -> rad { return x * 2.0 }\n  reflex c() -> rad { deadline 0.002s\n    if present(proposal_shoulder) {\n      let raw = unwrap_untrusted(proposal_shoulder)\n      set shoulder = guard(scale2(raw), shoulder)\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0 }\n  main { print(0) }\n}\n";
+        let mut ai = HashMap::new();
+        ai.insert("shoulder".to_string(), 0.5);
+        let out = run_source(src, 1, &ai, &HashMap::new());
+        assert_eq!(out.outcome, "compile_error", "{out:?}");
+        let err = out.error.clone().unwrap_or_default();
+        assert!(err.contains("[hint:"), "fn-provenance error must carry a fix hint: {err}");
+        assert!(err.contains("scale") || err.contains("x * 2.0") || err.contains("inline"), "{err}");
     }
 }
