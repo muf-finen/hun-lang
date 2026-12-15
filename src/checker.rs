@@ -46,6 +46,22 @@ fn limits_of<'a>(r: &'a Robot, name: &str) -> Option<(f64, f64)> {
 /// over (by more than this relative epsilon) still rejects.
 fn rate_eps(cap: f64) -> f64 { cap.abs() * 1e-9 + 1e-12 }
 
+fn has_ratelimit(r: &Robot, name: &str) -> bool {
+    r.ratelimits.iter().any(|(n, _, _)| n == name)
+}
+
+/// D39: under `hold: zero`, a ratelimited joint KEEPS its last guarded
+/// value on reject/trap/missing-sensor — zeroing it would be a motor
+/// command that bypasses the ratelimit. Only unratelimited joints zero.
+fn apply_hold_zero(robot: &Robot, motors: &mut HashMap<String, f64>, only: Option<&str>, origins: &mut HashMap<String, String>) {
+    for (n, _) in &robot.joints {
+        if only.is_some_and(|j| j != n) { continue; }
+        if has_ratelimit(robot, n) { continue; }
+        motors.insert(n.clone(), 0.0);
+        origins.remove(n);
+    }
+}
+
 fn ratelimit_of(r: &Robot, name: &str) -> Option<f64> {
     r.ratelimits.iter().find(|(n, _, _)| n == name).map(|(_, v, _)| *v)
 }
@@ -878,9 +894,7 @@ impl<'a> Interp<'a> {
             // HOLD evidence (SPEC §11): honor `hold: zero` — zero every motor
             // on trap; `keep` leaves the last guarded value in place.
             if self.robot.hold_zero {
-                for (n, _) in self.robot.joints.iter() {
-                    self.motors.insert(n.clone(), 0.0);
-                }
+                apply_hold_zero(self.robot, &mut self.motors, None, &mut self.motor_origin);
             }
             let held: Vec<String> = self.robot.joints.iter().map(|(n, u)| {
                 match self.motors.get(n) {
@@ -952,7 +966,7 @@ impl<'a> Interp<'a> {
                 // leaves the last guarded values, zero zeroes every joint).
                 if self.sensor_missing_this_round && self.alive {
                     if self.robot.hold_zero {
-                        for (n, _) in self.robot.joints.iter() { self.motors.insert(n.clone(), 0.0); }
+                        apply_hold_zero(self.robot, &mut self.motors, None, &mut self.motor_origin);
                         self.hold_log.push("HOLD(zero) (missing sensor)".into());
                     } else {
                         self.hold_log.push("HOLD(keep) (missing sensor)".into());
@@ -1227,7 +1241,7 @@ impl<'a> Interp<'a> {
                     self.guard_last_ok.insert(jt.clone(), false);
                     // reject (SPEC §6/§11): hold policy decides the motor —
                     // `keep` keeps the previous guarded value, `zero` sets 0.
-                    if self.robot.hold_zero {
+                    if self.robot.hold_zero && !has_ratelimit(self.robot, &jt) {
                         self.motors.insert(jt.clone(), 0.0);
                         self.motor_origin.remove(&jt);
                         self.hold_log.push(format!("HOLD(zero) {jt}=0.00{ju} (reject)"));

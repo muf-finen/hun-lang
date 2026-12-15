@@ -3,6 +3,20 @@
 All notable changes to HUN. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*.md`).
 
+## [0.5.1] - 2026-12-15
+- Security fix (behavior change, DECISIONS D39): under `hold: zero`,
+  a joint with `ratelimits` now KEEPS its last guarded value on
+  guard-reject, trap and missing-sensor events instead of being
+  zeroed. Zeroing was itself a motor command that bypassed the rate
+  cap (e.g. capped at 0.1rad, reject after 2.0rad jumped the joint
+  straight to 0). Joints without `ratelimits` still zero under
+  `hold: zero`. Interpreter and transpiled binaries mirror this.
+  **Note: v0.5.0 and earlier could bypass rate limits through this
+  hold path** — upgrade if you rely on `ratelimits` + `hold: zero`.
+- Includes D38 guard fixes and D36/D37 codegen/gate work already on
+  main since v0.5.0 (per-round path-travel ratelimit, AI-readback
+  provenance, consume-once copies).
+
 ## [0.5.0] - 2026-12-14
 - Author-first-run fixes (DECISIONS D35; folds in the CI-only v0.4.2
   evidence): lexer accepts a leading

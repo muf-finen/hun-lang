@@ -41,6 +41,16 @@ pub struct Ctx {
 }
 impl Ctx {
     pub fn new() -> Self { Ctx { out: Vec::new(), holds: Vec::new(), rejects: 0, overruns: 0, alive: true, trap: None, motors: HashMap::new(), proposals: HashMap::new(), sensors: HashMap::new(), guard_ok: HashMap::new(), fuel: 10_000_000, depth: 0, sensor_missing_round: false, rate_anchor: HashMap::new(), motor_origin: HashMap::new(), fj_seq: 0, spent_fj: std::collections::HashSet::new(), consumed_untrusted: std::collections::HashSet::new(), rate_travel: HashMap::new() } }
+    pub fn has_ratelimit(&self, joint: &str) -> bool { RATELIMITS.iter().any(|(n, _)| *n == joint) }
+    pub fn apply_hold_zero(&mut self, only: Option<&str>) {
+        // D39 mirror: ratelimited joints keep their last value.
+        for (n, _) in JOINTS {
+            if only.is_some_and(|j| j != *n) { continue; }
+            if self.has_ratelimit(n) { continue; }
+            self.motors.insert(n.to_string(), 0.0);
+            self.motor_origin.remove(*n);
+        }
+    }
     pub fn anchor_rates(&mut self) {
         // D38.1 mirror: snapshot capped joints' round-start motor values.
         self.rate_anchor.clear();
@@ -55,7 +65,7 @@ impl Ctx {
     }
     pub fn trap(&mut self, msg: String) {
         if self.alive {
-            if HOLD_ZERO { for j in JOINTS { self.motors.insert(j.0.to_string(), 0.0); } }
+            if HOLD_ZERO { self.apply_hold_zero(None); }
             let held: Vec<String> = JOINTS.iter().map(|(n, u)| match self.motors.get(*n) {
                 Some(x) => format!("{n}={x:.2}{u}"), None => format!("{n}=<unset>"),
             }).collect();
@@ -149,7 +159,7 @@ impl Ctx {
             }).unwrap_or(false) && !first_in_round;
         if !x.is_finite() || x < lo || x > hi || rate_bad || origin_bad {
             self.rejects += 1; self.guard_ok.insert(joint.to_string(), false);
-            if HOLD_ZERO {
+            if HOLD_ZERO && !self.has_ratelimit(joint) {
                 self.motors.insert(joint.to_string(), 0.0);
                 self.motor_origin.remove(joint);
                 self.holds.push(format!("HOLD(zero) {joint}=0.00{ju} (reject)"));
@@ -676,7 +686,7 @@ fn main() {
             ctx.sensor_missing_round = false;
             if let Err(e) = hun_reflex(&mut ctx) { ctx.trap(format!("runtime error in reflex: {e}")); }
             if ctx.sensor_missing_round && ctx.alive {
-                if HOLD_ZERO { for j in JOINTS { ctx.motors.insert(j.0.to_string(), 0.0); } ctx.holds.push("HOLD(zero) (missing sensor)".into()); }
+                if HOLD_ZERO { ctx.apply_hold_zero(None); ctx.holds.push("HOLD(zero) (missing sensor)".into()); }
                 else { ctx.holds.push("HOLD(keep) (missing sensor)".into()); }
             }
         }
