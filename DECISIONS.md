@@ -425,12 +425,12 @@ red-team เจอ 3 root cause (7 ไฟล์ breach, 51 หยุดถูก
 
 **(ก) การเบี่ยงเบน freeze ของ `scripts/gate.cmd` ใน `eac3508` — บันทึกตามจริง**
 - ข้อเท็จจริงที่ตรวจด้วย `git diff v0.6.1 eac3508 -- scripts/gate.cmd` และ `git show`: การเพิ่มบล็อกตรวจ Cargo.lock เข้า `scripts/gate.cmd` ใน commit `eac3508` เป็นการแก้ไฟล์ที่ freeze ไว้ (AGENTS.md: "Existing tests, expected outputs and gate files are frozen") โดยไม่ได้หยุดขออนุมัติเจ้าของก่อน — เป็นการเบี่ยงเบนจากกระบวนการที่บันทึกไว้ตรงนี้ ไม่ใช่การแก้ย้อนหลัง
-- การแก้ตามมา: `683eaf7` คืนไฟล์ให้ตรง frozen blob เดิม (`37ffbb5…`, 2,234 bytes) และ gate ผ่านบน HEAD นั้น แต่ ณ เวลาบันทึกนี้ `683eaf7` ยังอยู่เฉพาะบน `hermes/long-term` — ยังไม่ได้เข้า `main` (origin/main = `f741fd4`) จึงยังถือเป็นหนี้เปิดอยู่จนกว่า PR แยกเฉพาะ (branch ชี้ `683eaf7` เท่านั้น ไม่รวม `95f936f`) จะ merge โดยไม่ force และไม่ re-tag
+- การแก้ตามมา: `683eaf7` คืนไฟล์ให้ตรง frozen blob เดิม (`37ffbb5…`, 2,234 bytes) และ gate ผ่านบน HEAD นั้น; ต่อมา PR #25 (branch `hermes/restore-frozen-gate` ชี้ `683eaf7` เท่านั้น ไม่รวม `95f936f`) merge เข้า `main` เป็น merge commit `8c4b03f` โดยไม่ force และไม่ re-tag; gate บน `main` ตรง frozen blob และ CI บน `8c4b03f` เขียวครบ (macOS job สองรอบแรกถูกยกเลิกเพราะ runner capacity ไม่เคยได้ machine — rerun รอบสามผ่านบน SHA เดิม)
 - ผลกระทบต่อผู้ใช้: ไม่มีต่อ release `v0.6.2` ที่เผยแพร่แล้ว (tag `80badbe`) เพราะบล็อก lock ใน gate โลคัลเป็นเพียงตัวตรวจเสริม และ CI/release gate ที่ทำหน้าที่เดียวกันอยู่แล้วผ่านบน tag นั้น
 
-**(ข) ย้ายการตรวจ Cargo.lock ออกจากไฟล์ freeze ไป `scripts/gate_extra.cmd`**
-- สร้าง `scripts/gate_extra.cmd` (ไฟล์ใหม่ ไม่ freeze) ตรวจว่า version ของ `hun-interp` ใน `Cargo.lock` ตรงกับ `Cargo.toml` และให้ CI (`safety-gates`) กับ release workflow เรียกใช้ไฟล์นี้แทนการฝังสคริปต์ตรวจไว้ใน workflow เอง — จุดตรวจเดียว 3 ที่ (local/CI/release) ไม่ใช่สามชุดโค้ดแยกกัน
-- `scripts/gate.cmd` ที่ freeze ไม่ถูกแตะต้องในงานนี้; การแก้ CI/release ให้หย่อนลงเป็นข้อห้าม — การย้ายนี้คงความเข้มเท่าเดิมหรือเข้มกว่าเดิม (fail-closed เมื่อ parse ไม่ได้ยังคงอยู่) และหลักฐานคือ CI เขียวบน commit ที่เปลี่ยน
+**(ข) ย้ายการตรวจ Cargo.lock ออกจากไฟล์ freeze ไป `scripts/gate_extra.py` (มี `scripts/gate_extra.cmd` เป็น launcher โลคัล)**
+- สร้าง `scripts/gate_extra.py` (ไฟล์ใหม่ ไม่ freeze) เป็น implementation เดียวของการตรวจว่า version ของ `hun-interp` ใน `Cargo.lock` ตรงกับ `Cargo.toml` (fail-closed เมื่อ parse ไม่ได้) และให้ CI (`safety-gates`, windows) กับ release workflow (ubuntu) เรียกไฟล์เดียวกันโดยตรง; `scripts/gate_extra.cmd` เป็น launcher โลคัลของไฟล์เดียวกัน — จุดตรวจเดียว สามทางเข้า ไม่ใช่สามชุดโค้ดแยกกัน
+- `scripts/gate.cmd` ที่ freeze ไม่ถูกแตะต้องในงานนี้; การย้ายนี้ไม่ทำให้การตรวจหย่อนลง (เงื่อนไขเท่าเดิม: lock ไม่ตรงหรือ parse ไม่ได้ = fail) และหลักฐานคือ CI เขียวบน commit ที่เปลี่ยน; ห้ามแก้ CI/release ให้หย่อนลงตาม completion contract
 
 **(ค) Preflight ก่อนทุก commit**
 - เพิ่ม `scripts/preflight.cmd`: เทียบรายการ freeze (`scripts/gate.cmd`, `safety-tests/`, `safety-tests-v2/`, `tests/`) กับ `git diff HEAD` ก่อน commit — ถ้าไฟล์ freeze ใดต่างจาก HEAD ให้หยุดทันที (exit 1 พร้อมชื่อไฟล์) และไม่แก้ไฟล์ใด ๆ เอง การปลด freeze ต้องมี DECISIONS ของเจ้าของและแก้รายการในไฟล์นี้
