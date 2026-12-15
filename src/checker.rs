@@ -874,6 +874,15 @@ impl<'a> Interp<'a> {
         self.motors.insert(joint.to_string(), value);
     }
 
+    /// D40: install an initial motor value at session open (host-supplied
+    /// real state). Session-internal only — public hosts go through
+    /// `Session::open(seeds)`; this is never a general write path.
+    pub(crate) fn seed_motor_for_session(&mut self, joint: &str, value: f64) {
+        if joint_unit(self.robot, joint).is_some() && value.is_finite() {
+            self.motors.insert(joint.to_string(), value);
+        }
+    }
+
     pub fn new(robot: &'a Robot) -> Self {
         Interp { robot, out: Vec::new(), rejects: 0, overruns: 0, reflex_overrun_streak: 0, proposals: HashMap::new(),
                  motors: HashMap::new(), rate_anchor: HashMap::new(), rate_travel: HashMap::new(), motor_origin: HashMap::new(), spent_fj: std::collections::HashSet::new(), consumed_untrusted: std::collections::HashSet::new(), fj_seq: 0, guard_last_ok: HashMap::new(), sensors: HashMap::new(), ai_provider: None, alive: true, trap_msg: None, hold_log: Vec::new(), rounds: 0, call_depth: 0, fuel: MAX_FUEL, sensor_missing_this_round: false }

@@ -377,3 +377,13 @@ red-team เจอ 3 root cause (7 ไฟล์ breach, 51 หยุดถูก
 การตัดสิน: ภายใต้ `hold: zero` joint ที่มี `ratelimits` **คงค่าล่าสุดที่ผ่าน guard ไว้** ในทุกเหตุการณ์ (guard reject, trap, sensor Missing) ทั้ง interpreter และ generated runtime (helper `apply_hold_zero`/`has_ratelimit` ตัวเดียวกันทุกจุด) joint ที่ไม่มี ratelimits ยังเซ็ตเป็น 0 ตามเดิมและข้อความ HOLD(zero) ยังพิมพ์เฉพาะจุดที่เซ็ตจริง
 ผลกระทบ: โปรแกรมเดิมที่พึ่ง hold:zero บน joint ที่มี ratelimits จะเห็นค่าค้างแทน 0 — เป็นการเปลี่ยนพฤติกรรมที่ผู้ใช้เห็น จึงต้องออกเป็น v0.5.1 พร้อมหมายเหตุว่า v0.5.0 และก่อนหน้าข้าม rate limit ได้ผ่านช่องนี้
 หลักฐาน: RED->GREEN test ข้างบนครอบทั้งสามเหตุการณ์ + compiled==interp byte-identical บน repro โจทย์ทั้ง reject/trap/missing; gate ต้องผ่านก่อน tag
+
+## D40 — Session API: safety state persists across control rounds (v0.6.0)
+
+ที่มา: เจ้าของโครงการสั่งให้ safety state คงอยู่ข้ามรอบควบคุม — reproducer ของโจทย์ (cap 0.1rad, sensor 0 -> 2.5 -> -2.5 ต่อกัน) ต้องถูกปฏิเสธ แต่ `run_source`/`hun_run_json` เริ่มเย็นทุกการเรียก (2.5 คือ first move ฟรีเสมอ) จึงข้าม cap ได้ทุกครั้งที่ restart
+การตัดสิน: เพิ่ม `Session` ใน Rust + C ABI (`hun_session_open/step/close`) — เปิดและคอมไพล์ครั้งเดียว (parse+HIR gate) worker thread ถือ `Interp` ตัวเดียวตลอดอายุ session (stack 64MiB เดิม), `step` รันหนึ่งรอบ (think+reflex) ด้วย ai/sensor maps ของรอบนั้น (แทนที่ช่องทางเดิม ไม่สะสม) สถานะทั้งหมด (motors, rate anchor+path travel, hold, motor_origin, spent/consume sets, proposals, traps) คงอยู่ข้าม step; outcome ของ step คิดจาก delta ของรอบนั้น หลัง trap session ล็อก: step ถัดไปคืน snapshot ที่ trap โดยไม่รันและไม่ขยับมอเตอร์
+- การเปิดต้องมี seed ให้ joint ที่มี ratelimits ทุกตัว (finite, จากสถานะจริง): ไม่มี = ปฏิเสธการเปิด ไม่คิดเป็น 0 ให้เอง (D40.3) joint ที่ไม่มี ratelimits จะ seed หรือไม่ก็ได้
+- `hun_run_json`/`run_source` คงเดิมแบบ stateless (backward compat) และเขียนชัดใน SAFETY_CONTRACT (N8) ว่าไม่จำ state — ห้ามใช้เป็นขอบเขต rate limit ข้ามการเรียก
+- เดโม MuJoCo (`demo/mujoco_pick2.py`) เปลี่ยนจาก subprocess ต่อ waypoint เป็น session เดียวตลอด (cdylib ผ่าน ctypes) และวัดเวลา step เป็น p50/p99/max ส่งท้ายโดยระบุว่าไม่ใช่การรับประกัน real-time
+หลักฐาน: RED tests สามตัว (`session_rate_limit_holds_across_steps` — 0->2.5 และ 0->-2.5 reject ข้าม step, `session_open_requires_seeds_for_capped_joints`, `session_locks_after_trap`) ผ่านหลังแก้ + ทดสอบ C ABI จริงผ่าน ctypes (seed ครบ step ถูก, ไม่ seed = NULL) + เดโมรันจบพร้อมตัวเลขเวลา step
+ขอบเขต: ไม่ทำ name[i]/FFI เรียก C/ROS2/hardware ตามคำสั่ง; ไม่เปลี่ยน semantics ของ `run_source` เดิม

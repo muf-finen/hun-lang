@@ -156,6 +156,88 @@ pub extern "C" fn hun_free_string(p: *mut c_char) {
     }
 }
 
+
+// ---- D40 Session C ABI (stateful; hun_run_json above stays stateless) ----
+// Lifecycle: hun_session_open(source, seeds_kv, sensor_kv?) -> *mut c_void
+//            hun_session_step(handle, ai_kv, sensor_kv) -> JSON (free with hun_free_string)
+//            hun_session_close(handle)
+// Seeds: "joint=value,..." for every ratelimited joint (required, D40.3).
+// NULL handle / closed session: step returns trap-shaped JSON, never moves motors.
+
+fn to_cstring(json: String) -> *mut c_char {
+    CString::new(json).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut())
+}
+
+fn outcome_json(o: &crate::Outcome) -> String {
+    outcome_to_json(o)
+}
+
+fn trap_json(msg: &str) -> String {
+    format!("{{\"schema\":1,\"outcome\":\"trap\",\"lines\":[],\"motors\":{{}},\"rejects\":0,\"overruns\":0,\"trap\":\"{}\",\"hold\":[],\"error\":null}}", msg)
+}
+
+struct SessionHandle(*mut crate::Session);
+// Safety: Session is !Sync by design (single host thread owns it); the
+// C ABI contract requires the caller to serialize calls per handle.
+unsafe impl Send for SessionHandle {}
+
+#[no_mangle]
+pub extern "C" fn hun_session_open(
+    source: *const c_char,
+    seeds_kv: *const c_char,
+    sensor_kv: *const c_char,
+) -> *mut std::ffi::c_void {
+    if source.is_null() { return std::ptr::null_mut(); }
+    let src = match unsafe { CStr::from_ptr(source) }.to_str() {
+        Ok(s) => s.to_string(),
+        Err(_) => return std::ptr::null_mut(),
+    };
+    let seeds_s = if seeds_kv.is_null() { None } else { unsafe { CStr::from_ptr(seeds_kv) }.to_str().ok().map(|s| s.to_string()) };
+    let sen_s = if sensor_kv.is_null() { None } else { unsafe { CStr::from_ptr(sensor_kv) }.to_str().ok().map(|s| s.to_string()) };
+    let seeds = parse_kv(seeds_s.as_deref());
+    let sensors = parse_kv(sen_s.as_deref());
+    let (sess, err) = crate::Session::open(&src, &seeds, &sensors);
+    match (sess, err) {
+        (Some(s), None) => {
+            let boxed = Box::new(SessionHandle(Box::into_raw(Box::new(s))));
+            Box::into_raw(boxed) as *mut std::ffi::c_void
+        }
+        _ => std::ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn hun_session_step(
+    handle: *mut std::ffi::c_void,
+    ai_kv: *const c_char,
+    sensor_kv: *const c_char,
+) -> *mut c_char {
+    if handle.is_null() {
+        return to_cstring(trap_json("null session handle"));
+    }
+    let ai_s = if ai_kv.is_null() { None } else { unsafe { CStr::from_ptr(ai_kv) }.to_str().ok().map(|s| s.to_string()) };
+    let sen_s = if sensor_kv.is_null() { None } else { unsafe { CStr::from_ptr(sensor_kv) }.to_str().ok().map(|s| s.to_string()) };
+    let ai = parse_kv(ai_s.as_deref());
+    let sensors = parse_kv(sen_s.as_deref());
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let h = unsafe { &mut *(handle as *mut SessionHandle) };
+        let sess = unsafe { &mut *h.0 };
+        sess.step(&ai, &sensors)
+    }));
+    match result {
+        Ok(outcome) => to_cstring(outcome_json(&outcome)),
+        Err(_) => to_cstring(trap_json("internal panic caught at session boundary")),
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn hun_session_close(handle: *mut std::ffi::c_void) {
+    if handle.is_null() { return; }
+    let boxed = unsafe { Box::from_raw(handle as *mut SessionHandle) };
+    let sess = unsafe { Box::from_raw(boxed.0) };
+    sess.close();
+}
+
 #[no_mangle]
 pub extern "C" fn hun_exit_code_for_outcome(outcome: *const c_char) -> c_int {
     if outcome.is_null() {

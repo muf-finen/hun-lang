@@ -155,43 +155,75 @@ MODEL_XML = """
 """
 
 
-def run_hun(exe, src, ai: dict, joints=("shoulder", "elbow")):
-    """Run one HUN waypoint through the guard and return ONLY HUN values.
+class HunSession:
+    """One HUN session for the whole demo run (D40): open/compile once,
+    step per waypoint; motor/rate/hold state persists across steps.
+    Fail-closed: any non-ok outcome or missing joint stops the demo —
+    never a Python-side fallback value."""
 
-    Fail-closed (owner requirement): every waypoint must be approved by
-    HUN. If HUN returns anything other than outcome "ok" with a numeric
-    guarded value for every requested joint, we STOP (SystemExit) —
-    never fall back to the Python-proposed value, never silently
-    substitute 0.0.
-    """
-    import json as _json
-    args = [exe, src, "--rounds", "1", "--json"]
-    for k, v in ai.items():
-        args += ["--ai", f"{k}={v}"]
-    p = subprocess.run(args, capture_output=True, text=True)
-    try:
-        doc = _json.loads(p.stdout.strip())
-    except Exception:
-        raise SystemExit(
-            f"STOP: HUN waypoint produced no JSON (rc={p.returncode}); "
-            f"stdout={p.stdout.strip()!r} stderr={p.stderr.strip()!r} - refusing to use Python values")
-    outcome = doc.get("outcome")
-    if outcome != "ok":
-        raise SystemExit(f"STOP: HUN waypoint outcome={outcome!r} error={doc.get('error')!r} "
-                         f"rejects={doc.get('rejects')} - refusing to use Python values")
-    motors = doc.get("motors") or {}
-    vals = {}
-    for j in joints:
-        raw = motors.get(j)
-        if raw is None:
-            raise SystemExit(f"STOP: HUN gave no guarded value for joint '{j}' (motors={motors}) "
-                             f"- refusing to use Python values")
-        num = re.sub(r"[^0-9eE+\-.]", "", str(raw))
-        try:
-            vals[j] = float(num)
-        except ValueError:
-            raise SystemExit(f"STOP: HUN guarded value for '{j}' is unparseable: {raw!r}")
-    return vals, p.returncode, p.stdout.strip(), p.stderr.strip()
+    def __init__(self, src_path):
+        import ctypes
+        dll = os.path.join(ROOT, "target", "release", "hun_interp.dll")
+        if not os.path.exists(dll):
+            dll = os.path.join(ROOT, "target", "release", "libhun_interp.so")
+        if not os.path.exists(dll):
+            raise SystemExit("STOP: hun_interp cdylib not built; run: cargo build --release")
+        self.lib = ctypes.CDLL(dll)
+        lib = self.lib
+        lib.hun_session_open.restype = ctypes.c_void_p
+        lib.hun_session_open.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p]
+        lib.hun_session_step.restype = ctypes.c_void_p
+        lib.hun_session_step.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_char_p]
+        lib.hun_free_string.argtypes = [ctypes.c_void_p]
+        lib.hun_session_close.argtypes = [ctypes.c_void_p]
+        with open(src_path, encoding="utf-8") as f:
+            src = f.read()
+        # mujoco_pick2.hun declares no ratelimits, so no seeds required;
+        # seeds are passed explicitly anyway (empty) for clarity.
+        self.h = lib.hun_session_open(src.encode(), b"", None)
+        if not self.h:
+            raise SystemExit("STOP: HUN session open failed (compile_error or missing seed)")
+        self.step_times = []
+
+    def step(self, ai: dict, joints=("shoulder", "elbow")):
+        import ctypes, json as _json, time as _time
+        ai_kv = ",".join(f"{k}={v}" for k, v in ai.items()) or None
+        t0 = _time.perf_counter()
+        p = self.lib.hun_session_step(self.h, ai_kv.encode() if ai_kv else None, None)
+        dt = _time.perf_counter() - t0
+        self.step_times.append(dt)
+        if not p:
+            raise SystemExit("STOP: HUN step returned NULL")
+        raw = ctypes.cast(p, ctypes.c_char_p).value.decode()
+        self.lib.hun_free_string(p)
+        doc = _json.loads(raw)
+        if doc.get("outcome") != "ok":
+            raise SystemExit(f"STOP: HUN step outcome={doc.get('outcome')!r} "
+                             f"trap={doc.get('trap')!r} error={doc.get('error')!r} rejects={doc.get('rejects')} "
+                             "- refusing to use Python values")
+        motors = doc.get("motors") or {}
+        vals = {}
+        for j in joints:
+            mraw = motors.get(j)
+            if mraw is None:
+                raise SystemExit(f"STOP: HUN gave no guarded value for joint '{j}' (motors={motors})")
+            vals[j] = float(re.sub(r"[^0-9eE+\-.]", "", str(mraw)))
+        return vals, 0, raw, ""
+
+    def report_times(self):
+        if not self.step_times:
+            return
+        s = sorted(self.step_times)
+        def pct(q):
+            return s[min(len(s) - 1, int(q * len(s)))] * 1000.0
+        print(f"[hun step timing] n={len(s)} p50={pct(0.50):.2f}ms "
+              f"p99={pct(0.99):.2f}ms max={s[-1]*1000.0:.2f}ms "
+              "(measured wall-clock on this host; NOT a real-time guarantee)")
+
+    def close(self):
+        if self.h:
+            self.lib.hun_session_close(self.h)
+            self.h = None
 
 
 def ik(model, tx, tz, seed=(2.2, 0.62)):
@@ -251,6 +283,7 @@ def main():
     if exe is None:
         raise SystemExit("hun-interp not built; run: cargo build --release")
     src = os.path.join(ROOT, "examples", "mujoco_pick2.hun")
+    hun = HunSession(src)  # D40: one session for the whole run
     # B24/B25: optional cube position override for multi-position
     # measurement (scripts/mujoco_seeds.py). Default = original.
     cube_x = os.environ.get("CUBE_X", "")
@@ -277,7 +310,7 @@ def main():
     # link, half-height 0.06) then span z~0.00..0.12 beside the cube (0..0.07).
     seed = (1.2, 0.8)
     a1, a2 = ik(model, float(cube0[0]), float(cube0[2] + 0.25), seed=seed)
-    vals, rc, out, err = run_hun(exe, src, {"shoulder": a1, "elbow": a2, "grip": 0.0})
+    vals, rc, out, err = hun.step({"shoulder": a1, "elbow": a2, "grip": 0.0})
     print(f"[phase1 hun] proposed=({a1:.3f},{a2:.3f}) guarded={vals} rc={rc} out={out!r}")
     step_to(model, data, [vals["shoulder"], vals["elbow"], 0.0], 6.0)
     tip = data.site_xpos[tip_id].copy()
@@ -288,7 +321,7 @@ def main():
     # Probe-verified target tip z=0.12: finger centres z~0.06 beside the
     # cube, no floor penetration, cube unmoved (dx=0.000).
     a1, a2 = ik(model, float(cube0[0]), 0.16, seed=seed)
-    vals, rc, out, err = run_hun(exe, src, {"shoulder": a1, "elbow": a2, "grip": 0.0})
+    vals, rc, out, err = hun.step({"shoulder": a1, "elbow": a2, "grip": 0.0})
     print(f"[phase2 hun] proposed=({a1:.3f},{a2:.3f}) guarded={vals} rc={rc}")
     step_to(model, data, [vals["shoulder"], vals["elbow"], 0.0], 6.0)
     tip = data.site_xpos[tip_id].copy()
@@ -300,7 +333,7 @@ def main():
     # Phase 3: close grip, KEEP arm at phase-2 guarded angles (never re-propose 0)
     # Grip amount 0.02 m: probe-verified in the full arm — pinches without
     # pushing the cube away; 0.015 rounds to 0.01 at the guard and under-grips.
-    vals, rc, out, err = run_hun(exe, src,  {"shoulder": hold[0], "elbow": hold[1], "grip": 0.02}, joints=("shoulder", "elbow", "grip"))
+    vals, rc, out, err = hun.step( {"shoulder": hold[0], "elbow": hold[1], "grip": 0.02}, joints=("shoulder", "elbow", "grip"))
     print(f"[grip hun] guarded={vals} rc={rc}")
     step_to(model, data, [vals["shoulder"], vals["elbow"],
                           grip_ctrl(vals["grip"])], 2.0)
@@ -330,7 +363,7 @@ def main():
         f = k / 20.0
         n1 = cur1 + (t1 - cur1) * f
         n2 = cur2 + (t2 - cur2) * f
-        vals, rc, out, err = run_hun(exe, src, {"shoulder": n1, "elbow": n2, "grip": grip_hold}, joints=("shoulder", "elbow", "grip"))
+        vals, rc, out, err = hun.step({"shoulder": n1, "elbow": n2, "grip": grip_hold}, joints=("shoulder", "elbow", "grip"))
         n1, n2 = vals["shoulder"], vals["elbow"]
         print(f"[lift ramp {f:.2f} hun] guarded={vals} rc={rc}")
         step_to(model, data, [n1, n2, grip_ctrl(vals["grip"])], 0.5)
@@ -340,6 +373,8 @@ def main():
     tip = data.site_xpos[tip_id].copy(); cube = data.xpos[cube_id].copy()
     lifted = cube[2] - cube0[2]
     print(f"[lift] tip={np.round(tip,3)} cube={np.round(cube,3)} cube_lift={lifted:+.3f} m")
+    hun.report_times()
+    hun.close()
     print("RESULT:", "PASS cube lifted with gripper" if lifted > 0.05 else
           "CHECK cube did not lift (see numbers; grasp contact may need tuning)")
 

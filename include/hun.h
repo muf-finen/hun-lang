@@ -30,3 +30,17 @@ int hun_exit_code_for_outcome(const char *outcome);
 #endif
 
 #endif /* HUN_H */
+
+/* ---- D40 Session API (stateful; hun_run_json stays stateless) ---- */
+/* Open: parse+gate+seed once. seeds_kv ("joint=value,...") MUST give a
+ * finite initial value for every ratelimited joint; missing seed ->
+ * NULL (refused, never invented 0). Returns opaque handle or NULL. */
+void *hun_session_open(const char *source, const char *seeds_kv,
+                       const char *sensor_kv);
+/* Step one control round. Returns schema-v1 JSON (free with
+ * hun_free_string). After a trap the session locks: steps keep
+ * returning the trapped snapshot and never move motors. */
+char *hun_session_step(void *handle, const char *ai_kv,
+                       const char *sensor_kv);
+/* Close and free the session. NULL-safe. */
+void hun_session_close(void *handle);
