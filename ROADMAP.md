@@ -3,7 +3,7 @@
 อัปเดต 2026-12-15 (v0.6.2) ลำดับงานมีที่เดียวคือไฟล์นี้
 ห้ามข้าม milestone ที่ยังไม่ผ่านเกณฑ์ ปรับลำดับได้เมื่อบันทึกเหตุผลใน `DECISIONS.md`
 
-**สถานะปัจจุบัน (v0.6.2 released):** D43 ปิดหนี้กระบวนการจาก v0.6.2 อยู่ (ดู DECISIONS D43 ข้อ 1ก–1จ) — merge การคืน `scripts/gate.cmd` (`683eaf7`) เข้า main แบบแยก PR, การตรวจ Cargo.lock ย้ายไป `scripts/gate_extra.cmd`, preflight ไฟล์ freeze ก่อน commit, และ `95f936f` (normalize เฉพาะ `overruns` ใน differential) **ห้าม merge จนกว่าเจ้าของอนุมัติ** หลังเห็นหลักฐานเทสอนุกรม deadline ใน D43.ง; งานขยายความสามารถลำดับถัดไปคือระบบวัดที่เชื่อถือได้ (ข้อ 2) แล้วจึง M6 ด้วยเกณฑ์วัดก่อนโค้ด (ข้อ 3) — ยังไม่มีโค้ด M6
+**สถานะปัจจุบัน (v0.6.2 released):** D43 ปิดหนี้กระบวนการจาก v0.6.2 แล้ว (ดู DECISIONS D43 ข้อ 1ก–1จ) — `683eaf7` เข้า `main` แล้ว (PR #25), การตรวจ Cargo.lock อยู่ใน `scripts/gate_extra.py`, preflight ไฟล์ freeze ก่อน commit มีแล้ว, และ `95f936f` (normalize เฉพาะ `overruns` ใน differential) **เจ้าของอนุมัติให้ merge พร้อมเทสอนุกรมแล้ว (D46)** รอ merge เข้า main ในรอบนี้; ระบบวัด v3 (ข้อ 2, D44) และเกณฑ์วัด M6 (ข้อ 3, D45) **เจ้าของอนุมัติแล้ว (D46)** — ขั้นต่อไปคือวางแผนโค้ด M6 ทีละ slice ยังไม่มีโค้ด M6
 
 ## ทำถัดไป (เรียงตามความเสี่ยง)
 
@@ -22,7 +22,7 @@
 | M3 | AI-native language | ผ่าน (ชุดสอบที่ 4: HUN 20/20 = Python 20/20 บนโจทย์ใหม่, SPEC ล็อก 107bb2d2) | ผลวัดข้อ 2 และ provider จริงข้อ 4 |
 | M4 | Learning และ evolution | วงจรแรกวัดแล้ว 5/5 killed | วงรอบเสนอ วัด รับหรือทิ้ง ที่ตัวตัดสินแก้ข้อสอบตัวเองไม่ได้ |
 | M5 | Native compiler | slice 1 ผ่าน (`.hun → Rust` transpiler, ไม่ใช้ LLVM) | ผลตรงกับ interpreter ทุกโปรแกรมทดสอบ |
-| M6 | AI brain | ยังไม่เริ่ม — เกณฑ์วัดเขียนใน D43/งานข้อ 3 รอเจ้าของอนุมัติก่อนเขียนโค้ด | perception, memory, planning ทำงานในจำลองพร้อมเกณฑ์วัด (โจทย์วัดและค่าผ่านรอเจ้าของอนุมัติ) |
+| M6 | AI brain | เกณฑ์วัดอนุมัติโดยเจ้าของแล้ว (D46, `docs/M6_MEASUREMENT_CRITERIA.md` sha256 98844dbf…) — ยังไม่มีโค้ด เริ่มวางแผนทีละ slice ได้ | perception, memory, planning ทำงานในจำลองพร้อมเกณฑ์วัด (P1–P5/M1–M4/L1–L4 และค่าผ่าน §5 ของเอกสารเกณฑ์) |
 | M7 | Robotics simulation | มี demo หยิบของ | งานหลายขั้นใน MuJoCo ที่ทุก waypoint ผ่าน HUN |
 | M8 | Advanced robotics | ยังไม่เริ่ม | ทรงตัวและประสานหลายข้อต่อในจำลอง |
 | M9 | Self-evolving ecosystem | ยังไม่เริ่ม | ปรับภาษาและ runtime ได้เองภายใต้ gate ที่แก้ไม่ได้ |
