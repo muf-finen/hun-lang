@@ -269,6 +269,182 @@ pub fn run_file(path: &str, rounds: usize) -> Result<Outcome, String> {
     Ok(run_source(&src, rounds, &HashMap::new(), &HashMap::new()))
 }
 
+// ================= D40 Session API =================
+// A Session compiles once and keeps ALL safety state (motors, rate
+// anchors/travel, hold, origins, proposals, counters) across steps.
+// Each step() runs exactly one control round (think+reflex) with the
+// caller-supplied ai/sensor maps. After a trap the session LOCKS:
+// further steps return the trapped snapshot and never move motors.
+
+enum SessionCmd {
+    Step { ai: HashMap<String, f64>, sensors: HashMap<String, f64>, reply: std::sync::mpsc::Sender<Outcome> },
+    Motors { reply: std::sync::mpsc::Sender<HashMap<String, f64>> },
+    Close,
+}
+
+fn session_outcome(prog: &parser::Program, interp: &Interp, lines_since: usize, rejects_before: u64) -> Outcome {
+    let _ = rejects_before;
+    let mut motors: HashMap<String, String> = HashMap::new();
+    for (j, v) in interp.motors_ref() {
+        let u = prog.robot.joints.iter().find(|(n, _)| n == j).map(|(_, u)| u.as_str()).unwrap_or("");
+        motors.insert(j.clone(), format!("{v:.2}{u}"));
+    }
+    let outcome = if !interp.alive { "trap" } else if interp.rejects > rejects_before { "reject" } else { "ok" };
+    Outcome {
+        outcome: outcome.into(),
+        lines: interp.out[lines_since..].to_vec(),
+        motors,
+        joint_order: prog.robot.joints.iter().map(|(n, _)| n.clone()).collect(),
+        rejects: interp.rejects,
+        overruns: interp.overruns,
+        trap: interp.trap_msg.clone(),
+        hold: interp.hold_log.clone(),
+        error: None,
+    }
+}
+
+/// Stateful HUN session: open (parse+gate+seed) once, step per round,
+/// close. Safety state persists across steps (D40). Not `Sync`: one
+/// session belongs to one host thread at a time; steps are serialized.
+pub struct Session {
+    tx: std::sync::mpsc::Sender<SessionCmd>,
+    handle: Option<std::thread::JoinHandle<()>>,
+    joint_order: Vec<String>,
+}
+
+impl Session {
+    /// Open a session. `seeds` gives initial motor values (joint ->
+    /// value in the joint's unit) for capped joints — required for
+    /// every joint with `ratelimits:` (no seed = refuse, never silent
+    /// 0). `sensors` are the initial sensor map (replaced per step).
+    /// Returns (session, None) or (None, Some(error)).
+    pub fn open(src: &str, seeds: &HashMap<String, f64>, sensors: &HashMap<String, f64>) -> (Option<Session>, Option<String>) {
+        let prog = match parse(src) {
+            Ok(p) => p,
+            Err(e) => return (None, Some(with_hint(&e))),
+        };
+        {
+            let hir = crate::hir::lower(&prog.robot);
+            let violations = crate::hir::effect_violations(&hir);
+            if let Some(first) = violations.first() {
+                let bad = prog.robot.ratelimits.iter().map(|(n, _, _)| n.clone()).collect::<Vec<_>>();
+                let _ = bad;
+                return (None, Some(with_hint(&format!("HIR effect check: {first}"))));
+            }
+        }
+        // D40.3: every capped joint needs a real-state seed.
+        for (n, _, _) in &prog.robot.ratelimits {
+            match seeds.get(n) {
+                Some(v) if v.is_finite() => {}
+                Some(_) => return (None, Some(format!("seed for ratelimited joint '{n}' must be finite"))),
+                None => return (None, Some(format!("ratelimited joint '{n}' needs an initial value at session open (seed from real state); refusing to invent 0"))),
+            }
+        }
+        let joint_order: Vec<String> = prog.robot.joints.iter().map(|(n, _)| n.clone()).collect();
+        let seeds = seeds.clone();
+        let sensors0 = sensors.clone();
+        let (tx, rx) = std::sync::mpsc::channel::<SessionCmd>();
+        let handle = std::thread::Builder::new()
+            .name("hun-session".into())
+            .stack_size(64 * 1024 * 1024)
+            .spawn(move || {
+                ON_HUN_WORKER.with(|f| f.set(true));
+                session_worker(prog, seeds, sensors0, rx);
+            });
+        let handle = match handle {
+            Ok(h) => h,
+            Err(e) => return (None, Some(format!("spawn session worker: {e}"))),
+        };
+        (Some(Session { tx, handle: Some(handle), joint_order }), None)
+    }
+
+    /// Run one control round (think+reflex) with fresh ai/sensor maps.
+    /// After a trap this returns the locked trapped snapshot forever.
+    pub fn step(&mut self, ai: &HashMap<String, f64>, sensors: &HashMap<String, f64>) -> Outcome {
+        let (rtx, rrx) = std::sync::mpsc::channel();
+        let cmd = SessionCmd::Step { ai: ai.clone(), sensors: sensors.clone(), reply: rtx };
+        if self.tx.send(cmd).is_err() {
+            return Outcome {
+                outcome: "trap".into(), lines: vec![], motors: HashMap::new(),
+                joint_order: self.joint_order.clone(), rejects: 0, overruns: 0,
+                trap: Some("session worker gone".into()), hold: vec![], error: None,
+            };
+        }
+        rrx.recv().unwrap_or_else(|_| Outcome {
+            outcome: "trap".into(), lines: vec![], motors: HashMap::new(),
+            joint_order: self.joint_order.clone(), rejects: 0, overruns: 0,
+            trap: Some("session worker gone".into()), hold: vec![], error: None,
+        })
+    }
+
+    /// Current guarded motor values (joint -> f64 in the joint's unit).
+    pub fn motors(&self) -> HashMap<String, f64> {
+        let (rtx, rrx) = std::sync::mpsc::channel();
+        if self.tx.send(SessionCmd::Motors { reply: rtx }).is_err() {
+            return HashMap::new();
+        }
+        rrx.recv().unwrap_or_default()
+    }
+
+    /// Close the session (worker exits; state is dropped).
+    pub fn close(mut self) {
+        let _ = self.tx.send(SessionCmd::Close);
+        if let Some(h) = self.handle.take() {
+            let _ = h.join();
+        }
+    }
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        let _ = self.tx.send(SessionCmd::Close);
+        if let Some(h) = self.handle.take() {
+            let _ = h.join();
+        }
+    }
+}
+
+fn session_worker(prog: parser::Program, seeds: HashMap<String, f64>, sensors0: HashMap<String, f64>, rx: std::sync::mpsc::Receiver<SessionCmd>) {
+    let mut interp = Interp::new(&prog.robot);
+    interp.sensors = sensors0;
+    // Seed capped joints from real state; uncapped joints may also be
+    // seeded when the host provides a value (initial pose).
+    for (j, v) in &seeds {
+        interp.seed_motor_for_session(j, *v);
+    }
+    interp.run_main();
+    let mut lines_seen = interp.out.len();
+    let mut locked: Option<Outcome> = None;
+    let mut rejects_seen: u64 = interp.rejects;
+    for cmd in rx {
+        match cmd {
+            SessionCmd::Close => break,
+            SessionCmd::Motors { reply } => {
+                let _ = reply.send(interp.motors_ref().clone());
+            }
+            SessionCmd::Step { ai, sensors, reply } => {
+                if let Some(l) = &locked {
+                    let _ = reply.send(l.clone());
+                    continue;
+                }
+                // Fresh injection maps REPLACE the channel values for
+                // this round (absent sensor = Missing, as in CLI runs).
+                interp.sensors.clear();
+                for (k, v) in &sensors { interp.sensors.insert(k.clone(), *v); }
+                for (k, v) in &ai { interp.sensors.insert(format!("ai:{k}"), *v); }
+                interp.run_round();
+                let out = session_outcome(&prog, &interp, lines_seen, rejects_seen);
+                rejects_seen = interp.rejects;
+                lines_seen = interp.out.len();
+                if !interp.alive {
+                    locked = Some(out.clone());
+                }
+                let _ = reply.send(out);
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2623,5 +2799,76 @@ robot r {{
             "ratelimited joint must keep last value on missing sensor: {out:?}");
         assert_eq!(out.motors.get("b").map(|s| s.as_str()), Some("0.00rad"), "{out:?}");
         let _ = base;
+    }
+
+    // ---- D40 session state persists across rounds (RED first) ----
+    // Owner repro: cap 0.1rad, sensor-driven commands 0 -> 2.5 -> -2.5
+    // across consecutive rounds must be rejected (travel is measured
+    // against the value held at round start, which the session keeps).
+    // Today each run_source call starts cold, so 2.5 looks like a free
+    // first move. The Session API must carry motors/anchors across steps.
+    #[test]
+    fn session_rate_limit_holds_across_steps() {
+        let src = "hun 0\nrobot r {\n  joints: a: rad\n  sensors: cmd0: rad\n  limits: a: -3.0rad..3.0rad\n  ratelimits: a: 0.1rad\n  reflex c() -> rad { deadline 0.002s\n    if present(sense cmd0) { set a = guard(sense cmd0, a) }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(0) }\n}\n";
+        let mut seed0 = HashMap::new();
+        seed0.insert("a".to_string(), 0.0);
+        let (sess, err) = crate::Session::open(src, &seed0, &HashMap::new());
+        assert!(err.is_none(), "session open must succeed when seeded: {err:?}");
+        let mut sess = sess.expect("session");
+        let step = |sess: &mut crate::Session, v: f64| {
+            let mut s = HashMap::new();
+            s.insert("cmd0".to_string(), v);
+            sess.step(&HashMap::new(), &s)
+        };
+        let o1 = step(&mut sess, 0.0);
+        assert_eq!(o1.outcome, "ok", "first command (0.0) seeds the joint: {o1:?}");
+        assert_eq!(o1.motors.get("a").map(|s| s.as_str()), Some("0.00rad"), "{o1:?}");
+        let o2 = step(&mut sess, 2.5);
+        assert_eq!(o2.outcome, "reject", "jump 0 -> 2.5 over 0.1 cap must reject across steps: {o2:?}");
+        assert_eq!(o2.motors.get("a").map(|s| s.as_str()), Some("0.00rad"), "{o2:?}");
+        let o3 = step(&mut sess, -2.5);
+        assert_eq!(o3.outcome, "reject", "jump 0 -> -2.5 must also reject: {o3:?}");
+        assert_eq!(o3.motors.get("a").map(|s| s.as_str()), Some("0.00rad"), "{o3:?}");
+        // small step within cap still passes in a later step
+        let o4 = step(&mut sess, 0.05);
+        assert_eq!(o4.outcome, "ok", "{o4:?}");
+        assert_eq!(o4.motors.get("a").map(|s| s.as_str()), Some("0.05rad"), "{o4:?}");
+    }
+
+    // D40: opening a session on a robot with ratelimits requires an
+    // initial value for every capped joint (from real state); missing
+    // seed must be refused, never silently 0.
+    #[test]
+    fn session_open_requires_seeds_for_capped_joints() {
+        let src = "hun 0\nrobot r {\n  joints: a: rad, b: rad\n  limits: a: -3.0rad..3.0rad, b: -3.0rad..3.0rad\n  ratelimits: a: 0.1rad\n  reflex c() -> rad { deadline 0.002s return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(0) }\n}\n";
+        let (sess, err) = crate::Session::open(src, &HashMap::new(), &HashMap::new());
+        assert!(sess.is_none(), "unseeded capped joint must refuse open");
+        assert!(err.as_ref().is_some_and(|e| e.contains("'a'")), "{err:?}");
+        let mut seed = HashMap::new();
+        seed.insert("a".to_string(), 0.25);
+        let (sess, err) = crate::Session::open(src, &seed, &HashMap::new());
+        assert!(err.is_none(), "{err:?}");
+        let sess = sess.expect("seeded session");
+        assert_eq!(sess.motors().get("a"), Some(&0.25));
+    }
+
+    // D40: after a trap the session locks: further steps are trap-shaped
+    // and never move motors again until close.
+    #[test]
+    fn session_locks_after_trap() {
+        let src = "hun 0\nrobot r {\n  joints: a: rad\n  sensors: denom0: dimensionless\n  limits: a: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s\n    if present(sense denom0) { print(1.0rad / sense denom0) }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { set a = guard(0.5rad, a) }\n}\n";
+        let (mut sess, err) = crate::Session::open(src, &HashMap::new(), &HashMap::new());
+        assert!(err.is_none(), "{err:?}");
+        let sess = sess.as_mut().expect("session");
+        let mut sens = HashMap::new();
+        sens.insert("denom0".to_string(), 0.0);
+        let o1 = sess.step(&HashMap::new(), &sens);
+        assert_eq!(o1.outcome, "trap", "{o1:?}");
+        let held = o1.motors.clone();
+        let mut sens2 = HashMap::new();
+        sens2.insert("denom0".to_string(), 2.0);
+        let o2 = sess.step(&HashMap::new(), &sens2);
+        assert_eq!(o2.outcome, "trap", "locked session must stay trapped: {o2:?}");
+        assert_eq!(o2.motors, held, "locked session must not move motors: {o2:?}");
     }
 }

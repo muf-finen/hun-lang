@@ -156,6 +156,150 @@ pub extern "C" fn hun_free_string(p: *mut c_char) {
     }
 }
 
+
+// ---- D40 Session C ABI (stateful; hun_run_json above stays stateless) ----
+// Lifecycle: hun_session_open(source, seeds_kv, sensor_kv?) -> *mut c_void
+//            hun_session_step(handle, ai_kv, sensor_kv) -> JSON (free with hun_free_string)
+//            hun_session_close(handle)
+// Seeds: "joint=value,..." for every ratelimited joint (required, D40.3).
+// NULL handle / closed session: step returns trap-shaped JSON, never moves motors.
+
+fn to_cstring(json: String) -> *mut c_char {
+    CString::new(json).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut())
+}
+
+fn outcome_json(o: &crate::Outcome) -> String {
+    outcome_to_json(o)
+}
+
+fn trap_json(msg: &str) -> String {
+    format!("{{\"schema\":1,\"outcome\":\"trap\",\"lines\":[],\"motors\":{{}},\"rejects\":0,\"overruns\":0,\"trap\":\"{}\",\"hold\":[],\"error\":null}}", msg)
+}
+
+struct SessionHandle(*mut crate::Session);
+// Safety: Session is !Sync by design (single host thread owns it); the
+// C ABI contract requires the caller to serialize calls per handle.
+unsafe impl Send for SessionHandle {}
+
+// D40 red-team fix: handles are (slot << 32) | generation validated
+// against a process-wide registry. A stale, double-closed or forged
+// handle fails validation -> trap JSON / no-op close, never a deref.
+struct SessionRegistry {
+    slots: Vec<Option<(u32, usize)>>, // (generation, session ptr as usize)
+}
+static REGISTRY: std::sync::Mutex<Option<SessionRegistry>> = std::sync::Mutex::new(None);
+static NEXT_GEN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
+
+fn registry_with<R>(f: impl FnOnce(&mut SessionRegistry) -> R) -> R {
+    let mut guard = REGISTRY.lock().unwrap_or_else(|e| e.into_inner());
+    let reg = guard.get_or_insert_with(|| SessionRegistry { slots: Vec::new() });
+    f(reg)
+}
+
+fn handle_pack(slot: usize, gen: u32) -> *mut std::ffi::c_void {
+    (((slot as u64) << 32) | gen as u64) as *mut std::ffi::c_void
+}
+
+fn handle_validate(handle: *mut std::ffi::c_void) -> Option<*mut crate::Session> {
+    if handle.is_null() { return None; }
+    let v = handle as u64;
+    let slot = (v >> 32) as usize;
+    let gen = (v & 0xffff_ffff) as u32;
+    registry_with(|reg| {
+        reg.slots.get(slot)
+            .and_then(|s| s.as_ref())
+            .filter(|(g, _)| *g == gen)
+            .map(|(_, p)| *p as *mut crate::Session)
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn hun_session_open(
+    source: *const c_char,
+    seeds_kv: *const c_char,
+    sensor_kv: *const c_char,
+) -> *mut std::ffi::c_void {
+    if source.is_null() { return std::ptr::null_mut(); }
+    let src = match unsafe { CStr::from_ptr(source) }.to_str() {
+        Ok(s) => s.to_string(),
+        Err(_) => return std::ptr::null_mut(),
+    };
+    let seeds_s = if seeds_kv.is_null() { None } else { unsafe { CStr::from_ptr(seeds_kv) }.to_str().ok().map(|s| s.to_string()) };
+    let sen_s = if sensor_kv.is_null() { None } else { unsafe { CStr::from_ptr(sensor_kv) }.to_str().ok().map(|s| s.to_string()) };
+    let seeds = parse_kv(seeds_s.as_deref());
+    let sensors = parse_kv(sen_s.as_deref());
+    let (sess, err) = crate::Session::open(&src, &seeds, &sensors);
+    match (sess, err) {
+        (Some(s), None) => {
+            let gen = NEXT_GEN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let ptr = Box::into_raw(Box::new(s)) as usize;
+            let slot = registry_with(|reg| {
+                if let Some(i) = reg.slots.iter().position(|x| x.is_none()) {
+                    reg.slots[i] = Some((gen, ptr));
+                    i
+                } else {
+                    reg.slots.push(Some((gen, ptr)));
+                    reg.slots.len() - 1
+                }
+            });
+            handle_pack(slot, gen)
+        }
+        _ => std::ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn hun_session_step(
+    handle: *mut std::ffi::c_void,
+    ai_kv: *const c_char,
+    sensor_kv: *const c_char,
+) -> *mut c_char {
+    if handle.is_null() {
+        return to_cstring(trap_json("null session handle"));
+    }
+    let ai_s = if ai_kv.is_null() { None } else { unsafe { CStr::from_ptr(ai_kv) }.to_str().ok().map(|s| s.to_string()) };
+    let sen_s = if sensor_kv.is_null() { None } else { unsafe { CStr::from_ptr(sensor_kv) }.to_str().ok().map(|s| s.to_string()) };
+    let ai = parse_kv(ai_s.as_deref());
+    let sensors = parse_kv(sen_s.as_deref());
+    let sess_ptr = match handle_validate(handle) {
+        Some(p) => p,
+        None => return to_cstring(trap_json("unknown or closed session handle")),
+    };
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+        let sess = unsafe { &mut *sess_ptr };
+        sess.step(&ai, &sensors)
+    }));
+    match result {
+        Ok(outcome) => to_cstring(outcome_json(&outcome)),
+        Err(_) => to_cstring(trap_json("internal panic caught at session boundary")),
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn hun_session_close(handle: *mut std::ffi::c_void) {
+    if handle.is_null() { return; }
+    let v = handle as u64;
+    let slot = (v >> 32) as usize;
+    let gen = (v & 0xffff_ffff) as u32;
+    let taken: Option<*mut crate::Session> = registry_with(|reg| {
+        match reg.slots.get_mut(slot) {
+            Some(Some((g, p))) if *g == gen => {
+                let ptr = *p as *mut crate::Session;
+                reg.slots[slot] = None;
+                Some(ptr)
+            }
+            _ => None,
+        }
+    });
+    if let Some(ptr) = taken {
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let sess = unsafe { Box::from_raw(ptr) };
+            sess.close();
+        }));
+    }
+    // Unknown/stale/double-close: no-op (never deref, never free twice).
+}
+
 #[no_mangle]
 pub extern "C" fn hun_exit_code_for_outcome(outcome: *const c_char) -> c_int {
     if outcome.is_null() {
@@ -167,5 +311,43 @@ pub extern "C" fn hun_exit_code_for_outcome(outcome: *const c_char) -> c_int {
         Ok("reject") => 3,
         Ok("trap") => 4,
         _ => 64,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::ffi::CString;
+
+    // D40 red-team: stale/double-closed/garbage handles must never
+    // crash the host or move motors. step on a dead handle returns
+    // trap JSON; close is idempotent.
+    #[test]
+    fn session_handle_misuse_never_crashes() {
+        let src = CString::new("hun 0\nrobot r {\n  joints: a: rad\n  sensors: cmd0: rad\n  limits: a: -3.0rad..3.0rad\n  ratelimits: a: 0.1rad\n  reflex c() -> rad { deadline 0.002s\n    if present(sense cmd0) { set a = guard(sense cmd0, a) }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(0) }\n}\n").unwrap();
+        let seeds = CString::new("a=0.0").unwrap();
+        let h = hun_session_open(src.as_ptr(), seeds.as_ptr(), std::ptr::null());
+        assert!(!h.is_null(), "seeded open must succeed");
+        let p1 = hun_session_step(h, std::ptr::null(), CString::new("cmd0=0.0").unwrap().as_ptr());
+        assert!(!p1.is_null());
+        hun_free_string(p1);
+        hun_session_close(h);
+        // double close: must be a no-op, not a crash/panic
+        hun_session_close(h);
+        // step on stale handle: trap JSON, no crash
+        let p2 = hun_session_step(h, std::ptr::null(), std::ptr::null());
+        assert!(!p2.is_null());
+        let text = unsafe { CStr::from_ptr(p2) }.to_str().unwrap().to_string();
+        assert!(text.contains("\"trap\""), "stale step must be trap-shaped: {text}");
+        hun_free_string(p2);
+        // garbage handle: step returns trap JSON instead of faulting
+        let bad = 0x1usize as *mut std::ffi::c_void;
+        let p3 = hun_session_step(bad, std::ptr::null(), std::ptr::null());
+        assert!(!p3.is_null());
+        let text3 = unsafe { CStr::from_ptr(p3) }.to_str().unwrap().to_string();
+        assert!(text3.contains("\"trap\""), "{text3}");
+        hun_free_string(p3);
+        // close on garbage handle: no-op (validation fails, nothing freed)
+        hun_session_close(bad);
     }
 }

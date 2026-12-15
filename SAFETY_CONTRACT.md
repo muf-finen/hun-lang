@@ -11,6 +11,11 @@ probes). Gate: `scripts\gate.cmd` must exit 0.
 
 ## Guaranteed properties (each has a test)
 
+### Stateful sessions (D40)
+| # | Hazard | Mechanism | Test |
+|---|---|---|---|
+| S15 | Rate/state reset by restarting the run per round (cold start forgets where the joint was) | `Session` (Rust + C ABI) compiles once and keeps motors/anchors/travel/hold/origins across `step()`; open requires a finite seed from real state for every ratelimited joint (refused otherwise, never invented 0); after a trap the session locks and steps return the trapped snapshot without moving motors. `hun_run_json`/`run_source` stay stateless per call by design (see N8) | `session_rate_limit_holds_across_steps`; `session_open_requires_seeds_for_capped_joints`; `session_locks_after_trap` |
+
 ### The one path to a motor
 | # | Hazard | Mechanism | Test |
 |---|---|---|---|
@@ -40,6 +45,7 @@ probes). Gate: `scripts\gate.cmd` must exit 0.
 | N5 | **Host-supplied sensor/AI values are trusted as inputs** (their accuracy/plausibility is the host's problem); guard only checks finite/range/unit/rate/origin | Validate sensors at the source; out-of-range sensor data is rejected only when it reaches `guard` |
 | N6 | **Index syntax `name[i]` is not yet usable** (lexer rejects `[` — fail-closed compile error) | Do not write index expressions expecting them to run |
 | N7 | **Multi-robot programs, C library calls from HUN, external AI keys/HTTP**: none exist in this repo | One robot per program; providers are host code via `AiProvider` |
+| N8 | **`hun_run_json` / `run_source` remember nothing between calls** (stateless: fresh motors/anchors each call) | Use `Session`/`hun_session_*` when state must persist; never use the stateless entry point as a rate-limit boundary across calls |
 
 ## How to verify this contract
 

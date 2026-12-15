@@ -3,6 +3,20 @@
 All notable changes to HUN. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*.md`).
 
+## [0.6.0] - 2026-12-15
+- Session API (DECISIONS D40): `Session::open/step/close` in Rust and
+  `hun_session_open/step/close` in the C ABI compile a program once
+  and keep safety state (motors, per-round rate anchors + path
+  travel, hold, origins, proposals, counters) across steps. Opening
+  requires a finite seed from real state for every ratelimited
+  joint (refused otherwise). After a trap the session locks.
+  `hun_run_json`/`run_source` are unchanged and remain stateless per
+  call (documented in SAFETY_CONTRACT N8). MuJoCo demo now drives one
+  session end-to-end and reports step-time p50/p99/max (measured
+  wall-clock, not a real-time guarantee).
+- Includes D39 (hold:zero ratelimit carve-out) already released in
+  v0.5.1.
+
 ## [0.5.1] - 2026-12-15
 - Security fix (behavior change, DECISIONS D39): under `hold: zero`,
   a joint with `ratelimits` now KEEPS its last guarded value on
