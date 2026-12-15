@@ -15,9 +15,6 @@ rem prints the offending file. No fallback values anywhere: a missing
 rem binary or a JSON parse failure is a gate failure, not a pass.
 rem
 rem Usage: scripts\gate.cmd            (from anywhere; paths are anchored)
-rem D42: Cargo.lock must state the same hun-interp version as Cargo.toml
-rem (tag v0.6.1 shipped a stale 0.4.4 lock). Checked by both this gate
-rem and CI (package-version gate) so a bump cannot forget the lock.
 setlocal EnableDelayedExpansion
 set "ROOT=%~dp0.."
 for %%I in ("%ROOT%") do set "ROOT=%%~fI"
@@ -33,17 +30,8 @@ if errorlevel 1 (
   echo            run rustup with RUSTUP_HOME/CARGO_HOME pointing at .rustup/.cargo first.
   popd & exit /b 1
 )
-echo GATE: cargo =
+echo GATE: cargo = 
 cargo --version || (popd & exit /b 1)
-
-echo === Cargo.lock version must match Cargo.toml (D42) ===
-set "PY=.venv\Scripts\python.exe"
-if not exist "%PY%" set "PY=python"
-"%PY%" -c "import re,sys; t=open('Cargo.toml').read(); l=open('Cargo.lock').read(); tv=re.search(r'(?m)^version\s*=\s*.([0-9.]+).',t).group(1); e=re.search(r'hun-interp.\s*version\s*=\s*.([0-9.]+).',l,re.S); lv=e.group(1) if e else ''; print('Cargo.toml='+tv+' Cargo.lock hun-interp='+lv); sys.exit(0 if tv==lv else 1)"
-if errorlevel 1 (
-  echo GATE FAIL: Cargo.lock hun-interp version differs from Cargo.toml -- run cargo update -w and commit Cargo.lock
-  popd & exit /b 1
-)
 
 echo === cargo test ===
 cargo test
