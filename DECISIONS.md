@@ -387,3 +387,9 @@ red-team เจอ 3 root cause (7 ไฟล์ breach, 51 หยุดถูก
 - เดโม MuJoCo (`demo/mujoco_pick2.py`) เปลี่ยนจาก subprocess ต่อ waypoint เป็น session เดียวตลอด (cdylib ผ่าน ctypes) และวัดเวลา step เป็น p50/p99/max ส่งท้ายโดยระบุว่าไม่ใช่การรับประกัน real-time
 หลักฐาน: RED tests สามตัว (`session_rate_limit_holds_across_steps` — 0->2.5 และ 0->-2.5 reject ข้าม step, `session_open_requires_seeds_for_capped_joints`, `session_locks_after_trap`) ผ่านหลังแก้ + ทดสอบ C ABI จริงผ่าน ctypes (seed ครบ step ถูก, ไม่ seed = NULL) + เดโมรันจบพร้อมตัวเลขเวลา step
 ขอบเขต: ไม่ทำ name[i]/FFI เรียก C/ROS2/hardware ตามคำสั่ง; ไม่เปลี่ยน semantics ของ `run_source` เดิม
+
+### ผล red-team D40 (fresh subagent, 34 probes) และการปิดช่อง crash ของ handle
+มอเตอร์/rate/seed/trap-lock/readback/hold ผ่านหมดทุกการโจมตี (0 motor breaches); เจอ 3 เคส host crash จาก handle ที่ตาย/ปิดซ้ำ/ปลอม (`hun_session_step/close` deref ตรงโดยไม่ validate) — วัดซ้ำเองได้ heap corruption (STATUS_HEAP_CORRUPTION) ในเทส RED `session_handle_misuse_never_crashes` ก่อนแก้
+การปิด: handle กลายเป็น (slot<<32)|generation เทียบกับ registry กลางทุกครั้งก่อน deref; close เอาออกจาก registry ก่อน free และ idempotent (ปิดซ้ำ/ปลอม = no-op); step บน handle ไม่รู้จัก/ปิดแล้ว = trap JSON ไม่ crash; ข้อความ trap ของ consumed เหมือนกันทั้งสอง engine; propose ใหม่ปลด consumed ของ joint นั้น (ไม่งั้นรอบที่สองของโปรแกรมวนลูปจะ trap ปลอม)
+หลักฐาน: crash probes เดิม 4 เคส (stale/double/garbage/null) รอดหมด rc=0 หลังแก้, gate เต็ม rc=0 suites 60/60
+ข้อจำกัดที่บันทึกต่อ: seed ที่ finite แต่นอก limits ยังเปิดได้ (ค่ามันอยู่นอกช่วงแต่ขยับหนี cap ไม่ได้เพราะทุก guard reject) — โฮสต์ต้องตรวจ seed เอง; restart session = ความปลอดภัยเท่ากับคุณภาพ seed ของโฮสต์ (N3/N8)
