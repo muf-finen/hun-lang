@@ -371,3 +371,9 @@ red-team เจอ 3 root cause (7 ไฟล์ breach, 51 หยุดถูก
 การปิด (RED test `redteam_breaches_are_closed` ก่อนแก้): B1 = consumed-origin set (unwrap ซ้ำของ origin เดิม trap ข้อความเดียวกันทั้งสอง engine; propose ใหม่ปลด origin นั้น) + spent-episode ของค่าที่ unwrap แล้ว (episode stamp ต่อ unwrap/readback, guard ซ้ำของ episode เดียวกัน reject) B2 = FJ op FJ origin เดียวกันคง origin (ซ้าย) ทั้ง interpreter และ binop ที่ generate (รวมใน fn body) B3 = ratelimit วัด endpoint-vs-anchor **และ** cumulative path travel ของ guard ที่สำเร็จในรอบ (anchor reset ทุกรอบเหมือนเดิม) ส่วน codegen joint-read/fn-arg ต้องแตกบล็อกก่อน bump episode (E0506) และประเมินอาร์กิวเมนต์ fn ลง temp ก่อนส่ง &mut ctx (temp-first แบบ D36)
 หลักฐาน: รีรัน 62 probes เดิมบน binary ใหม่ = ไม่มี breach เหลือ (STILL BREACHING: []), differentials ของไฟล์ breach ทั้ง 7 MATCH เป๊ะ, gate เต็มต้องผ่านก่อน commit นี้
 
+## D39 — hold: zero ต้องไม่ข้าม ratelimit (v0.5.1)
+
+ที่มา: เจ้าของโครงการชี้ช่องโหว่: เพดาน 0.1rad, `main` set a=2.0rad, `hold: zero` แล้ว reject ทำให้ a กระโดดเป็น 0.00 — การเซ็ตเป็น 0 คือคำสั่งมอเตอร์ก้อนใหญ่ที่ข้ามเพดานอัตราโดยตรง พิสูจน์ซ้ำด้วย RED test `hold_zero_keeps_ratelimited_joint_on_reject_trap_missing` (a=0.00rad บนโค้ดเดิม)
+การตัดสิน: ภายใต้ `hold: zero` joint ที่มี `ratelimits` **คงค่าล่าสุดที่ผ่าน guard ไว้** ในทุกเหตุการณ์ (guard reject, trap, sensor Missing) ทั้ง interpreter และ generated runtime (helper `apply_hold_zero`/`has_ratelimit` ตัวเดียวกันทุกจุด) joint ที่ไม่มี ratelimits ยังเซ็ตเป็น 0 ตามเดิมและข้อความ HOLD(zero) ยังพิมพ์เฉพาะจุดที่เซ็ตจริง
+ผลกระทบ: โปรแกรมเดิมที่พึ่ง hold:zero บน joint ที่มี ratelimits จะเห็นค่าค้างแทน 0 — เป็นการเปลี่ยนพฤติกรรมที่ผู้ใช้เห็น จึงต้องออกเป็น v0.5.1 พร้อมหมายเหตุว่า v0.5.0 และก่อนหน้าข้าม rate limit ได้ผ่านช่องนี้
+หลักฐาน: RED->GREEN test ข้างบนครอบทั้งสามเหตุการณ์ + compiled==interp byte-identical บน repro โจทย์ทั้ง reject/trap/missing; gate ต้องผ่านก่อน tag

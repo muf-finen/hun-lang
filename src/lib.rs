@@ -2588,4 +2588,40 @@ robot r {{
         assert_eq!(out.outcome, "reject", "B3 oscillation past cap must reject: {out:?}");
         assert!(out.rejects >= 1, "{out:?}");
     }
+
+    // ---- D39 hold:zero must not bypass ratelimits (RED first) ----
+    // Owner repro: cap 0.1rad, main sets a=2.0rad, hold:zero, then a
+    // reject makes `a` jump to 0.00. On ratelimited joints hold:zero
+    // must KEEP the last guarded value on reject/trap/missing-sensor;
+    // zeroing applies only to joints WITHOUT ratelimits (documented).
+    #[test]
+    fn hold_zero_keeps_ratelimited_joint_on_reject_trap_missing() {
+        let base = "hun 0\nrobot r {\n  joints: a: rad, b: rad\n  sensors: force0: N\n  limits: a: -3.0rad..3.0rad, b: -3.0rad..3.0rad\n  ratelimits: a: 0.1rad\n  hold: zero\n  reflex c() -> rad { deadline 0.002s\n    if present(sense force0) { print(sense force0) }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main {\n    set a = guard(2.0rad, a)\n    set b = guard(-1.5rad, b)\n{body}  }\n}\n";
+        // reject path (out-of-range guard on both joints)
+        let src = base.replace("{body}", "    set a = guard(99.0rad, a)\n    set b = guard(99.0rad, b)\n");
+        let out = run_source(&src, 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "reject", "{out:?}");
+        assert_eq!(out.motors.get("a").map(|s| s.as_str()), Some("2.00rad"),
+            "ratelimited joint must keep last value on reject, not jump to 0: {out:?}");
+        assert_eq!(out.motors.get("b").map(|s| s.as_str()), Some("0.00rad"),
+            "unratelimited joint still zeroes under hold:zero: {out:?}");
+
+        // trap path (runtime division by zero via sensor)
+        let src = "hun 0\nrobot r {\n  joints: a: rad, b: rad\n  sensors: denom0: dimensionless\n  limits: a: -3.0rad..3.0rad, b: -3.0rad..3.0rad\n  ratelimits: a: 0.1rad\n  hold: zero\n  reflex c() -> rad { deadline 0.002s\n    if present(sense denom0) { print(1.0rad / sense denom0) }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main {\n    set a = guard(2.0rad, a)\n    set b = guard(-1.5rad, b)\n  }\n}\n";
+        let mut sens = HashMap::new();
+        sens.insert("denom0".to_string(), 0.0);
+        let out = run_source(src, 1, &HashMap::new(), &sens);
+        assert_eq!(out.outcome, "trap", "{out:?}");
+        assert_eq!(out.motors.get("a").map(|s| s.as_str()), Some("2.00rad"),
+            "ratelimited joint must keep last value on trap: {out:?}");
+        assert_eq!(out.motors.get("b").map(|s| s.as_str()), Some("0.00rad"), "{out:?}");
+
+        // missing-sensor path: reflex touches absent denom0 with hold:zero
+        let out = run_source(src, 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "ok", "{out:?}");
+        assert_eq!(out.motors.get("a").map(|s| s.as_str()), Some("2.00rad"),
+            "ratelimited joint must keep last value on missing sensor: {out:?}");
+        assert_eq!(out.motors.get("b").map(|s| s.as_str()), Some("0.00rad"), "{out:?}");
+        let _ = base;
+    }
 }
