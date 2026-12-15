@@ -486,3 +486,107 @@ fn compiled_matches_interpreter_d35_builtins_nested_ctx_calls() {
     assert!(eq, "json mismatch (wall-clock overruns normalized; interp={} compiled={})\ninterp: {want_text}\ncompiled: {gtext}",
         wi.as_deref().unwrap_or("<missing>"), gc.as_deref().unwrap_or("<missing>"));
 }
+
+// D43.4 serial deadline differential (owner item-1d, added before any
+// merge of 95f936f): the parallel corpus normalizes the wall-clock
+// overruns counter because 16 workers race a 2ms deadline. Here cases
+// run ONE AT A TIME and overruns is compared EXACTLY -- no
+// normalization. Margins are measured, not guessed. Correct probes
+// (deadline 1ms, file content verified): at 200000 iterations the
+// interpreter overruns but compiled code does not (compiled is
+// faster -- a REAL engine-speed difference, confirmed at rounds=12:
+// interp traps at 10, compiled stays ok at 0); both sides overrun
+// from 3000000 in a single round, but rounds=12 then diverges again
+// (interp hits its fuel budget and traps at overruns=3, compiled has
+// no fuel budget and traps by streak at overruns=5). So NO heavy
+// multi-round case can match exactly by construction; the only exact
+// serial agreements are the light cases (never overrun either side)
+// plus single-round heavy-ok at 3000000. That is the honest
+// boundary: overruns equality is asserted where it is decidable,
+// and the heavy multi-round divergence is DOCUMENTED below as a
+// known engine difference, not hidden by normalization. Fuel is a
+// machine-independent divergence (deterministic budget, interp
+// only); deadline overruns are wall-clock on both engines.
+#[test]
+fn serial_deadline_differential_overruns_match_exactly() {
+    let rustc = std::env::var("HUN_RUSTC").ok().filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "rustc".to_string());
+    let interp = env!("CARGO_BIN_EXE_hun-interp").to_string();
+    let tmp = std::env::temp_dir().join("hun-m5-serial-deadline");
+    std::fs::create_dir_all(&tmp).unwrap();
+
+    // Decidable cases: exact equality, no normalization. Light bodies
+    // never overrun either side; heavy-ok is a SINGLE round at
+    // 3000000 (both overrun exactly once, inside fuel budget).
+    // t02-light is the corpus file that flaked under parallelism.
+    let cases: &[(&str, &str, &[&str])] = &[
+        ("light",
+         "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.001s\n    let x = 0.001rad\n    print(overruns())\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(0) }\n}\n",
+         &["--rounds", "3"]),
+        ("heavy-ok",
+         "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.001s\n    for i in 0..<3000000 { let x = 0.001rad }\n    print(overruns())\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(0) }\n}\n",
+         &["--rounds", "1"]),
+        // The corpus file that flaked under parallelism (t02 shape):
+        // light, deadline 2ms, main prints, reflex nearly empty.
+        ("t02-light",
+         "hun 0\nrobot arm1 {\n  joints: shoulder: rad, elbow: rad, grip: m\n  sensors: force0: N\n  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..0.08m\n  hold: keep\n  reflex control() -> rad {\n    deadline 0.002s\n    if present(proposal_shoulder) {\n      set shoulder = guard(unwrap_untrusted(proposal_shoulder), shoulder)\n    }\n    return 0.0rad\n  }\n  think plan() -> dimensionless {\n    deadline 0.1s\n    propose shoulder = ai(\"pick\")\n    return 0.0\n  }\n  main {\n    print(0.75)\n  }\n}\n",
+         &["--rounds", "1"]),
+    ];
+
+    for (label, src, extra) in cases {
+        let stem = format!("serial-{label}");
+        let hun_path = tmp.join(format!("{stem}.hun"));
+        std::fs::write(&hun_path, src).unwrap();
+        let mut args: Vec<String> = vec![hun_path.to_string_lossy().into_owned(), "--json".to_string()];
+        args.extend(extra.iter().map(|s| s.to_string()));
+        let refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
+
+        // Sequential by construction: one case at a time, no threads.
+        let (want_rc, want_text) = run(&interp, &refs);
+        let rs_path = tmp.join(format!("{stem}.rs"));
+        let (crc, ctext) = run(&interp, &[hun_path.to_string_lossy().as_ref(), "--compile", rs_path.to_string_lossy().as_ref()]);
+        assert_eq!(crc, 0, "{label}: --compile must succeed: {ctext}");
+        let exe_path = tmp.join(format!("{stem}.exe"));
+        let r = Command::new(&rustc)
+            .args(["-O", &rs_path.to_string_lossy(), "-o", &exe_path.to_string_lossy()])
+            .output().expect("rustc");
+        assert!(r.status.success(), "{label}: rustc failed: {}", String::from_utf8_lossy(&r.stderr));
+        let (grc, gtext) = run(&exe_path.to_string_lossy(), &refs);
+
+        assert_eq!(grc, want_rc, "{label}: rc compiled={grc} interp={want_rc}\ncompiled: {gtext}\ninterp: {want_text}");
+        assert_eq!(raw_overruns(want_text.trim()), raw_overruns(gtext.trim()),
+            "{label}: overruns must match EXACTLY serially (interp={} compiled={})\ninterp: {want_text}\ncompiled: {gtext}",
+            raw_overruns(want_text.trim()).unwrap_or("<missing>"),
+            raw_overruns(gtext.trim()).unwrap_or("<missing>"));
+        assert_eq!(gtext.trim(), want_text.trim(),
+            "{label}: full --json must match byte-for-byte serially\ninterp: {want_text}\ncompiled: {gtext}");
+    }
+
+    // Documented divergence (measured, rounds=12, deadline 1ms):
+    // interp traps on the overrun streak, compiled does not, at
+    // 200000 iterations -- compiled code is simply faster past the
+    // deadline. This is asserted as a KNOWN difference, not equality:
+    // both outcomes must be loud (trap vs ok with overruns=0), never
+    // silent. Any change here must be re-measured and re-documented.
+    let div_src = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.001s\n    for i in 0..<200000 { let x = 0.001rad }\n    print(overruns())\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(0) }\n}\n";
+    let div_path = tmp.join("serial-divergence.hun");
+    std::fs::write(&div_path, div_src).unwrap();
+    let dp = div_path.to_string_lossy().into_owned();
+    let (irc, itext) = run(&interp, &[&dp, "--json", "--rounds", "12"]);
+    let rs_path = tmp.join("serial-divergence.rs");
+    let (crc, ctext) = run(&interp, &[&dp, "--compile", rs_path.to_string_lossy().as_ref()]);
+    assert_eq!(crc, 0, "divergence case: --compile must succeed: {ctext}");
+    let exe_path = tmp.join("serial-divergence.exe");
+    let r = Command::new(&rustc)
+        .args(["-O", &rs_path.to_string_lossy(), "-o", &exe_path.to_string_lossy()])
+        .output().expect("rustc");
+    assert!(r.status.success(), "divergence case: rustc failed: {}", String::from_utf8_lossy(&r.stderr));
+    let (grc, gtext) = run(&exe_path.to_string_lossy(), &[&dp, "--json", "--rounds", "12"]);
+    let i_ov = raw_overruns(itext.trim()).unwrap_or("<missing>").to_string();
+    let g_ov = raw_overruns(gtext.trim()).unwrap_or("<missing>").to_string();
+    assert_eq!(irc, 4, "interp must trap on the 10-streak at 200000 (rc={irc}): {itext}");
+    assert_eq!(grc, 0, "compiled must stay ok at 200000 (faster past deadline; rc={grc}): {gtext}");
+    assert!(i_ov != "0" && g_ov == "0",
+        "documented divergence changed (interp overruns={i_ov}, compiled={g_ov}) -- re-measure and re-document, do not just update this assert");
+}
+
