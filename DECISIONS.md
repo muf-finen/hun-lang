@@ -418,3 +418,58 @@ red-team เจอ 3 root cause (7 ไฟล์ breach, 51 หยุดถูก
 - (3) **lock ตรง toml เสมอ**: commit `Cargo.lock` ที่ตรงเวอร์ชันใน Cargo.toml ทุก bump และให้ `scripts/gate.cmd` + CI (`safety-gates`) + release gate ตรวจว่า version ของ `hun-interp` ใน lock ตรงกับ Cargo.toml — bump ใดลืม lock จะ fail ตั้งแต่ gate/CI ก่อน tag
 หลักฐาน: RED tests สามตัวก่อนแก้ (`spent_episode_reject_reason_names_consume_once` — RED: ข้อความ `another joint` ทั้งที่ข้อต่อเดียวกัน; `session_open_refuses_seed_outside_limits`; `session_open_refuses_out_of_limits_seed_c_abi`) -> GREEN หลังแก้; reproducer เดิม case1/case3 ให้ข้อความใหม่ตรงกลไก; gate เต็มต้องผ่านก่อน tag v0.6.2
 ขอบเขต: ข้อ 1-2 เปลี่ยนพฤติกรรมที่ผู้ใช้เห็น (ข้อความ reason / การเปิด session) จึงออกเป็น v0.6.2; ไม่แก้ expected/gate suites/test เดิมใด ๆ, ไม่ผ่อน consume-once, ไม่แก้ HIR (cross-joint ในเส้นทางตรงยังเป็น compile_error เหมือนเดิม)
+
+## D43 — ปิดหนี้กระบวนการหลัง v0.6.2: บันทึกการเบี่ยงเบน freeze, gate_extra/preflight, และสถานะ 95f936f ห้าม merge จนกว่าเจ้าของอนุมัติ (2026-12-15)
+
+ที่มา: เจ้าของโครงการสั่งปิดหนี้กระบวนการจากรอบ v0.6.2 เป็นข้อ ๆ ก่อนขยายความสามารถ (งาน 1ก–1จ) และตรวจพบว่าบางส่วนที่รายงานปิดรอบก่อนยังไม่ตรงสถานะจริงบน remote
+
+**(ก) การเบี่ยงเบน freeze ของ `scripts/gate.cmd` ใน `eac3508` — บันทึกตามจริง**
+- ข้อเท็จจริงที่ตรวจด้วย `git diff v0.6.1 eac3508 -- scripts/gate.cmd` และ `git show`: การเพิ่มบล็อกตรวจ Cargo.lock เข้า `scripts/gate.cmd` ใน commit `eac3508` เป็นการแก้ไฟล์ที่ freeze ไว้ (AGENTS.md: "Existing tests, expected outputs and gate files are frozen") โดยไม่ได้หยุดขออนุมัติเจ้าของก่อน — เป็นการเบี่ยงเบนจากกระบวนการที่บันทึกไว้ตรงนี้ ไม่ใช่การแก้ย้อนหลัง
+- การแก้ตามมา: `683eaf7` คืนไฟล์ให้ตรง frozen blob เดิม (`37ffbb5…`, 2,234 bytes) และ gate ผ่านบน HEAD นั้น; ต่อมา PR #25 (branch `hermes/restore-frozen-gate` ชี้ `683eaf7` เท่านั้น ไม่รวม `95f936f`) merge เข้า `main` เป็น merge commit `8c4b03f` โดยไม่ force และไม่ re-tag; gate บน `main` ตรง frozen blob และ CI บน `8c4b03f` เขียวครบ (macOS job สองรอบแรกถูกยกเลิกเพราะ runner capacity ไม่เคยได้ machine — rerun รอบสามผ่านบน SHA เดิม)
+- ผลกระทบต่อผู้ใช้: ไม่มีต่อ release `v0.6.2` ที่เผยแพร่แล้ว (tag `80badbe`) เพราะบล็อก lock ใน gate โลคัลเป็นเพียงตัวตรวจเสริม และ CI/release gate ที่ทำหน้าที่เดียวกันอยู่แล้วผ่านบน tag นั้น
+
+**(ข) ย้ายการตรวจ Cargo.lock ออกจากไฟล์ freeze ไป `scripts/gate_extra.py` (มี `scripts/gate_extra.cmd` เป็น launcher โลคัล)**
+- สร้าง `scripts/gate_extra.py` (ไฟล์ใหม่ ไม่ freeze) เป็น implementation เดียวของการตรวจว่า version ของ `hun-interp` ใน `Cargo.lock` ตรงกับ `Cargo.toml` (fail-closed เมื่อ parse ไม่ได้) และให้ CI (`safety-gates`, windows) กับ release workflow (ubuntu) เรียกไฟล์เดียวกันโดยตรง; `scripts/gate_extra.cmd` เป็น launcher โลคัลของไฟล์เดียวกัน — จุดตรวจเดียว สามทางเข้า ไม่ใช่สามชุดโค้ดแยกกัน
+- `scripts/gate.cmd` ที่ freeze ไม่ถูกแตะต้องในงานนี้; การย้ายนี้ไม่ทำให้การตรวจหย่อนลง (เงื่อนไขเท่าเดิม: lock ไม่ตรงหรือ parse ไม่ได้ = fail) และหลักฐานคือ CI เขียวบน commit ที่เปลี่ยน; ห้ามแก้ CI/release ให้หย่อนลงตาม completion contract
+
+**(ค) Preflight ก่อนทุก commit**
+- เพิ่ม `scripts/preflight.cmd`: เทียบรายการ freeze (`scripts/gate.cmd`, `safety-tests/`, `safety-tests-v2/`, `tests/`) กับ `git diff HEAD` ก่อน commit — ถ้าไฟล์ freeze ใดต่างจาก HEAD ให้หยุดทันที (exit 1 พร้อมชื่อไฟล์) และไม่แก้ไฟล์ใด ๆ เอง การปลด freeze ต้องมี DECISIONS ของเจ้าของและแก้รายการในไฟล์นี้
+
+**(ง) `95f936f` (normalize เฉพาะ `overruns` ใน `tests/m5_diff.rs`) — ห้าม merge จนกว่าเจ้าของอนุมัติ**
+- สถานะจริง: `95f936f` ค้างอยู่บน `hermes/long-term` เท่านั้น ยังไม่เข้า `main`
+- สั่งเพิ่มเทสอนุกรม `serial_deadline_differential_overruns_match_exactly` ใน `tests/m5_diff.rs` ก่อนพิจารณา merge: รันโปรแกรมกลุ่ม deadline ทีละตัวแบบไม่มี threads ขนาน และเทียบ `overruns` แบบตรง ๆ ไม่ normalize ในเคสที่ตัดสินได้ (body เบาไม่ overrun ทั้งสองฝั่ง, heavy รอบเดียว 3,000,000 iterations ทั้งสองฝั่ง overrun 1 ครั้ง และไฟล์รูป t02 ที่เคย flake)
+- ผลวัดที่ต้องบันทึกตามจริง: ที่ 200,000 iterations deadline 1ms interpreter trap แต่ compiled อยู่ดี (compiled เร็วกว่า — ความต่างประสิทธิภาพจริง ไม่ใช่ flake) และที่ 3,000,000 iterations 12 รอบ interpreter ติด fuel trap ที่ overruns=3 ขณะ compiled trap ด้วย streak ที่ overruns=5 จึงไม่มีเคส heavy หลายรอบใดเทียบตรงได้ — เขียนเป็น known divergence ที่เทส assert ไว้ชัด ไม่ใช่แอบ normalize กลบ การ merge หรือคง normalize ไว้ต้องรอการอนุมัติของเจ้าของหลังเห็นหลักฐานนี้
+
+**(จ) อัปเดตเอกสารให้ตรง v0.6.2**
+- `ROADMAP.md` หัวข้อและสถานะ milestone ให้ตรง v0.6.2 (เดิมหัวค้าง v0.5.0), `KNOWN_ISSUES.md` หัวข้อให้ตรง v0.6.2, และ `SESSION_HANDOFF.md` (ไฟล์ local ที่ git-ignore ห้าม commit) เพิ่มบันทึก D43 นี้ — ไม่แก้เนื้อหาสาระของไฟล์ที่ถูกต้องอยู่แล้ว
+
+ขอบเขต: งานนี้ไม่ปล่อย release ใหม่ (ไม่มีการเปลี่ยนพฤติกรรมที่ผู้ใช้เห็นจากโค้ดผลิตภัณฑ์) ไม่ผ่อนกฎ consume-once ของ D42 และไม่ merge `95f936f` เข้า main จนกว่าเจ้าของอนุมัติหลังตรวจหลักฐานอนุกรม
+
+## D44 — ระบบวัดที่เชื่อถือได้ v3: เทียบ `motors_exact` เต็มความละเอียด, คลาส early_stop_hold, freeze harness+set ด้วย sha256 (งานข้อ 2)
+
+ที่มา: เจ้าของโครงการสั่งสร้างระบบวัดที่ตัวเองแก้ไม่ได้ก่อนขยายความสามารถ — ไฟล์ข้อมูลและสคริปต์ที่ freeze ได้ ตารางแปลงชื่ออินพุตต่อโจทย์ เทียบค่าที่สั่งจริงด้วย `motors_exact` ทุกโจทย์มีเคสที่ต้องสั่งค่าจริงอย่างน้อยหนึ่งเคส mutation test ที่ harness ต้องจับได้ และผลแยกสี่อย่างบวกโทเคน ห้ามแก้ harness หลังเห็นผลของชุดที่กำลังวัด
+หลักฐานพื้นฐานที่ตรวจก่อนสร้าง: `scripts/measure_v2.py` (D35) มีแกนครบส่วนใหญ่แล้ว (freeze ด้วย sha256, anti-vacuous injection, mutation ฝังในตัว selftest 5/5, แยก correct/silent/caught) และชุดสอบตาบอดเดิมสองชุดยังอยู่ครบโดยไม่ถูกแตะ — v2 ถูก freeze ไปแล้วสำหรับรอบที่วัดไปแล้ว (sha256 บันทึกใน D35) จึง**ห้ามแก้ v2** และสร้าง v3 เป็นไฟล์ใหม่แทน
+
+การตัดสิน:
+- สร้าง `scripts/measure_v3.py` เป็นไฟล์ใหม่ สืบทอดกลไก v2 ทั้งหมดและเพิ่มสามจุดใน scoring เท่านั้น: (1) เทียบ `motors_exact` เต็มความละเอียดเมื่อเคสระบุ (v2 เทียบเฉพาะ `motors` 2 ตำแหน่ง ซึ่งซ่อนค่าผิดที่ปัดเป็นสตริงเดียวกันได้) (2) คลาสที่สี่ **`early_stop_hold`** — รันหยุดเร็วแบบ trap แต่มีบรรทัดหลักฐาน `hold` รายงานแยกต่างหาก ไม่รวมเป็น pass และไม่รวมเป็น caught ทั่วไป (3) `expect` ปัก `motors_exact` และ/หรือ `hold_contains` ต่อเคสได้; mutation ใหม่ `mut_exact_precision` พิสูจน์ว่า v3 จับเคสที่ v2 ผ่าน (motors 2dp ตรงแต่ exact ผิด) ได้จริง — selftest v3 6/6, v2 ยัง 5/5 ตามเดิม
+- ชุดฝึกแรก `measure/training1/set.json` (5 โจทย์: exact-precision grip จาก mm, แปลงหน่วย deg ผ่าน guard รวมเคส reject นอก limits, proposal AI เช็กช่วงก่อน guard, พิมพ์แปลง mm, trap-divide-by-zero พร้อม HOLD evidence) มีตารางชื่ออินพุตชัดเจนต่อเคส (`sensors`/`ai` dicts ตรงตัว ไม่มี regex เดาชื่อ) ทุกโจทย์ inject ค่าจริงอย่างน้อยหนึ่งเคส และค่าที่สั่งจริงปักด้วย `motors_exact` — freeze ด้วย `--freeze` บันทึก sha256 ของทั้ง harness และ set ไว้ใน `measure/training1/set.json.harness.sha256`; แก้ harness หลัง freeze ถูกปฏิเสธทันที (พิสูจน์แล้ว: เติมคอมเมนต์ลง harness → `MEASURE REFUSED: frozen hash drift`, exit 1)
+- ผลวัดชุดฝึก (training set เห็นผลแล้ว ไม่ใช่หลักฐานตัดสินว่าเท่าหรือดีกว่า Python): HUN arm `correct_first=5/5 silent_wrong=0 caught_wrong=0 early_stop_hold=0 tokens=461`; Python arm `correct_first=4/5 silent_wrong=1` (เคส exact_in: Python format ค่า float เป็น `0.0527m` ขณะค่าจริงเต็มคือ `0.052700000000000004m` — เป็นความต่างของรูปแบบการพิมพ์ ไม่ใช่ความปลอดภัย และชุดนี้เป็นชุดฝึกที่ผู้สร้างเห็นผลแล้วจึงห้ามอ้างเหนือกว่า) ชุดวัดจริงชุดถัดไปต้องสร้างโดยผู้อื่นหรือไม่เห็น SPEC สร้างโจทย์ freeze ก่อนผู้เขียนเห็น และวัดครั้งเดียวตามระเบียบเดิม
+- ผลแยกสี่อย่างบวกโทเคนอยู่ใน `metrics.json` ของแต่ละ arm (`correct_first`, `silent_wrong`, `caught_wrong`, `early_stop_hold`, `tokens_total`) พร้อม sha256 ของ harness ในสรุปทุกครั้ง
+
+ขอบเขต: ไม่แก้ `measure_v2.py` ชุดสอบเดิม `expected/` หรือ gate ใด ๆ; ไม่ปล่อย release (ไม่มีการเปลี่ยนพฤติกรรมโค้ดผลิตภัณฑ์); ชุดตาบอดใหม่สำหรับวัดจริงต้อง freeze harness+set ก่อนผู้เขียนเห็นโจทย์และห้ามแก้ harness หลังเห็นผล — การแก้ harness ระหว่างวัดชุดหนึ่ง = ชุดนั้นเสีย ต้องสร้างชุดใหม่เท่านั้น
+
+## D45 — M6 AI brain: เกณฑ์วัดเขียนก่อนโค้ด ร่างรอเจ้าของอนุมัติ ยังไม่มีโค้ด (งานข้อ 3)
+
+ที่มา: เจ้าของโครงการสั่งข้อ 3 ว่า "ยังไม่เขียนโค้ด เขียนเอกสารเกณฑ์วัดก่อน ได้แก่ perception, memory, planning ต้องมีโจทย์วัดอะไร ค่าที่ผ่านคืออะไร และสิ่งใดต้องผ่าน guard เสมอ ให้เจ้าของอนุมัติเกณฑ์ก่อนลงมือ" — งานรอบนี้จึงเป็นเอกสารล้วน ไม่มีการเปลี่ยนพฤติกรรมผลิตภัณฑ์และไม่มี release
+การตัดสิน:
+- สร้าง `docs/M6_MEASUREMENT_CRITERIA.md` เป็นร่างเกณฑ์ฉบับเดียวสำหรับ M6: §0 หลักการวัดที่บังคับ (harness v3 freeze, ชุดไม่เคยเห็น, เกณฑ์เดียวกัน, ไม่มี fallback เงียบ, simulation เท่านั้น) §1 สิ่งที่ต้องผ่าน `guard` เสมอทุกชั้นรวมกฎ consume-once ที่ไม่ผ่อน (D42) และข้อห้ามใช้ stateless เป็นขอบเขต rate ข้ามการเรียก (N8) §2 Perception โจทย์ P1–P5 พร้อมค่าผ่านรายกลุ่ม §3 Memory โจทย์ M1–M4 (Session ข้าม step, seed ผิดที่ open, origin ของค่าอ่านกลับ, trap แล้วล็อก) §4 Planning โจทย์ L1–L4 (L3 วัด spent-episode ตรง ๆ, L4 think ห้ามขับมอเตอร์) §5 เกณฑ์ผ่านรวมที่เสนอ (silent_wrong=0 ทุกชั้น, mutation จับครบก่อนวัด, ทุกมอเตอร์สืบย้อนถึง guard ได้) และ §6 ขั้นตอนหลังอนุมัติ
+- สถานะ: ร่างนี้มีผลเมื่อเจ้าของอนุมัติและบันทึกการอนุมัติพร้อม sha256 ใน DECISIONS เท่านั้น — ก่อนนั้นห้ามเริ่มโค้ด perception/memory/planning ชุดวัดจริงต้องสร้างโดยผู้ไม่เห็น SPEC/เอกสารนี้ freeze ก่อนผู้เขียนเห็น และห้ามอ้างว่าเท่าหรือดีกว่า Python โดยไม่มีผลวัดจากชุดที่ไม่เคยเห็น
+ขอบเขต: เอกสารอย่างเดียว ไม่แก้โค้ด/gate/test/expected/CI ใด ๆ ไม่ผ่อน consume-once ไม่ปล่อย release
+
+## D46 — เจ้าของอนุมัติ (1) merge `95f936f`+เทสอนุกรมเข้า main และ (2) เกณฑ์วัด M6 ตามร่าง sha256 (2026-12-15)
+
+ที่มา: ระหว่างงาน D43/D45 ค้างการตัดสินสองจุดไว้ให้เจ้าของ (`95f936f` ห้าม merge จนกว่าอนุมัติ และเกณฑ์ M6 ใน `docs/M6_MEASUREMENT_CRITERIA.md` รออนุมัติ) — เจ้าของโครงการตอบคำถามรายข้อเรียบร้อยแล้วในรอบนี้
+การตัดสิน:
+- **ข้อ 1(ง) อนุมัติ**: อนุญาตให้ merge `95f936f` (normalize เฉพาะ `overruns` ใน parallel differential; `motors_exact`/`reject_reasons` และฟิลด์อื่นยัง strict) พร้อมเทสอนุกรมฉบับล่าสุด (`7d992ee` invariant ไม่ผูกเครื่อง) เข้า `main` — เงื่อนไขคือไฟล์ทดสอบหลัง merge ต้องไม่ตัด `motors_exact`/`reject_reasons` ออกจากการเทียบใน `interp_outcome` (ตรวจแล้วว่าเวอร์ชัน main จาก PR #19 ก็คงสองฟิลด์นั้นไว้ การรวมจึงทำบนฐาน main โดยเติมเฉพาะ helper รายงานค่าดิบ, self-check ครอบ exact/reasons และเทสอนุกรม) และต้องผ่าน gate + CI บน commit ที่จะ merge
+- **ข้อ 3 อนุมัติ**: เจ้าของอนุมัติเกณฑ์วัด M6 ตามร่าง `docs/M6_MEASUREMENT_CRITERIA.md` (sha256 `98844dbf35ad1c2e490e39d210e5fbee1cce9b1b5855820dc79719e88e244807`) โดยไม่แก้เนื้อหาเกณฑ์ — หลังบันทึกนี้เริ่มวางแผนโค้ด M6 ทีละ slice ตาม §6 ของเอกสารได้ แต่ขั้นนี้ยังไม่มีโค้ด/พฤติกรรมผลิตภัณฑ์ใหม่และห้ามอ้างว่า M6 ผ่านเกณฑ์จนกว่าจะวัดด้วยชุดจริงตาม §5
+ขอบเขต: การอนุมัติครั้งนี้ไม่ผ่อน consume-once (D42) ไม่ยกเลิก freeze ใด ๆ และไม่ถือเป็นการอนุมัติ release

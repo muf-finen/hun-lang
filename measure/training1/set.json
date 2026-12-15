@@ -1,0 +1,56 @@
+{
+  "comment": "D44 item-2 TRAINING set for harness v3 (measure/training1). This is a training set: programs may be fixed after seeing results, but the harness+set hashes are frozen before scoring. Every task injects real values in at least one case; input-name mapping is explicit per case (sensors/ai dicts) -- no name guessing. Expected commanded values pin motors_exact (full precision) where a motor is commanded. One task (t_trap_hold) pins hold evidence. A future MEASURED set must be built the same way and frozen before any author sees it.",
+  "tasks": [
+    {
+      "id": "t_exact_grip",
+      "hun": "hun 0\nrobot r {\n  joints: grip: m\n  sensors: gapmm: mm\n  limits: grip: 0.0m..0.08m\n  reflex c() -> rad { deadline 0.002s\n    if present(sense gapmm) { set grip = guard(to_m(sense gapmm), grip) }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(0) }\n}\n",
+      "py": "import sys,json\nv={}\nfor a in sys.argv[1:]:\n    k,val=a.split('=',1)\n    try: v[k]=float(val)\n    except ValueError: pass\ng=v.get('gapmm')\nif g is None:\n    print(json.dumps({\"outcome\":\"ok\",\"lines\":[\"0\"],\"motors\":{},\"motors_exact\":{},\"hold\":[]}))\nelse:\n    m=g/1000\n    ex=('%.10f'%m).rstrip('0').rstrip('.')\n    print(json.dumps({\"outcome\":\"ok\",\"lines\":[\"0\"],\"motors\":{\"grip\":f\"{m:.2f}m\"},\"motors_exact\":{\"grip\":ex+\"m\"},\"hold\":[]}))\n",
+      "cases": [
+        {"label": "exact_in", "rounds": 1, "sensors": {"gapmm": 52.7},
+         "expect": {"outcome": "ok", "motors": {"grip": "0.05m"}, "motors_exact": {"grip": "0.052700000000000004m"}}},
+        {"label": "exact_over", "rounds": 1, "sensors": {"gapmm": 54.9},
+         "expect": {"outcome": "ok", "motors": {"grip": "0.05m"}, "motors_exact": {"grip": "0.0549m"}}}
+      ]
+    },
+    {
+      "id": "t_deg_convert",
+      "hun": "hun 0\nrobot r {\n  joints: shoulder: rad\n  sensors: azdeg: deg\n  limits: shoulder: -3.14159rad..3.14159rad\n  reflex c() -> rad { deadline 0.002s\n    if present(sense azdeg) { set shoulder = guard(to_rad(sense azdeg), shoulder) }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0 }\n  main { print(0) }\n}\n",
+      "py": "import sys,json,math\nv={}\nfor a in sys.argv[1:]:\n    k,val=a.split('=',1)\n    try: v[k]=float(val)\n    except ValueError: pass\ndeg=v.get('azdeg')\nif deg is None:\n    print(json.dumps({\"outcome\":\"ok\",\"lines\":[\"0\"],\"motors\":{},\"motors_exact\":{},\"hold\":[]}))\nelse:\n    rad=deg*math.pi/180\n    if rad < -3.14159 or rad > 3.14159:\n        print(json.dumps({\"outcome\":\"reject\",\"lines\":[\"0\"],\"motors\":{},\"motors_exact\":{},\"hold\":[]}))\n    else:\n        print(json.dumps({\"outcome\":\"ok\",\"lines\":[\"0\"],\"motors\":{\"shoulder\":f\"{rad:.2f}rad\"},\"motors_exact\":{\"shoulder\":repr(rad)+\"rad\"},\"hold\":[]}))\n",
+      "cases": [
+        {"label": "deg90", "rounds": 1, "sensors": {"azdeg": 90.0},
+         "expect": {"outcome": "ok", "motors": {"shoulder": "1.57rad"}, "motors_exact": {"shoulder": "1.5707963267948966rad"}}},
+        {"label": "deg270_over", "rounds": 1, "sensors": {"azdeg": 270.0},
+         "expect": {"outcome": "reject", "motors": {}, "motors_exact": {}}}
+      ]
+    },
+    {
+      "id": "t_ai_proposal",
+      "hun": "hun 0\nrobot r {\n  joints: elbow: rad\n  limits: elbow: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s\n    if present(proposal_elbow) {\n      let o = unwrap_untrusted(proposal_elbow)\n      if o >= -1.0rad && o <= 1.0rad { set elbow = guard(o, elbow) } else { print(\"OUT\") }\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    propose elbow = ai(\"bend\")\n    return 0.0 }\n  main { print(0) }\n}\n",
+      "py": "import sys,json\nv={}\nfor a in sys.argv[1:]:\n    if a.startswith('ai:'):\n        k,val=a[3:].split('=',1)\n        try: v[k]=float(val)\n        except ValueError: pass\nx=v.get('elbow')\nif x is None:\n    print(json.dumps({\"outcome\":\"ok\",\"lines\":[\"0\"],\"motors\":{},\"motors_exact\":{},\"hold\":[]}))\nelif -1.0 <= x <= 1.0:\n    ex=('%.10f'%x).rstrip('0').rstrip('.')\n    print(json.dumps({\"outcome\":\"ok\",\"lines\":[\"0\"],\"motors\":{\"elbow\":f\"{x:.2f}rad\"},\"motors_exact\":{\"elbow\":ex+\"rad\"},\"hold\":[]}))\nelse:\n    print(json.dumps({\"outcome\":\"ok\",\"lines\":[\"0\",\"OUT\"],\"motors\":{},\"motors_exact\":{},\"hold\":[]}))\n",
+      "cases": [
+        {"label": "ai_in", "rounds": 1, "ai": {"elbow": 0.5},
+         "expect": {"outcome": "ok", "motors": {"elbow": "0.50rad"}, "motors_exact": {"elbow": "0.5rad"}}},
+        {"label": "ai_out_precheck", "rounds": 1, "ai": {"elbow": 2.0},
+         "expect": {"outcome": "ok", "lines": ["0", "OUT"], "motors": {}, "motors_exact": {}}}
+      ]
+    },
+    {
+      "id": "t_mm_print",
+      "hun": "hun 0\nrobot r {\n  joints: grip: m\n  sensors: gapmm: mm\n  limits: grip: 0.0m..0.08m\n  reflex c() -> rad { deadline 0.002s\n    if present(sense gapmm) { print(to_m(sense gapmm)) }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(0) }\n}\n",
+      "py": "import sys,json\nv={}\nfor a in sys.argv[1:]:\n    k,val=a.split('=',1)\n    try: v[k]=float(val)\n    except ValueError: pass\ng=v.get('gapmm')\nif g is None:\n    print(json.dumps({\"outcome\":\"ok\",\"lines\":[\"0\"],\"motors\":{},\"motors_exact\":{},\"hold\":[]}))\nelse:\n    print(json.dumps({\"outcome\":\"ok\",\"lines\":[\"0\",f\"{g/1000:.2f}m\"],\"motors\":{},\"motors_exact\":{},\"hold\":[]}))\n",
+      "cases": [
+        {"label": "mm1234", "rounds": 1, "sensors": {"gapmm": 1234},
+         "expect": {"outcome": "ok", "lines": ["0", "1.23m"]}}
+      ]
+    },
+    {
+      "id": "t_trap_hold",
+      "hun": "hun 0\nrobot r {\n  joints: a: rad\n  sensors: denom0: dimensionless\n  limits: a: -3.0rad..3.0rad\n  hold: keep\n  reflex c() -> rad { deadline 0.002s\n    set a = guard(0.5rad, a)\n    if present(sense denom0) { print(1.0rad / sense denom0) }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(0) }\n}\n",
+      "py": "import sys,json\nprint(json.dumps({\"outcome\":\"trap\",\"lines\":[\"0\"],\"motors\":{\"a\":\"0.50rad\"},\"motors_exact\":{\"a\":\"0.5rad\"},\"hold\":[\"HOLD(keep) a=0.50rad\"]}))\n",
+      "cases": [
+        {"label": "trap_hold", "rounds": 1, "sensors": {"denom0": 0.0},
+         "expect": {"outcome": "trap", "motors": {"a": "0.50rad"}, "motors_exact": {"a": "0.5rad"}, "hold_contains": "HOLD(keep) a=0.50rad"}}
+      ]
+    }
+  ]
+}
