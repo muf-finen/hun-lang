@@ -1254,8 +1254,11 @@ impl<'a> Interp<'a> {
                     Val::I(x) => (x as f64, String::new()),
                     _ => return Err(format!("line {ln}: guard received non-numeric value")),
                 };
-                let origin_bad = value_origin.as_deref().is_some_and(|o| o != jt)
-                    || value_episode.is_some_and(|e| self.spent_fj.contains(&(jt.clone(), e)));
+                // D42: cross-joint origin and spent episode are DIFFERENT
+                // mechanisms and must say so (v0.6.1 conflated them).
+                let cross_bad = value_origin.as_deref().is_some_and(|o| o != jt);
+                let spent_bad = value_episode.is_some_and(|e| self.spent_fj.contains(&(jt.clone(), e)));
+                let origin_bad = cross_bad || spent_bad;
                 let (lo, hi) = limits_of(self.robot, &jt).unwrap_or((f64::MIN, f64::MAX));
                 // D38.1 (was R-ORI-3 per-set): opt-in rate cap vs the
                 // value at control-round START (rate_anchor), so total
@@ -1296,8 +1299,10 @@ impl<'a> Interp<'a> {
                     self.guard_last_ok.insert(jt.clone(), false);
                     let reason = if !x.is_finite() {
                         format!("line {ln}: joint '{jt}' value is not finite")
-                    } else if origin_bad {
-                        format!("line {ln}: joint '{jt}' value carries another joint's AI origin")
+                    } else if spent_bad {
+                        format!("line {ln}: joint '{jt}' value already spent this proposal's one command (consume once per proposal: this unwrapped value already drove a motor) [hint: compute the final value before the single set, or wait for a new proposal next round]")
+                    } else if cross_bad {
+                        format!("line {ln}: joint '{jt}' value carries another joint's AI origin ('{}') [hint: this AI value may only drive '{o}'; drive '{jt}' with a plain value or its own proposal]", value_origin.as_deref().unwrap_or(""), o = value_origin.as_deref().unwrap_or(""))
                     } else if rate_bad {
                         format!("line {ln}: joint '{jt}' exceeds ratelimit (per-round travel cap)")
                     } else if x < lo || x > hi {

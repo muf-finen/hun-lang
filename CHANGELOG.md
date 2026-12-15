@@ -3,6 +3,28 @@
 All notable changes to HUN. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*.md`).
 
+## [0.6.2] - 2026-12-15
+- **Reject reasons now name the true mechanism (D42).** Re-guarding an
+  already-spent unwrapped AI value against its OWN joint (one proposal
+  used for two `set`s of the same joint) is now rejected as
+  `already spent … consume once per proposal [hint: …]` instead of the
+  misleading `carries another joint's AI origin`. The cross-joint
+  reason is unchanged (now naming the source joint + hint). Behaviour
+  is otherwise identical: first command wins, and one proposal still
+  commands once — compute the final value before the single `set`, or
+  wait for the next round's proposal (SPEC §6, AUTHOR_GUIDE §8b).
+  The consume-once rule itself is unchanged.
+- **`Session::open` refuses out-of-limits seeds (D42).** A finite seed
+  for a ratelimited joint must lie inside that joint's `limits:`
+  (boundary inclusive); e.g. seed 100rad against ±3rad limits now
+  fails at open with the joint, value and limits named, instead of
+  opening a session whose every later command rejects. Applies to
+  `Session::open` and the C ABI `hun_session_open` (NULL handle).
+- **Cargo.lock version hygiene (D42).** `Cargo.lock` now always states
+  the same `hun-interp` version as `Cargo.toml` (v0.6.1 shipped a stale
+  0.4.4 lock); `scripts\gate.cmd`, CI and the release gate fail if they
+  disagree.
+
 ## [0.6.1] - 2026-12-15
 - Observability (DECISIONS D41): `--json` gains `motors_exact`
   (full-precision commanded values, e.g. `0.0527m`; schema-v1

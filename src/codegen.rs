@@ -143,8 +143,10 @@ impl Ctx {
         let value_origin: Option<String> = match &x { Val::FJ(_, _, o, _) => Some(o.clone()), _ => None };
         let value_episode: Option<u64> = match &x { Val::FJ(_, _, _, e) => Some(*e), _ => None };
         let x = match x { Val::F(v, _) => v, Val::FJ(v, _, _, _) => v, Val::I(v) => v as f64, _ => return Val::Missing };
-        let origin_bad = value_origin.as_deref().is_some_and(|o| o != joint)
-            || value_episode.is_some_and(|e| self.spent_fj.contains(&(joint.to_string(), e)));
+        // D42 mirror: cross-joint origin vs spent-episode say different things.
+        let cross_bad = value_origin.as_deref().is_some_and(|o| o != joint);
+        let spent_bad = value_episode.is_some_and(|e| self.spent_fj.contains(&(joint.to_string(), e)));
+        let origin_bad = cross_bad || spent_bad;
         let (lo, hi) = LIMITS.iter().find(|(n, _, _)| *n == joint).map(|(_, lo, hi)| (*lo, *hi)).unwrap_or((f64::MIN, f64::MAX));
         // D38.1 mirror: cap vs round-start anchor (+ first-in-round pin).
         let prev_motor = self.motors.get(joint).copied();
@@ -164,8 +166,10 @@ impl Ctx {
             self.rejects += 1; self.guard_ok.insert(joint.to_string(), false);
             let reason = if !x.is_finite() {
                 let _ = 0; format!("line {line}: joint '{joint}' value is not finite")
-            } else if origin_bad {
-                format!("line {line}: joint '{joint}' value carries another joint's AI origin")
+            } else if spent_bad {
+                format!("line {line}: joint '{joint}' value already spent this proposal's one command (consume once per proposal: this unwrapped value already drove a motor) [hint: compute the final value before the single set, or wait for a new proposal next round]")
+            } else if cross_bad {
+                format!("line {line}: joint '{joint}' value carries another joint's AI origin ('{}') [hint: this AI value may only drive '{o}'; drive '{joint}' with a plain value or its own proposal]", value_origin.as_deref().unwrap_or(""), o = value_origin.as_deref().unwrap_or(""))
             } else if rate_bad {
                 format!("line {line}: joint '{joint}' exceeds ratelimit (per-round travel cap)")
             } else if x < lo || x > hi {
