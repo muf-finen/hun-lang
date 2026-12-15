@@ -242,6 +242,21 @@ if guarded_ok(shoulder) { print("OK") } else { print("REJECT") }
 ค่า AI ห้ามส่งผ่านฟังก์ชันผู้ใช้ (provenance จะหาย) — ข้อความ error จะมี `[hint:]` บอกวิธี inline
 ที่จุด guard เช่น `guard(raw * 2.0, จอยต์)` แทนการเรียก `fn` ช่วยสเกลค่า
 
+### หนึ่ง proposal ใช้สั่งมอเตอร์ได้ครั้งเดียว (D42)
+
+```hun
+set elbow = guard(o + 0.0rad, elbow)
+set elbow = guard(o + 0.2rad, elbow)   // ผิด: o คือค่า AI เดียวกันที่สั่งไปแล้ว
+```
+
+ค่าที่ `unwrap_untrusted` แล้วสั่งมอเตอร์ด้วย guard สำเร็จครั้งหนึ่งแล้ว
+จะใช้ guard ซ้ำไม่ได้แม้จะเป็นข้อต่อเดียวกันและค่าต่างกัน — ครั้งที่สองถูก
+reject ด้วยเหตุผล `already spent … consume once per proposal [hint: …]`
+ใน `reject_reasons` (ไม่ใช่ข้อความเรื่องข้อต่ออื่น) วิธีที่ถูก: คำนวณค่าที่จะสั่ง
+ครั้งสุดท้ายไว้ก่อนแล้ว `set` ครั้งเดียวจาก proposal นั้น หรือรอ proposal ใหม่
+รอบถัดไปก่อนสั่งจุดถัดไป (หนึ่ง proposal ต่อรอบ) ลำดับ plain ที่ไม่มาจาก AI
+ยังทำแบบ multi-set (§8b ข้างบน) ได้ตามเดิม
+
 ## 9. โครงโปรแกรมขั้นต่ำที่ถูก
 
 `hun 0` → `robot <ชื่อ> { joints: ... [sensors: ...] limits: ... [ratelimits: ...] [hold: keep|zero] [fn ...] reflex ... think ... main }`

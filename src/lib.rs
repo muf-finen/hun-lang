@@ -357,10 +357,22 @@ impl Session {
                 return (None, Some(with_hint(&format!("HIR effect check: {first}"))));
             }
         }
-        // D40.3: every capped joint needs a real-state seed.
+        // D40.3 + D42: every capped joint needs a real-state seed, and the
+        // seed must lie INSIDE the joint's limits — a finite seed outside
+        // limits (e.g. 100rad vs +/-3rad) would wedge the joint: no legal
+        // command could ever be within rate travel of it, so every guard
+        // would reject forever. Refuse loudly at open instead (fail closed).
         for (n, _, _) in &prog.robot.ratelimits {
             match seeds.get(n) {
-                Some(v) if v.is_finite() => {}
+                Some(v) if v.is_finite() => {
+                    let (lo, hi, lu) = prog.robot.limits.iter()
+                        .find(|(j, _, _, _)| j == n)
+                        .map(|(_, lo, hi, u)| (*lo, *hi, u.clone()))
+                        .unwrap_or((f64::MIN, f64::MAX, String::new()));
+                    if *v < lo || *v > hi {
+                        return (None, Some(format!("seed for ratelimited joint '{n}' is {v} but limits are [{lo}, {hi}]{lu} — seed outside limits refused [hint: seed from real state inside the joint's limits]")));
+                    }
+                }
                 Some(_) => return (None, Some(format!("seed for ratelimited joint '{n}' must be finite"))),
                 None => return (None, Some(format!("ratelimited joint '{n}' needs an initial value at session open (seed from real state); refusing to invent 0"))),
             }
@@ -2944,5 +2956,65 @@ robot r {{
         let err = out.error.clone().unwrap_or_default();
         assert!(err.contains("[hint:"), "fn-provenance error must carry a fix hint: {err}");
         assert!(err.contains("scale") || err.contains("x * 2.0") || err.contains("inline"), "{err}");
+    }
+
+    // ---- D42 (v0.6.2) item 1: spent-episode reject_reason must name the
+    // true mechanism (consume-once of ONE unwrapped value), not a
+    // cross-joint origin. RED first: on v0.6.1 case1 reports
+    // "carries another joint's AI origin" (proven by reproducer).
+    #[test]
+    fn spent_episode_reject_reason_names_consume_once() {
+        // Same joint, two sets from ONE unwrap (owner's case): first wins,
+        // second rejects with the spent-episode reason + a fix hint.
+        let src = "hun 0\nrobot r {\n  joints: elbow: rad\n  limits: elbow: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s\n    if present(proposal_elbow) {\n      let o = unwrap_untrusted(proposal_elbow)\n      set elbow = guard(o + 0.0rad, elbow)\n      set elbow = guard(o + 0.2rad, elbow)\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    propose elbow = ai(\"x\")\n    return 0.0 }\n  main { print(0) }\n}\n";
+        let mut ai = HashMap::new();
+        ai.insert("elbow".to_string(), 0.5);
+        let out = run_source(src, 1, &ai, &HashMap::new());
+        assert_eq!(out.outcome, "reject", "second set from the spent value must reject: {out:?}");
+        assert_eq!(out.motors.get("elbow").map(|s| s.as_str()), Some("0.50rad"), "first command wins: {out:?}");
+        let joined = out.reject_reasons.join("\n");
+        assert!(joined.contains("already spent"), "spent-episode reason must say 'already spent': {joined}");
+        assert!(joined.contains("consume once") || joined.contains("once per proposal") || joined.contains("new proposal"), "reason must name consume-once / fresh-proposal fix: {joined}");
+        assert!(joined.contains("[hint:"), "reason must carry a [hint:] fix: {joined}");
+        assert!(!joined.contains("another joint"), "same-joint spent value must NOT blame another joint: {joined}");
+
+        // True cross-joint origin reaches the runtime guard via a user fn
+        // (HIR cannot see through it): the reason stays cross-joint and
+        // names the source joint.
+        let cross = "hun 0\nrobot r {\n  joints: elbow: rad, shoulder: rad\n  limits: elbow: -3.0rad..3.0rad, shoulder: -3.0rad..3.0rad\n  fn drive(x: rad) -> rad {\n    set shoulder = guard(x, shoulder)\n    return 0.0rad\n  }\n  reflex c() -> rad { deadline 0.002s\n    if present(proposal_elbow) {\n      let o = unwrap_untrusted(proposal_elbow)\n      set elbow = guard(o, elbow)\n      if present(elbow) {\n        let _v = drive(elbow)\n        if guarded_ok(shoulder) { print(\"SHOULDER_OK\") } else { print(\"SHOULDER_REJECT\") }\n      }\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    propose elbow = ai(\"x\")\n    return 0.0 }\n  main { print(0) }\n}\n";
+        let out = run_source(cross, 1, &ai, &HashMap::new());
+        assert!(!out.motors.contains_key("shoulder"), "cross-joint AI value must not move shoulder: {out:?}");
+        let joined = out.reject_reasons.join("\n");
+        assert!(joined.contains("another joint") && joined.contains("elbow"), "cross-joint reason must name the source joint: {joined}");
+        assert!(joined.contains("[hint:"), "cross-joint reason must carry a [hint:] fix: {joined}");
+    }
+
+    // ---- D42 (v0.6.2) item 2: Session::open must refuse a finite seed
+    // outside the joint's limits (a ratelimited joint seeded at 100rad
+    // against +/-3rad limits would wedge every later command).
+    #[test]
+    fn session_open_refuses_seed_outside_limits() {
+        let src = "hun 0\nrobot r {\n  joints: a: rad\n  limits: a: -3.0rad..3.0rad\n  ratelimits: a: 0.1rad\n  reflex c() -> rad { deadline 0.002s return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(0) }\n}\n";
+        // finite but outside limits -> refuse at open, with the reason.
+        let mut bad = HashMap::new();
+        bad.insert("a".to_string(), 100.0);
+        let (sess, err) = crate::Session::open(src, &bad, &HashMap::new());
+        assert!(sess.is_none(), "out-of-limits seed must refuse open");
+        let err = err.unwrap_or_default();
+        assert!(err.contains("seed") && err.contains("'a'"), "refusal must name the joint: {err}");
+        assert!(err.contains("100") && err.contains("limits"), "refusal must show value and limits: {err}");
+        // boundary values are inside limits -> open succeeds.
+        for v in [-3.0, 3.0, 0.0] {
+            let mut ok = HashMap::new();
+            ok.insert("a".to_string(), v);
+            let (sess, err) = crate::Session::open(src, &ok, &HashMap::new());
+            assert!(err.is_none(), "in-limits seed {v} must open: {err:?}");
+            sess.unwrap().close();
+        }
+        // just outside the boundary -> refuse.
+        let mut edge = HashMap::new();
+        edge.insert("a".to_string(), 3.0001);
+        let (sess, _) = crate::Session::open(src, &edge, &HashMap::new());
+        assert!(sess.is_none(), "3.0001 seed is outside +/-3rad and must refuse");
     }
 }

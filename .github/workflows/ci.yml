@@ -13,6 +13,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install Rust (stable, MSVC)
         uses: dtolnay/rust-toolchain@stable
+      - name: Cargo.lock version must match Cargo.toml (D42)
+        shell: pwsh
+        run: |
+          $toml = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+          $lock = (Select-String -Path Cargo.lock -Pattern 'name\s*=\s*"hun-interp"\s*\r?\nversion\s*=\s*"([^"]+)"' -Raw).Matches[0].Groups[1].Value
+          Write-Host "Cargo.toml=$toml Cargo.lock hun-interp=$lock"
+          if ($toml -ne $lock) { Write-Host "Cargo.lock stale: run cargo update -w and commit Cargo.lock"; exit 1 }
+          exit 0
       - name: Build interpreter
         run: cargo build --release
       - name: Library tests (cargo test)

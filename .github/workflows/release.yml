@@ -34,6 +34,12 @@ jobs:
           echo "rust-version in Cargo.toml: $want"
           echo "rustc on runner:            $got"
           test "$want" = "$got"
+      - name: Cargo.lock version must match Cargo.toml (D42)
+        run: |
+          tv=$(grep -E '^version' Cargo.toml | head -1 | sed -E 's/.*\"([^\"]+)\".*/\1/')
+          lv=$(grep -A1 'name = "hun-interp"' Cargo.lock | grep -E '^version' | sed -E 's/.*\"([^\"]+)\".*/\1/')
+          echo "Cargo.toml=$tv Cargo.lock hun-interp=$lv"
+          test "$tv" = "$lv"
       - name: Library tests (cargo test)
         run: cargo test --release
       - name: Build release binary for suite runs

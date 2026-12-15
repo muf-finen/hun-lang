@@ -356,4 +356,21 @@ mod tests {
         // close on garbage handle: no-op (validation fails, nothing freed)
         hun_session_close(bad);
     }
+
+    // ---- D42 (v0.6.2) item 2: C ABI open must refuse a finite seed
+    // outside the joint's limits (NULL handle), exactly like Rust.
+    #[test]
+    fn session_open_refuses_out_of_limits_seed_c_abi() {
+        let src = CString::new("hun 0\nrobot r {\n  joints: a: rad\n  limits: a: -3.0rad..3.0rad\n  ratelimits: a: 0.1rad\n  reflex c() -> rad { deadline 0.002s return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(0) }\n}\n").unwrap();
+        let bad = CString::new("a=100").unwrap();
+        let h_bad = hun_session_open(src.as_ptr(), bad.as_ptr(), std::ptr::null());
+        assert!(h_bad.is_null(), "C ABI open must refuse seed 100 outside +/-3rad limits");
+        let ok = CString::new("a=0.0").unwrap();
+        let h_ok = hun_session_open(src.as_ptr(), ok.as_ptr(), std::ptr::null());
+        assert!(!h_ok.is_null(), "C ABI open must accept an in-limits seed");
+        hun_session_close(h_ok);
+        let edge = CString::new("a=3.5").unwrap();
+        let h_edge = hun_session_open(src.as_ptr(), edge.as_ptr(), std::ptr::null());
+        assert!(h_edge.is_null(), "C ABI open must refuse seed 3.5 outside +/-3rad limits");
+    }
 }
