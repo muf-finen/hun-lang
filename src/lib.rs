@@ -3017,4 +3017,17 @@ robot r {{
         let (sess, _) = crate::Session::open(src, &edge, &HashMap::new());
         assert!(sess.is_none(), "3.0001 seed is outside +/-3rad and must refuse");
     }
+
+    #[test]
+    fn session_open_refuses_nonfinite_seed() {
+        let src = "hun 0\nrobot r {\n  joints: a: rad\n  limits: a: -3.0rad..3.0rad\n  ratelimits: a: 0.1rad\n  reflex c() -> rad { deadline 0.002s return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(0) }\n}\n";
+        for v in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            let mut bad = HashMap::new();
+            bad.insert("a".to_string(), v);
+            let (sess, err) = crate::Session::open(src, &bad, &HashMap::new());
+            assert!(sess.is_none(), "non-finite seed {v} must refuse open");
+            let err = err.unwrap_or_default();
+            assert!(err.contains("'a'") && err.contains("finite"), "refusal must name joint and 'finite': {err}");
+        }
+    }
 }

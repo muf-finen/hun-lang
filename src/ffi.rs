@@ -373,4 +373,14 @@ mod tests {
         let h_edge = hun_session_open(src.as_ptr(), edge.as_ptr(), std::ptr::null());
         assert!(h_edge.is_null(), "C ABI open must refuse seed 3.5 outside +/-3rad limits");
     }
+
+    #[test]
+    fn session_open_refuses_nonfinite_seed_c_abi() {
+        let src = CString::new("hun 0\nrobot r {\n  joints: a: rad\n  limits: a: -3.0rad..3.0rad\n  ratelimits: a: 0.1rad\n  reflex c() -> rad { deadline 0.002s return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(0) }\n}\n").unwrap();
+        for s in ["a=nan", "a=inf", "a=-inf"] {
+            let seeds = CString::new(s).unwrap();
+            let h = hun_session_open(src.as_ptr(), seeds.as_ptr(), std::ptr::null());
+            assert!(h.is_null(), "C ABI open must refuse non-finite seed {s}");
+        }
+    }
 }
