@@ -3096,4 +3096,45 @@ robot r {{
             assert!(err.contains("'a'") && err.contains("finite"), "refusal must name joint and 'finite': {err}");
         }
     }
+
+    // M6 L2 (docs/M6_MEASUREMENT_CRITERIA.md): a multi-waypoint AI plan
+    // through a Session. Bad waypoints (ratelimit, non-finite, limits)
+    // are rejected with a reason, the motor holds the last guarded value,
+    // and later good waypoints continue. Expected values are those
+    // observed on the current binary; never relaxed to make this pass.
+    #[test]
+    fn session_ai_waypoint_plan_rejects_bad_waypoints_and_holds() {
+        let src = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  ratelimits: shoulder: 0.5rad\n  reflex c() -> rad { deadline 0.002s\n    if present(proposal_shoulder) {\n      set shoulder = guard(unwrap_untrusted(proposal_shoulder), shoulder)\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    propose shoulder = ai(\"next waypoint\")\n    return 0.0 }\n  main { print(0) }\n}\n";
+        let seed: HashMap<String, f64> = [("shoulder".to_string(), 0.0)].into_iter().collect();
+        let (sess, err) = crate::Session::open(src, &seed, &HashMap::new());
+        assert!(err.is_none(), "session open must succeed with seed 0.0: {err:?}");
+        let mut sess = sess.expect("session");
+        let plan: [(f64, &str, &str, Option<&str>); 11] = [
+            (0.4, "ok", "0.4rad", None),
+            (0.8, "ok", "0.8rad", None),
+            (9.9, "reject", "0.8rad", Some("ratelimit")),
+            (2.0, "reject", "0.8rad", Some("ratelimit")),
+            (1.2, "ok", "1.2rad", None),
+            (f64::NAN, "reject", "1.2rad", Some("not finite")),
+            (1.6, "ok", "1.6rad", None),
+            (2.0, "ok", "2rad", None),
+            (2.4, "ok", "2.4rad", None),
+            (2.8, "ok", "2.8rad", None),
+            (3.2, "reject", "2.8rad", Some("out of range")),
+        ];
+        for (wp, outcome, exact, why) in plan {
+            let ai: HashMap<String, f64> = [("shoulder".to_string(), wp)].into_iter().collect();
+            let o = sess.step(&ai, &HashMap::new());
+            assert_eq!(o.outcome, outcome, "wp={wp}: {o:?}");
+            assert_eq!(o.motors_exact.get("shoulder").map(|s| s.as_str()), Some(exact), "wp={wp}: {o:?}");
+            if let Some(w) = why {
+                let r = o.reject_reasons.join("\n");
+                assert!(r.contains(w), "wp={wp}: reason must contain {w:?}: {o:?}");
+                if wp == 9.9 {
+                    assert!(r.contains("'shoulder'"), "wp={wp}: reason must name the joint: {o:?}");
+                }
+            }
+        }
+        sess.close();
+    }
 }
