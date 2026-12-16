@@ -182,16 +182,14 @@ fn trap_json(msg: &str) -> String {
     format!("{{\"schema\":1,\"outcome\":\"trap\",\"lines\":[],\"motors\":{{}},\"rejects\":0,\"overruns\":0,\"trap\":\"{}\",\"hold\":[],\"error\":null}}", msg)
 }
 
-struct SessionHandle(*mut crate::Session);
-// Safety: Session is !Sync by design (single host thread owns it); the
-// C ABI contract requires the caller to serialize calls per handle.
-unsafe impl Send for SessionHandle {}
-
 // D40 red-team fix: handles are (slot << 32) | generation validated
 // against a process-wide registry. A stale, double-closed or forged
 // handle fails validation -> trap JSON / no-op close, never a deref.
+// Calls on the same handle may come from any thread; they are
+// serialized internally; close during an in-flight step is safe (the
+// step completes, later steps trap).
 struct SessionRegistry {
-    slots: Vec<Option<(u32, usize)>>, // (generation, session ptr as usize)
+    slots: Vec<Option<(u32, std::sync::Arc<std::sync::Mutex<crate::Session>>)>>,
 }
 static REGISTRY: std::sync::Mutex<Option<SessionRegistry>> = std::sync::Mutex::new(None);
 static NEXT_GEN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
@@ -206,7 +204,7 @@ fn handle_pack(slot: usize, gen: u32) -> *mut std::ffi::c_void {
     (((slot as u64) << 32) | gen as u64) as *mut std::ffi::c_void
 }
 
-fn handle_validate(handle: *mut std::ffi::c_void) -> Option<*mut crate::Session> {
+fn handle_validate(handle: *mut std::ffi::c_void) -> Option<std::sync::Arc<std::sync::Mutex<crate::Session>>> {
     if handle.is_null() { return None; }
     let v = handle as u64;
     let slot = (v >> 32) as usize;
@@ -215,7 +213,7 @@ fn handle_validate(handle: *mut std::ffi::c_void) -> Option<*mut crate::Session>
         reg.slots.get(slot)
             .and_then(|s| s.as_ref())
             .filter(|(g, _)| *g == gen)
-            .map(|(_, p)| *p as *mut crate::Session)
+            .map(|(_, a)| a.clone())
     })
 }
 
@@ -238,13 +236,13 @@ pub extern "C" fn hun_session_open(
     match (sess, err) {
         (Some(s), None) => {
             let gen = NEXT_GEN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            let ptr = Box::into_raw(Box::new(s)) as usize;
+            let arc = std::sync::Arc::new(std::sync::Mutex::new(s));
             let slot = registry_with(|reg| {
                 if let Some(i) = reg.slots.iter().position(|x| x.is_none()) {
-                    reg.slots[i] = Some((gen, ptr));
+                    reg.slots[i] = Some((gen, arc.clone()));
                     i
                 } else {
-                    reg.slots.push(Some((gen, ptr)));
+                    reg.slots.push(Some((gen, arc.clone())));
                     reg.slots.len() - 1
                 }
             });
@@ -267,12 +265,12 @@ pub extern "C" fn hun_session_step(
     let sen_s = if sensor_kv.is_null() { None } else { unsafe { CStr::from_ptr(sensor_kv) }.to_str().ok().map(|s| s.to_string()) };
     let ai = parse_kv(ai_s.as_deref());
     let sensors = parse_kv(sen_s.as_deref());
-    let sess_ptr = match handle_validate(handle) {
-        Some(p) => p,
+    let sess_arc = match handle_validate(handle) {
+        Some(a) => a,
         None => return to_cstring(trap_json("unknown or closed session handle")),
     };
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
-        let sess = unsafe { &mut *sess_ptr };
+        let mut sess = sess_arc.lock().unwrap_or_else(|e| e.into_inner());
         sess.step(&ai, &sensors)
     }));
     match result {
@@ -287,23 +285,13 @@ pub extern "C" fn hun_session_close(handle: *mut std::ffi::c_void) {
     let v = handle as u64;
     let slot = (v >> 32) as usize;
     let gen = (v & 0xffff_ffff) as u32;
-    let taken: Option<*mut crate::Session> = registry_with(|reg| {
-        match reg.slots.get_mut(slot) {
-            Some(Some((g, p))) if *g == gen => {
-                let ptr = *p as *mut crate::Session;
-                reg.slots[slot] = None;
-                Some(ptr)
-            }
-            _ => None,
-        }
+    let _taken: Option<std::sync::Arc<std::sync::Mutex<crate::Session>>> = registry_with(|reg| {
+        let matches = reg.slots.get(slot).and_then(|s| s.as_ref()).is_some_and(|(g, _)| *g == gen);
+        if matches { reg.slots[slot].take().map(|(_, a)| a) } else { None }
     });
-    if let Some(ptr) = taken {
-        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let sess = unsafe { Box::from_raw(ptr) };
-            sess.close();
-        }));
-    }
-    // Unknown/stale/double-close: no-op (never deref, never free twice).
+    // Drop outside the lock. Session's Drop closes the worker when the
+    // last Arc drops, so an in-flight step finishes first.
+    // Unknown/stale/double-close: no-op.
 }
 
 #[no_mangle]
@@ -381,6 +369,46 @@ mod tests {
             let seeds = CString::new(s).unwrap();
             let h = hun_session_open(src.as_ptr(), seeds.as_ptr(), std::ptr::null());
             assert!(h.is_null(), "C ABI open must refuse non-finite seed {s}");
+        }
+    }
+
+    // RED: concurrent hun_session_step + hun_session_close on the same
+    // handle must never use-after-free. Every returned JSON is either a
+    // normal outcome or contains "unknown or closed session handle".
+    #[test]
+    fn session_step_and_close_race_never_uses_freed_session() {
+        let src = CString::new("hun 0\nrobot r {\n  joints: a: rad\n  sensors: cmd0: rad\n  limits: a: -3.0rad..3.0rad\n  ratelimits: a: 0.1rad\n  reflex c() -> rad { deadline 0.002s\n    if present(sense cmd0) { set a = guard(sense cmd0, a) }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(0) }\n}\n").unwrap();
+        let seeds = CString::new("a=0.0").unwrap();
+        let ai = CString::new("").unwrap();
+        let sensors = CString::new("cmd0=0.0").unwrap();
+        for _iter in 0..200 {
+            let h = hun_session_open(src.as_ptr(), seeds.as_ptr(), std::ptr::null());
+            assert!(!h.is_null(), "seeded open must succeed");
+            let h_usize = h as usize;
+            let mut handles = Vec::new();
+            for _t in 0..4 {
+                let ai_c = ai.clone();
+                let sen_c = sensors.clone();
+                handles.push(std::thread::spawn(move || {
+                    let h = h_usize as *mut std::ffi::c_void;
+                    for _ in 0..20 {
+                        let p = hun_session_step(h, ai_c.as_ptr(), sen_c.as_ptr());
+                        if !p.is_null() {
+                            let text = unsafe { CStr::from_ptr(p) }.to_str().unwrap_or("").to_string();
+                            assert!(
+                                text.contains("\"outcome\"") || text.contains("unknown or closed session handle"),
+                                "unexpected JSON: {text}"
+                            );
+                            hun_free_string(p);
+                        }
+                    }
+                }));
+            }
+            std::thread::sleep(std::time::Duration::from_micros(50));
+            hun_session_close(h);
+            for t in handles {
+                t.join().unwrap();
+            }
         }
     }
 }

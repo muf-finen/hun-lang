@@ -39,7 +39,10 @@ void *hun_session_open(const char *source, const char *seeds_kv,
                        const char *sensor_kv);
 /* Step one control round. Returns schema-v1 JSON (free with
  * hun_free_string). Unknown/stale/closed handle -> trap JSON, no crash. After a trap the session locks: steps keep
- * returning the trapped snapshot and never move motors. */
+ * returning the trapped snapshot and never move motors.
+ * Threading: calls on the same handle may come from any thread; they
+ * are serialized internally. close during an in-flight step is safe
+ * (the step completes, later steps trap). */
 char *hun_session_step(void *handle, const char *ai_kv,
                        const char *sensor_kv);
 /* Close and free the session. NULL-safe and idempotent: closing an
