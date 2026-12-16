@@ -2168,6 +2168,35 @@ robot r {{
         assert_eq!(out.motors.get("shoulder").map(|s| s.as_str()), Some("0.50rad"));
     }
 
+    #[test]
+    fn effect_check_rejects_sense_outside_reflex_and_propose_outside_think() {
+        for (src, want) in [
+            (
+                "hun 0\nrobot r {\n  joints: shoulder: rad\n  sensors: force0: N\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    if present(sense force0) {\n      print(1)\n    }\n    return 0.0 }\n  main { print(0) }\n}\n",
+                "`sense` allowed only in reflex (effect=think)",
+            ),
+            (
+                "hun 0\nrobot r {\n  joints: shoulder: rad\n  sensors: force0: N\n  limits: shoulder: -3.0rad..3.0rad\n  fn peek() -> dimensionless {\n    if present(sense force0) { print(1) }\n    return 0.0 }\n  fn hop() -> dimensionless {\n    return peek() }\n  reflex c() -> rad { deadline 0.002s\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    let z = hop()\n    return 0.0 }\n  main { print(0) }\n}\n",
+                "`sense` allowed only in reflex (effect=fn)",
+            ),
+            (
+                "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s\n    propose shoulder = ai(\"x\")\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    return 0.0 }\n  main { print(0) }\n}\n",
+                "`propose` allowed only in think (effect=reflex)",
+            ),
+            (
+                "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  fn sneak() -> dimensionless {\n    propose shoulder = ai(\"x\")\n    return 0.0 }\n  reflex c() -> rad { deadline 0.002s\n    let z = sneak()\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    return 0.0 }\n  main { print(0) }\n}\n",
+                "`propose` allowed only in think (effect=fn)",
+            ),
+        ] {
+            let out = run_source(&src, 1, &HashMap::new(), &HashMap::new());
+            assert_eq!(out.outcome, "compile_error", "expected {want}, got {out:?}");
+            assert_eq!(out.exit_code(), 2, "expected {want}, got {out:?}");
+            assert!(out.motors.is_empty(), "expected no motor output for {want}, got {out:?}");
+            let err = out.error.as_deref().unwrap_or_default();
+            assert!(err.contains("HIR effect check") && err.contains(want), "expected HIR effect check and {want}, got {out:?}");
+        }
+    }
+
     // H-HUN-05 regression (found by M2 PoC): a flat chain of 5000 `1+`
     // survived the depth guard (iterative parse) but overflowed the host
     // stack on AST drop/eval. It must now be a controlled compile error,
