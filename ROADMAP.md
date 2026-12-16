@@ -28,3 +28,20 @@
 | M9 | Self-evolving ecosystem | ยังไม่เริ่ม | ปรับภาษาและ runtime ได้เองภายใต้ gate ที่แก้ไม่ได้ |
 
 หุ่นแบบ Detroit: Become Human เป็นทิศทางระยะยาว ไม่ใช่ความสามารถที่มีแล้ว ใช้ simulation เท่านั้น
+
+## ภาคผนวกข้อเสนอ — ตารางแมป Cognitive Stage A–H (ไม่ใช่ลำดับงานขนาน)
+
+**ลำดับงานอย่างเป็นทางการมีที่เดียวคือไฟล์นี้ (`ROADMAP.md`)** — ห้ามสร้างเลขขั้นคู่ขนาน เอกสาร `docs/ANDROID_ROADMAP.md` เป็น**ภาคผนวกข้อเสนอ**ที่แตก M6/M7/MODEL_PATH ออกเป็น Stage A–H เพื่อวางสถาปัตยกรรมเท่านั้น ไม่ใช่ roadmap ฉบับที่สองและไม่มีผลบังคับจนกว่าเจ้าของจะอนุมัติ การตัดสินว่าขั้นใดเริ่ม/ผ่านให้ใช้ milestone M1–M9 + เกณฑ์ในเอกสารต้นทางเป็นตัวตัดสินเสมอ
+
+| Stage ในภาคผนวก (ข้อเสนอ) | แมปเข้าลำดับงานทางการ | เกณฑ์ตัดสิน (ต้นทาง — ห้ามแก้) |
+|---|---|---|
+| Stage A — Perception | M6 perception slice (P1–P5, `docs/M6_MEASUREMENT_CRITERIA.md` §2) | เกณฑ์ P1–P5 + `silent_wrong=0` (M6 §2/§5) |
+| Stage B — Memory | M6 memory slice (M1–M4, M6 §3) บน `Session` (D40) | เกณฑ์ M1–M4 (M6 §3/§5) |
+| Stage C — Planning + Adapter แรก | M6 planning slice (L1–L4, M6 §4) + MODEL_PATH ขั้น 1 แบบ stub/planner | เกณฑ์ L1–L4 (M6 §4/§5); MODEL_PATH §2 ถ้าอ้างโมเดลส่งออก |
+| Stage D — Reasoning/Belief | ส่วนต่อขยาย M6 (ยังไม่มี milestone แยก — อยู่ใต้ M6 จนกว่าเจ้าของจะตั้ง) | ต้องผ่านเกณฑ์ M6 §5 ก่อนอ้าง; Belief เป็นข้อความนอกภาษา (ข้อเสนอ) |
+| Stage E — Learning | MODEL_PATH ขั้น 3 (autodiff/JEPA เล็ก) และ/หรือขั้น 5 (world-model) เฉพาะขั้นที่อนุมัติแล้ว | เกณฑ์ MODEL_PATH รายขั้น + compiled backend ตรง interpreter (M5/S14) ก่อนฝึกจริง; วัด GPU นอก CI ด้วยไฟล์ freeze |
+| Stage F — Model Router | MODEL_PATH ขั้น 1 เต็มรูป (provider สลับได้) | เกณฑ์ MODEL_PATH §2 + สัญญา INTERFACES §9 (ข้อเสนอ) |
+| Stage G — Self/Affective/Personality | ไม่มี milestone ต้นทาง — ข้อเสนอใหม่ทั้งหมดใต้ M6/M9 ในอนาคต | ต้องตั้งเกณฑ์วัดใหม่ให้เจ้าของอนุมัติก่อนเริ่ม; ห้ามเคลมจิตสำนึก/ความรู้สึกจริง |
+| Stage H — บูรณาการ | M6 เกณฑ์รวม (§5) + M7 งานหลายขั้นในจำลอง | เกณฑ์รวม M6 §5 พร้อมกัน + ตัวเลขจำลองที่ปักก่อนรัน |
+
+M5 (native compiler) เป็น**เงื่อนไขตั้งต้น**ของ Stage E/การวัดด้วย compiled binary: ห้ามอ้างตัวเลขจาก compiled binary ที่ยังไม่พิสูจน์ตรง interpreter ตามเกณฑ์ M5 differential (S14)
