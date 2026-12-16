@@ -23,7 +23,8 @@
 </p>
 
 <p align="center">
-  <b>Latest release:</b> <a href="https://github.com/muf-finen/hun-lang/releases/tag/v0.5.0">v0.5.0</a> ·
+  <b>Status:</b> alpha (0.x, simulation only) ·
+  <b>Latest release:</b> <a href="https://github.com/muf-finen/hun-lang/releases/latest">releases/latest</a> ·
   <b>Docs:</b> https://muf-finen.github.io/hun-lang/ ·
   <b>Spec:</b> <a href="SPEC.md">SPEC.md</a> ·
   <b>Author guide:</b> <a href="AUTHOR_GUIDE.md">AUTHOR_GUIDE.md</a>
@@ -213,7 +214,7 @@ Exit codes: `0` ok · `2` compile_error · `3` reject · `4` trap · `64` usage 
 | Area | Result | Reproduce |
 |---|---|---|
 | Safety suites | 60/60 files match expected (outcome kind + exit code): 40/40 dangerous rejected, 20/20 safe accepted | `scripts\gate.cmd` |
-| Tests | 76 tests green (60 lib + 1 bin + 1 CLI-numeric + 8 author-guide + 6 M5 differential), debug and release | `cargo test` (see `scripts\gate.cmd`) |
+| Tests | 92 tests green at `63907a6` (75 lib incl. C ABI + 1 bin + 1 CLI-numeric + 8 author-guide + 7 M5 differential); re-run before quoting a number | `cargo test` (see `scripts\gate.cmd`) |
 | M5 slice 1 (`.hun -> Rust`, no LLVM) | `hun-interp <file.hun> --compile <out.rs>` then `rustc -O`: byte-identical `--json` to the interpreter on all 177 corpus programs (examples + both safety suites + adversarial/); multi-reflex mirrors first-only; CI arg forms (`--rounds/--ai/--sensor`), default text mode, and full CLI surfaces (`--help/--version/--check/--fmt`, exit 64/66) differential-tested (motor listing in joint declaration order on both sides, D35.7) | `tests/m5_diff.rs`, `DECISIONS.md` D34 |
 | Fuzz / property smokes | 300 seeded fuzz cases all controlled outcomes; 200 property cases, 0 failures | `scripts/fuzz-smoke.py`, `scripts/property_smoke.py` |
 | AI-authoring exam (M3) | Sets 4/7/8/9 each: HUN 20/20 = Python 20/20 on unseen problems, strict criterion — a tie, not evidence of being better | `DECISIONS.md` D30–D33, D35; raw results on the owner machine (`_internal/exam/`, not in this repo) |
@@ -233,7 +234,7 @@ scope — not evidence of being better).
 
 ## Current implementation status
 
-- **Interpreter (v0.5.0):** lexer, parser, checker, HIR gate, interpreter,
+- **Interpreter (alpha, 0.x):** lexer, parser, checker, HIR gate, interpreter,
   Rust library + C ABI (`include/hun.h`), CLI with `--json/--check/--fmt/--compile`.
 - **M5 slice 1 (transpiler):** `.hun →` standalone Rust, no LLVM, proven
   byte-identical to the interpreter on 177 programs (`tests/m5_diff.rs`,
