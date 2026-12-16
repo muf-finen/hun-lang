@@ -55,7 +55,11 @@ jobs:
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             artifact: hun-interp-linux-x86_64
-          - os: macos-latest
+          # macos-15-intel: native x86_64 for the x86_64-apple-darwin artifact.
+          # macos-latest (arm64) starved this job: v0.7.0 release run
+          # 49910403069 macOS build cancelled, "The job was not acquired by
+          # Runner of type hosted" (same root cause as ci.yml, PR #39).
+          - os: macos-15-intel
             target: x86_64-apple-darwin
             artifact: hun-interp-macos-x86_64
     runs-on: ${{ matrix.os }}
