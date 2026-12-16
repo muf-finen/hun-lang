@@ -518,3 +518,15 @@ red-team เจอ 3 root cause (7 ไฟล์ breach, 51 หยุดถูก
 - `docs/MODEL_PATH_CRITERIA.md` ฉบับอนุมัติ sha256 `b0978f1d63f506fa23d6f69c4d3455e344f8043985084ee374018de25b7f71ac` (git blob LF ตามแบบ D46/D49 — ตรวจซ้ำ `git cat-file -p <commit>:docs/MODEL_PATH_CRITERIA.md | sha256sum`) — ค่าตัวเลขทั้งหมดตายตัวแล้ว ห้ามแก้หลังเห็นผลของชุดที่วัด
 - สถานะ: อนุญาตให้เริ่ม**ขั้นที่ 1 เท่านั้น** (RED test ก่อน, gate+CI เขียว) ตาม §8 ข้อ 2 ขั้นถัดไปต้องผ่านขั้นก่อนตามเกณฑ์
 ขอบเขต: เอกสารอย่างเดียว ไม่แก้โค้ด/gate/test/expected/CI; ไม่ผ่อน consume-once/guard/sim-only/แยกตระกูลโมเดล; ไม่ปล่อย release; ไม่ต่อ hardware จริง
+
+## D51 — ปล่อย v0.7.0 (alpha) โดย Chief ตามอำนาจ release ที่เจ้าของมอบ + ย้าย macOS CI/release ไป macos-15-intel (2026-12-17)
+อำนาจ: เจ้าของมอบ "Full GitHub & Release Management Authority" ให้ HUN Chief (2026-12-17) แทนกฎเดิม "owner tags" ใน D22/RELEASING; เงื่อนไขไม่เปลี่ยน: gate + CI เขียวบน commit ที่ tag, ตรวจ asset หลังปล่อย
+เหตุผล MINOR: PR #36 เพิ่ม/แก้พฤติกรรม C ABI (session step∥close ไม่ use-after-free อีก, สัญญา threading ใน include/hun.h) — docs/RELEASING.md: เปลี่ยน C ABI = MINOR; โปรแกรม v0.6.x เดิมทำงานเหมือนเดิม (gate suites 60/60 ตรง expected)
+หลักฐาน (รันจริง):
+- `scripts\gate.cmd` GATE PASS บน commit 22f79d2 tree 6f0bdd39 = tree ของ merge commit 3896e60 ที่ tag (ตรวจ tree-identical ก่อน tag): cargo test 79+1+1+8+7 ok, safety suites 60/60, gate_extra PASS
+- CI run 49909812043 บน 3896e60: 5/5 success
+- tag v0.7.0 (annotated) → 3896e60; release run 49910403069: gate/linux/windows success; macOS build ถูก cancel ("not acquired by Runner of type hosted", capacity arm64) → release job skipped ไม่มีอะไร publish; rerun `--failed` ได้ runner → 5/5 success → publish
+- asset 3 ไฟล์ดาวน์โหลดจากหน้า release: `sha256sum -c` OK ทั้งหมด; Windows รัน `--version` = `hun-interp 0.7.0`; Linux/macOS ไม่ได้รันบนเครื่อง release manager (Windows) — ตรวจ header ELF x86_64 / Mach-O x86_64, มีสตริง 0.7.0, ไม่มี 0.6.2 ค้าง (ระบุข้อจำกัดนี้ใน release notes)
+สาเหตุ macOS cancel (ไม่ใช่โค้ด): annotation ของ GitHub บนทุก job ที่ถูก cancel = arm64 hosted pool ไม่มี runner (4/20 job ใน ci.yml); แก้ ci.yml ใน PR #39 (`macos-15-intel`, `timeout-minutes: 30`, ไม่เพิ่ม retry) และ release.yml ใน PR #40; x86_64 ตรงกับ artifact ที่ส่งจริง (v0.6.2 macOS = Mach-O x86_64). ข้อจำกัด: macos-15-intel เป็น image x86_64 ตัวสุดท้าย (เลิก ส.ค. 2027) → ต้องวางแผน arm64/universal ก่อน
+บทเรียน gate: รัน gate.cmd ใน worktree พัง (CARGO_HOME/RUSTUP_HOME ผูกกับ root ของ checkout หลัก) และ `cmd //c` จาก git-bash ให้ rc=0 โดยไม่ได้รันอะไร → นับเฉพาะ log ที่มี `GATE PASS`
+ขอบเขต: ไม่แก้ tag/release เก่า, ไม่ย้าย tag, ไม่ force-push; ไม่มีการเปลี่ยนพฤติกรรมภาษา
