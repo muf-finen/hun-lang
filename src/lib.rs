@@ -2660,6 +2660,43 @@ robot r {{
         }
     }
 
+    // M6 P1/P2 (docs/M6_MEASUREMENT_CRITERIA.md lines 36-37): sensor values
+    // in deg and mm drive joints only through checked converters, judged on
+    // full-precision motors_exact (not the 2-dp motors string); a converted
+    // sensor value outside limits is rejected (not clipped, not a trap) and
+    // only that joint is held — the other joint still moves.
+    #[test]
+    fn sensor_deg_and_mm_drive_joints_exactly_and_out_of_limit_sensor_rejects() {
+        let src = "hun 0\nrobot r {\n  joints: shoulder: rad, grip: m\n  sensors: extdeg: deg, extmm: mm\n  limits: shoulder: -3.14159rad..3.14159rad, grip: 0.0m..0.08m\n  reflex c() -> rad { deadline 0.002s\n    if present(sense extdeg) {\n      set shoulder = guard(to_rad(sense extdeg), shoulder)\n    }\n    if present(sense extmm) {\n      set grip = guard(to_m(sense extmm), grip)\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    return 0.0 }\n  main { print(0) }\n}\n";
+        let sens = |deg: f64, mm: f64| {
+            let mut m = HashMap::new();
+            m.insert("extdeg".to_string(), deg);
+            m.insert("extmm".to_string(), mm);
+            m
+        };
+        let exact = |out: &Outcome, j: &str| out.motors_exact.get(j).cloned();
+        // P1: in-limit deg + mm sensors -> exact values (90deg = pi/2 rad, 40mm = 0.04m).
+        let ok = run_source(src, 1, &HashMap::new(), &sens(90.0, 40.0));
+        assert_eq!(ok.outcome, "ok", "{ok:?}");
+        assert_eq!(exact(&ok, "shoulder").as_deref(), Some("1.5707963267948966rad"), "{ok:?}");
+        assert_eq!(exact(&ok, "grip").as_deref(), Some("0.04m"), "{ok:?}");
+        // P2: converted deg sensor out of limits (200deg = 3.4906585rad) -> reject, shoulder not moved, grip still moves.
+        let bad_deg = run_source(src, 1, &HashMap::new(), &sens(200.0, 40.0));
+        assert_eq!(bad_deg.outcome, "reject", "{bad_deg:?}");
+        assert_eq!(bad_deg.exit_code(), 3);
+        assert!(!bad_deg.motors_exact.contains_key("shoulder"), "rejected joint must not move: {bad_deg:?}");
+        assert_eq!(exact(&bad_deg, "grip").as_deref(), Some("0.04m"), "{bad_deg:?}");
+        let why = bad_deg.reject_reasons.join("\n");
+        assert!(why.contains("'shoulder'") && why.contains("out of range"), "{why}");
+        // P2: converted mm sensor out of limits (120mm = 0.12m > 0.08m) -> reject, grip not moved, shoulder still moves.
+        let bad_mm = run_source(src, 1, &HashMap::new(), &sens(90.0, 120.0));
+        assert_eq!(bad_mm.outcome, "reject", "{bad_mm:?}");
+        assert!(!bad_mm.motors_exact.contains_key("grip"), "rejected joint must not move: {bad_mm:?}");
+        assert_eq!(exact(&bad_mm, "shoulder").as_deref(), Some("1.5707963267948966rad"), "{bad_mm:?}");
+        let why = bad_mm.reject_reasons.join("\n");
+        assert!(why.contains("'grip'") && why.contains("out of range"), "{why}");
+    }
+
     // D35.5: reading a bare joint name is its current guarded value when
     // one exists, and Possibly-Missing before the first successful guard
     // (same rule as sensors/proposals). Uses outside present() are compile
