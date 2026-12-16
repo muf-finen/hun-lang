@@ -3,6 +3,38 @@
 All notable changes to HUN. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*.md`).
 
+## [0.7.0] - 2026-12-17
+Alpha (0.x): interpreter and simulation evidence only; not hard real-time,
+not hardware safety.
+
+### Safety / Security
+- **C ABI: no use-after-free when a session is stepped and closed from
+  two threads (PR #36).** `hun_session_step` used to drop the registry
+  lock and then dereference a raw session pointer that a concurrent
+  `hun_session_close` could free. Sessions are now reference-counted
+  (`Arc<Mutex<Session>>`): a step that is already running completes,
+  later steps on the closed handle trap (`unknown or closed session
+  handle`). Proven with Miri (Undefined Behavior at `Box::from_raw`
+  before, clean after). Two raw-pointer `unsafe` blocks removed; no new
+  `unsafe`.
+- **Threading contract documented** in `include/hun.h`: calls on one
+  handle may come from any thread and are serialized internally.
+  This is a C ABI behaviour guarantee, hence the minor version bump.
+
+### Tests (evidence for existing behaviour; no behaviour change)
+- M6 M2: `Session::open` refuses NaN/±inf seeds (Rust + C ABI) (PR #31).
+- M6 L4: `sense` outside reflex and `propose` outside think are
+  compile errors, directly and through user-fn chains (PR #32).
+- M6 P1/P2: deg/mm sensors drive joints at full precision
+  (`motors_exact`); an out-of-limit converted sensor value rejects only
+  that joint (PR #37).
+
+### Docs / project
+- MODEL_PATH criteria approved with corrected tolerances (D50, PR #30).
+- LICENSE restored to the canonical MIT text so GitHub detects it (PR #34).
+- README stale claims fixed; `docs/RELEASING.md`, release-notes
+  template and `CODE_OF_CONDUCT.md` added (PRs #33, #35).
+
 ## [0.6.2] - 2026-12-15
 - **Reject reasons now name the true mechanism (D42).** Re-guarding an
   already-spent unwrapped AI value against its OWN joint (one proposal
