@@ -165,7 +165,17 @@ jobs:
   # byte-identically to the interpreter. Closes the D34 evidence gap
   # (macOS was build-only until now). Existing jobs unchanged.
   m5-differential-macos:
-    runs-on: macos-latest
+    # Runner: macos-15-intel (x86_64), not macos-latest (arm64). Evidence:
+    # 4 of the last 20 macOS jobs were cancelled with 0 steps and the
+    # annotation "The job was not acquired by Runner of type hosted even
+    # after multiple attempts" + "Due to capacity constraints, jobs
+    # targeting macOS arm64 runners may experience longer queue times".
+    # x86_64 also matches the shipped macOS artifact (release.yml target
+    # x86_64-apple-darwin; v0.6.2 asset Mach-O cputype x86_64), so the
+    # differential now runs on the same architecture we release.
+    # macos-15-intel is GitHub's last x86_64 image (retires Aug 2027).
+    runs-on: macos-15-intel
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Install Rust (stable)
