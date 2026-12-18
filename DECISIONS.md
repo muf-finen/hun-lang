@@ -552,3 +552,10 @@ set elbow = guard(x, elbow)
 ผลต่อโปรแกรมเดิม: เป็นการเปลี่ยนความหมายภาษา (โปรแกรมที่ใช้ค่า AI ของข้อต่อหนึ่งบังคับอีกข้อต่อหนึ่งผ่าน if/for เคย compile ได้ ตอนนี้ไม่ได้) — โปรแกรมแบบนี้ผิด invariant 3 อยู่แล้ว แต่ตาม AGENTS.md ข้อ 8 การทำให้โปรแกรมที่เคยรันได้หยุดรันต้องได้รับอนุมัติจากเจ้าของ จึงยังไม่ merge. ตรวจแล้ว: `--check` ทุกไฟล์ `.hun` ใน repo 177 ไฟล์ (ไม่นับ `tmp-fuzz/` ที่ git-ignore) ให้ผลเท่ากับ main ทุกไฟล์ (62 ok, 115 compile_error), 62 ไฟล์ที่รันได้ให้ `--rounds 3 --json` เหมือน main ทุกไบต์
 หลักฐาน: test `ai_value_cannot_steer_another_joint_through_control_flow` (RED บน main: ทุกเคส bad outcome ok); gate: cargo test 82+1+1+8+8 ok, release build ok, gate suites 60/60, gate_extra PASS, fuzz-smoke 300 + grammar 120 controlled, property 200 failures=0; nesting 60 ชั้น `for`+`if` ตรวจเสร็จใน 0.014s
 
+
+## D55 — `--compile` ต้องรับ fn ที่กำหนดค่าให้พารามิเตอร์ใหม่ (2026-12-18)
+ปัญหา (รันจริงบน main 231f961): interpreter ถือว่าพารามิเตอร์ของ fn เป็นตัวแปรธรรมดา (SPEC §7: กำหนดค่าใหม่ได้ถ้าชนิดและหน่วยเดิม) แต่ codegen ประกาศพารามิเตอร์ใน Rust แบบ immutable — `--compile` ตอบ 0 แล้ว rustc ล้มด้วย E0594 จึงเป็นโปรแกรมที่ interpreter รันได้แต่ compiler (M5) ใช้ไม่ได้ ไม่มีเทสจับเพราะ corpus ไม่มีรูปนี้
+ตัดสิน: ประกาศพารามิเตอร์เป็น `mut` (พร้อม `#[allow(unused_mut)]`) ไม่เปลี่ยนภาษา ไม่เปลี่ยนพฤติกรรม interpreter
+พบโดย: differential fuzzer ที่สร้างโปรแกรมมี user fn, return/break ซ้อน และเทียบ interpreter กับ binary ที่ compile (40 เคสแรก ล้ม 17 เคส ด้วยสาเหตุนี้สาเหตุเดียว)
+หลักฐาน: test `compiled_matches_interpreter_fn_param_assign` (RED บน main: rustc E0594; GREEN หลังแก้); cargo test 80+1+1+8+8 ok, gate suites 60/60, gate_extra PASS, fuzz 300 + grammar 120 controlled, property 200 failures=0
+
