@@ -28,7 +28,34 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   unchanged. A program with this configuration fails to compile after
   upgrading: use `hold: keep`, or give the joint `ratelimits`.
 
+- **An AI proposal now lives for one round (D73).** Every round starts
+  with every proposal slot empty. Before, a proposal that the reflex did
+  not use stayed queued: with the ROS 2 demo's arm3 program, a target sent
+  in a step with a sensor missing was held, then applied in a later step
+  that had every sensor and no new target for that joint, even 100 steps
+  later. It still passed `guard`, but the AI had stopped sending it. A
+  program whose AI answers every round sees no difference. A program that
+  relied on a proposal waiting through rounds it was not used in now sees
+  Missing there. Applies to the CLI, the transpiled binary, `Session`, the
+  typed API, the C ABI and the bridge.
+
 ### Added
+- **An audit log and a replay tool in the ROS 2 bridge (#58, D74).**
+  `hun-ros2-bridge --audit-log run.jsonl arm3.hun` appends one JSON line
+  per request: the exact inputs, an optional source label (a third
+  `;`-separated field of `step`), monotonic and wall-clock times, and the
+  reply the host got, word for word, so the verdict, each joint's outcome
+  with its reason and the commands are all there. Each record carries the
+  SHA-256 of the line before it. The record is written and flushed before
+  the reply goes out; if that fails, the bridge sends an `error` instead
+  and exits with code 3, so no command leaves without its record.
+  `hun-ros2-bridge --replay arm3.hun run.jsonl` checks the chain, reruns
+  every step and lists the steps whose verdict, per-joint outcome or
+  commands differ, so a log can also be replayed against a changed program.
+  The log is off unless asked for. It added about 10 µs per step at p50
+  and wrote 769 bytes per step in our measurement. `run_demo.py
+  --audit-log`, and the node's `audit_log` and `ai_source` parameters,
+  pass it through.
 - **The C ABI session step reports per joint what it did (D71).**
   `hun_session_step` JSON has an `outcomes` list in the same shape as the
   ROS 2 bridge's reply (`{"joint":"j1","outcome":"held","reason":"missing
@@ -47,8 +74,28 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   program and must agree with the predictions already frozen in the repo.
   It runs in `cargo test`, so in both gate scripts and every CI job. All
   110 programs get their expected outcome; none of the dangerous ones runs.
+- **Fault campaigns for the typed API and the ROS 2 bridge (#54).**
+  `tests/safety_api_faults.rs` and the bridge's `tests/bridge_faults.rs`
+  send seeded streams of hostile steps and malformed lines with the arm3
+  program and check every command. `scripts/diff_fuzz.py` also generates
+  the D69 shape (AI and plain values guarded, then set on different
+  joints) and checks that an AI value never drives another joint; it
+  catches the v0.9.0 S5 bug, which the older oracles did not.
 
 ### Fixed
+- **The `hold: zero` missing-sensor line said every joint was zeroed.**
+  Rate-limited joints keep their value under `hold: zero` (D39), but the
+  line read `HOLD(zero) (missing sensor)` for them too. It now names both
+  groups, for example `HOLD(zero) (missing sensor) zeroed wrist; kept
+  shoulder (ratelimits, D39)`. A robot without rate-limited joints logs the
+  same text as before. The motor values were already right.
+- **The ROS 2 bridge exited silently on a request line that was not valid
+  UTF-8.** It now answers that line with an error and keeps reading.
+- **The ROS 2 bridge took about 20 seconds to answer one line with 150,000
+  names.** The duplicate-name check compared every pair; it now uses a set.
+- **The ROS 2 bridge exited with status 0 when reading stdin failed.** A
+  read error now goes to stderr and the bridge exits with status 1, so a
+  host can tell it from a clean end of input.
 - **The C ABI error reply for a dead session handle had fewer keys.** A
   NULL, unknown or closed handle passed to `hun_session_step` now gets
   `motors_exact`, `reject_reasons` and `outcomes` like a live reply, and

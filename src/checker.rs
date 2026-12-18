@@ -62,6 +62,20 @@ fn apply_hold_zero(robot: &Robot, motors: &mut HashMap<String, f64>, only: Optio
     }
 }
 
+/// The HOLD line for `hold: zero` on a missing sensor. Rate-limited
+/// joints keep their value (D39), so the line names them; with none, the
+/// text is the original `HOLD(zero) (missing sensor)`. codegen.rs mirrors
+/// this in `hold_zero_missing_line`.
+fn hold_zero_missing_line(robot: &Robot) -> String {
+    let (kept, zeroed): (Vec<&str>, Vec<&str>) =
+        robot.joints.iter().map(|(n, _)| n.as_str()).partition(|n| has_ratelimit(robot, n));
+    if kept.is_empty() {
+        return "HOLD(zero) (missing sensor)".into();
+    }
+    let zeroed = if zeroed.is_empty() { "none".to_string() } else { zeroed.join(", ") };
+    format!("HOLD(zero) (missing sensor) zeroed {zeroed}; kept {} (ratelimits, D39)", kept.join(", "))
+}
+
 fn ratelimit_of(r: &Robot, name: &str) -> Option<f64> {
     r.ratelimits.iter().find(|(n, _, _)| n == name).map(|(_, v, _)| *v)
 }
@@ -1083,6 +1097,12 @@ impl<'a> Interp<'a> {
         self.rounds += 1;
         // D38.1: new control round -> new ratelimit anchor.
         self.anchor_rates();
+        // D73: a proposal lives for one round (SPEC section 6: "kept for
+        // the next reflex round"). One that this round's reflex did not
+        // use, because a sensor was missing or a branch skipped it, must
+        // not reach a motor in a later round when the AI has stopped
+        // sending it. think re-proposes below if the AI still answers.
+        self.proposals.clear();
         // think
         if let Some(t) = self.robot.thinks.first() {
             let start = std::time::Instant::now();
@@ -1108,7 +1128,7 @@ impl<'a> Interp<'a> {
                 if self.sensor_missing_this_round && self.alive {
                     if self.robot.hold_zero {
                         apply_hold_zero(self.robot, &mut self.motors, None, &mut self.motor_origin);
-                        self.hold_log.push("HOLD(zero) (missing sensor)".into());
+                        self.hold_log.push(hold_zero_missing_line(self.robot));
                     } else {
                         self.hold_log.push("HOLD(keep) (missing sensor)".into());
                     }

@@ -95,6 +95,8 @@ Where values come from:
   sends a proposal to that joint's proposal slot, kept for the next reflex round
 - The slot in a reflex: the fixed variable name is `proposal_<joint>`, for example `proposal_shoulder`
   of type `Value<Untrusted<rad>> | Missing`. If think has never proposed, or the previous proposal was already used, it is Missing.
+  A proposal lives for one round (D73): a round starts with every slot empty, so a proposal that this round's reflex did not use
+  (a sensor it needed was missing, say) is gone in the next round unless the AI answers again.
   The value can be used only under `present(proposal_shoulder)`, like a sensor (section 4):
   ```
   if present(proposal_shoulder) {
