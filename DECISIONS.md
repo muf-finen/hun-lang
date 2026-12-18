@@ -537,4 +537,4 @@ red-team เจอ 3 root cause (7 ไฟล์ breach, 51 หยุดถูก
 ตัดสิน: ประกาศพารามิเตอร์เป็น `mut` (พร้อม `#[allow(unused_mut)]`) ไม่เปลี่ยนภาษา ไม่เปลี่ยนพฤติกรรม interpreter
 พบโดย: differential fuzzer ที่สร้างโปรแกรมมี user fn, return/break ซ้อน และเทียบ interpreter กับ binary ที่ compile (40 เคสแรก ล้ม 17 เคส ด้วยสาเหตุนี้สาเหตุเดียว)
 หลักฐาน: test `compiled_matches_interpreter_fn_param_assign` (RED บน main: rustc E0594; GREEN หลังแก้); cargo test 80+1+1+8+8 ok, gate suites 60/60, gate_extra PASS, fuzz 300 + grammar 120 controlled, property 200 failures=0
-
+เจ้าของอนุมัติ (2026-12-18, ตอบในแชทโครงการ "ได้ เพิ่มต่อท้ายได้"): เพิ่มเทสใหม่ต่อท้าย `tests/m5_diff.rs` ได้ โดยไม่แก้เทสเดิมตัวใด — ข้อยกเว้นของ freeze `tests/**` (D43.3) สำหรับเทสใหม่ของรายการนี้เท่านั้น ไม่ยกเลิก freeze อื่น
