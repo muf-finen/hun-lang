@@ -145,7 +145,7 @@ fn signature(r: &RunResult) -> Signature {
 
 #[derive(Default)]
 struct ArmTotals {
-    /// False in memory mode, so stored timing samples don't count as guard memory.
+    /// False in memory mode, so stored timing samples and signatures don't count as guard memory.
     keep_times: bool,
     runs: usize,
     outcomes: BTreeMap<(Scenario, &'static str), usize>,
@@ -177,7 +177,9 @@ impl ArmTotals {
             Outcome::PlanRefused(s) | Outcome::SafeStop(s) | Outcome::StartBlocked(s) => s.clone(),
             _ => String::new(),
         };
-        self.signatures.push((s, seed, signature(r), reason));
+        if self.keep_times {
+            self.signatures.push((s, seed, signature(r), reason));
+        }
     }
 }
 
@@ -185,7 +187,8 @@ impl ArmTotals {
 /// Python process for the whole arm; it reports its own peak RSS.
 fn run_arm(arm: &str, seeds: u64, python: &str, keep_times: bool) -> (ArmTotals, Vec<u64>, Option<(u64, u64)>) {
     let mut t = ArmTotals { keep_times, ..ArmTotals::default() };
-    let core = hun_interp::safety::SafetyCore::load(CUBE6).expect("cube6.hun passes the gate");
+    // Only the hun arm loads the program, so the other arms' memory doesn't include it.
+    let core = (arm == "hun").then(|| hun_interp::safety::SafetyCore::load(CUBE6).expect("cube6.hun passes the gate"));
     let mut py = match arm {
         "python" | "hun_from_python" => Some(PyGuard::spawn(python, arm, keep_times)),
         _ => None,
@@ -200,7 +203,7 @@ fn run_arm(arm: &str, seeds: u64, python: &str, keep_times: bool) -> (ArmTotals,
                     run(&case, Some(&mut g as &mut dyn Guard))
                 }
                 "hun" => {
-                    let mut g = HunGuard::new("hun", core.clone());
+                    let mut g = HunGuard::new("hun", core.clone().unwrap());
                     run(&case, Some(&mut g as &mut dyn Guard))
                 }
                 _ => run(&case, Some(py.as_mut().unwrap() as &mut dyn Guard)),
@@ -263,14 +266,14 @@ fn peak_rss_kb() -> u64 {
         .unwrap_or(0)
 }
 
+/// stdout of a command, or None if it could not run or failed.
+fn sh_opt(cmd: &str, args: &[&str]) -> Option<String> {
+    let o = Command::new(cmd).args(args).current_dir(root()).output().ok()?;
+    o.status.success().then(|| String::from_utf8_lossy(&o.stdout).trim().to_string())
+}
+
 fn sh(cmd: &str, args: &[&str]) -> String {
-    Command::new(cmd)
-        .args(args)
-        .current_dir(root())
-        .output()
-        .ok()
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-        .unwrap_or_else(|| "UNKNOWN".into())
+    sh_opt(cmd, args).unwrap_or_else(|| "UNKNOWN".into())
 }
 
 fn machine(python: &str) {
@@ -283,8 +286,12 @@ fn machine(python: &str) {
         .and_then(|s| s.lines().next().map(|l| l.split_whitespace().nth(1).unwrap_or("0").to_string()))
         .unwrap_or_default();
     let cores = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(0);
-    let dirty = !sh("git", &["status", "--porcelain"]).is_empty();
-    println!("- commit: {}{}", sh("git", &["rev-parse", "--short", "HEAD"]), if dirty { " (dirty tree)" } else { "" });
+    let tree = match sh_opt("git", &["status", "--porcelain"]) {
+        Some(s) if s.is_empty() => "",
+        Some(_) => " (dirty tree)",
+        None => " (tree state unknown)",
+    };
+    println!("- commit: {}{tree}", sh("git", &["rev-parse", "--short", "HEAD"]));
     println!("- OS: {}", sh("uname", &["-sr"]));
     println!("- CPU: {cpu}, {cores} logical CPUs, MemTotal {mem} kB");
     println!("- {}; {}", sh("rustc", &["--version"]), sh(python, &["--version"]));
@@ -434,7 +441,11 @@ fn main() {
                 .output()
                 .expect("rerun self");
             let text = String::from_utf8_lossy(&out.stdout);
-            let line = text.lines().find(|l| l.starts_with("rss ")).unwrap_or("rss 0 0");
+            let Some(line) = text.lines().find(|l| l.starts_with("rss ")).filter(|_| out.status.success()) else {
+                println!("| {arm} | failed | failed |");
+                eprintln!("memory run for {arm} failed ({}):\n{}", out.status, String::from_utf8_lossy(&out.stderr));
+                continue;
+            };
             let p: Vec<u64> = line.split_whitespace().skip(1).map(|x| x.parse().unwrap_or(0)).collect();
             let mib = |kb: u64| format!("{:.1} MiB", kb as f64 / 1024.0);
             let py = if p[1] == 0 { "n/a".to_string() } else { mib(p[1]) };

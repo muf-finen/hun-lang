@@ -171,21 +171,22 @@ That is test plumbing and is not counted above.
 
 ### Memory
 
-Peak RSS (`VmHWM`), one arm per process, 550 runs:
+Peak RSS (`VmHWM`), one arm per process, 550 runs, median of three runs of
+`guard_compare --only <arm> --seeds 50` at the commit that fixed the memory
+mode (see Deviations):
 
 | arm | simulator process | Python process |
 |---|---:|---:|
-| no guard | 3.8 MiB | |
-| rust_guard | 4.0 MiB | |
-| hun | 4.0 MiB | |
-| python | 4.0 MiB | 9.5 MiB |
-| hun_from_python | 4.1 MiB | 13.5 MiB |
+| no guard | 2,752 KiB | |
+| rust_guard | 2,880 KiB | |
+| hun | 4,172 KiB | |
+| python | 2,964 KiB | 9,716 KiB |
+| hun_from_python | 2,956 KiB | 13,812 KiB |
 
-In process, HUN with this program costs little over the Rust guard: the
-table rounds both to 4.0 MiB, and a separate rerun of the two arms gave
-4,020 KiB and 4,152 KiB, so about 130 KiB.
-From Python, loading the HUN library and holding a session costs about
-4 MiB over the Python guard.
+In process, HUN with this program costs about 1.3 MiB more than the Rust
+guard, which costs about 0.1 MiB over no guard. From Python, loading the
+HUN library and holding a session costs about 4 MiB more than the Python
+guard. The three runs of each arm were within 0.1 MiB of each other.
 
 ### Lines of code
 
@@ -239,7 +240,8 @@ in the hand guards.
   the worker-thread hop of a session, and (for the C ABI) string building
   and JSON. `docs/BENCHMARKS.md` puts the session hop alone at about 25 to
   40 µs.
-- Memory from Python: about 4 MiB more than the Python guard.
+- Memory: about 1.3 MiB more than the Rust guard in process, and about
+  4 MiB more than the Python guard from Python.
 - Correctness from Python. Through the C ABI, HUN approved waypoints with
   an encoder reading missing in 19 of 50 `encoder_dropout` runs. Both hand
   guards and HUN's typed API stopped all 50.
@@ -251,10 +253,14 @@ in the hand guards.
 
 ## Deviations from the method
 
-- The first full run counted the simulator's stored timing samples as
-  memory (no guard 3.8 MiB, `rust_guard` and `hun` 6.0 MiB). The method
-  asks for the memory of the arm, so the memory runs now keep no timing
-  samples. Only that table changed.
+- The memory runs measured more than the arm at first. The first full run
+  counted the simulator's stored timing samples (no guard 3.8 MiB,
+  `rust_guard` and `hun` 6.0 MiB). After that was fixed, every arm still
+  loaded `cube6.hun` and kept a per-run record, which hid HUN's own cost
+  (the fourth full run showed 4.0 MiB for both `rust_guard` and `hun`). A
+  review of this branch caught it. Now only the `hun` arm loads the program
+  and memory runs keep no records. The memory table above is from the fixed
+  code; the other tables did not change.
 - After the first full run, the report gained an outcome table per scenario
   and a mismatch list per scenario, and one table was moved. The guards,
   the simulator and the measured regions did not change. The correctness
@@ -264,10 +270,12 @@ in the hand guards.
 ## Reproduce
 
 ```
+mkdir -p _internal/bench
 cargo build --release
-cargo run --release --example guard_compare -- --seeds 50 > out.md
+cargo run --release --example guard_compare -- --seeds 50 > _internal/bench/guard-compare.md 2> _internal/bench/guard-compare.err
 python3 -I examples/guard_compare/loc.py
 ```
 
-The memory table needs Linux (`/proc`). Every mismatch is printed on
-stderr.
+`_internal/` is git-ignored, so the raw output stays out of the repository.
+Every mismatch is listed in the `.err` file. The memory table needs Linux
+(`/proc`); elsewhere it prints n/a.

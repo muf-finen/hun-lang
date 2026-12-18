@@ -37,6 +37,13 @@ def load_library(path=None):
 def kv(names, values):
     # repr() gives the shortest string that reads back as the same float,
     # and spells NaN as "nan", which the C ABI accepts.
+    #
+    # WARNING, do not copy into a real host: this passes a missing encoder
+    # reading as "e_up=nan" on purpose, to measure what the C ABI does with
+    # it. The C ABI gives the program NaN as a *present* reading, and a range
+    # check written with > and < lets NaN through (KNOWN_ISSUES.md). A real
+    # host should leave a non-finite reading out of sensor_kv so the program
+    # sees it as Missing.
     return ",".join(f"{n}={v!r}" for n, v in zip(names, values)).encode()
 
 
@@ -79,7 +86,8 @@ class HunCAbiGuard:
             o = by_joint.get(FACES[f])
             if o is None or o.get("outcome") != "commanded":
                 raise GuardStop(f"{FACES[f]} not commanded: {report.get('lines')}")
-            value = float(report["motors_exact"][FACES[f]].removesuffix("rad"))
+            text = report["motors_exact"][FACES[f]]
+            value = float(text[:-3] if text.endswith("rad") else text)
             if value != proposal[f]:
                 raise GuardStop(f"{FACES[f]} commanded {value}, proposed {proposal[f]}")
             cmd.append(value)

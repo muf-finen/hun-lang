@@ -38,11 +38,15 @@ def make_guard(arm, lib_path):
 
 
 def peak_rss_kb():
-    with open("/proc/self/status") as fh:
-        for line in fh:
-            if line.startswith("VmHWM:"):
-                return int(line.split()[1])
-    return -1
+    # Linux only; 0 means "not measured" and the report prints n/a.
+    try:
+        with open("/proc/self/status") as fh:
+            for line in fh:
+                if line.startswith("VmHWM:"):
+                    return int(line.split()[1])
+    except OSError:
+        pass
+    return 0
 
 
 def one_line(text):
