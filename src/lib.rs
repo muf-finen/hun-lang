@@ -3137,4 +3137,23 @@ robot r {{
         }
         sess.close();
     }
+
+    // ---- D54: `return` nested in if/for inside a user fn ----
+    // First run (v0.7.0, before fix): pick(true) printed 0.00rad and
+    // safe_move(1.5rad) still commanded elbow=2rad — the interpreter only
+    // honoured a top-level `return` in a fn body; a nested one evaluated
+    // its value, dropped it, and execution continued (incl. motor sets).
+    // The transpiled binary (--compile) returned correctly (1.00rad), so
+    // interpreter and compiled diverged (S14). Fix: Flow::Return carries
+    // its value out of the fn body at any depth.
+    #[test]
+    fn nested_return_in_user_fn_returns_and_stops() {
+        let src = "hun 0\nrobot r {\n  joints: elbow: rad\n  limits: elbow: -2.5rad..2.5rad\n  fn pick(b: bool) -> rad {\n    if b { return 1.0rad }\n    return 0.0rad\n  }\n  fn first_over(t: rad) -> i32 {\n    for i in 0..<10 {\n      if 0.5rad * 1.0 > t { return i }\n    }\n    return 99\n  }\n  fn safe_move(d: rad) -> rad {\n    if d > 1.0rad { return 0.0rad }\n    set elbow = guard(2.0rad, elbow)\n    return 1.0rad\n  }\n  reflex control() -> rad { deadline 0.002s return 0.0rad }\n  think plan() -> dimensionless { deadline 0.1s return 0.0 }\n  main {\n    print(pick(true))\n    print(pick(false))\n    print(first_over(0.1rad))\n    print(first_over(9.0rad))\n    print(safe_move(1.5rad))\n  }\n}\n";
+        let out = run_source(src, 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "ok", "{out:?}");
+        assert_eq!(out.lines, vec!["1.00rad", "0.00rad", "0", "99", "0.00rad"], "nested return must return its own value: {out:?}");
+        assert!(!out.motors.contains_key("elbow"), "statements after a taken nested return must not run (no motor set): {out:?}");
+        let out2 = run_source(&src.replace("print(safe_move(1.5rad))", "print(safe_move(0.5rad))"), 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(out2.motors.get("elbow").map(|s| s.as_str()), Some("2.00rad"), "{out2:?}");
+    }
 }

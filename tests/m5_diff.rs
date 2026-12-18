@@ -635,3 +635,37 @@ fn serial_deadline_differential_overruns_match_exactly() {
         "compiled must overrun strictly less than interp on this host (interp={i_ov}, compiled={g_ov}); a change here means the speed premise changed -- re-measure and re-document");
 }
 
+
+// D54: `return` nested in if/for inside a user fn. Before the fix the
+// interpreter fell through a nested return (pick(true) -> 0.00rad and a
+// motor set after the return still ran) while the transpiled binary
+// returned correctly (1.00rad) -- a silent S14 divergence the corpus did
+// not cover. Pins compiled == interpreter byte-for-byte on that shape.
+#[test]
+fn compiled_matches_interpreter_nested_fn_return() {
+    let rustc = std::env::var("HUN_RUSTC").ok().filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "rustc".to_string());
+    let src = "hun 0\nrobot r {\n  joints: elbow: rad\n  limits: elbow: -2.5rad..2.5rad\n  fn pick(b: bool) -> rad {\n    if b { return 1.0rad }\n    return 0.0rad\n  }\n  fn first_over(t: rad) -> i32 {\n    for i in 0..<10 {\n      if 0.5rad * 1.0 > t { return i }\n    }\n    return 99\n  }\n  fn safe_move(d: rad) -> rad {\n    if d > 1.0rad { return 0.0rad }\n    set elbow = guard(2.0rad, elbow)\n    return 1.0rad\n  }\n  reflex control() -> rad { deadline 0.002s\n    print(safe_move(1.5rad))\n    return 0.0rad }\n  think plan() -> dimensionless { deadline 0.1s return 0.0 }\n  main {\n    print(pick(true), pick(false), first_over(0.1rad), first_over(9.0rad))\n  }\n}\n";
+    let tmp = std::env::temp_dir().join("hun-m5-d54ret");
+    std::fs::create_dir_all(&tmp).unwrap();
+    let hun_path = tmp.join("d54ret.hun");
+    std::fs::write(&hun_path, src).unwrap();
+    let interp = env!("CARGO_BIN_EXE_hun-interp").to_string();
+    let (want_rc, want_text) = run(&interp, &[hun_path.to_string_lossy().as_ref(), "--json", "--rounds", "2"]);
+    assert_eq!(want_rc, 0, "interp sanity: {want_text}");
+    assert!(want_text.contains("\"1.00rad 0.00rad 0 99\""), "interp nested return value: {want_text}");
+    assert!(!want_text.contains("\"elbow\""), "no motor set after a taken nested return: {want_text}");
+    let rs_path = tmp.join("d54ret.rs");
+    let (crc, ctext) = run(&interp, &[hun_path.to_string_lossy().as_ref(), "--compile", rs_path.to_string_lossy().as_ref()]);
+    assert_eq!(crc, 0, "--compile must succeed: {ctext}");
+    let exe_path = tmp.join("d54ret.exe");
+    let r = Command::new(&rustc)
+        .args(["-O", &rs_path.to_string_lossy(), "-o", &exe_path.to_string_lossy()])
+        .output().expect("rustc");
+    assert!(r.status.success(), "generated code must compile: {}", String::from_utf8_lossy(&r.stderr));
+    let (grc, gtext) = run(&exe_path.to_string_lossy(), &[hun_path.to_string_lossy().as_ref(), "--json", "--rounds", "2"]);
+    assert_eq!(grc, want_rc, "rc compiled={grc} interp={want_rc}");
+    let (eq, wi, gc) = json_eq_except_overruns(want_text.trim(), gtext.trim());
+    assert!(eq, "json mismatch (overruns normalized; interp={} compiled={})\ninterp: {want_text}\ncompiled: {gtext}",
+        wi.as_deref().unwrap_or("<missing>"), gc.as_deref().unwrap_or("<missing>"));
+}

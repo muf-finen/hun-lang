@@ -530,3 +530,10 @@ red-team เจอ 3 root cause (7 ไฟล์ breach, 51 หยุดถูก
 สาเหตุ macOS cancel (ไม่ใช่โค้ด): annotation ของ GitHub บนทุก job ที่ถูก cancel = arm64 hosted pool ไม่มี runner (4/20 job ใน ci.yml); แก้ ci.yml ใน PR #39 (`macos-15-intel`, `timeout-minutes: 30`, ไม่เพิ่ม retry) และ release.yml ใน PR #40; x86_64 ตรงกับ artifact ที่ส่งจริง (v0.6.2 macOS = Mach-O x86_64). ข้อจำกัด: macos-15-intel เป็น image x86_64 ตัวสุดท้าย (เลิก ส.ค. 2027) → ต้องวางแผน arm64/universal ก่อน
 บทเรียน gate: รัน gate.cmd ใน worktree พัง (CARGO_HOME/RUSTUP_HOME ผูกกับ root ของ checkout หลัก) และ `cmd //c` จาก git-bash ให้ rc=0 โดยไม่ได้รันอะไร → นับเฉพาะ log ที่มี `GATE PASS`
 ขอบเขต: ไม่แก้ tag/release เก่า, ไม่ย้าย tag, ไม่ force-push; ไม่มีการเปลี่ยนพฤติกรรมภาษา
+
+## D54 — `return` ซ้อนใน if/for ภายใน user fn ต้องคืนค่าและหยุดทันที (2026-12-18)
+(เลข D52 อยู่บน branch `chief/d52-correction` ที่ยังไม่ merge, D53 จองไว้ให้ branch `claude/implicit-flow-steering`)
+ปัญหา (รันจริงบน main 231f961, v0.7.0): interpreter รับเฉพาะ `return` ระดับบนสุดของ body ใน fn; `return` ที่อยู่ใน `if`/`for` คำนวณค่าแล้วทิ้ง และรันคำสั่งถัดไปต่อ รวมถึง `set` — `pick(true)` ได้ `0.00rad` แทน `1.00rad`, `safe_move(1.5rad)` ที่ตั้งใจ return ก่อนถึง `set elbow` ยังสั่ง elbow=2rad. binary จาก `--compile` คืนค่าถูก (`1.00rad`) จึงต่างกับ interpreter โดยไม่มีเทสจับ (S14 corpus ไม่มีรูปนี้)
+ตัดสิน: แก้ interpreter ให้ตรง SPEC และ codegen — `Flow::Return` พกค่าออกจาก body ของ fn ไม่ว่าซ้อนลึกแค่ไหน (`Interp.ret_val`). `return` ระดับบนสุดคงเส้นทางเดิม (ไม่เผา fuel เพิ่ม) จึงไม่เปลี่ยน fuel ของโปรแกรมที่ไม่เคย return จากในบล็อก
+ผลต่อโปรแกรมเดิม: พฤติกรรมเปลี่ยนเฉพาะโปรแกรมที่มี return ซ้อนใน fn ซึ่งก่อนหน้านี้ให้ผลผิดอยู่แล้ว; `--check` ทุกไฟล์ `.hun` ใน repo (178 ไฟล์) ให้ผลเท่าเดิม, gate 60/60, m5 differential เดิมผ่าน
+หลักฐาน: test `nested_return_in_user_fn_returns_and_stops` (RED บน main: lines `["0.00rad","0.00rad","99","99","1.00rad"]`, elbow=2.00rad) และ `compiled_matches_interpreter_nested_fn_return` (RED บน main, GREEN หลังแก้)

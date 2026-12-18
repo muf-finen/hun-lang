@@ -3,6 +3,21 @@
 All notable changes to HUN. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*.md`).
 
+## [Unreleased]
+
+### Fixed
+- **`return` nested inside `if`/`for` in a user fn now returns (D54).**
+  The interpreter only honoured a top-level `return` in a fn body; a
+  nested one evaluated its value, dropped it, and execution fell through
+  to the following statements, including `set` (a motor command the
+  program meant to skip still ran). `fn pick(b: bool) -> rad { if b {
+  return 1.0rad } return 0.0rad }` gave `pick(true) = 0.00rad`. The
+  transpiled binary (`--compile`) already returned correctly, so the two
+  engines silently diverged (S14). Programs that never return from
+  inside a block are unaffected (top-level returns keep the same code
+  path and fuel accounting). Tests: `nested_return_in_user_fn_returns_and_stops`,
+  `compiled_matches_interpreter_nested_fn_return`.
+
 ## [0.7.0] - 2026-12-17
 Alpha (0.x): interpreter and simulation evidence only; not hard real-time,
 not hardware safety.
