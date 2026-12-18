@@ -14,6 +14,7 @@ pub mod ffi;
 pub mod hir;
 pub mod lexer;
 pub mod parser;
+pub mod safety;
 
 use checker::Interp;
 use parser::parse;
@@ -179,6 +180,69 @@ pub fn with_hint(msg: &str) -> String {
     }
 }
 
+/// The one compile gate every entry point uses (CLI, `run_source`,
+/// `Session`, `safety::SafetyCore`): parse, then the HIR effect check
+/// (B23: HIR is the only gate). Errors carry the B83 fix hint.
+pub(crate) fn compile_gate(src: &str) -> Result<parser::Program, String> {
+    let prog = parse(src).map_err(|e| with_hint(&e))?;
+    let hir = crate::hir::lower(&prog.robot);
+    let violations = crate::hir::effect_violations(&hir);
+    if let Some(first) = violations.first() {
+        return Err(with_hint(&format!("HIR effect check: {first}")));
+    }
+    Ok(prog)
+}
+
+/// Run `f` on a 64 MiB worker (the same stack the interpreter uses)
+/// unless we already are on one, so the parser/HIR depth limits hold
+/// whatever the host thread's stack is (D14).
+pub(crate) fn on_big_stack<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
+    if ON_HUN_WORKER.with(|w| w.get()) {
+        return f();
+    }
+    std::thread::Builder::new()
+        .name("hun-gate".into())
+        .stack_size(64 * 1024 * 1024)
+        .spawn(move || {
+            ON_HUN_WORKER.with(|w| w.set(true));
+            f()
+        })
+        .expect("spawn hun-gate worker")
+        .join()
+        .expect("hun-gate worker panicked")
+}
+
+/// D40.3 + D42 + D61: seeds are motor values the host will act on, so
+/// every seed must name a declared joint, be finite and lie inside that
+/// joint's limits; every ratelimited joint must have one. Returns the
+/// first problem, or None.
+fn check_session_seeds(robot: &parser::Robot, seeds: &HashMap<String, f64>) -> Option<String> {
+    let mut names: Vec<&String> = seeds.keys().collect();
+    names.sort();
+    for n in names {
+        let v = seeds[n];
+        let capped = robot.ratelimits.iter().any(|(j, _, _)| j == n);
+        let kind = if capped { "ratelimited joint" } else { "joint" };
+        if !robot.joints.iter().any(|(j, _)| j == n) {
+            return Some(format!("seed for unknown joint '{n}': the program declares no such joint [hint: check the joint name]"));
+        }
+        if !v.is_finite() {
+            return Some(format!("seed for {kind} '{n}' must be finite"));
+        }
+        if let Some((_, lo, hi, lu)) = robot.limits.iter().find(|(j, _, _, _)| j == n) {
+            if v < *lo || v > *hi {
+                return Some(format!("seed for {kind} '{n}' is {v} but limits are [{lo}, {hi}]{lu} — seed outside limits refused [hint: seed from real state inside the joint's limits]"));
+            }
+        }
+    }
+    for (n, _, _) in &robot.ratelimits {
+        if !seeds.contains_key(n) {
+            return Some(format!("ratelimited joint '{n}' needs an initial value at session open (seed from real state); refusing to invent 0"));
+        }
+    }
+    None
+}
+
 fn run_source_inner(
     src: &str,
     rounds: usize,
@@ -186,7 +250,11 @@ fn run_source_inner(
     sensors: &HashMap<String, f64>,
     provider: Option<Box<dyn checker::AiProvider + Send>>,
 ) -> Outcome {
-    let prog = match parse(src) {
+    // B23: HIR is the ONLY compile gate (the AST checker stays in
+    // checker.rs for rollback/differential tests but does not gate).
+    // D61: the gate lives in `compile_gate`, shared with Session and
+    // the typed `safety` API, so every entry point gives one verdict.
+    let prog = match compile_gate(src) {
         Ok(p) => p,
         Err(e) => {
             return Outcome {
@@ -200,35 +268,10 @@ fn run_source_inner(
                 overruns: 0,
                 trap: None,
                 hold: vec![],
-                error: Some(with_hint(&e)),
+                error: Some(e),
             }
         }
     };
-    // B23 (AST checker removed from pipeline): HIR is now the ONLY
-    // compile gate — evidence: dual mutation 5/5 killed (B18/B22),
-    // differential green multiple rounds, no-AST experiment 0 leaks/
-    // 0 false-rejects on danger 66 + safe/examples 32 + guard-probes
-    // 16 (B21/B22). The AST checker code stays in checker.rs for
-    // rollback/differential tests but no longer gates execution.
-    {
-        let hir = crate::hir::lower(&prog.robot);
-        let violations = crate::hir::effect_violations(&hir);
-        if let Some(first) = violations.first() {
-            return Outcome {
-                outcome: "compile_error".into(),
-                lines: vec![],
-                motors: HashMap::new(),
-                motors_exact: HashMap::new(),
-                reject_reasons: vec![],
-                joint_order: vec![],
-                rejects: 0,
-                overruns: 0,
-                trap: None,
-                hold: vec![],
-                error: Some(with_hint(&format!("HIR effect check: {first}"))),
-            };
-        }
-    }
 
     let mut interp = Interp::new(&prog.robot);
     interp.ai_provider = provider;
@@ -349,38 +392,15 @@ impl Session {
     /// 0). `sensors` are the initial sensor map (replaced per step).
     /// Returns (session, None) or (None, Some(error)).
     pub fn open(src: &str, seeds: &HashMap<String, f64>, sensors: &HashMap<String, f64>) -> (Option<Session>, Option<String>) {
-        let prog = match parse(src) {
+        // D61: the compile gate runs on the big-stack worker, like
+        // run_source, so opening is safe on a small host stack too.
+        let src_owned = src.to_owned();
+        let prog = match on_big_stack(move || compile_gate(&src_owned)) {
             Ok(p) => p,
-            Err(e) => return (None, Some(with_hint(&e))),
+            Err(e) => return (None, Some(e)),
         };
-        {
-            let hir = crate::hir::lower(&prog.robot);
-            let violations = crate::hir::effect_violations(&hir);
-            if let Some(first) = violations.first() {
-                let bad = prog.robot.ratelimits.iter().map(|(n, _, _)| n.clone()).collect::<Vec<_>>();
-                let _ = bad;
-                return (None, Some(with_hint(&format!("HIR effect check: {first}"))));
-            }
-        }
-        // D40.3 + D42: every capped joint needs a real-state seed, and the
-        // seed must lie INSIDE the joint's limits — a finite seed outside
-        // limits (e.g. 100rad vs +/-3rad) would wedge the joint: no legal
-        // command could ever be within rate travel of it, so every guard
-        // would reject forever. Refuse loudly at open instead (fail closed).
-        for (n, _, _) in &prog.robot.ratelimits {
-            match seeds.get(n) {
-                Some(v) if v.is_finite() => {
-                    let (lo, hi, lu) = prog.robot.limits.iter()
-                        .find(|(j, _, _, _)| j == n)
-                        .map(|(_, lo, hi, u)| (*lo, *hi, u.clone()))
-                        .unwrap_or((f64::MIN, f64::MAX, String::new()));
-                    if *v < lo || *v > hi {
-                        return (None, Some(format!("seed for ratelimited joint '{n}' is {v} but limits are [{lo}, {hi}]{lu} — seed outside limits refused [hint: seed from real state inside the joint's limits]")));
-                    }
-                }
-                Some(_) => return (None, Some(format!("seed for ratelimited joint '{n}' must be finite"))),
-                None => return (None, Some(format!("ratelimited joint '{n}' needs an initial value at session open (seed from real state); refusing to invent 0"))),
-            }
+        if let Some(e) = check_session_seeds(&prog.robot, seeds) {
+            return (None, Some(e));
         }
         let joint_order: Vec<String> = prog.robot.joints.iter().map(|(n, _)| n.clone()).collect();
         let seeds = seeds.clone();

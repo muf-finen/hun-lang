@@ -89,5 +89,6 @@ fixed with a test that failed first; the raw first-run output is kept in
 - Faults inside the host process (memory corruption, a hostile host).
   In-process host code is trusted (N3).
 - Real sensor timing, clock jumps, and real hardware.
-- The ROS 2 bridge (PR #73) and the typed Rust API (PR #72). The API in
-  PR #72 wraps `Session`, so the fixes above apply to it.
+- The ROS 2 bridge (D62) and the typed Rust API (D61) directly. The API
+  wraps `Session`, so the fixes above apply to it: its per-round
+  `reject_reasons` and `hold_evidence` now hold only that round's entries.

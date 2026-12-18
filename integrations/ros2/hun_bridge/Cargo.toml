@@ -1,0 +1,15 @@
+[package]
+name = "hun-ros2-bridge"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Line protocol bridge that puts HUN's safety layer between a ROS 2 node and the motors (D62)"
+
+# std only, like the core crate. ROS 2 itself is NOT a dependency: the
+# Python node in ../python talks to this binary over stdin/stdout.
+[dependencies]
+hun-interp = { path = "../../.." }
+
+[[bin]]
+name = "hun-ros2-bridge"
+path = "src/main.rs"

@@ -160,6 +160,6 @@ Peak RSS is VmHWM of the child, sampled from `/proc` (Linux only).
 ## Not measured
 
 - Real hardware, a real-time kernel, or CPU isolation.
-- The ROS 2 bridge (PR #73) and the typed Rust API (PR #72).
+- The ROS 2 bridge (D62) and the typed Rust API (D61) on top of `Session`.
 - Windows and macOS. CI runs the gate there but not this script.
 - Programs much larger than the examples.

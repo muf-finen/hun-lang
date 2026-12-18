@@ -5,7 +5,36 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ## [Unreleased]
 
+### Added
+- **Typed Rust library API, `hun_interp::safety` (D61).** `SafetyCore::load`
+  runs the compile gate and lists the program's joints, limits, rate caps,
+  sensors and hold policy. `SafetyController::step` takes AI proposals and
+  sensor readings and returns a `Verdict` (`Accepted`, `Rejected`, `Held`)
+  plus the exact motor commands the host may send. A NaN or infinite sensor
+  reading counts as Missing in this API. Example: `cargo run --example
+  safety_layer`.
+- **ROS 2 safety node demo (D62), in `integrations/ros2/`.** A small bridge
+  binary (`hun-ros2-bridge`, its own crate) serves the D61 API over stdin
+  and stdout. An rclpy node puts HUN between an AI planner and a simulated
+  3-joint arm. `python3 integrations/ros2/python/run_demo.py --check` runs
+  the same loop without ROS and checks that NaN, out-of-range and over-cap
+  targets and missing or NaN sensors never move the arm unsafely. The ROS 2
+  steps for Humble and Jazzy are documented but were not run here.
+- `tests/fault_injection.rs` (issue #55): 24 tests feeding sessions sensor
+  dropouts, NaN/Inf, stale and flipped values, overruns, malformed AI input
+  and C ABI misuse. Fault matrix and findings in `docs/FAULT_INJECTION.md`.
+- `benches/hun_bench.rs` and `scripts/bench.py` (issue #53): std-only,
+  reproducible benchmarks that record the machine they ran on. Results and
+  their limits in `docs/BENCHMARKS.md`.
+
 ### Fixed
+- `Session::open` (and `hun_session_open`) accepted a seed outside the
+  limits of a joint without `ratelimits`, then reported it as a motor value
+  that never passed `guard`. Every seed must now name a declared joint, be
+  finite and lie inside the joint's limits (D61).
+- `Session::open` parsed on the host thread and could overflow a 512 KiB
+  stack at the documented expression limit; the gate now runs on the
+  interpreter's 64 MiB worker, as `run_source` already did (D61).
 - **Session steps report only their own HOLD events and reject reasons
   (D63).** `hold` used to list every HOLD since the session opened, and
   `reject_reasons` kept stale entries; per-step cost grew with session age.
@@ -17,14 +46,6 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   a session's whole life, so every session trapped after a fixed amount of
   work. Each step now gets its own budget; a runaway step still traps. The
   CLI and `run_source` are unchanged.
-
-### Added
-- `tests/fault_injection.rs` (issue #55): 24 tests feeding sessions sensor
-  dropouts, NaN/Inf, stale and flipped values, overruns, malformed AI input
-  and C ABI misuse. Fault matrix and findings in `docs/FAULT_INJECTION.md`.
-- `benches/hun_bench.rs` and `scripts/bench.py` (issue #53): std-only,
-  reproducible benchmarks that record the machine they ran on. Results and
-  their limits in `docs/BENCHMARKS.md`.
 
 ### Changed
 - **README, website and brand assets (presentation only; no language,

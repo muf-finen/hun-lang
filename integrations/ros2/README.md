@@ -1,0 +1,151 @@
+# HUN as a ROS 2 safety node (arm3 demo)
+
+This demo puts HUN between an AI planner and the position controller of a
+simulated three-joint arm. The AI publishes joint targets. HUN decides what
+reaches the motors. A target that is NaN, outside the joint limits or faster
+than the per-tick rate cap is rejected, and the joint keeps its last safe
+value. When a position sensor is missing or reads NaN, no joint moves that
+tick. Design notes are in [DECISIONS.md](../../DECISIONS.md), D61 (the Rust
+API) and D62 (this bridge and demo).
+
+```
+fake AI ──/hun/ai_proposal──▶ hun_safety_node ──/forward_position_controller/commands──▶ arm
+  ▲                              │   ▲                                                    │
+  └──────────/joint_states───────┼───┴────────────────/joint_states───────────────────────┘
+                                 │ stdin/stdout, one line per tick
+                                 ▼
+                         hun-ros2-bridge (Rust, hun_interp::safety, arm3.hun)
+```
+
+| Path | What it is |
+|---|---|
+| `arm3.hun` | The safety program: joints j1..j3 in rad, limits, a 0.2 rad cap per tick, `hold: keep`, sensors q1..q3. |
+| `hun_bridge/` | `hun-ros2-bridge`, a small Rust binary that serves `hun_interp::safety` over a line protocol. Separate crate, so the core crate gets no new dependency. |
+| `python/hun_bridge_client.py` | Python client for the bridge plus `SafetyLoop`, the per-tick logic every host shares. No ROS import. |
+| `python/hun_safety_node.py` | The rclpy node. |
+| `python/arm3_sim_node.py`, `python/fake_ai_node.py` | rclpy nodes for the simulated arm and the scripted AI with injected faults. |
+| `python/arm3_sim.py`, `python/fake_ai.py` | The simulation and the AI script, shared by the nodes and the offline run. |
+| `python/run_demo.py` | The same loop without ROS, in simulated time. `--check` turns the expectations into a pass or fail. |
+| `launch/arm3_demo.launch.py` | Starts the three nodes. |
+| `tests/test_nodes_with_stub_rclpy.py` | Runs the three real node classes against a stand-in for rclpy and the message types. |
+
+## Run it without ROS
+
+Needs Rust (the version in the root `Cargo.toml`) and Python 3.8 or newer.
+
+```
+cargo build --release --manifest-path integrations/ros2/hun_bridge/Cargo.toml
+python3 integrations/ros2/python/run_demo.py --check
+```
+
+The run covers 230 ticks at 50 Hz. The AI moves the arm toward a goal in
+small steps, and the script injects these faults:
+
+| Tick | Fault | What HUN does |
+|---|---|---|
+| 60 | AI proposes NaN for j2 | rejects it; j2 stays, j1 and j3 keep moving |
+| 70 | AI proposes j3 = 3.0 rad (limit 2.0) | rejects it; j3 stays |
+| 90 to 99 | q2 stops reporting | once the reading is older than 0.05 s, no joint moves |
+| 110 to 112 | q1 reads NaN | NaN counts as missing; no joint moves |
+| 120 | AI jumps j1 by 0.5 rad (cap 0.2) | rejects it; j1 stays |
+| 140 on | AI goal for j2 is 1.8 rad (limit 1.5) | j2 stops at the limit; every later push past it is rejected |
+
+Excerpt from a run:
+
+```
+t= 1.20s tick  60  <AI proposes NaN for j2>  rejected  send [+0.610, +0.600, -0.610]
+      reject: line 22: joint 'j2' value is not finite
+t= 1.84s tick  92  accepted  send [+0.920, +0.890, -0.910]
+      missing sensors: q2 -> AI targets not applied this tick
+t= 2.40s tick 120  <AI jumps j1 by +0.5 rad in one tick (cap 0.2)>  rejected  send [+1.090, +0.900, -1.090]
+      reject: line 19: joint 'j1' exceeds ratelimit (per-round travel cap)
+summary: 230 ticks, 230 command vectors published, 34 rejected ticks, 11 ticks with a missing sensor, 0 out-of-range commands reached the simulated arm
+CHECK PASS
+```
+
+On a missing sensor the verdict is still `accepted`, because HUN holds the
+joints for that round rather than rejecting a proposal. The report lists the
+missing sensor, and the commands are unchanged.
+
+A target 3.0 rad away from a joint at 0.7 rad is reported as a rate cap
+violation, not as out of range. `guard` reports the first failed check, and
+it checks the rate cap before the limits. Both reasons block the value.
+
+`--log run.jsonl` writes every tick's bridge report.
+
+## Run it under ROS 2 (Humble or Jazzy)
+
+Not run in CI. The nodes use only `rclpy`, `sensor_msgs/JointState` and
+`std_msgs` (`Float64MultiArray`, `String`), which both distributions ship.
+The stub test checks the node logic, not a real executor.
+
+```
+source /opt/ros/humble/setup.bash        # or /opt/ros/jazzy/setup.bash
+cargo build --release --manifest-path integrations/ros2/hun_bridge/Cargo.toml
+ros2 launch integrations/ros2/launch/arm3_demo.launch.py
+```
+
+To start the nodes one at a time, run each in its own sourced terminal:
+
+```
+python3 integrations/ros2/python/arm3_sim_node.py
+python3 integrations/ros2/python/hun_safety_node.py
+python3 integrations/ros2/python/fake_ai_node.py
+```
+
+Then watch what HUN decides:
+
+```
+ros2 topic echo /hun/safety_events
+ros2 topic echo /forward_position_controller/commands
+```
+
+`hun_safety_node.py` parameters (`--ros-args -p name:=value`):
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `program` | `arm3.hun` next to this file | HUN program to load |
+| `bridge` | `hun_bridge/target/{release,debug}/hun-ros2-bridge` | bridge binary |
+| `rate_hz` | 50.0 | control rate |
+| `joints` | `[j1, j2, j3]` | joint names; must match the program's joint order |
+| `sensors` | `[q1, q2, q3]` | HUN sensor name for each joint's position |
+| `sensor_timeout` | 0.1 s | a position older than this counts as missing |
+| `proposal_timeout` | 0.5 s | an AI target older than this is not sent to HUN |
+| `command_topic` | `/forward_position_controller/commands` | where guarded commands go |
+
+### With a real ros2_control arm
+
+The node publishes `Float64MultiArray` in the program's joint order, which is
+what a `forward_command_controller/ForwardCommandController` for position
+expects. Use it with a simulated arm first.
+
+1. Edit a copy of `arm3.hun` so joint names, limits and rate caps match your
+   arm. Pick the cap for one tick at `rate_hz`.
+2. List the controller's joints in that same order and pass them as `joints`.
+3. Point the planner at `/hun/ai_proposal`, a `JointState` whose `position`
+   holds targets.
+
+HUN opens only after every joint has a fresh, finite position, and seeds its
+motor values from those positions. Until then, and whenever the bridge fails,
+the node publishes nothing, so the controller keeps its last command.
+
+## Bridge protocol
+
+The bridge prints one `ready` line, then answers one JSON line for each
+request line:
+
+```
+$ hun-ros2-bridge integrations/ros2/arm3.hun
+{"type":"ready","robot":"arm3","joints":[{"name":"j1","unit":"rad","lo":-2.0,"hi":2.0,"rate_limit":0.2},...],"sensors":[...]}
+open j1=0,j2=0,j3=0
+{"type":"opened"}
+step j1=0.1,j2=nan,j3=0;q1=0,q2=0,q3=0
+{"type":"step","verdict":"rejected","commands":[{"joint":"j1","value":0.1,...},{"joint":"j2","value":0.0,...},...],"reject_reasons":["line 22: joint 'j2' value is not finite"],...}
+step j1=0.1;q1=0,q3=0
+{"type":"step","verdict":"accepted",...,"hold_evidence":["HOLD(keep) (missing sensor)"],"missing_sensors":["q2"],...}
+close
+{"type":"closed"}
+```
+
+A malformed line gets `{"type":"error",...}` and runs no control round. The
+`commands` in a `step` reply are exactly HUN's guarded motor values.
