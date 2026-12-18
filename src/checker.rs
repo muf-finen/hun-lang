@@ -794,6 +794,9 @@ impl<F: FnMut(&str, &str) -> Option<f64>> AiProvider for F {
 
 pub struct Interp<'a> {
     robot: &'a Robot,
+    // D54: value of the `return` that produced Flow::Return, taken by the
+    // user-fn call that is unwinding (a nested return carries it out).
+    ret_val: Option<Val>,
     pub out: Vec<String>,
     pub rejects: u64,
     pub overruns: u64,
@@ -891,7 +894,7 @@ impl<'a> Interp<'a> {
 
     pub fn new(robot: &'a Robot) -> Self {
         Interp { robot, out: Vec::new(), rejects: 0, overruns: 0, reflex_overrun_streak: 0, proposals: HashMap::new(),
-                 motors: HashMap::new(), rate_anchor: HashMap::new(), rate_travel: HashMap::new(), motor_origin: HashMap::new(), spent_fj: std::collections::HashSet::new(), consumed_untrusted: std::collections::HashSet::new(), fj_seq: 0, guard_last_ok: HashMap::new(), reject_reasons: Vec::new(), commanded_this_round: std::collections::HashMap::new(), sensors: HashMap::new(), ai_provider: None, alive: true, trap_msg: None, hold_log: Vec::new(), rounds: 0, call_depth: 0, fuel: MAX_FUEL, sensor_missing_this_round: false }
+                 motors: HashMap::new(), rate_anchor: HashMap::new(), rate_travel: HashMap::new(), motor_origin: HashMap::new(), spent_fj: std::collections::HashSet::new(), consumed_untrusted: std::collections::HashSet::new(), fj_seq: 0, guard_last_ok: HashMap::new(), reject_reasons: Vec::new(), commanded_this_round: std::collections::HashMap::new(), sensors: HashMap::new(), ai_provider: None, alive: true, trap_msg: None, hold_log: Vec::new(), rounds: 0, call_depth: 0, ret_val: None, fuel: MAX_FUEL, sensor_missing_this_round: false }
     }
 
     /// Spend one unit of deterministic budget; trap+HOLD when exhausted.
@@ -1115,7 +1118,13 @@ impl<'a> Interp<'a> {
                 Ok(Flow::Normal)
             }
             Stmt::While(_, _, ln) => Err(format!("line {ln}: while reached interpreter (checker must reject)")),
-            Stmt::Return(e) => { let _ = self.eval(e, env, mode)?; Ok(Flow::Return) }
+            Stmt::Return(e) => {
+                // D54: keep the value; a user fn takes it when the Return
+                // flow reaches its body, however deeply it was nested.
+                let v = self.eval(e, env, mode)?;
+                self.ret_val = Some(v);
+                Ok(Flow::Return)
+            }
             Stmt::Print(es) => {
                 // D32: multi-value print joins with a single space on one line.
                 let mut parts = Vec::new();
@@ -1447,8 +1456,16 @@ impl<'a> Interp<'a> {
                     let mut last = Val::Missing;
                     let mut body_err: Option<String> = None;
                     for s in &f.body {
+                        // D54: a `return` at ANY depth (inside if/for) ends
+                        // the fn with its own value; before, only a
+                        // top-level return did and a nested one fell
+                        // through to the following statements. A top-level
+                        // return keeps its old path (no fuel burn) so fuel
+                        // accounting is unchanged for programs that only
+                        // return at top level.
                         if let Stmt::Return(re) = s { last = self.eval(re, &mut fenv, Mode::Fn)?; break; }
                         match self.exec_stmt(s, &mut fenv, Mode::Fn) {
+                            Ok(Flow::Return) => { last = self.ret_val.take().unwrap_or(Val::Missing); break; }
                             Ok(_) => {}
                             Err(e) => { body_err = Some(e); break; }
                         }
