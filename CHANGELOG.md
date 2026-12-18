@@ -19,6 +19,12 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   NULL, unknown or closed handle passed to `hun_session_step` now gets
   `motors_exact`, `reject_reasons` and `outcomes` like a live reply, and
   its message is JSON-escaped (D71).
+- **`include/hun.h` declared the session functions outside `extern "C"`.**
+  `hun_session_open`, `hun_session_step` and `hun_session_close` sat after
+  the include guard, so a C++ program that included the header looked for
+  C++-mangled names the library does not export, and including the header
+  twice repeated them. They are now inside the guard and the `extern "C"`
+  block. `tests/c_header.rs` compiles the header as C++ and as C.
 
 ## [0.10.0] - 2026-12-18
 Alpha (0.x): interpreter and simulation evidence only; not hard real-time,
