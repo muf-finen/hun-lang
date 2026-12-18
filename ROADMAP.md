@@ -1,9 +1,9 @@
 # ROADMAP — HUN
 
-Updated 2026-12-18 (v0.9.0). This file is the only place that sets the work order.
+Updated 2026-12-18 (v0.10.0). This file is the only place that sets the work order.
 Do not skip a milestone that has not met its exit criteria. The order may change when the reason is recorded in `DECISIONS.md`.
 
-**Current status (v0.9.0 released 2026-12-18):** the owner chose "integration first" on 2026-12-18 (D61). Growing the language is paused. v0.9.0 shipped the typed Rust safety API (D61), the ROS 2 bridge and safety node (D62, offline and stub-tested), timing benchmarks and 24 fault-injection tests (D63 to D65). An independent audit of v0.9.0 (PR #77) found gaps that come before new features; the owner approved its P0 list on 2026-12-18 (item 15). M6 has no code and stays paused.
+**Current status (v0.10.0, 2026-12-18):** the owner chose "integration first" on 2026-12-18 (D61). Growing the language is paused. v0.10.0 closes the P0 list from the independent audit of v0.9.0 (PR #77) and the three changes it led to, each approved by the owner: `min_period:` so HUN times session steps itself (D67), a bounded record of spent AI values (D68) and a per-joint outcome in `StepReport` (D69). It also fixes an S5 bug found in review, where an AI value could drive another joint after a second `guard`. M6 has no code and stays paused.
 
 The earlier status paragraph (v0.6.2) is in the git history of this file.
 
@@ -29,12 +29,24 @@ Baseline: main 231f961 (v0.7.0) passed the full gate on Linux (cargo test 80+1+1
 13. **M6 one slice at a time** per the approved criteria (D46), and MODEL_PATH stage 1 only (RED test first)
 14. **Hazard benchmark, HUN versus Python + a guard library** (D59, owner-approved 2026-12-18, sha256 `b01538b3…`): the criteria are in `docs/HAZARD_BENCHMARK_CRITERIA.md`. The next step is `guardlib.py` + `oracle.py` with a self-test, then freeze. Writing programs with a model waits for the owner to choose the model (§8 item 2). The guard library, oracle and parity check are in draft PR #70, not merged. Adding a Rust baseline is proposed in the audit (PR #77) and needs a new D entry
 
-15. **Integration first, P0 from the v0.9.0 audit** (owner approved 2026-12-18). Nothing here changes behaviour:
+15. ~~**Integration first, P0 from the v0.9.0 audit**~~ Done in v0.10.0 (owner approved 2026-12-18), together with D67 to D69:
     - Make the published docs match v0.9.0 (README, website, this file, SAFETY_CONTRACT, KNOWN_ISSUES, the DECISIONS index, BENCHMARKS, the ROS 2 README)
     - A docs consistency check in `scripts/gate_extra.py`
     - Draft D entries, each for a separate owner decision: a rate cap measured in time, not per round; a bounded record of consumed proposals; a per-joint outcome in `StepReport` so a hold is not reported as plain `Accepted`
     - Close issues #55 and #56, which v0.9.0 delivered
-16. **After P0** (proposed in the audit, not yet approved): fix the three items above once approved, move proposal freshness into the bridge with tests, fault injection for the bridge and typed API, real ROS 2 in CI, a local model through `AiProvider`
+16. **After P0** (proposed in the audit, not yet approved): move proposal freshness into the bridge with tests, fault injection for the bridge and typed API, real ROS 2 in CI, a local model through `AiProvider`
+17. **Open issues placed into v0.10.x** (order approved by the owner 2026-12-18). Checked against `main` at `d34edef`, after D67 to D69 were merged. No issue is fully done, so none is ready to close. Tiers are by safety impact: tier 1 can change whether a bad command reaches a motor or whether anyone can tell afterwards, tier 2 is evidence, tier 3 is adoption.
+
+    | Order | Issue | Tier | Status on `main` | Next step |
+    |---|---|---|---|---|
+    | 1 | #54 Adversarial suite | 1 | Partly done. The corpus in `adversarial/` (110 programs), `tests/fault_injection.rs`, `scripts/diff_fuzz.py` and `scripts/property_smoke.py` exist. The gate runs `adversarial/` only to check that the interpreter and the compiled binary agree (`tests/m5_diff.rs`), never that each case still gets its expected outcome. Run by hand at `d34edef`, the 66 cases with a machine-readable expectation (`stack3` 28, `redteam-m4` 38) all match, with `--sensor force0=6.0` for `stack3/danger/11` as `RAW_RUNS.md` says. The S5 origin bug fixed in D69's review was in v0.9.0 and none of these suites found it | Add an expected-outcome check for every `adversarial/` case to the gate (new expectation files only; existing files stay frozen). Add the D69 shape (guard an AI value, guard a plain value, set the AI one) to the `diff_fuzz.py` generator. Probe the bridge line protocol and the typed API (overlaps audit P1-5) |
+    | 2 | #58 Structured audit log | 1 | Open. `integrations/ros2/python/run_demo.py --log` writes one JSON line per tick, and the bridge reply carries the verdict and per-joint outcomes with reasons (D69). There is no log that the runtime or bridge itself appends to, and no replay tool | Fix the `HOLD(zero)` log text first (KNOWN_ISSUES). Then an append-only JSON Lines log in the bridge (time, proposal source, verdict, per-joint outcome and reason) and a replay tool that reruns a log against the policy and reports any step whose verdict differs. Audit P2-3 |
+    | 3 | #53 Benchmark against hand-written guards | 2 | Partly done. Timing is in `docs/BENCHMARKS.md` (#74). `examples/cube_robot` compares HUN with a hand-written Rust guard: both stop 400 of 450 fault runs and let 0 spec-breaking waypoints through (#81, #84). A preregistered fair comparison is running in a separate task, and the D59 tooling is in draft #70. No Python guard arm, memory, lines-of-code or bugs-caught results yet | Finish the cube comparison and D59 (#70), then publish every result, including where HUN loses. Close #53 when that is merged |
+    | 4 | #57 Real LLM in simulation | 2 | Open. Only the `AiProvider` seam exists (D25); no real model has produced a proposal | The owner first picks the model and where it runs: a local model is a new dependency (AGENTS.md), and a hosted one may cost money. Keep it outside the core crate and record how often HUN rejects real model output. Audit P2-2 |
+    | 5 | #59 C ABI from Python and C++ | 3 | Partly done. `include/hun.h` has the stateless call and the session API; `examples/c_abi_consumer.py` uses only the stateless call and runs in Windows CI; the C ABI has fault tests (D64). Per-joint outcomes are being added to the C ABI in a separate task | After that lands: a Python session example and a small C++ example built and run in Linux CI |
+    | 6 | #60 Docs site and getting started | 3 | Partly done. `.github/workflows/pages.yml` deploys `docs/` on every push to `main`, and `docs/index.html` has Architecture and Install sections. There is no 10-minute getting-started page | Add a getting-started page that a new user can follow in 10 minutes on Linux, and check its commands in CI. Close #60 then |
+    | 7 | #61 Evaluation kit | 3 | Open. Only the offline ROS 2 demo exists; the issue templates have no evaluation feedback form | Waits for rows 5 and 6 and for real ROS 2 in CI (audit P2-1). Then one container, the demo, the reject log from #58, and a feedback issue template. Audit P3-1 |
+    | 8 | #62 Research notes on HUN's edge | 3 | Partly done in draft #77 (`docs/audit/PRODUCT_STRATEGY.md`: positioning, where the external review is right and wrong). The sustainability question is not answered | The owner first decides where audit documents live (#77) and anything on licence or money. Then a short note that answers the three questions using the #53 results |
 
 ## Milestones
 

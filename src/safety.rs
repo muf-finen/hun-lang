@@ -393,7 +393,8 @@ pub struct JointReport {
 pub struct StepReport {
     pub verdict: Verdict,
     /// One entry per declared joint, in declaration order: what this step
-    /// did to it (D69).
+    /// did to it (D69). `open` returns no report, so the first step also
+    /// reports what `main` did at open, as `hold_evidence` does.
     pub outcomes: Vec<JointReport>,
     /// The motor state to send, in declaration order. Only joints that
     /// have a guarded value appear.
@@ -432,13 +433,50 @@ pub struct SafetyController {
     held: bool,
 }
 
+/// The verdict for a session outcome string. "trap", and anything
+/// unexpected, is treated as a trap.
+pub(crate) fn verdict_of(outcome: &str) -> Verdict {
+    match outcome {
+        "ok" => Verdict::Accepted,
+        "reject" => Verdict::Rejected,
+        _ => Verdict::Held,
+    }
+}
+
+/// One report per joint, in the order given (declaration order), from a
+/// step's joint events (D69). Shared by [`SafetyController::step`] and the
+/// C ABI session step (D71), so both say the same thing about a step.
+pub(crate) fn joint_reports<'a>(
+    joints: impl Iterator<Item = &'a str>,
+    events: &HashMap<String, JointEvent>,
+    verdict: Verdict,
+    trap: Option<&str>,
+) -> Vec<JointReport> {
+    joints
+        .map(|j| {
+            let outcome = match events.get(j) {
+                Some(JointEvent::Commanded { from_ai }) => JointOutcome::Commanded { from_ai: *from_ai },
+                Some(JointEvent::Held(r)) => JointOutcome::Held { reason: r.clone() },
+                Some(JointEvent::Rejected(r)) => JointOutcome::Rejected { reason: r.clone() },
+                // A held controller with no recorded event (for example a
+                // lost worker) still held every joint.
+                None if verdict == Verdict::Held => {
+                    JointOutcome::Held { reason: format!("trap: {}", trap.unwrap_or("session stopped")) }
+                }
+                None => JointOutcome::Unchanged,
+            };
+            JointReport { joint: j.to_string(), outcome }
+        })
+        .collect()
+}
+
 impl SafetyController {
     /// Run one control round (think, then reflex) with these inputs.
     pub fn step(&mut self, input: &StepInput) -> StepReport {
         let split = split_input(&self.joints, &self.sensors, input);
         // One trip to the session worker: the round, its joint events and
         // the motor state after it come back in the same reply.
-        let (out, events, motors) = self.session.step_with_motors(&split.ai, &split.sensors);
+        let (out, motors, events) = self.session.step_with_motors(&split.ai, &split.sensors);
         finish_step(&self.joints, &mut self.held, out, &events, &motors, split)
     }
 
@@ -562,16 +600,11 @@ fn finish_step(
     motors: &HashMap<String, f64>,
     split: SplitInput,
 ) -> StepReport {
-    let verdict = match out.outcome.as_str() {
-        "ok" => Verdict::Accepted,
-        "reject" => Verdict::Rejected,
-        // "trap", and anything unexpected, is treated as a trap.
-        _ => Verdict::Held,
-    };
+    let verdict = verdict_of(&out.outcome);
     if verdict == Verdict::Held {
         *held = true;
     }
-    let outcomes = joint_outcomes(joints, events, verdict, out.trap.as_deref());
+    let outcomes = joint_reports(joints.iter().map(|j| j.name.as_str()), events, verdict, out.trap.as_deref());
     StepReport {
         verdict,
         outcomes,
@@ -586,27 +619,6 @@ fn finish_step(
         rejects_total: out.rejects,
         overruns_total: out.overruns,
     }
-}
-
-/// D69: what each joint did this step, in declaration order.
-fn joint_outcomes(joints: &[JointSpec], events: &HashMap<String, JointEvent>, verdict: Verdict, trap: Option<&str>) -> Vec<JointReport> {
-    joints
-        .iter()
-        .map(|j| {
-            let outcome = match events.get(&j.name) {
-                Some(JointEvent::Commanded { from_ai }) => JointOutcome::Commanded { from_ai: *from_ai },
-                Some(JointEvent::Held(r)) => JointOutcome::Held { reason: r.clone() },
-                Some(JointEvent::Rejected(r)) => JointOutcome::Rejected { reason: r.clone() },
-                // A held controller with no recorded event (for
-                // example a lost worker) still held every joint.
-                None if verdict == Verdict::Held => {
-                    JointOutcome::Held { reason: format!("trap: {}", trap.unwrap_or("session stopped")) }
-                }
-                None => JointOutcome::Unchanged,
-            };
-            JointReport { joint: j.name.clone(), outcome }
-        })
-        .collect()
 }
 
 fn commands_from(joints: &[JointSpec], motors: &HashMap<String, f64>) -> Vec<MotorCommand> {
