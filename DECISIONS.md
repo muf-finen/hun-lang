@@ -530,3 +530,13 @@ red-team เจอ 3 root cause (7 ไฟล์ breach, 51 หยุดถูก
 สาเหตุ macOS cancel (ไม่ใช่โค้ด): annotation ของ GitHub บนทุก job ที่ถูก cancel = arm64 hosted pool ไม่มี runner (4/20 job ใน ci.yml); แก้ ci.yml ใน PR #39 (`macos-15-intel`, `timeout-minutes: 30`, ไม่เพิ่ม retry) และ release.yml ใน PR #40; x86_64 ตรงกับ artifact ที่ส่งจริง (v0.6.2 macOS = Mach-O x86_64). ข้อจำกัด: macos-15-intel เป็น image x86_64 ตัวสุดท้าย (เลิก ส.ค. 2027) → ต้องวางแผน arm64/universal ก่อน
 บทเรียน gate: รัน gate.cmd ใน worktree พัง (CARGO_HOME/RUSTUP_HOME ผูกกับ root ของ checkout หลัก) และ `cmd //c` จาก git-bash ให้ rc=0 โดยไม่ได้รันอะไร → นับเฉพาะ log ที่มี `GATE PASS`
 ขอบเขต: ไม่แก้ tag/release เก่า, ไม่ย้าย tag, ไม่ force-push; ไม่มีการเปลี่ยนพฤติกรรมภาษา
+
+## D59 — เจ้าของตัดสินเป้าหมายปลายของ HUN: safety infrastructure for AI/robotics (docs only) (2026-12-18)
+ที่มา: เจ้าของโครงการตอบคำถามเป้าหมายปลายผ่าน Human-in-the-loop interaction ของงาน HUN-5 (Paperclip, resolved 2026-12-18T13:47:50Z): เลือกรายการ "Safety infrastructure for AI/robotics" จาก 4 ทางเลือก (ภาษา Rust/Python-class / safety infrastructure / แพลตฟอร์มรวม / บริษัทเทคโนโลยี)
+ผลต่อการจัดลำดับงาน (ไม่แตะลำดับทางการใน `ROADMAP.md`):
+- HUN ถูกตัดสินให้เป็น **safety infrastructure สำหรับ AI/robotics เป็นหลัก**: ตัวตัดสินคุณค่าที่เด่นที่สุดของโครงการคือช่อง proposal ของ AI (propose → present → unwrap_untrusted → guard → set, invariant 1–4 ของ AGENTS.md) ซึ่งควรใช้ได้จริงจากโปรแกรมควบคุมหุ่น/AI ภายนอก ไม่ใช่การที่ HUN ถูก Adoption เป็นภาษางานทั่วไป
+- งานที่จัดลำดับสูงตามเป้าหมายใหม่: benchmark ช่อง guard เทียบ hand-written guard (H2 ของข้อเสนอ 90 วัน), bridge ไปยังระบบหุ่นที่มีอยู่ (เช่น ROS 2), การวัดการหลบเลี่ยงแบบ adversarial; งานที่จัดลำดับต่ำลง: ฟีเจอร์ภาษาเพื่อการใช้งานทั่วไป
+- เป้าหมายปลายนี้ยังไม่ใช่การอนุมัติแผน 90 วัน: การเริ่มแผน 90 วัน (เอกสาร `plan` บนงาน HUN-5) ต้องอนุมัติผ่าน `ROADMAP.md`/`DECISIONS.md` เป็นรายการเป็นครั้ง ๆ ตามกฎเดิม — การตัดสินครั้งนี้เป็นเพียงการเลือกทิศทาง
+- M6 slices ยังดำเนินตามแผนเดิม (`docs/M6_SLICE_PLAN.md`) ไม่เปลี่ยนเพราะการตัดสินครั้งนี้: M6 เป็นเกณฑ์ที่อนุมัติแล้ว (D46) และช่อง proposal เป็นแกนกลางของเป้าหมายใหม่พอดี
+หลักฐาน: humanResponses ของ Paperclip issue `ea2a4bc5-69ca-4cce-9236-b5bde33de7f2`, interaction `e79199d1-0c88-4e5a-8356-2955dbe35a36`, คำตอบ questionId `endgoal` = `safety-infra` (server-verified, resolvedByUserId KQ2kZvsapB5e4RZiPwtM1vU3PzljDfHI)
+ขอบเขต: เอกสารอย่างเดียว ไม่แก้โค้ด/gate/test/expected; ไม่เปลี่ยน milestone M1–M9; ไม่เริ่มงานนอก repo; การปรับลำดับใน ROADMAP.md ยังต้องทำเป็นรายการแยกพร้อมเหตุผลตามกฎของไฟล์นั้น
