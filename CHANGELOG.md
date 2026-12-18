@@ -5,6 +5,13 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ## [Unreleased]
 
+### Added
+- **`scripts/gate.sh` and `scripts/preflight.sh` (D56):** the project gate
+  and the frozen-file guard for Linux/macOS, with the same checks and pass
+  rule as the Windows-only `scripts/gate.cmd` and `scripts/preflight.cmd`
+  (which stay frozen and unchanged). New CI job `gate-linux` runs the gate
+  on ubuntu-latest; the Windows `safety-gates` job is unchanged.
+
 ### Changed (language semantics, D53; approved by the owner 2026-12-18)
 - **An AI value can no longer steer another joint through control flow.**
   A comparison on an unwrapped proposal yields a plain `bool` (D35.2),

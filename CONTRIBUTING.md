@@ -24,6 +24,7 @@ cargo test
 # gates must stay green:
 # safety-tests/ + safety-tests-v2/: dangerous rejected, safe accepted
 # full local gate: scripts\gate.cmd (Windows) — exit 0 only if tests + suites pass
+# Linux/macOS: scripts/gate.sh (same checks); before committing: scripts/preflight.sh
 ```
 
 Open an issue before large changes. Small fixes + new test cases are welcome

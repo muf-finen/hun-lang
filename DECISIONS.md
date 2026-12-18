@@ -561,3 +561,9 @@ set elbow = guard(x, elbow)
 พบโดย: differential fuzzer ที่สร้างโปรแกรมมี user fn, return/break ซ้อน และเทียบ interpreter กับ binary ที่ compile (40 เคสแรก ล้ม 17 เคส ด้วยสาเหตุนี้สาเหตุเดียว)
 หลักฐาน: test `compiled_matches_interpreter_fn_param_assign` (RED บน main: rustc E0594; GREEN หลังแก้); cargo test 80+1+1+8+8 ok, gate suites 60/60, gate_extra PASS, fuzz 300 + grammar 120 controlled, property 200 failures=0
 เจ้าของอนุมัติ (2026-12-18, ตอบในแชทโครงการ "ได้ เพิ่มต่อท้ายได้"): เพิ่มเทสใหม่ต่อท้าย `tests/m5_diff.rs` ได้ โดยไม่แก้เทสเดิมตัวใด — ข้อยกเว้นของ freeze `tests/**` (D43.3) สำหรับเทสใหม่ของรายการนี้เท่านั้น ไม่ยกเลิก freeze อื่น
+
+## D56 — gate ทางการบน Linux/macOS: `scripts/gate.sh` + `scripts/preflight.sh` (2026-12-18)
+(D52 อยู่บน `chief/d52-correction` ที่ยังไม่ merge; D53–D55 merge แล้วใน #45, #44, #46)
+ปัญหา: gate ทางการ (`scripts/gate.cmd`, B59) และ preflight (D43.3) เป็น `.cmd` รันได้เฉพาะ Windows; CI รัน safety suites เฉพาะ job Windows (`safety-gates`) ส่วน Linux รันแค่ install smoke และ m5 differential — คนหรือ agent ที่ทำงานบน Linux/macOS จึงต้องประกอบขั้นตอน gate เองทีละคำสั่ง
+ตัดสิน: เพิ่มไฟล์ใหม่ `scripts/gate.sh` (ขั้นตอน ลำดับ และเกณฑ์ผ่านเดียวกับ gate.cmd: cargo test → cargo build --release → `gate_suites.py` เทียบ expected; เรียก checker ตัวเดียวกัน) และ `scripts/preflight.sh` (ชุด frozen เดียวกับ preflight.cmd) ไม่แตะ `gate.cmd`/`preflight.cmd`/ไฟล์ freeze ใด ๆ; ถ้าสองฝั่งขัดกัน gate.cmd เป็นตัวตัดสิน. เพิ่ม CI job `gate-linux` แบบ additive (job เดิมไม่เปลี่ยน)
+หลักฐาน (Linux, main 231f961): `scripts/gate.sh` → `GATE PASS` (cargo test 80+1+1+8+7, GATE SUITES PASS); ทดสอบด้านลบ: ใส่ test ที่ล้ม → `GATE FAIL: cargo test failed` rc=1; แก้ไฟล์ใน `tests/` → `PREFLIGHT FAIL` rc=1; `gate_suites.py` กับ binary ปลอมที่ตอบ ok เสมอ → rc=1
