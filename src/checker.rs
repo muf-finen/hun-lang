@@ -828,6 +828,11 @@ pub struct Interp<'a> {
     consumed_untrusted: std::collections::HashSet<String>,
     // D38 B1b: monotonically increasing episode stamps for FJ values.
     fj_seq: u64,
+    // D68: the episode counter at the start of the current round. Any
+    // AI value with an episode at or below it comes from an earlier
+    // round and counts as spent, so `spent_fj` can be emptied each round
+    // and stays bounded by one round's work.
+    fj_round_base: u64,
     // B67: per-joint outcome of the most recent guard evaluation in this
     // run (true = approved, false = rejected). Read-only via guarded_ok().
     guard_last_ok: HashMap<String, bool>,
@@ -883,6 +888,21 @@ impl<'a> Interp<'a> {
         self.motors.insert(joint.to_string(), value);
     }
 
+    /// D68 test hooks: size of the spent-AI record and the episode
+    /// counter, and a `guard` on a value the test supplies (for example
+    /// an AI value kept from an earlier round, which no program can do).
+    #[cfg(test)]
+    pub fn spent_record_len_for_test(&self) -> usize { self.spent_fj.len() }
+    #[cfg(test)]
+    pub fn episode_counter_for_test(&self) -> u64 { self.fj_seq }
+    #[cfg(test)]
+    pub fn guard_value_for_test(&mut self, joint: &str, v: Val) -> Result<Val, String> {
+        let mut env: HashMap<String, Val> = HashMap::new();
+        env.insert("__d68_value".to_string(), v);
+        let call = Expr::Call("guard".into(), vec![Expr::Var("__d68_value".into(), 0), Expr::Var(joint.into(), 0)], 0);
+        self.eval(&call, &mut env, Mode::Reflex)
+    }
+
     /// D65: a `Session` gives each step a fresh fuel budget. Fuel bounds
     /// one runaway round (H-HUN-01); in a session that runs for the life
     /// of the robot a budget for the whole session would trap every
@@ -903,7 +923,7 @@ impl<'a> Interp<'a> {
 
     pub fn new(robot: &'a Robot) -> Self {
         Interp { robot, out: Vec::new(), rejects: 0, overruns: 0, reflex_overrun_streak: 0, proposals: HashMap::new(),
-                 motors: HashMap::new(), rate_anchor: HashMap::new(), rate_travel: HashMap::new(), motor_origin: HashMap::new(), spent_fj: std::collections::HashSet::new(), consumed_untrusted: std::collections::HashSet::new(), fj_seq: 0, guard_last_ok: HashMap::new(), reject_reasons: Vec::new(), commanded_this_round: std::collections::HashMap::new(), sensors: HashMap::new(), ai_provider: None, alive: true, trap_msg: None, hold_log: Vec::new(), rounds: 0, call_depth: 0, ret_val: None, fuel: MAX_FUEL, sensor_missing_this_round: false }
+                 motors: HashMap::new(), rate_anchor: HashMap::new(), rate_travel: HashMap::new(), motor_origin: HashMap::new(), spent_fj: std::collections::HashSet::new(), consumed_untrusted: std::collections::HashSet::new(), fj_seq: 0, fj_round_base: 0, guard_last_ok: HashMap::new(), reject_reasons: Vec::new(), commanded_this_round: std::collections::HashMap::new(), sensors: HashMap::new(), ai_provider: None, alive: true, trap_msg: None, hold_log: Vec::new(), rounds: 0, call_depth: 0, ret_val: None, fuel: MAX_FUEL, sensor_missing_this_round: false }
     }
 
     /// Spend one unit of deterministic budget; trap+HOLD when exhausted.
@@ -947,6 +967,10 @@ impl<'a> Interp<'a> {
     /// Joints with no value yet stay unanchored (first command free).
     fn anchor_rates(&mut self) {
         self.commanded_this_round.clear();
+        // D68: values from earlier rounds are spent by episode, so the
+        // per-round record starts empty.
+        self.fj_round_base = self.fj_seq;
+        self.spent_fj.clear();
         self.rate_anchor.clear();
         self.rate_travel.clear();
         for (n, _, _) in &self.robot.ratelimits {
@@ -1281,7 +1305,8 @@ impl<'a> Interp<'a> {
                 // D42: cross-joint origin and spent episode are DIFFERENT
                 // mechanisms and must say so (v0.6.1 conflated them).
                 let cross_bad = value_origin.as_deref().is_some_and(|o| o != jt);
-                let spent_bad = value_episode.is_some_and(|e| self.spent_fj.contains(&(jt.clone(), e)));
+                // D68: an episode from an earlier round is spent as well.
+                let spent_bad = value_episode.is_some_and(|e| e <= self.fj_round_base || self.spent_fj.contains(&(jt.clone(), e)));
                 let origin_bad = cross_bad || spent_bad;
                 let (lo, hi) = limits_of(self.robot, &jt).unwrap_or((f64::MIN, f64::MAX));
                 // D38.1 (was R-ORI-3 per-set): opt-in rate cap vs the

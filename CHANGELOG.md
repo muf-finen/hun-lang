@@ -12,6 +12,15 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   `LICENSE-APACHE`, and both crates declare `license = "MIT OR Apache-2.0"`.
   Releases up to and including v0.9.0 stay MIT only.
 
+### Fixed
+- **Memory no longer grows with every consumed AI proposal (D68).** The
+  record that enforces consume-once (SAFETY_CONTRACT S6) is emptied at the
+  start of each round, and any AI value from an earlier round counts as
+  spent. No program can carry one across rounds, so behaviour is
+  unchanged. The ROS 2 bridge with 3 proposals per step now stays at about
+  3 MB over 1,000,000 steps (it reached 108 MB at 400,000 steps on v0.9.0),
+  and 100,000 rounds of `mujoco_pick3` peak at 11 MiB instead of 34 MiB.
+
 ## [0.9.0] - 2026-12-18
 Alpha (0.x): interpreter and simulation evidence only; not hard real-time,
 not hardware safety. MINOR bump: a new Rust API (D61), and C ABI and
