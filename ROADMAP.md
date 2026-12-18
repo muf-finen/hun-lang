@@ -17,7 +17,7 @@
 ฐาน: main 231f961 (v0.7.0) gate ผ่านครบบน Linux (cargo test 80+1+1+8+7, suites 60/60, gate_extra, fuzz 300, property 200) แต่พบบั๊กที่ gate ไม่จับสองข้อ เรียงตามความเสี่ยง:
 
 5. **D54 `return` ซ้อนใน fn ไม่หยุด** — แก้แล้วบน branch `claude/fn-nested-return` (commit 4a7b29a): คำสั่ง `set` หลัง `return` ที่ซ้อนใน if/for ยังรัน และ interpreter ต่างจาก `--compile` (S14)
-6. **D53 ค่า AI บังคับข้อต่ออื่นผ่าน if/for** — แก้แล้วบน `claude/implicit-flow-steering` (ซ้อนบน D54): เป็นการเปลี่ยนความหมายภาษา **ต้องให้เจ้าของอนุมัติก่อน merge** (AGENTS.md ข้อ 8); ไม่มีไฟล์ `.hun` ใน repo ที่เปลี่ยนผล
+6. **D53 ค่า AI บังคับข้อต่ออื่นผ่าน if/for** — แก้แล้วบน `claude/implicit-flow-steering` (ซ้อนบน D54): เป็นการเปลี่ยนความหมายภาษา — **เจ้าของอนุมัติแล้ว 2026-12-18** (AGENTS.md ข้อ 8, บันทึกใน D53); ไม่มีไฟล์ `.hun` ใน repo ที่เปลี่ยนผล
 7. **gate จับบั๊กสองข้อข้างบนไม่ได้เพราะ fuzz ไม่สร้างรูปเหล่านี้**: ตัวสร้าง structured ใน `scripts/fuzz-smoke.py` ไม่สร้าง user fn, `return` ซ้อน หรือค่า AI ในเงื่อนไข — งานถัดไป: เพิ่มรูปเหล่านี้ในตัวสร้าง และรัน differential interpreter↔`--compile` บนโปรแกรมที่สุ่มได้ (ตอนนี้ m5_diff เทียบเฉพาะ corpus คงที่)
 8. **gate ทางการรันได้เฉพาะ Windows** (`scripts/gate.cmd`; CI รัน safety suites บน windows-latest เท่านั้น, Linux รันแค่ install smoke + m5_diff) — เพิ่ม `scripts/gate.sh`/`gate.py` ที่เทียบเท่าและรันใน CI Linux ด้วย โดยไม่แตะไฟล์ expected ที่ freeze
 9. **ช่องที่ D53 บันทึกไว้แต่ยังไม่ปิด**: `present(..)`/`guarded_ok(..)` (บิตเดียวต่อรอบ) และ `overruns()` — ตัดสินว่าจะปิดหรือรับไว้ (การปิดต้องแก้ frozen test `spent_episode_reject_reason_names_consume_once` ซึ่งต้องให้เจ้าของตัดสิน)

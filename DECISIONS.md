@@ -538,7 +538,7 @@ red-team เจอ 3 root cause (7 ไฟล์ breach, 51 หยุดถูก
 ผลต่อโปรแกรมเดิม: พฤติกรรมเปลี่ยนเฉพาะโปรแกรมที่มี return ซ้อนใน fn ซึ่งก่อนหน้านี้ให้ผลผิดอยู่แล้ว; `--check` ทุกไฟล์ `.hun` ใน repo (178 ไฟล์) ให้ผลเท่าเดิม, gate 60/60, m5 differential เดิมผ่าน
 หลักฐาน: test `nested_return_in_user_fn_returns_and_stops` (RED บน main: lines `["0.00rad","0.00rad","99","99","1.00rad"]`, elbow=2.00rad) และ `compiled_matches_interpreter_nested_fn_return` (RED บน main, GREEN หลังแก้)
 
-## D53 — ค่า AI ห้ามบังคับข้อต่ออื่นผ่านเงื่อนไข/ลูป/return/break (implicit flow) (2026-12-18) — **รอเจ้าของอนุมัติ**
+## D53 — ค่า AI ห้ามบังคับข้อต่ออื่นผ่านเงื่อนไข/ลูป/return/break (implicit flow) (2026-12-18) — **เจ้าของอนุมัติแล้ว 2026-12-18**
 ปัญหา (รันจริงบน main 231f961, v0.7.0): D35.2 อนุญาตให้เทียบค่าที่ unwrap แล้วกับค่าปกติ โดยให้เหตุผลว่า "ผล bool ไม่พก origin จึงไม่มีทางหลุด" — พิสูจน์แล้วว่าหลุดได้ เพราะ `if`/`for` ส่งข้อมูลโดยไม่ต้องพก origin:
 ```
 let o = unwrap_untrusted(proposal_shoulder)
@@ -551,4 +551,4 @@ set elbow = guard(x, elbow)
 ช่องที่เหลือ (บันทึกไว้ ไม่ปิด): `present(..)`/`guarded_ok(..)` (บิตเดียวว่ามีข้อเสนอ/guard อนุมัติ — AI เลือกบิตนี้ได้อยู่แล้วโดย propose หรือไม่ propose จึงไม่เพิ่มอำนาจบังคับ; frozen test `spent_episode_reject_reason_names_consume_once` อาศัยพฤติกรรมนี้ด้วย) และ `overruns()` (เวลา). ค่าข้อต่อที่ไม่ได้มาจาก AI และเซ็นเซอร์ (N5) ไม่นับเป็นต้นทาง
 ผลต่อโปรแกรมเดิม: เป็นการเปลี่ยนความหมายภาษา (โปรแกรมที่ใช้ค่า AI ของข้อต่อหนึ่งบังคับอีกข้อต่อหนึ่งผ่าน if/for เคย compile ได้ ตอนนี้ไม่ได้) — โปรแกรมแบบนี้ผิด invariant 3 อยู่แล้ว แต่ตาม AGENTS.md ข้อ 8 การทำให้โปรแกรมที่เคยรันได้หยุดรันต้องได้รับอนุมัติจากเจ้าของ จึงยังไม่ merge. ตรวจแล้ว: `--check` ทุกไฟล์ `.hun` ใน repo 177 ไฟล์ (ไม่นับ `tmp-fuzz/` ที่ git-ignore) ให้ผลเท่ากับ main ทุกไฟล์ (62 ok, 115 compile_error), 62 ไฟล์ที่รันได้ให้ `--rounds 3 --json` เหมือน main ทุกไบต์
 หลักฐาน: test `ai_value_cannot_steer_another_joint_through_control_flow` (RED บน main: ทุกเคส bad outcome ok); gate: cargo test 82+1+1+8+8 ok, release build ok, gate suites 60/60, gate_extra PASS, fuzz-smoke 300 + grammar 120 controlled, property 200 failures=0; nesting 60 ชั้น `for`+`if` ตรวจเสร็จใน 0.014s
-
+เจ้าของอนุมัติ (2026-12-18, ตอบในแชทโครงการ "อนุมัติ" แล้วยืนยัน "ทั้งสองอย่าง" ต่อคำถามว่าอนุมัติ D53 และให้ merge #44/#46/#45): รับความหมายใหม่ของ D53 ตามข้างบนโดยไม่แก้เนื้อหา — ช่องที่เหลือ (`present`/`guarded_ok`/`overruns()`) ยังเปิดตามที่บันทึก ไม่ถือว่าอนุมัติให้ปิดหรือรับถาวร. ประเภทตาม invariant 8: โปรแกรมที่ถูกปฏิเสธใหม่ใช้ค่า AI ของข้อต่อหนึ่งบังคับอีกข้อต่อหนึ่ง ซึ่งผิด invariant 3 อยู่แล้ว (แนวเดียวกับการปิด alias use-once ใน CHANGELOG) จึงไม่ขึ้นหัวไฟล์เป็น `hun 1`; แต่เป็นการแก้ SPEC: release ถัดไปต้องเป็น 0.MINOR และ release notes ต้องระบุ D53 ใต้ Breaking changes ตาม docs/RELEASING.md
