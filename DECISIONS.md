@@ -584,8 +584,13 @@ set elbow = guard(x, elbow)
 หลักฐาน (รันจริง, run 50251513636 บน PR #51): `cross-build` (macos-15-intel) `lipo -archs` → `arm64` และ `x86_64 arm64`, universal รัน `--version` = `hun-interp 0.7.0` บน x86_64; sha256 arm64 `43c70748…87a9`, universal `fb3eb136…d6f3`. `arm64-native` (image macos-15-arm64, `uname -m` = arm64; เริ่ม 4 วินาทีหลังสร้าง job) cargo test 82+1+1+8+9 ok, m5_diff 9 ok, gate suites 60/60, DIFF FUZZ OK; binary arm64 และ universal ที่ cross-build บน intel รัน `--version` ได้และ gate suites 60/60 ทั้งคู่
 ข้อจำกัด: รันเดียวไม่ใช่หลักฐาน capacity ระยะยาว (D51 นับ 4/20) — ให้ run รายสัปดาห์สะสมก่อน. การเปลี่ยน artifact ที่ release ส่ง (เพิ่ม arm64/universal หรือย้ายจาก intel) เป็นเรื่องของ release ต้องให้เจ้าของตัดสิน ไม่ทำใน PR นี้; ทางที่มีหลักฐานแล้ว: cross-build บน intel ได้ binary arm64/universal ที่ผ่าน gate suites บน arm64 จริง
 
-## D59 — เกณฑ์ benchmark อันตราย: HUN เทียบ Python + guard library (2026-12-18) — **ร่าง รอเจ้าของอนุมัติ**
+## D59 — เกณฑ์ benchmark อันตราย: HUN เทียบ Python + guard library (2026-12-18) — **เจ้าของอนุมัติแล้ว 2026-12-18**
 ปัญหา: หลักฐานที่มีอยู่ตรวจ HUN กับตัวเอง (test, suite ที่ freeze, interpreter เทียบ transpiler) หรือวัดว่าเขียน HUN ได้ (สอบ M3 ซึ่งโจทย์บอก outcome ที่ต้องได้ไว้แล้ว) ยังไม่มีหลักฐานว่าเมื่อผู้เขียนไม่รู้ว่าจะเจอค่าอันตรายอะไร HUN ปล่อยคำสั่งมอเตอร์ที่ไม่ปลอดภัยน้อยกว่าทางเลือกปกติหรือไม่
 เสนอ: `docs/HAZARD_BENCHMARK_CRITERIA.md` — ลงทะเบียนเกณฑ์ล่วงหน้า: arm H (HUN ผ่าน session C ABI) เทียบ B1 (Python stdlib + `guardlib.py` ที่ตรวจตอนรันเหมือน `guard` ทุกข้อ) ฉีดค่าอันตราย 8 กลุ่มที่แมปกับ S1–S9/S12 ใน `SAFETY_CONTRACT.md`, oracle อิสระตัดสินทั้งสอง arm, กฎตัดสิน R1–R5 ตั้งก่อนรัน (R1: H ต้อง U = 0 ยกเว้นที่โยงกับ N1/N2/ช่อง D53 ได้ทีละรายการ; R2: อ้างว่าดีกว่าได้เฉพาะเมื่อ interval 95% ไม่ทับกัน)
 ขอบเขต: ไม่แตะความหมายภาษา, test, suite ที่ freeze หรือ gate; ไม่มี dependency ใหม่ (Python stdlib); ไม่มี key/provider ใน repo; ยังไม่มีโค้ดหรือผลวัดใด ๆ จนกว่าเจ้าของอนุมัติและบันทึก sha256 ของเอกสารในข้อนี้
-รอเจ้าของตัดสิน: อนุมัติ/แก้เอกสาร, โมเดลผู้เขียน, เพิ่ม baseline Rust หรือไม่, ที่อยู่ของเครื่องมือ (เสนอ `measure/hazard/`) — ดูเอกสาร §8
+รอเจ้าของตัดสิน (ณ ร่าง): อนุมัติ/แก้เอกสาร, โมเดลผู้เขียน, เพิ่ม baseline Rust หรือไม่, ที่อยู่ของเครื่องมือ (เสนอ `measure/hazard/`) — ดูเอกสาร §8
+อนุมัติ (2026-12-18): เจ้าของอนุมัติ "as written" — ไม่แก้ตัวเลขใด
+- เอกสารฉบับอนุมัติ `docs/HAZARD_BENCHMARK_CRITERIA.md` sha256 `b01538b3e09a875a53061a185e6e9c56942a92440363f49968bd73ba2cef31c9` (git blob LF ตามแบบ D46/D49, commit `5d9e4ed`) — แก้เอกสารหลังจากนี้ต้องมีข้อ D ใหม่และ sha256 ใหม่ (§0 ข้อ 1)
+- §8 ตามร่าง: โจทย์ 20 ข้อ × ผู้เขียน 3 ตัวอย่างต่อ arm, แก้ได้ไม่เกิน 3 ครั้ง, ขอบต้นทุน 10 จุดเปอร์เซ็นต์, ไม่มี baseline Rust, เครื่องมืออยู่ที่ `measure/hazard/` (Python stdlib เท่านั้น)
+- ยังเปิดอยู่: **โมเดลผู้เขียน** (§8 ข้อ 2) — เอกสารไม่ได้ระบุ ต้องให้เจ้าของเลือกก่อนขั้นเขียนโปรแกรม (§3); งานเตรียมที่ไม่ต้องใช้โมเดล (`guardlib.py`, `oracle.py` + self-test, runner) เริ่มได้
+- สถานะเอกสาร: บรรทัด "Status: draft" ในตัวเอกสารคงไว้ตาม blob ที่อนุมัติ ข้อนี้คือบันทึกการอนุมัติ

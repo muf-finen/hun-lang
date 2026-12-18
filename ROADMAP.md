@@ -61,7 +61,7 @@ A robot like the ones in *Detroit: Become Human* is a long-term direction, not a
 11. **macOS arm64**: CI/release ย้ายไป `macos-15-intel` ซึ่งเลิกใช้ ส.ค. 2027 (D51) — วางแผน arm64/universal ก่อน
 12. **ดัชนี `name[i]`** (KNOWN_ISSUES): ต้องตัดสินความหมายก่อนเปิด lexer
 13. **M6 ทีละ slice** ตามเกณฑ์ที่อนุมัติ (D46) และ MODEL_PATH ขั้น 1 เท่านั้น (RED test ก่อน)
-14. **benchmark อันตราย HUN เทียบ Python + guard library** (D59, ร่างรออนุมัติ): เกณฑ์อยู่ใน `docs/HAZARD_BENCHMARK_CRITERIA.md` — ยังไม่เริ่มงานจนกว่าเจ้าของอนุมัติเอกสารและบันทึก sha256 ใน D59
+14. **benchmark อันตราย HUN เทียบ Python + guard library** (D59, เจ้าของอนุมัติแล้ว 2026-12-18, sha256 `b01538b3…`): เกณฑ์อยู่ใน `docs/HAZARD_BENCHMARK_CRITERIA.md` — ขั้นถัดไปคือ `guardlib.py` + `oracle.py` พร้อม self-test แล้ว freeze; การเขียนโปรแกรมด้วยโมเดลรอเจ้าของเลือกโมเดล (§8 ข้อ 2)
 
 ## Milestone
 
