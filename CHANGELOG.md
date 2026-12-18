@@ -5,12 +5,42 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ## [Unreleased]
 
+### Added
+- **`min_period:` lets HUN time session steps itself (D67).** A robot may
+  declare `min_period: 0.02s` after `ratelimits:`. In a `Session` (the
+  typed API, the C ABI session functions and the ROS 2 bridge), a step that
+  starts sooner than that after the previous step that ran is rejected:
+  the round does not run, no joint is commanded, hold applies and the
+  reject is counted. With it, the fastest a joint can move is its cap
+  divided by `min_period`, however fast the host loops (SAFETY_CONTRACT
+  S17, N9). `SafetyCore::min_period()` returns the declared value. The CLI
+  and compiled binaries ignore it. New syntax, so the next release is a
+  MINOR version (0.10.0); programs without it behave as before.
+- **`StepReport::outcomes` says per joint what each step did (D69).** Each
+  declared joint gets `Commanded { from_ai }`, `Held { reason }`,
+  `Rejected { reason }` or `Unchanged`, so a hold for a missing sensor is
+  no longer read as an applied AI target from an `Accepted` verdict
+  (SAFETY_CONTRACT S18, N11). The ROS 2 bridge's `step` reply has the same
+  list as `outcomes`. `Verdict` does not change. `StepReport` and
+  `JointOutcome` are now `#[non_exhaustive]`: a host that built a
+  `StepReport` value itself no longer compiles, and later fields will not
+  break hosts again.
+
 ### Changed
 - **License: MIT OR Apache-2.0 (D66).** From the next release HUN is dual
   licensed, as most Rust projects are: users pick either license. `LICENSE`
   is now `LICENSE-MIT` (same text, same copyright line) next to a new
   `LICENSE-APACHE`, and both crates declare `license = "MIT OR Apache-2.0"`.
   Releases up to and including v0.9.0 stay MIT only.
+
+### Fixed
+- **Memory no longer grows with every consumed AI proposal (D68).** The
+  record that enforces consume-once (SAFETY_CONTRACT S6) is emptied at the
+  start of each round, and any AI value from an earlier round counts as
+  spent. No program can carry one across rounds, so behaviour is
+  unchanged. The ROS 2 bridge with 3 proposals per step now stays at about
+  3 MB over 1,000,000 steps (it reached 108 MB at 400,000 steps on v0.9.0),
+  and 100,000 rounds of `mujoco_pick3` peak at 11 MiB instead of 34 MiB.
 
 ## [0.9.0] - 2026-12-18
 Alpha (0.x): interpreter and simulation evidence only; not hard real-time,

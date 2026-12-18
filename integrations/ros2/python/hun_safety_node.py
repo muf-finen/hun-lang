@@ -88,8 +88,11 @@ class HunSafetyNode(Node):
             log.warn("rejected: " + "; ".join(report.get("reject_reasons", [])))
         elif report.get("type") == "error":
             log.error(f"bridge error, no command published: {report.get('message')}")
+        # D69: `outcomes` says per joint what the step did, so a hold is
+        # logged as a hold even though the verdict is "accepted".
+        held = [o["joint"] for o in report.get("outcomes", []) if o.get("outcome") == "held"]
         if report.get("missing_sensors"):
-            log.warn(f"missing sensors {report['missing_sensors']}: AI targets not applied")
+            log.warn(f"missing sensors {report['missing_sensors']}: held joints {held}, AI targets not applied to them")
 
     def destroy_node(self):
         self.bridge.close()

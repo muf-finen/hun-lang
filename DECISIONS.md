@@ -1,6 +1,6 @@
 # DECISIONS: design decisions and their reasons (stage 0)
 
-## Index (status as of 2026-12-13)
+## Index (status as of 2026-12-18)
 Each entry below records what was decided at the time and is not edited afterwards. Use this table for the current status.
 
 | Entry | Subject | Status |
@@ -24,6 +24,48 @@ Each entry below records what was decided at the time and is not edited afterwar
 | D23 | Scope of the public repo | In use |
 | D24 | AI values may be scaled by a dimensionless factor (K-02) | In use |
 | D25 | AiProvider only through the proposal path (ROADMAP #4) | In use |
+| D26 | A Missing sensor uses the robot's hold | In use |
+| D27–D29 | Units and run-level outcome fixes from M3 exam sets 1 to 3 | In use |
+| D30 | M3 passes the new-task exam | Record |
+| D31 | Exam sets 5 and 6, remaining print and quotient gaps | Record |
+| D32 | Multi-value print, `for A..<B`, rad/s2 lexer fix | In use |
+| D33 | Strict criterion passes 3 rounds | Record |
+| D34 | M5 native compiler: transpiler to Rust | In use (experimental) |
+| D35 | Writing correct HUN on the first try | In use |
+| D36 | codegen: builtin arguments into temporaries first | In use |
+| D37 | Parallel m5 corpus check, 16 workers | In use |
+| D38 | Per-round ratelimit, AI origin on values read back | In use |
+| D39 | `hold: zero` must not bypass ratelimit | In use |
+| D40 | Session API: safety state persists across rounds | In use |
+| D41 | `--json` full precision, reject reasons, multiple sets per round | In use |
+| D42 | Clearer reject messages, out-of-limits seeds refused, Cargo.lock check | In use |
+| D43 | Process debt after v0.6.2 | Record |
+| D44 | Measurement system v3 | In use |
+| D45 | M6 measurement criteria draft | Approved by D46 |
+| D46 | Owner approves `95f936f` and the M6 criteria | Record |
+| D47 | Model-capable HUN path criteria draft | Replaced by D49 |
+| D48 | Android cognitive architecture documents | Proposal only; no code |
+| D49 | MODEL_PATH_CRITERIA draft | Approved by D50 |
+| D50 | MODEL_PATH_CRITERIA approved with fixes | Criteria only; no code |
+| D51 | Release v0.7.0; macOS CI on `macos-15-intel` | Record |
+| D52 | Correction of the "M6 COMPLETE" claim | Not merged (PR #43), awaiting the owner |
+| D53 | An AI value must not steer another joint (implicit flow) | In use; remaining channels in KNOWN_ISSUES |
+| D54 | Nested `return` in a user fn stops at once | In use |
+| D55 | `--compile` accepts a fn that assigns to its parameters | In use |
+| D56 | Official gate on Linux and macOS (`scripts/gate.sh`) | In use |
+| D57 | First trap is the cause; nested i32 arithmetic in `--compile` | In use |
+| D58 | macOS arm64 evidence workflow | In use |
+| D59 | Hazard benchmark criteria, HUN versus Python + guard library | Approved; tooling in draft PR #70; no results yet |
+| D60 | Project language is English | In use |
+| D61 | Typed Rust safety API (`hun_interp::safety`) | In use (v0.9.0) |
+| D62 | ROS 2 safety node through a line-protocol bridge | In use (v0.9.0); offline and stub-tested only |
+| D63 | A Session step reports only its own HOLD events and reject reasons | In use (v0.9.0) |
+| D64 | Opaque C ABI session handles | In use (v0.9.0) |
+| D65 | A Session gives each step its own fuel budget | In use (v0.9.0) |
+| D66 | Dual license MIT OR Apache-2.0 | In use from the next release |
+| D67 | Step rate measured by HUN (`min_period`) | Approved 2026-12-18; implemented for the next release |
+| D68 | Bounded record of spent AI values | Approved 2026-12-18; implemented for the next release |
+| D69 | Per-joint outcome in `StepReport` | Approved 2026-12-18; implemented for the next release |
 
 The "Not yet decided" section below is out of date. For open work see `ROADMAP.md`.
 
@@ -664,6 +706,56 @@ Decision (owner approved 2026-12-18): from the next release, HUN is licensed und
 Rejected: AGPL and source-available licenses such as BSL. Both would make companies less willing to try HUN, and adoption is what the project lacks most right now. Keeping MIT only was also rejected, for the patent reason above.
 Scope: license files, package metadata and docs. No change to the language, the runtime, tests, expected outputs or the gate.
 
+## D67 — A step rate that HUN measures itself, so `ratelimits` cannot be outrun by a fast host loop (2026-12-18) — **approved by the owner 2026-12-18**
+Problem: `ratelimits:` caps travel per control round (SPEC §6, D38). HUN never sees the time between rounds, so the speed it allows is the cap times however often the host calls `step`. Measured on v0.9.0 with `integrations/ros2/arm3.hun` (cap 0.2 rad): 10 back-to-back steps moved `j1` from 0 to 2.0 rad in about 1 ms, every step accepted (`docs/audit/probes/bridge_probe.py` in PR #77; SAFETY_CONTRACT N9).
+Proposal (draft; nothing is implemented):
+- A robot may declare `min_period: <duration>` (for example `min_period: 0.02s`). Programs without it behave exactly as now, so no valid program changes meaning.
+- In a `Session` (and so in the typed API, the C ABI session functions and the ROS 2 bridge), HUN reads its own monotonic clock (`std::time::Instant`) at each step. A step that starts sooner than `min_period` after the previous accepted step is rejected for every joint: nothing new is commanded, the hold policy applies, the reject is counted, and its reason says the step came too early. The host cannot pass the time in, so a host bug cannot fake it.
+- The first step after `open` is not checked. The stateless CLI and `run_source` simulate rounds and do not check it (N8 already says they are not a rate boundary).
+- So the highest speed becomes `cap / min_period`, a figure the policy file states.
+Options considered: (a) the host passes a timestamp per step: rejected as the default because a buggy host is the case being guarded against; (b) caps in units per second (`ratelimits: j1: 10rad/s`): more natural, but a larger change to the checker and to how travel is accumulated, and it still needs (c) the clock; kept as a later step; (c) a host-side setting at `open` only: keeps the language unchanged, but takes the limit out of the policy file.
+Cost: new syntax, a SPEC change and a MINOR version bump; the transpiler must mirror it (M5 parity). Tests written first, failing on main: a session stepped in a tight loop must reject with the new reason; one stepped at the period must not.
+Decision: the owner approved this draft on 2026-12-18. Option (b) stays a possible later step.
+Result:
+- Syntax: `min_period: <seconds>s`, after `ratelimits:` and before `hold:`, at most once. The value must be in seconds, finite and greater than 0. Milliseconds are not accepted, because `20ms` does not lex as a time today; `0.02s` says the same thing.
+- The clock is measured from the previous step that ran, so a host that keeps sending early steps does not push the next accepted step further away. A step rejected as too early runs no code: no `think`, no `reflex`, no `main`, no motor change, and `hold: zero` drives the joints to 0 as for any other reject.
+- The interpreter's `Session` worker owns the clock, so the typed API, the C ABI session functions and the ROS 2 bridge all get the check. `SafetyCore::min_period()` exposes the declared value. The CLI, `run_source` and the transpiled binary ignore it; the transpiler only has to parse and print it, so M5 parity is unchanged.
+- Tests (the session and typed API ones failed before the check existed): `min_period_parses_and_formats`, `min_period_rejects_bad_values_and_placement`, `cli_runs_ignore_min_period`, `session_rejects_a_step_that_comes_too_early`, `session_without_min_period_accepts_back_to_back_steps`, `typed_api_reports_too_early_as_rejected_and_exposes_min_period`.
+- The ROS 2 bridge with `min_period: 0.01s` added to `arm3.hun`: 10 back-to-back steps in about 1.2 ms gave 1 accepted and 9 rejected (reason `step too early: 0.158 ms after the previous step, min_period is 10.000 ms (D67); no joint was commanded`); steps 12 ms apart were all accepted.
+- `integrations/ros2/arm3.hun` does not declare it, because its offline demo steps as fast as it can. Its README says how to add it for a real loop.
+
+## D68 — Bound the record of spent AI values so a long session does not grow without limit (2026-12-18) — **approved by the owner 2026-12-18**
+Problem: consume-once (SAFETY_CONTRACT S6) is enforced with `spent_fj`, a set of `(joint, episode)` pairs that is never pruned (`src/checker.rs`, `src/codegen.rs`; KNOWN_ISSUES). Every unwrapped AI value gets a new episode number from a counter that only grows. Measured on v0.9.0: the ROS 2 bridge with 3 proposals per step grew from about 3 MB to 108 MB over 400,000 steps (SAFETY_CONTRACT N10).
+Proposal (draft; nothing is implemented):
+- At the start of each round, record the current episode counter as the round's base and empty `spent_fj`.
+- In `guard`, treat any AI value whose episode is at or below the round's base as spent, with the existing consume-once reason. Values unwrapped this round are checked against the (now small) set as before.
+- Effect: memory stays bounded by the work of one round, and the rule becomes stricter, never looser: an AI value from an earlier round can never command a motor.
+- Precondition, to be proved by a test before any change: no AI value (`FJ`) can survive from one round into the next through a variable. Reading a motor back already makes a new episode (`src/checker.rs`, the D38.2 readback), so that path is unaffected. If some path does carry a value across rounds, that path would start to reject, and this draft comes back to the owner with that finding.
+Tests written first: a session of 1,000,000 steps with AI proposals keeps resident memory flat (within a stated margin); every existing S6 test stays green; the interpreter and the transpiler agree on the M5 corpus and in `scripts/diff_fuzz.py`.
+Cost: no syntax change. A host would see a difference only if the precondition is false.
+Decision: the owner approved this draft on 2026-12-18.
+Result:
+- The precondition holds. In the interpreter each think, reflex and `main` block has its own variables and a function's return value is taken by its caller, so an `FJ` value cannot outlive its round. A motor readback gets a new episode. The transpiler mirrors this.
+- `anchor_rates`, which runs at the start of every round in both the interpreter and the transpiled runtime, now records the round's base and empties `spent_fj`; `guard` treats an episode at or below the base as spent.
+- Tests (red on v0.9.0, green now): `spent_ai_record_stays_bounded_over_many_rounds` (10,000 rounds; the record had 10,000 entries before, at most 1 now) and `ai_value_from_an_earlier_round_is_refused` (a value kept by a test hook, which no program can do, is rejected).
+- All 142 tests, both safety suites (60/60), the M5 differential tests and `scripts/diff_fuzz.py` pass. The ROS 2 bridge with 3 proposals per step stayed at about 3 MB resident over 1,000,000 steps (3,068 kB to 3,144 kB; 108 MB at 400,000 steps on v0.9.0). `mujoco_pick3` with 4 AI proposals per round, 100,000 rounds: peak RSS 11.0 MiB in the interpreter and 11.0 MiB compiled, against 34.5 MiB and 33.9 MiB on v0.9.0 code.
+- Hosts see no difference: no program could reach the new reject path.
+
+## D69 — Report per joint what each step did, so a HOLD is not read as an applied AI target (2026-12-18) — **approved by the owner 2026-12-18**
+Problem: when a sensor the program reads is missing, HOLD applies and the AI target is not used, but `StepReport::verdict` is `Accepted` (`Held` means a trap). A host that logs on the verdict alone records the held step as applied (SAFETY_CONTRACT N11; `integrations/ros2/README.md`).
+Proposal (draft; nothing is implemented):
+- Add `outcomes` to `StepReport`, one entry per declared joint in declaration order: `Commanded` (a value passed `guard` this step, with whether it came from an AI proposal), `Held` (with the reason, for example missing sensor), `Rejected` (with the guard's reason) or `Unchanged` (nothing commanded this step).
+- The bridge's `step` reply gets the same list as a JSON field. The `Verdict` enum does not change.
+- To compute `Held` per joint, the runtime must record which joints each HOLD applied to; today the hold lines do not name joints (for example `HOLD(keep) (missing sensor)`). That is the main work.
+Options considered: a new `Verdict` variant such as `AcceptedWithHold`: rejected, because every host that matches on `Verdict` would break, and it still would not say which joint held.
+Cost: adding a public field to `StepReport` breaks a host that builds `StepReport` values itself (rare). Mark the struct `#[non_exhaustive]` at the same time so later fields do not break anyone. A MINOR version bump.
+Tests written first: a missing sensor gives `Held` for the joints it held and an `Accepted` verdict; a rate-cap reject gives `Rejected` for that joint only; an applied AI target gives `Commanded` from AI.
+Decision: the owner approved this draft on 2026-12-18.
+Result:
+- `StepReport::outcomes` has one `JointReport { joint, outcome }` per declared joint, in declaration order. `JointOutcome` is `Commanded { from_ai }`, `Held { reason }`, `Rejected { reason }` or `Unchanged`. Both `StepReport` and `JointOutcome` are `#[non_exhaustive]`.
+- The interpreter records an event per joint as it happens: a successful `set` (AI or not, read from the origin `guard` gives the motor), a guard reject or second-set reject, a hold, a trap. The last event wins, with one rule for holds: a hold marks a joint it set to 0, and otherwise only a joint nothing else happened to this step. So with `hold: keep` a joint commanded earlier in the step stays `Commanded`, which is what the motor shows. A trap marks every joint `Held`. A step rejected as too early (D67) marks every joint `Rejected`.
+- The ROS 2 bridge's `step` reply has an `outcomes` list (`{"joint":"j1","outcome":"held","reason":"missing sensor"}`), and the example node names the held joints in its missing-sensor warning. The C ABI and the stateless JSON are unchanged.
+- Tests (they did not compile before the field existed): `joint_outcomes_follow_declaration_order`, `applied_ai_target_is_reported_commanded_from_ai`, `missing_sensor_is_reported_held_while_the_verdict_stays_accepted`, `rate_cap_reject_marks_only_that_joint`, `plain_value_is_commanded_not_from_ai_and_a_trap_holds_every_joint`, `step_too_early_is_reported_rejected_for_every_joint`, and the bridge test `step_reply_lists_per_joint_outcomes` (red before the JSON change).
 ## D70 — Inline mode: the host loop and the HUN rounds can share one thread (2026-12-18)
 Found by: the cube robot demo (examples/cube_robot). Its HUN guard took about 86 µs p50 per check after #84, and on the test VM about 22 µs of that was the round trip to the `Session` worker thread. A bare channel round trip with no work on the other side measured the same 21–24 µs p50 there, with spikes into milliseconds when the OS was slow to wake the thread.
 Decision: an additive, opt-in API. `SafetyCore::run_inline(seeds, body)` starts one 64 MiB thread (scoped, so `body` may borrow the caller's data), gates the program, opens the session there and calls `body(&mut InlineController)`. The host puts its control loop inside `body`, and `InlineController::step` runs the round with a plain call. `InlineController::reopen(seeds)` restarts from the robot's real pose without leaving the loop, which an inline host cannot do with `open`. `SafetyCore::open` and `SafetyController` are unchanged.

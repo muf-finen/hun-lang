@@ -1,11 +1,11 @@
 # ROADMAP — HUN
 
-Updated 2026-12-15 (v0.6.2). This file is the only place that sets the work order.
+Updated 2026-12-18 (v0.9.0). This file is the only place that sets the work order.
 Do not skip a milestone that has not met its exit criteria. The order may change when the reason is recorded in `DECISIONS.md`.
 
-**Current status (v0.6.2 released):** D43 has closed the process debt from v0.6.2 (see DECISIONS D43 items 1a–1e): `683eaf7` is in `main` (PR #25), the Cargo.lock check is in `scripts/gate_extra.py`, a pre-commit preflight for frozen files exists, and `95f936f` (normalize only `overruns` in the differential) **has owner approval to merge together with the serial test (D46)** and is waiting to be merged into main this round. Measurement system v3 (item 2, D44) and the M6 measurement criteria (item 3, D45) **are owner-approved (D46)**. The next step is to plan M6 code one slice at a time. There is no M6 code yet.
+**Current status (v0.9.0 released 2026-12-18):** the owner chose "integration first" on 2026-12-18 (D61). Growing the language is paused. v0.9.0 shipped the typed Rust safety API (D61), the ROS 2 bridge and safety node (D62, offline and stub-tested), timing benchmarks and 24 fault-injection tests (D63 to D65). An independent audit of v0.9.0 (PR #77) found gaps that come before new features; the owner approved its P0 list on 2026-12-18 (item 15). M6 has no code and stays paused.
 
-Note: this status paragraph is dated v0.6.2. Since then `95f936f` has been merged into `main`, and the latest release in `CHANGELOG.md` is 0.8.0.
+The earlier status paragraph (v0.6.2) is in the git history of this file.
 
 ## Next (ordered by risk)
 
@@ -27,7 +27,14 @@ Baseline: main 231f961 (v0.7.0) passed the full gate on Linux (cargo test 80+1+1
 11. **macOS arm64**: CI/release moved to `macos-15-intel`, which is retired in Aug 2027 (D51). Plan arm64/universal first
 12. **Indexing `name[i]`** (KNOWN_ISSUES): its meaning must be decided before the lexer is opened up
 13. **M6 one slice at a time** per the approved criteria (D46), and MODEL_PATH stage 1 only (RED test first)
-14. **Hazard benchmark, HUN versus Python + a guard library** (D59, owner-approved 2026-12-18, sha256 `b01538b3…`): the criteria are in `docs/HAZARD_BENCHMARK_CRITERIA.md`. The next step is `guardlib.py` + `oracle.py` with a self-test, then freeze. Writing programs with a model waits for the owner to choose the model (§8 item 2)
+14. **Hazard benchmark, HUN versus Python + a guard library** (D59, owner-approved 2026-12-18, sha256 `b01538b3…`): the criteria are in `docs/HAZARD_BENCHMARK_CRITERIA.md`. The next step is `guardlib.py` + `oracle.py` with a self-test, then freeze. Writing programs with a model waits for the owner to choose the model (§8 item 2). The guard library, oracle and parity check are in draft PR #70, not merged. Adding a Rust baseline is proposed in the audit (PR #77) and needs a new D entry
+
+15. **Integration first, P0 from the v0.9.0 audit** (owner approved 2026-12-18). Nothing here changes behaviour:
+    - Make the published docs match v0.9.0 (README, website, this file, SAFETY_CONTRACT, KNOWN_ISSUES, the DECISIONS index, BENCHMARKS, the ROS 2 README)
+    - A docs consistency check in `scripts/gate_extra.py`
+    - Draft D entries, each for a separate owner decision: a rate cap measured in time, not per round; a bounded record of consumed proposals; a per-joint outcome in `StepReport` so a hold is not reported as plain `Accepted`
+    - Close issues #55 and #56, which v0.9.0 delivered
+16. **After P0** (proposed in the audit, not yet approved): fix the three items above once approved, move proposal freshness into the bridge with tests, fault injection for the bridge and typed API, real ROS 2 in CI, a local model through `AiProvider`
 
 ## Milestones
 
