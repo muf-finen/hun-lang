@@ -564,9 +564,12 @@ mod tests {
         it.sensors.remove("ai:shoulder");
         it.run_round();
         let rejects_before = it.rejects;
-        let _ = it.guard_value_for_test("shoulder", kept);
+        let r = it.guard_value_for_test("shoulder", kept);
         assert_eq!(it.rejects, rejects_before + 1, "an AI value kept from round 1 must be rejected in round 2");
-        assert!(!it.motors_ref().contains_key("shoulder"), "the kept value must not reach the motor: {:?}", it.motors_ref());
+        // `guard` marks a reject with a NaN value that `set` skips.
+        assert!(matches!(r, Ok(crate::checker::Val::Guarded(x, _, _)) if x.is_nan()), "guard must return its reject value, got {r:?}");
+        let last = it.reject_reasons.last().cloned().unwrap_or_default();
+        assert!(last.contains("already spent"), "the reject must give the consume-once reason, got {last:?}");
     }
 
     // M4 red-team breach 35 (adversarial/redteam-m4/35_fn_arg...hun):

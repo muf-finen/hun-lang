@@ -860,3 +860,17 @@ pub fn transpile(p: &HProgram) -> Result<String, String> {
     Ok(src)
 
 }
+
+#[cfg(test)]
+mod tests {
+    // D68: the transpiled runtime must mirror the interpreter's round base.
+    // No program can carry an AI value across rounds, so the M5 corpus
+    // and diff_fuzz never reach this path; this pins the mirrored code.
+    #[test]
+    fn runtime_mirrors_the_d68_round_base() {
+        let rt = super::RUNTIME;
+        assert!(rt.contains("self.fj_round_base = self.fj_seq;"), "anchor_rates must record the round base");
+        assert!(rt.contains("self.spent_fj.clear();"), "anchor_rates must empty the spent record");
+        assert!(rt.contains("e <= self.fj_round_base || self.spent_fj.contains("), "guard must refuse earlier-round episodes");
+    }
+}
