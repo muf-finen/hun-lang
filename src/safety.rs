@@ -367,6 +367,43 @@ pub struct SafetyController {
     held: bool,
 }
 
+/// The verdict for a session outcome string. "trap", and anything
+/// unexpected, is treated as a trap.
+pub(crate) fn verdict_of(outcome: &str) -> Verdict {
+    match outcome {
+        "ok" => Verdict::Accepted,
+        "reject" => Verdict::Rejected,
+        _ => Verdict::Held,
+    }
+}
+
+/// One report per joint, in the order given (declaration order), from a
+/// step's joint events (D69). Shared by [`SafetyController::step`] and the
+/// C ABI session step (D70), so both say the same thing about a step.
+pub(crate) fn joint_reports<'a>(
+    joints: impl Iterator<Item = &'a str>,
+    events: &HashMap<String, JointEvent>,
+    verdict: Verdict,
+    trap: Option<&str>,
+) -> Vec<JointReport> {
+    joints
+        .map(|j| {
+            let outcome = match events.get(j) {
+                Some(JointEvent::Commanded { from_ai }) => JointOutcome::Commanded { from_ai: *from_ai },
+                Some(JointEvent::Held(r)) => JointOutcome::Held { reason: r.clone() },
+                Some(JointEvent::Rejected(r)) => JointOutcome::Rejected { reason: r.clone() },
+                // A held controller with no recorded event (for example a
+                // lost worker) still held every joint.
+                None if verdict == Verdict::Held => {
+                    JointOutcome::Held { reason: format!("trap: {}", trap.unwrap_or("session stopped")) }
+                }
+                None => JointOutcome::Unchanged,
+            };
+            JointReport { joint: j.to_string(), outcome }
+        })
+        .collect()
+}
+
 impl SafetyController {
     /// Run one control round (think, then reflex) with these inputs.
     pub fn step(&mut self, input: &StepInput) -> StepReport {
@@ -399,16 +436,11 @@ impl SafetyController {
         // One trip to the session worker: the round, the motor state after
         // it and what happened to each joint (D69) come back in one reply.
         let (out, motors, events) = self.session.step_with_motors(&ai, &sensors);
-        let verdict = match out.outcome.as_str() {
-            "ok" => Verdict::Accepted,
-            "reject" => Verdict::Rejected,
-            // "trap", and anything unexpected, is treated as a trap.
-            _ => Verdict::Held,
-        };
+        let verdict = verdict_of(&out.outcome);
         if verdict == Verdict::Held {
             self.held = true;
         }
-        let outcomes = self.outcomes(&events, verdict, out.trap.as_deref());
+        let outcomes = joint_reports(self.joints.iter().map(|j| j.name.as_str()), &events, verdict, out.trap.as_deref());
         self.report(out, &motors, verdict, outcomes, missing, nonfinite, unknown)
     }
 
@@ -436,26 +468,6 @@ impl SafetyController {
             rejects_total: out.rejects,
             overruns_total: out.overruns,
         }
-    }
-
-    fn outcomes(&self, events: &HashMap<String, JointEvent>, verdict: Verdict, trap: Option<&str>) -> Vec<JointReport> {
-        self.joints
-            .iter()
-            .map(|j| {
-                let outcome = match events.get(&j.name) {
-                    Some(JointEvent::Commanded { from_ai }) => JointOutcome::Commanded { from_ai: *from_ai },
-                    Some(JointEvent::Held(r)) => JointOutcome::Held { reason: r.clone() },
-                    Some(JointEvent::Rejected(r)) => JointOutcome::Rejected { reason: r.clone() },
-                    // A held controller with no recorded event (for
-                    // example a lost worker) still held every joint.
-                    None if verdict == Verdict::Held => {
-                        JointOutcome::Held { reason: format!("trap: {}", trap.unwrap_or("session stopped")) }
-                    }
-                    None => JointOutcome::Unchanged,
-                };
-                JointReport { joint: j.name.clone(), outcome }
-            })
-            .collect()
     }
 
     /// The current guarded motor state, in declaration order.

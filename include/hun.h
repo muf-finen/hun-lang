@@ -44,6 +44,17 @@ void *hun_session_open(const char *source, const char *seeds_kv,
  * "rejects" and "overruns" are cumulative counters. Each step gets its
  * own fuel budget (D65). Handle values are opaque (D64): never build one
  * from an integer.
+ * "outcomes" (D71) says what this step did to each declared joint, in
+ * declaration order, in the same shape as the ROS 2 bridge's reply:
+ *   {"joint":"j1","outcome":"commanded","from_ai":true}
+ *   {"joint":"j2","outcome":"held","reason":"missing sensor"}
+ *   {"joint":"j3","outcome":"rejected","reason":"..."}
+ *   {"joint":"j4","outcome":"unchanged"}
+ * Read it, not "outcome" alone, before logging an AI target as applied:
+ * a hold for a missing sensor leaves "outcome" at "ok". Later versions
+ * may add outcome kinds and keys. Treat a kind you do not know, and a
+ * joint missing from the list, as not commanded. A dead or closed handle
+ * gives an empty list. hun_run_json has no "outcomes".
  * Threading: calls on the same handle may come from any thread; they
  * are serialized internally. close during an in-flight step is safe
  * (the step completes, later steps trap). */

@@ -26,6 +26,13 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   `JointOutcome` are now `#[non_exhaustive]`: a host that built a
   `StepReport` value itself no longer compiles, and later fields will not
   break hosts again.
+- **The C ABI session step reports per joint what it did (D71).**
+  `hun_session_step` JSON has an `outcomes` list in the same shape as the
+  ROS 2 bridge's reply (`{"joint":"j1","outcome":"held","reason":"missing
+  sensor"}`), so a C host can see that a missing sensor held the joints
+  while `outcome` stayed `"ok"`. A new key in schema v1; nothing else in
+  the JSON changes, and `hun_run_json` does not change. Treat an outcome
+  kind you do not know as not commanded.
 
 ### Changed
 - **License: MIT OR Apache-2.0 (D66).** From the next release HUN is dual
