@@ -12,8 +12,10 @@ name the version in Cargo.toml, and README and the website must state the
 same test count. CI's gate-linux job also runs check_docs.py with
 --count-tests after the gate, to compare that count with cargo.
 
-Exit 0: versions match. Exit 1: mismatch or unparseable inputs
-(fail-closed: a lock that cannot be parsed is a stale lock).
+Exit 0: the versions match and the docs check passes. Exit 1: the
+Cargo.lock version differs or cannot be parsed (fail-closed: a lock that
+cannot be parsed is a stale lock), or check_docs.py failed, for example
+because Cargo.toml was bumped and the docs still name the old version.
 """
 import re
 import sys
