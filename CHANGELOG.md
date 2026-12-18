@@ -5,6 +5,24 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ## [Unreleased]
 
+### Added
+- **Typed Rust library API, `hun_interp::safety` (D61).** `SafetyCore::load`
+  runs the compile gate and lists the program's joints, limits, rate caps,
+  sensors and hold policy. `SafetyController::step` takes AI proposals and
+  sensor readings and returns a `Verdict` (`Accepted`, `Rejected`, `Held`)
+  plus the exact motor commands the host may send. A NaN or infinite sensor
+  reading counts as Missing in this API. Example: `cargo run --example
+  safety_layer`.
+
+### Fixed
+- `Session::open` (and `hun_session_open`) accepted a seed outside the
+  limits of a joint without `ratelimits`, then reported it as a motor value
+  that never passed `guard`. Every seed must now name a declared joint, be
+  finite and lie inside the joint's limits (D61).
+- `Session::open` parsed on the host thread and could overflow a 512 KiB
+  stack at the documented expression limit; the gate now runs on the
+  interpreter's 64 MiB worker, as `run_source` already did (D61).
+
 ### Changed
 - **README, website and brand assets (presentation only; no language,
   test or gate change).** New mark (two rails joined only by a valve: the

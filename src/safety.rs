@@ -1,0 +1,407 @@
+//! Typed safety API for Rust hosts (D61).
+//!
+//! Use this module when a Rust program (a robot controller, a ROS 2
+//! node, a simulator) wants HUN to stand between an AI planner and the
+//! motors without going through the CLI or the C ABI. It is a thin,
+//! typed layer over the same gate and the same [`Session`] engine the
+//! CLI, `run_source` and `hun_session_*` use, so all four agree on
+//! every verdict.
+//!
+//! ```no_run
+//! use hun_interp::safety::{SafetyCore, StepInput, Verdict};
+//!
+//! let core = SafetyCore::load(&std::fs::read_to_string("arm3.hun").unwrap())
+//!     .expect("program passes the compile gate");
+//! // Seed every joint from the robot's real state (D40.3, D42).
+//! let mut ctl = core.open(&[("j1", 0.0), ("j2", 0.0), ("j3", 0.0)]).unwrap();
+//! let report = ctl.step(
+//!     &StepInput::new()
+//!         .sense("q1", 0.0).sense("q2", 0.0).sense("q3", 0.0)
+//!         .propose("j1", 0.1),
+//! );
+//! for c in &report.commands {
+//!     // send c.value (in c.unit) to joint c.joint, and nothing else
+//! }
+//! if report.verdict == Verdict::Held {
+//!     // trapped: the controller is locked; keep sending report.commands
+//! }
+//! ```
+//!
+//! What the host must do with a [`StepReport`]:
+//! - send exactly `commands` to the motors. A joint that is absent from
+//!   `commands` has never passed `guard` and must not be commanded;
+//!   the host never makes up a value of its own (invariant 7).
+//! - treat [`Verdict::Held`] as final: the program trapped, HOLD has
+//!   been applied, and every later step returns the same snapshot.
+//!
+//! HUN is one layer. It does not replace an e-stop, driver torque
+//! limits or a watchdog (SAFETY_CONTRACT).
+
+use crate::{compile_gate, on_big_stack, Outcome, Session};
+use std::collections::{BTreeMap, HashMap};
+use std::fmt;
+
+/// One joint as the program declares it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct JointSpec {
+    pub name: String,
+    /// The joint's unit (`rad`, `m`, ...). Commands and seeds use it.
+    pub unit: String,
+    /// Inclusive `(lo, hi)` limits in the joint's unit. Every joint has
+    /// limits; a program without them does not pass the gate.
+    pub limits: (f64, f64),
+    /// Largest travel per control round, if the program sets `ratelimits`.
+    pub rate_limit: Option<f64>,
+}
+
+/// One sensor as the program declares it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SensorSpec {
+    pub name: String,
+    pub unit: String,
+}
+
+/// What happens to the motors on a reject, a missing sensor or a trap
+/// (SPEC section 11).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HoldPolicy {
+    /// Keep the last value that passed `guard` (the default).
+    Keep,
+    /// Set joints without `ratelimits` to 0 (D39).
+    Zero,
+}
+
+/// The program did not pass the compile gate.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LoadError {
+    /// Same text the CLI prints for `compile_error`, hint included.
+    pub message: String,
+}
+
+/// The controller could not be opened (bad seeds).
+#[derive(Debug, Clone, PartialEq)]
+pub struct OpenError {
+    pub message: String,
+}
+
+impl fmt::Display for LoadError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "HUN program rejected: {}", self.message)
+    }
+}
+impl std::error::Error for LoadError {}
+
+impl fmt::Display for OpenError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "HUN controller not opened: {}", self.message)
+    }
+}
+impl std::error::Error for OpenError {}
+
+/// A HUN program that passed the compile gate, plus what it declares.
+/// Cheap to clone; open as many controllers from it as you need.
+#[derive(Debug, Clone)]
+pub struct SafetyCore {
+    src: String,
+    robot_name: String,
+    joints: Vec<JointSpec>,
+    sensors: Vec<SensorSpec>,
+    hold: HoldPolicy,
+}
+
+impl SafetyCore {
+    /// Parse and gate a HUN program. Runs on the interpreter's big-stack
+    /// worker, so it is safe on a small host thread.
+    pub fn load(src: &str) -> Result<SafetyCore, LoadError> {
+        let owned = src.to_owned();
+        // Pull the metadata out on the worker so the AST is also dropped
+        // there (dropping a deep tree recurses).
+        let meta = on_big_stack(move || {
+            compile_gate(&owned).map(|prog| {
+                let r = &prog.robot;
+                let joints = r
+                    .joints
+                    .iter()
+                    .map(|(n, u)| {
+                        let limits = r
+                            .limits
+                            .iter()
+                            .find(|(j, _, _, _)| j == n)
+                            .map(|(_, lo, hi, _)| (*lo, *hi))
+                            .unwrap_or((f64::NAN, f64::NAN));
+                        let rate_limit = r.ratelimits.iter().find(|(j, _, _)| j == n).map(|(_, v, _)| *v);
+                        JointSpec { name: n.clone(), unit: u.clone(), limits, rate_limit }
+                    })
+                    .collect::<Vec<_>>();
+                let sensors = r
+                    .sensors
+                    .iter()
+                    .map(|(n, u)| SensorSpec { name: n.clone(), unit: u.clone() })
+                    .collect::<Vec<_>>();
+                let hold = if r.hold_zero { HoldPolicy::Zero } else { HoldPolicy::Keep };
+                (r.name.clone(), joints, sensors, hold)
+            })
+        });
+        match meta {
+            Ok((robot_name, joints, sensors, hold)) => {
+                Ok(SafetyCore { src: src.to_owned(), robot_name, joints, sensors, hold })
+            }
+            Err(message) => Err(LoadError { message }),
+        }
+    }
+
+    /// Read and load a `.hun` file.
+    pub fn from_file(path: impl AsRef<std::path::Path>) -> Result<SafetyCore, LoadError> {
+        let path = path.as_ref();
+        let src = std::fs::read_to_string(path)
+            .map_err(|e| LoadError { message: format!("cannot read {}: {e}", path.display()) })?;
+        SafetyCore::load(&src)
+    }
+
+    pub fn robot_name(&self) -> &str {
+        &self.robot_name
+    }
+
+    /// Joints in declaration order (D35.7).
+    pub fn joints(&self) -> &[JointSpec] {
+        &self.joints
+    }
+
+    pub fn joint(&self, name: &str) -> Option<&JointSpec> {
+        self.joints.iter().find(|j| j.name == name)
+    }
+
+    /// Sensors in declaration order.
+    pub fn sensors(&self) -> &[SensorSpec] {
+        &self.sensors
+    }
+
+    pub fn hold_policy(&self) -> HoldPolicy {
+        self.hold
+    }
+
+    /// The program source this core was loaded from.
+    pub fn source(&self) -> &str {
+        &self.src
+    }
+
+    /// Open a stateful controller. `seeds` are the robot's real joint
+    /// positions, in each joint's unit. Every ratelimited joint needs a
+    /// seed; every seed must name a declared joint, be finite and lie
+    /// inside that joint's limits. Nothing is ever assumed to be 0.
+    pub fn open(&self, seeds: &[(&str, f64)]) -> Result<SafetyController, OpenError> {
+        let mut map = HashMap::new();
+        for (k, v) in seeds {
+            if map.insert((*k).to_string(), *v).is_some() {
+                return Err(OpenError { message: format!("seed for joint '{k}' given twice") });
+            }
+        }
+        match Session::open(&self.src, &map, &HashMap::new()) {
+            (Some(session), None) => Ok(SafetyController {
+                session,
+                joints: self.joints.clone(),
+                sensors: self.sensors.iter().map(|s| s.name.clone()).collect(),
+                held: false,
+            }),
+            (_, err) => Err(OpenError { message: err.unwrap_or_else(|| "session refused to open".into()) }),
+        }
+    }
+}
+
+/// Inputs for one control round. Anything not given is Missing: an AI
+/// proposal that is absent moves nothing, and an absent sensor applies
+/// the program's hold behaviour for that round.
+#[derive(Debug, Clone, Default)]
+pub struct StepInput {
+    proposals: BTreeMap<String, f64>,
+    sensors: BTreeMap<String, f64>,
+}
+
+impl StepInput {
+    pub fn new() -> StepInput {
+        StepInput::default()
+    }
+
+    /// An untrusted AI proposal for `joint`, in the joint's unit. HUN
+    /// judges it (finite, limits, rate cap); the host passes it as is,
+    /// NaN included.
+    pub fn propose(mut self, joint: &str, value: f64) -> StepInput {
+        self.proposals.insert(joint.to_string(), value);
+        self
+    }
+
+    /// A sensor reading. A non-finite reading is treated as Missing and
+    /// listed in [`StepReport::nonfinite_sensors`].
+    pub fn sense(mut self, sensor: &str, value: f64) -> StepInput {
+        self.sensors.insert(sensor.to_string(), value);
+        self
+    }
+
+    /// Like [`StepInput::sense`], with `None` meaning the reading is missing.
+    pub fn sense_opt(self, sensor: &str, value: Option<f64>) -> StepInput {
+        match value {
+            Some(v) => self.sense(sensor, v),
+            None => self,
+        }
+    }
+
+    /// Like [`StepInput::propose`], with `None` meaning no proposal.
+    pub fn propose_opt(self, joint: &str, value: Option<f64>) -> StepInput {
+        match value {
+            Some(v) => self.propose(joint, v),
+            None => self,
+        }
+    }
+}
+
+/// The verdict for one control round.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Verdict {
+    /// No guard rejected anything this round.
+    Accepted,
+    /// At least one guard rejected this round. Rejected joints were not
+    /// commanded; hold applied to them. The controller keeps running.
+    Rejected,
+    /// The program trapped. HOLD was applied to every joint and the
+    /// controller is locked: later steps return this same snapshot.
+    Held,
+}
+
+/// One motor value that passed `guard` (or was set by HOLD).
+#[derive(Debug, Clone, PartialEq)]
+pub struct MotorCommand {
+    pub joint: String,
+    pub value: f64,
+    pub unit: String,
+}
+
+/// What one control round decided.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StepReport {
+    pub verdict: Verdict,
+    /// The motor state to send, in declaration order. Only joints that
+    /// have a guarded value appear.
+    pub commands: Vec<MotorCommand>,
+    /// One reason per guard reject this round.
+    pub reject_reasons: Vec<String>,
+    /// Trap reason when `verdict == Held`.
+    pub trap: Option<String>,
+    /// HOLD evidence lines recorded on trap.
+    pub hold_evidence: Vec<String>,
+    /// Declared sensors with no finite reading this round, sorted.
+    /// Whether that caused a hold depends on whether the program read
+    /// them (SPEC section 4).
+    pub missing_sensors: Vec<String>,
+    /// The subset of `missing_sensors` that had a NaN or infinite value.
+    pub nonfinite_sensors: Vec<String>,
+    /// Inputs naming no declared joint or sensor (`proposal:<name>`,
+    /// `sensor:<name>`). They are not passed to the program.
+    pub unknown_inputs: Vec<String>,
+    /// Lines the program printed this round.
+    pub lines: Vec<String>,
+    /// Totals since open.
+    pub rejects_total: u64,
+    pub overruns_total: u64,
+}
+
+/// A running safety layer for one robot. All safety state (last guarded
+/// values, rate anchors, consumed proposals, trap lock) lives here
+/// across steps. `Send`, not `Sync`: drive it from one thread.
+pub struct SafetyController {
+    session: Session,
+    joints: Vec<JointSpec>,
+    sensors: Vec<String>,
+    held: bool,
+}
+
+impl SafetyController {
+    /// Run one control round (think, then reflex) with these inputs.
+    pub fn step(&mut self, input: &StepInput) -> StepReport {
+        let mut unknown = Vec::new();
+        let mut ai = HashMap::new();
+        for (j, v) in &input.proposals {
+            if self.joints.iter().any(|s| &s.name == j) {
+                ai.insert(j.clone(), *v);
+            } else {
+                unknown.push(format!("proposal:{j}"));
+            }
+        }
+        let mut sensors = HashMap::new();
+        let mut nonfinite = Vec::new();
+        for (s, v) in &input.sensors {
+            if !self.sensors.iter().any(|d| d == s) {
+                unknown.push(format!("sensor:{s}"));
+            } else if v.is_finite() {
+                sensors.insert(s.clone(), *v);
+            } else {
+                // Fail closed at the boundary: a NaN or infinite reading
+                // is not a reading. The program sees Missing.
+                nonfinite.push(s.clone());
+            }
+        }
+        let mut missing: Vec<String> = self.sensors.iter().filter(|s| !sensors.contains_key(*s)).cloned().collect();
+        missing.sort();
+        nonfinite.sort();
+
+        let out = self.session.step(&ai, &sensors);
+        let verdict = match out.outcome.as_str() {
+            "ok" => Verdict::Accepted,
+            "reject" => Verdict::Rejected,
+            // "trap", and anything unexpected, is treated as a trap.
+            _ => Verdict::Held,
+        };
+        if verdict == Verdict::Held {
+            self.held = true;
+        }
+        self.report(out, verdict, missing, nonfinite, unknown)
+    }
+
+    fn report(
+        &self,
+        out: Outcome,
+        verdict: Verdict,
+        missing_sensors: Vec<String>,
+        nonfinite_sensors: Vec<String>,
+        unknown_inputs: Vec<String>,
+    ) -> StepReport {
+        StepReport {
+            verdict,
+            commands: self.commands(),
+            reject_reasons: out.reject_reasons,
+            trap: out.trap,
+            hold_evidence: out.hold,
+            missing_sensors,
+            nonfinite_sensors,
+            unknown_inputs,
+            lines: out.lines,
+            rejects_total: out.rejects,
+            overruns_total: out.overruns,
+        }
+    }
+
+    /// The current guarded motor state, in declaration order.
+    pub fn commands(&self) -> Vec<MotorCommand> {
+        let motors = self.session.motors();
+        self.joints
+            .iter()
+            .filter_map(|j| {
+                motors.get(&j.name).map(|v| MotorCommand { joint: j.name.clone(), value: *v, unit: j.unit.clone() })
+            })
+            .collect()
+    }
+
+    /// True once the program has trapped. A held controller never moves
+    /// a motor again; open a new one from real state to continue.
+    pub fn is_held(&self) -> bool {
+        self.held
+    }
+
+    pub fn joints(&self) -> &[JointSpec] {
+        &self.joints
+    }
+
+    /// Stop the controller and free its worker thread.
+    pub fn close(self) {
+        self.session.close();
+    }
+}

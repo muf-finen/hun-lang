@@ -1,0 +1,44 @@
+hun 0
+robot arm3 {
+  joints: j1: rad, j2: rad, j3: rad
+  sensors: q1: rad, q2: rad, q3: rad
+  limits: j1: -2.0rad..2.0rad, j2: -1.5rad..1.5rad, j3: -2.0rad..2.0rad
+  ratelimits: j1: 0.2rad, j2: 0.2rad, j3: 0.2rad
+  hold: keep
+
+  // Safety layer for a three-joint arm driven by an AI planner.
+  // An AI target reaches a joint only when every joint position sensor
+  // has a reading this round; guard() then checks finite, limits and
+  // the 0.2 rad per-round cap. A missing sensor applies hold: keep.
+  reflex control() -> rad {
+    deadline 0.002s
+    if present(sense q1) {
+      if present(sense q2) {
+        if present(sense q3) {
+          if present(proposal_j1) {
+            set j1 = guard(unwrap_untrusted(proposal_j1), j1)
+          }
+          if present(proposal_j2) {
+            set j2 = guard(unwrap_untrusted(proposal_j2), j2)
+          }
+          if present(proposal_j3) {
+            set j3 = guard(unwrap_untrusted(proposal_j3), j3)
+          }
+        }
+      }
+    }
+    return 0.0rad
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose j1 = ai("joint 1 target")
+    propose j2 = ai("joint 2 target")
+    propose j3 = ai("joint 3 target")
+    return 0.0
+  }
+
+  main {
+    print("arm3 safety layer ready")
+  }
+}
