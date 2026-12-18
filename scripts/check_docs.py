@@ -10,7 +10,11 @@ Checks:
   2. README, the website (docs/index.html), ROADMAP, KNOWN_ISSUES and
      SAFETY_CONTRACT name that version in their status lines.
   3. README and the website state the same test count.
-  4. With --count-tests: that count equals the number of tests cargo lists.
+  4. With --count-tests: cargo lists at least that many tests, so the docs
+     never claim tests that do not exist. Tests added between releases
+     only print a note; the release PR updates the count.
+  5. With --count-tests --exact (release step, docs/RELEASING.md): the
+     count equals the number of tests cargo lists.
 
 Exit 0: all checks pass. Exit 1: a check failed or an input is missing
 (fail-closed). Each failure names the file and what to change.
@@ -67,6 +71,7 @@ def cargo_test_count():
 
 def main(argv):
     count_tests = "--count-tests" in argv
+    exact = "--exact" in argv
     ok = True
 
     toml = read("Cargo.toml")
@@ -118,9 +123,16 @@ def main(argv):
             return 1
         stated = next(iter(counts.values()))
         print(f"check_docs: cargo lists {listed} tests, docs state {stated}")
-        if listed != stated:
+        if listed < stated:
+            print("check_docs FAIL: the docs claim more tests than exist; "
+                  "fix the test count in README.md and docs/index.html")
+            ok = False
+        elif listed != stated and exact:
             print("check_docs FAIL: update the test count in README.md and docs/index.html")
             ok = False
+        elif listed != stated:
+            print(f"check_docs note: {listed - stated} test(s) added since the docs were "
+                  "updated; the release PR updates the count (docs/RELEASING.md)")
 
     print("check_docs PASS" if ok else "check_docs FAIL")
     return 0 if ok else 1
