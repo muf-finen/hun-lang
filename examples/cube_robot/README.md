@@ -221,7 +221,7 @@ cases that are harder to get right: AI proposals mixed with encoder readings,
 shortcuts around the checks, and a minimum time between commands. The
 plan was committed before any run (`PHASE1B_PLAN.md`); the results,
 including where HUN did worse and a gap found in `min_period`, are in
-`PHASE1B_RESULTS.md`.
+`PHASE1B_RESULTS.md`. The gap is fixed by D75 (section 9 there).
 
 ```sh
 cargo run --release --example cube_robot -- --phase1b --seeds 20 --timed-seeds 10 [--inline]

@@ -33,11 +33,11 @@ cargo run --release --example cube_robot -- --seeds 20 --inline   # 6 times
 - Of 135 automatic mutants, rustc rejects none of the 23 Rust ones. HUN
   refuses 42 of its 112 at load. Among the mutants that run, the share that
   harms is about the same.
-- `min_period` has a gap: it is measured from the start of one step to the
-  start of the next, so a step that takes longer than `min_period` lets the
-  next step out at once. It showed up once in 40 inline burst runs. It is
-  pinned by a test and listed in `KNOWN_ISSUES.md`. The fix is an owner
-  decision.
+- `min_period` had a gap: it was measured from the start of one step to
+  the start of the next, so a step that took longer than `min_period` let
+  the next step out at once. It showed up once in 40 inline burst runs. The
+  owner chose to measure from the release of the previous step's commands;
+  that fix (D75) and its re-run are in section 9.
 - Cost per check: Rust 74–94 ns p50, HUN worker 80–97 µs, HUN inline
   35–47 µs. The transpiled (`--compile`) program cannot be used as a
   per-step guard.
@@ -159,6 +159,9 @@ How to read it:
 
 ## 5. The `min_period` gap
 
+Fixed after this report by D75 (section 9). This section describes the
+behaviour before the fix.
+
 D67 measures `min_period` from the start of one step to the start of the
 next. If a step's own round takes longer than `min_period`, a host that
 sends the next step as soon as the first returns gets it accepted, and two
@@ -238,3 +241,78 @@ transpiler, so there is no latency number for it.
   sends commands around it.
 - One author wrote both guards, and the same author wrote the mutants.
 - The plant, the faults and the oracle are simulated.
+
+## 9. The `min_period` fix (D75)
+
+D75 measures `min_period` from the release of the previous step's
+commands to the start of the next step. The release is when HUN's API
+hands the finished report back on the host's thread. The tests that pin it
+are listed in DECISIONS.md, D75.
+
+"Before" is the D67 code (`main` at 1d4eea8 with this branch), "after" is
+the D75 code on the same base. Both binaries were built from this tree,
+the before one with `src/` set back to the D67 version. The timed numbers
+cover both timed scenarios and all four arms of each report. The rust
+guard's own clock was not changed (it still measures start to start, as
+preregistered).
+
+```sh
+# one report per mode, three times per binary, idle machine
+cube_robot --phase1b --seeds 20 --timed-seeds 10 [--inline]
+# under load: four busy loops on the four cores, one report per binary
+cube_robot --phase1b --seeds 1 --timed-seeds 200
+```
+
+Burst runs where two commands reached the controller less than 1.5 ms
+apart (R8):
+
+| run | before: HUN worker | before: HUN inline | after: HUN worker | after: HUN inline |
+|---|---|---|---|---|
+| idle, 6 reports x 10 bursts | 0 of 60 | 0 of 60 | 0 of 60 | 0 of 60 |
+| loaded, 200 bursts | 1 of 200 (106 µs apart) | 0 of 200 | 0 of 200 | 0 of 200 |
+
+The first version of the fix read the release on the worker, at the end
+of the round. Under the same load it let 3 of 200 worker bursts through
+(108 µs apart): the reply waited more than 1.5 ms to reach the host. The
+release is now read on the host's thread, after the report is built; the
+"after" column is that version. The natural rate is low on this machine,
+so these runs show no regression but cannot prove the fix by themselves.
+The regression test that reproduces the gap with a slow step does.
+
+Smallest gap between two commands at the controller, all timed runs: idle
+2.06 ms (inline) and 2.11 ms (worker) after, against 2.06 ms and 2.10 ms
+before; loaded, after, 2.06 ms (inline) and 2.08 ms (worker). The waypoint
+period is 2 ms.
+
+Time per check in the timed runs (idle, ranges over six reports):
+
+| arm | p50 | p95 | p99 | max |
+|---|---|---|---|---|
+| HUN worker, before | 144–178 µs | 252–281 µs | 317–395 µs | 2.18–2.93 ms |
+| HUN worker, after | 141–176 µs | 248–277 µs | 313–384 µs | 1.99–3.64 ms |
+| HUN inline, before | 55–82 µs | 113–133 µs | 144–175 µs | 1.77–2.54 ms |
+| HUN inline, after | 65–85 µs | 122–144 µs | 162–196 µs | 1.22–2.91 ms |
+| rust_guard_v2 (unchanged) | 0.3–1.0 µs | 1.2–1.7 µs | 1.6–2.4 µs | 20 µs–1.6 ms |
+
+The inline ranges overlap but sit 3 to 20 µs higher after. Three
+interleaved before/after runs of the structural scenarios, which do not
+declare `min_period`, gave inline p50 35.9–36.4 µs before and 36.7–37.2 µs
+after, and worker p99 135–145 µs before and 162–175 µs after. Without
+`min_period` the new code adds only a branch per step, so part of this is
+the VM; the cause of the rest is not known. The 2 ms command
+cycle still leaves over 1.9 ms after a median inline check, and the
+maximum still passes 2 ms in both modes on this VM, as before.
+
+Process cost (idle, six reports): CPU time 79.7 s before and 85.2 s after,
+peak memory 11,392 KB before and 11,652 KB after. These include the
+simulation and the 2 ms sleeps.
+
+Other effects:
+
+- The step's own time now comes out of the interval. A host on a fixed
+  tick needs `min_period` at most the tick minus its longest step and its
+  timer jitter. The phase 1b host sleeps 2 ms after each command, so its
+  clean runs are unaffected (0 refused clean timed runs before and after).
+- The structural and mutation results are unchanged: the hand and timed
+  mutant re-run gives the same JSON as `phase1b_mutants.json`, and the
+  scenario outcome tables match.
