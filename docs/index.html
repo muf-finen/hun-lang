@@ -217,7 +217,7 @@ footer ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
     <div>
       <a class="release" href="https://github.com/muf-finen/hun-lang/releases/latest"><b>v0.8.0</b>Alpha, simulation only. See the release notes</a>
       <h1>AI can suggest the motion. Only the guard can command it.</h1>
-      <p class="lede">HUN is a programming language for robot control. Units are types, AI output is <code>Untrusted</code>, and the only path to a motor is <code>guard()</code>. Mistakes that would move a robot the wrong way are compile errors or counted rejects, never silent.</p>
+      <p class="lede">HUN is a programming language for robot control. Units are types, AI output is <code>Untrusted</code>, and the only path to a motor is <code>guard()</code>. A mistake that would move a robot the wrong way stops the program at compile time or shows up as a counted, reported reject.</p>
       <div class="cta">
         <a class="btn primary" href="#install">Get started</a>
         <a class="btn" href="https://github.com/muf-finen/hun-lang/blob/main/SPEC.md">Read the spec</a>
@@ -285,7 +285,7 @@ REJECT_REASON line 14: joint 'shoulder' value 9.9 out of range [-3, 3] (limits)
 <section id="why">
   <div class="wrap">
     <h2>Why HUN exists</h2>
-    <p class="intro">Robot programs fail in ways general-purpose languages have no words for. HUN gives each failure a rule that is either enforced before the program runs or checked on every motor command.</p>
+    <p class="intro">General-purpose languages do not check for the mistakes below, and each one can move a robot. HUN gives each a rule, enforced before the program runs or checked on every motor command.</p>
     <div class="rules">
       <div class="rule"><div class="f"><b>Units mixed up</b>radians added to seconds, degrees read as radians</div><div>Units are types. <code>0.5rad + 2.0s</code> does not compile, while <code>2.0N * 3.0m</code> is <code>6.00J</code>. Conversions go only through <code>to_rad</code>, <code>to_deg</code>, <code>to_m</code> and <code>to_mm</code>.</div><div class="when"><span>compile time</span></div></div>
       <div class="rule"><div class="f"><b>Bad values reach a motor</b>NaN, infinity, out of range, too fast</div><div><code>set j = guard(x, j)</code> is the only way to command a motor. The guard checks finiteness, unit, limits, the per-round rate cap and one command per joint per round. A failure is a counted reject with a reason. Values are never clipped.</div><div class="when"><span class="rt">every command</span></div></div>
@@ -337,7 +337,7 @@ in '+': "rad" vs "s"</pre>
       </div>
       <div class="code">
         <div class="bar"><span>examples/bad_direct_ai.hun</span><span class="tag err">compile error</span></div>
-        <p>Model output wired straight to a motor has no path to compile.</p>
+        <p>Model output wired straight to a motor does not compile.</p>
 <pre><code data-hun>main {
   set shoulder = ai("pick the box")
 }</code></pre>
@@ -366,8 +366,8 @@ got Unknown</pre>
 
 <section id="evidence">
   <div class="wrap">
-    <h2>Evidence, with the command behind it</h2>
-    <p class="intro">A number appears here only with the command that produced it. Re-run the command on the commit you care about before quoting one.</p>
+    <h2>Evidence</h2>
+    <p class="intro">Each result lists the command that reproduces it. Re-run it on the commit you care about before you quote a number.</p>
     <div class="scroll">
     <table class="table">
       <thead><tr><th scope="col">Area</th><th scope="col">Result</th><th scope="col">Reproduce</th></tr></thead>
@@ -377,7 +377,7 @@ got Unknown</pre>
         <tr><td>Interpreter vs transpiler</td><td>Byte-identical <code>--json</code> on a 177-program corpus, on Linux, macOS and Windows in CI</td><td>cargo test --test m5_diff</td></tr>
         <tr><td>Differential fuzz</td><td>150 generated programs per PR, interpreter against compiled binary. Its first runs found the bugs fixed as D55 and D57</td><td>scripts/diff_fuzz.py</td></tr>
         <tr><td>Fuzz and properties</td><td>300 seeded fuzz cases end in controlled outcomes; 200 property cases with 0 failures</td><td>scripts/fuzz-smoke.py</td></tr>
-        <tr><td>AI-authoring exam</td><td>Unseen problems: HUN 20/20, Python 20/20 on each of sets 4, 7, 8 and 9. <span class="em">A tie, not evidence that HUN is better.</span></td><td>DECISIONS.md D30–D35</td></tr>
+        <tr><td>AI-authoring exam</td><td>Unseen problems: HUN 20/20, Python 20/20 on each of sets 4, 7, 8 and 9. <span class="em">Equal scores, so this does not show that HUN is better than Python.</span></td><td>DECISIONS.md D30 to D35</td></tr>
       </tbody>
     </table>
     </div>
@@ -391,7 +391,7 @@ got Unknown</pre>
 <section id="status">
   <div class="wrap">
     <h2>What exists today</h2>
-    <p class="intro">HUN is alpha. This is the honest split between what is built and tested, what is experimental, what is known to be missing and what does not exist.</p>
+    <p class="intro">HUN is alpha. Parts of it are built and tested, some are experimental, and some do not exist yet.</p>
     <div class="status">
       <div><h3><i style="background:var(--guard)"></i>Implemented and tested</h3><ul>
         <li>Lexer, parser, unit and provenance checker, HIR effect gate, interpreter</li>
@@ -451,7 +451,7 @@ rejects=0 overruns=0</pre></div></div></li>
 <section id="roadmap">
   <div class="wrap">
     <h2>Roadmap</h2>
-    <p class="intro">Milestones and their exit criteria live in <a href="https://github.com/muf-finen/hun-lang/blob/main/ROADMAP.md">ROADMAP.md</a>. A milestone is not skipped until its criteria pass.</p>
+    <p class="intro">Milestones and their exit criteria live in <a href="https://github.com/muf-finen/hun-lang/blob/main/ROADMAP.md">ROADMAP.md</a>. Work does not move past a milestone until its criteria pass.</p>
     <ol class="miles">
       <li class="done"><b>M1 Language foundation.</b> <span>Passed at interpreter level.</span></li>
       <li class="done"><b>M2 Safety and effect system.</b> <span>Passed at interpreter level.</span></li>
@@ -469,7 +469,7 @@ rejects=0 overruns=0</pre></div></div></li>
 <section id="docs">
   <div class="wrap">
     <h2>Documentation</h2>
-    <p class="intro">The repository is the documentation. Start with the author guide; use the spec when you need the exact rule.</p>
+    <p class="intro">The documentation lives in the repository. Start with the author guide, and use the spec when you need the exact rule.</p>
     <div class="docs">
       <a href="https://github.com/muf-finen/hun-lang/blob/main/AUTHOR_GUIDE.md"><b>AUTHOR_GUIDE.md</b><span>How to write correct HUN. Every example in it is run by a test.</span></a>
       <a href="https://github.com/muf-finen/hun-lang/blob/main/SPEC.md"><b>SPEC.md</b><span>The normative language specification.</span></a>
