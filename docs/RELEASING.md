@@ -22,8 +22,8 @@ Batch merged work into one release. Do not tag every merge.
 3. **Release PR merged:** bump `version` in `Cargo.toml` (`Cargo.lock` must follow;
    `scripts/gate_extra.py` checks it), add the `CHANGELOG.md` section, and update the version in
    README, `docs/index.html`, ROADMAP, KNOWN_ISSUES and SAFETY_CONTRACT. `scripts/gate_extra.py`
-   fails until they match, and `python3 scripts/check_docs.py --count-tests` checks the test
-   count. Rerun `scripts/bench.py` and label `docs/BENCHMARKS.md` with the version if the runtime
+   fails until they match, and `python3 scripts/check_docs.py --count-tests --exact` checks the
+   test count. Rerun `scripts/bench.py` and label `docs/BENCHMARKS.md` with the version if the runtime
    changed.
 4. **Tag (owner only):** `git tag vX.Y.Z <sha> && git push origin vX.Y.Z`.
    `.github/workflows/release.yml` then runs `gate` → `build` (win/linux/macos x86-64 + `.sha256`) →
