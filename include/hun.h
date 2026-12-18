@@ -40,6 +40,10 @@ void *hun_session_open(const char *source, const char *seeds_kv,
 /* Step one control round. Returns schema-v1 JSON (free with
  * hun_free_string). Unknown/stale/closed handle -> trap JSON, no crash. After a trap the session locks: steps keep
  * returning the trapped snapshot and never move motors.
+ * "hold" and "reject_reasons" list only this step's events (D63);
+ * "rejects" and "overruns" are cumulative counters. Each step gets its
+ * own fuel budget (D65). Handle values are opaque (D64): never build one
+ * from an integer.
  * Threading: calls on the same handle may come from any thread; they
  * are serialized internally. close during an in-flight step is safe
  * (the step completes, later steps trap). */
