@@ -63,6 +63,9 @@ Each entry below records what was decided at the time and is not edited afterwar
 | D64 | Opaque C ABI session handles | In use (v0.9.0) |
 | D65 | A Session gives each step its own fuel budget | In use (v0.9.0) |
 | D66 | Dual license MIT OR Apache-2.0 | In use from the next release |
+| D67 | Draft: step rate measured by HUN (`min_period`) | Proposed, awaiting the owner |
+| D68 | Draft: bounded record of spent AI values | Proposed, awaiting the owner |
+| D69 | Draft: per-joint outcome in `StepReport` | Proposed, awaiting the owner |
 
 The "Not yet decided" section below is out of date. For open work see `ROADMAP.md`.
 
@@ -702,3 +705,36 @@ Decision (owner approved 2026-12-18): from the next release, HUN is licensed und
 - Releases up to and including v0.9.0 were published under MIT only and stay that way. Anyone who took code from them keeps their MIT rights.
 Rejected: AGPL and source-available licenses such as BSL. Both would make companies less willing to try HUN, and adoption is what the project lacks most right now. Keeping MIT only was also rejected, for the patent reason above.
 Scope: license files, package metadata and docs. No change to the language, the runtime, tests, expected outputs or the gate.
+
+## D67 — Draft: a step rate that HUN measures itself, so `ratelimits` cannot be outrun by a fast host loop (2026-12-18) — **proposed, awaiting the owner**
+Problem: `ratelimits:` caps travel per control round (SPEC §6, D38). HUN never sees the time between rounds, so the speed it allows is the cap times however often the host calls `step`. Measured on v0.9.0 with `integrations/ros2/arm3.hun` (cap 0.2 rad): 10 back-to-back steps moved `j1` from 0 to 2.0 rad in about 1 ms, every step accepted (`docs/audit/probes/bridge_probe.py` in PR #77; SAFETY_CONTRACT N9).
+Proposal (draft; nothing is implemented):
+- A robot may declare `min_period: <duration>` (for example `min_period: 0.02s`). Programs without it behave exactly as now, so no valid program changes meaning.
+- In a `Session` (and so in the typed API, the C ABI session functions and the ROS 2 bridge), HUN reads its own monotonic clock (`std::time::Instant`) at each step. A step that starts sooner than `min_period` after the previous accepted step is rejected for every joint: nothing new is commanded, the hold policy applies, the reject is counted, and its reason says the step came too early. The host cannot pass the time in, so a host bug cannot fake it.
+- The first step after `open` is not checked. The stateless CLI and `run_source` simulate rounds and do not check it (N8 already says they are not a rate boundary).
+- So the highest speed becomes `cap / min_period`, a figure the policy file states.
+Options considered: (a) the host passes a timestamp per step: rejected as the default because a buggy host is the case being guarded against; (b) caps in units per second (`ratelimits: j1: 10rad/s`): more natural, but a larger change to the checker and to how travel is accumulated, and it still needs (c) the clock; kept as a later step; (c) a host-side setting at `open` only: keeps the language unchanged, but takes the limit out of the policy file.
+Cost: new syntax, a SPEC change and a MINOR version bump; the transpiler must mirror it (M5 parity). Tests written first, failing on main: a session stepped in a tight loop must reject with the new reason; one stepped at the period must not.
+Waiting for the owner: approve, change, or reject; and whether option (b) should replace this one.
+
+## D68 — Draft: bound the record of spent AI values so a long session does not grow without limit (2026-12-18) — **proposed, awaiting the owner**
+Problem: consume-once (SAFETY_CONTRACT S6) is enforced with `spent_fj`, a set of `(joint, episode)` pairs that is never pruned (`src/checker.rs`, `src/codegen.rs`; KNOWN_ISSUES). Every unwrapped AI value gets a new episode number from a counter that only grows. Measured on v0.9.0: the ROS 2 bridge with 3 proposals per step grew from about 3 MB to 108 MB over 400,000 steps (SAFETY_CONTRACT N10).
+Proposal (draft; nothing is implemented):
+- At the start of each round, record the current episode counter as the round's base and empty `spent_fj`.
+- In `guard`, treat any AI value whose episode is at or below the round's base as spent, with the existing consume-once reason. Values unwrapped this round are checked against the (now small) set as before.
+- Effect: memory stays bounded by the work of one round, and the rule becomes stricter, never looser: an AI value from an earlier round can never command a motor.
+- Precondition, to be proved by a test before any change: no AI value (`FJ`) can survive from one round into the next through a variable. Reading a motor back already makes a new episode (`src/checker.rs`, the D38.2 readback), so that path is unaffected. If some path does carry a value across rounds, that path would start to reject, and this draft comes back to the owner with that finding.
+Tests written first: a session of 1,000,000 steps with AI proposals keeps resident memory flat (within a stated margin); every existing S6 test stays green; the interpreter and the transpiler agree on the M5 corpus and in `scripts/diff_fuzz.py`.
+Cost: no syntax change. A host would see a difference only if the precondition is false.
+Waiting for the owner: approve or reject.
+
+## D69 — Draft: report per joint what each step did, so a HOLD is not read as an applied AI target (2026-12-18) — **proposed, awaiting the owner**
+Problem: when a sensor the program reads is missing, HOLD applies and the AI target is not used, but `StepReport::verdict` is `Accepted` (`Held` means a trap). A host that logs on the verdict alone records the held step as applied (SAFETY_CONTRACT N11; `integrations/ros2/README.md`).
+Proposal (draft; nothing is implemented):
+- Add `outcomes` to `StepReport`, one entry per declared joint in declaration order: `Commanded` (a value passed `guard` this step, with whether it came from an AI proposal), `Held` (with the reason, for example missing sensor), `Rejected` (with the guard's reason) or `Unchanged` (nothing commanded this step).
+- The bridge's `step` reply gets the same list as a JSON field. The `Verdict` enum does not change.
+- To compute `Held` per joint, the runtime must record which joints each HOLD applied to; today the hold lines do not name joints (for example `HOLD(keep) (missing sensor)`). That is the main work.
+Options considered: a new `Verdict` variant such as `AcceptedWithHold`: rejected, because every host that matches on `Verdict` would break, and it still would not say which joint held.
+Cost: adding a public field to `StepReport` breaks a host that builds `StepReport` values itself (rare). Mark the struct `#[non_exhaustive]` at the same time so later fields do not break anyone. A MINOR version bump.
+Tests written first: a missing sensor gives `Held` for the joints it held and an `Accepted` verdict; a rate-cap reject gives `Rejected` for that joint only; an applied AI target gives `Commanded` from AI.
+Waiting for the owner: approve or reject.
