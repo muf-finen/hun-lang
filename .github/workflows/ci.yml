@@ -151,6 +151,21 @@ jobs:
   # interpreter byte-for-byte (--json + exit code) over the full corpus.
   # Additive only: existing jobs above are unchanged. A red differential
   # fails this job; it never weakens the safety-gates criteria.
+  # D56: the same gate as scripts/gate.cmd (cargo test + release build +
+  # both safety suites vs expected) on Linux via scripts/gate.sh, plus
+  # the Cargo.lock check. Additive: safety-gates (Windows) is unchanged
+  # and stays the reference gate.
+  gate-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cargo.lock version must match Cargo.toml (D42/D43)
+        run: python3 scripts/gate_extra.py
+      - name: Project gate (scripts/gate.sh)
+        run: bash scripts/gate.sh
+
   m5-differential-linux:
     runs-on: ubuntu-latest
     steps:

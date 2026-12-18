@@ -3,6 +3,15 @@
 All notable changes to HUN. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*.md`).
 
+## [Unreleased]
+
+### Added
+- **`scripts/gate.sh` and `scripts/preflight.sh` (D56):** the project gate
+  and the frozen-file guard for Linux/macOS, with the same checks and pass
+  rule as the Windows-only `scripts/gate.cmd` and `scripts/preflight.cmd`
+  (which stay frozen and unchanged). New CI job `gate-linux` runs the gate
+  on ubuntu-latest; the Windows `safety-gates` job is unchanged.
+
 ## [0.7.0] - 2026-12-17
 Alpha (0.x): interpreter and simulation evidence only; not hard real-time,
 not hardware safety.

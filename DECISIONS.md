@@ -530,3 +530,10 @@ red-team เจอ 3 root cause (7 ไฟล์ breach, 51 หยุดถูก
 สาเหตุ macOS cancel (ไม่ใช่โค้ด): annotation ของ GitHub บนทุก job ที่ถูก cancel = arm64 hosted pool ไม่มี runner (4/20 job ใน ci.yml); แก้ ci.yml ใน PR #39 (`macos-15-intel`, `timeout-minutes: 30`, ไม่เพิ่ม retry) และ release.yml ใน PR #40; x86_64 ตรงกับ artifact ที่ส่งจริง (v0.6.2 macOS = Mach-O x86_64). ข้อจำกัด: macos-15-intel เป็น image x86_64 ตัวสุดท้าย (เลิก ส.ค. 2027) → ต้องวางแผน arm64/universal ก่อน
 บทเรียน gate: รัน gate.cmd ใน worktree พัง (CARGO_HOME/RUSTUP_HOME ผูกกับ root ของ checkout หลัก) และ `cmd //c` จาก git-bash ให้ rc=0 โดยไม่ได้รันอะไร → นับเฉพาะ log ที่มี `GATE PASS`
 ขอบเขต: ไม่แก้ tag/release เก่า, ไม่ย้าย tag, ไม่ force-push; ไม่มีการเปลี่ยนพฤติกรรมภาษา
+
+## D56 — gate ทางการบน Linux/macOS: `scripts/gate.sh` + `scripts/preflight.sh` (2026-12-18)
+(D52–D55 อยู่บน branch/PR ที่ยังไม่ merge: `chief/d52-correction`, #44, #45, #46)
+ปัญหา: gate ทางการ (`scripts/gate.cmd`, B59) และ preflight (D43.3) เป็น `.cmd` รันได้เฉพาะ Windows; CI รัน safety suites เฉพาะ job Windows (`safety-gates`) ส่วน Linux รันแค่ install smoke และ m5 differential — คนหรือ agent ที่ทำงานบน Linux/macOS จึงต้องประกอบขั้นตอน gate เองทีละคำสั่ง
+ตัดสิน: เพิ่มไฟล์ใหม่ `scripts/gate.sh` (ขั้นตอน ลำดับ และเกณฑ์ผ่านเดียวกับ gate.cmd: cargo test → cargo build --release → `gate_suites.py` เทียบ expected; เรียก checker ตัวเดียวกัน) และ `scripts/preflight.sh` (ชุด frozen เดียวกับ preflight.cmd) ไม่แตะ `gate.cmd`/`preflight.cmd`/ไฟล์ freeze ใด ๆ; ถ้าสองฝั่งขัดกัน gate.cmd เป็นตัวตัดสิน. เพิ่ม CI job `gate-linux` แบบ additive (job เดิมไม่เปลี่ยน)
+หลักฐาน (Linux, main 231f961): `scripts/gate.sh` → `GATE PASS` (cargo test 80+1+1+8+7, GATE SUITES PASS); ทดสอบด้านลบ: ใส่ test ที่ล้ม → `GATE FAIL: cargo test failed` rc=1; แก้ไฟล์ใน `tests/` → `PREFLIGHT FAIL` rc=1; `gate_suites.py` กับ binary ปลอมที่ตอบ ok เสมอ → rc=1
+
