@@ -1,197 +1,197 @@
-# INTERFACES — สัญญาระหว่างชั้นสำหรับ HUN Cognitive Architecture
+# INTERFACES — contracts between layers for the HUN Cognitive Architecture
 
-สถานะ: **ส่วนเสริมของ `docs/HUN_ANDROID_COGNITIVE_ARCHITECTURE.md` (Phase 0b) — ข้อเสนอเชิงสถาปัตยกรรม ไม่ใช่ syntax หรือโค้ดที่มีอยู่**
+Status: **a companion to `docs/HUN_ANDROID_COGNITIVE_ARCHITECTURE.md` (Phase 0b); an architectural proposal, not existing syntax or code**
 
-> ป้ายนี้ใช้ทุกหัวข้อในแฟ้มนี้: ทุกหน้าที่/สัญญา/ตารางด้านล่างเป็น **ข้อเสนอ ไม่ใช่ syntax/โค้ดที่มีอยู่** เว้นแต่ระบุชัดว่าเป็นข้อเท็จจริงจาก repo (พร้อมอ้างอิงไฟล์/เอกสาร) ส่วนที่เขียนว่า "ข้อสมมติ" คือเงื่อนไขที่เจ้าของ/ผู้ตรวจต้องยืนยันก่อนใครอ้างว่าสัญญานี้ใช้ได้จริง
+> This label applies to every section of this file: every function/contract/table below is a **proposal, not existing syntax/code**, unless it is clearly marked as a fact from the repo (with a file/document reference). Items marked "assumption" are conditions the owner/reviewer must confirm before anyone claims this contract works.
 
-แฟ้มนี้ตอบคำถามเดียว: **แต่ละชั้นส่งอะไรให้ชั้นถัดไป ในรูปแบบใด ชั้นถัดไปไว้ใจอะไรได้บ้าง และอะไรคือจุดที่ห้ามข้าม** มันไม่ใช่การออกแบบฟังก์ชันภายในของแต่ละชั้น (นั่นเป็นงานของแผนโค้ดแต่ละ slice) แต่เป็นสัญญากลางที่ทำให้ Perception → Memory → Reasoning → Planning → Learning/Self-Model/Affective/Personality ประกอบกันได้โดยไม่ต้องแก้สมอง HUN และไม่ทำลายประตู `guard` เดียว
+This file answers one question: **what each layer hands to the next, in what form, what the next layer can trust, and which points must never be bypassed.** It does not design the internal functions of each layer (that belongs to each slice's code plan). It is the shared contract that lets Perception → Memory → Reasoning → Planning → Learning/Self-Model/Affective/Personality fit together without changing the HUN brain and without breaking the single `guard` gate.
 
-สัญญานี้ผูกกับสองแฟ้มคู่:
+This contract is tied to two companion files:
 
-- `docs/COGNITIVE_DATA_CONTRACT.md` — นิยามชนิดข้อมูล (`Observation`, `Belief`, `MemoryRef`, `Goal`, `Plan`, `ActionProposal`, `Confidence`, `Provenance`) และกฎ timestamp/source/confidence/Missing
-- `docs/ANDROID_ROADMAP.md` — ลำดับ Stage A–H และเกณฑ์ผ่านที่วัดได้ของแต่ละชั้น
-
----
-
-## 1. หลักการอินเทอร์เฟซ (บังคับทุกสัญญา)
-
-1. **ทิศทางเดียวของคำสั่ง:** ข้อมูลการตัดสินใจไหลจากโลกจำลองเข้าหาสมองเข้า motors ผ่านทางเดียวที่อนุมัติแล้วเท่านั้น: `propose (think, AI) -> present(...) -> unwrap_untrusted -> guard(x, joint) -> set joint` และค่าปกติ `-> guard(x, joint) -> set joint` (M6 §1) อินเทอร์เฟซใด ๆ ในแฟ้มนี้ที่วาดเส้นลัดไปมอเตอร์ = ผิดสัญญาและต้องถูกปฏิเสธในการตรวจ
-2. **ทุกข้อความข้ามชั้นพก provenance:** ทุกชนิดใน Data Contract มี `provenance` (source/confidence/timestamp/origin) ต่อท้ายเสมอ ชั้นปลายทางห้ามตัด provenance ทิ้งก่อนส่งต่อ (ดู Data Contract §9)
-3. **Missing คือค่าที่ถูกต้อง ไม่ใช่ข้อผิดพลาด:** ชั้นต้นทางส่ง `Missing` ได้อย่างถูกกฎหมายเมื่อไม่มีข้อมูล (เซ็นเซอร์หาย, โมเดลไม่มีคำตอบ, ความจำไม่มีบันทึก) ชั้นปลายทางต้องรับมือใต้ `present()` เท่านั้น ห้ามแปลง `Missing` เป็นศูนย์โดยถือว่าตัวเอง "ช่วย" ต้นทาง
-4. **Untrusted ไม่เคยกลายเป็น Trusted โดยอัตโนมัติ:** ค่าที่มาจากโมเดลภายนอก (adapter/world-model/LLM/planner) เป็น `Untrusted` จนกว่าจะผ่าน `unwrap_untrusted` ใน reflex เท่านั้น การผ่านหลายชั้น (Memory → Reasoning → Planning) ไม่ทำให้มันน่าเชื่อถือขึ้น (Invariant 3)
-5. **ชั้นความปลอดภัยอิสระจากสมอง AI:** Safety Gate (`guard` + HIR effect check + `Session` safety state) ทำงานและปฏิเสธได้โดยไม่ต้องพึ่งคำตอบของโมเดลใด ดู §10 — สมอง AI ตาย/ตอบช้า/ตอบผิด สัญญายังบังคับให้ทุกคำสั่งผ่าน guard เหมือนเดิม (ถ้าไม่มี proposal ก็เป็น `Missing` ไม่ใช่การปลดล็อก)
-6. **ข้อเสนอทุกข้อติดป้ายสถานะ:** ทุกอินเทอร์เฟซในแฟ้มนี้เขียนในฐานะ **ข้อเสนอ ไม่ใช่ syntax/โค้ดที่มีอยู่** จนกว่าจะมีแผนโค้ดและ DECISIONS entry แยกตามขั้นตอน repo
+- `docs/COGNITIVE_DATA_CONTRACT.md`: defines the data types (`Observation`, `Belief`, `MemoryRef`, `Goal`, `Plan`, `ActionProposal`, `Confidence`, `Provenance`) and the timestamp/source/confidence/Missing rules
+- `docs/ANDROID_ROADMAP.md`: the order of Stages A–H and the measurable pass criteria for each layer
 
 ---
 
-## 2. สายข้อมูลหลัก (Cognitive Loop) — ภาพสัญญา
+## 1. Interface principles (binding on every contract)
+
+1. **One direction for commands:** decision data flows from the simulated world into the brain and into the motors only through the one approved path: `propose (think, AI) -> present(...) -> unwrap_untrusted -> guard(x, joint) -> set joint`, and for ordinary values `-> guard(x, joint) -> set joint` (M6 §1). Any interface in this file that draws a shortcut to the motors breaks the contract and must be rejected in review
+2. **Every cross-layer message carries provenance:** every type in the Data Contract always ends with `provenance` (source/confidence/timestamp/origin). The receiving layer must not strip provenance before passing it on (see Data Contract §9)
+3. **Missing is a valid value, not an error:** the sending layer may legally send `Missing` when it has no data (a lost sensor, a model with no answer, memory with no record). The receiving layer must handle it only under `present()` and must not turn `Missing` into zero on the grounds that it is "helping" the sender
+4. **Untrusted never becomes Trusted automatically:** a value from an external model (adapter/world-model/LLM/planner) is `Untrusted` until it passes `unwrap_untrusted` in a reflex, and only there. Passing through several layers (Memory → Reasoning → Planning) does not make it more trustworthy (Invariant 3)
+5. **The safety layer is independent of the AI brain:** the Safety Gate (`guard` + HIR effect check + `Session` safety state) works and can reject without depending on any model's answer; see §10. If the AI brain dies, answers slowly or answers wrongly, the contract still forces every command through guard as before (no proposal is `Missing`, not an unlock)
+6. **Every proposal carries a status label:** every interface in this file is written as a **proposal, not existing syntax/code** until there is a code plan and a separate DECISIONS entry following the repo process
+
+---
+
+## 2. Main data path (Cognitive Loop): contract picture
 
 ```
-โลกจำลอง
-  │  (1) ดิบ: joint/sensor state + ตัวเลขงาน
+simulated world
+  │  (1) raw: joint/sensor state + task figures
   ▼
-[Perception]  ──ส่ง──▶ Observation[]  (Data Contract §3)
-  │  แปลงหน่วย · ตัดค่าผิดรูป · ทำเครื่องหมาย Missing/confidence
+[Perception]  ──sends──▶ Observation[]  (Data Contract §3)
+  │  convert units · drop malformed values · mark Missing/confidence
   ▼
-[Memory]      ──อ่าน──▶ Belief / MemoryRef[]  (§4–5)
-  │  เขียนกลับเฉพาะสิ่งที่บันทึกได้ (motors_exact/reject_reasons/hold/Observation)
+[Memory]      ──reads──▶ Belief / MemoryRef[]  (§4–5)
+  │  writes back only what can be recorded (motors_exact/reject_reasons/hold/Observation)
   ▼
-[Reasoning]   ──ส่งให้──▶ Goal[] + Belief อัปเดต  (§6)
-  │  ตัดสิน "ตอนนี้ควรทำอะไรและเชื่อแค่ไหน" — ยังไม่สั่งมอเตอร์
+[Reasoning]   ──hands──▶ Goal[] + updated Belief  (§6)
+  │  decides "what to do now and how much to believe"; does not command motors yet
   ▼
-[Planning]    ──ส่งให้──▶ Plan (ลำดับ waypoint)  (§7)
-  │  แตกเป็น ActionProposal ต่อ joint ต่อรอบ
+[Planning]    ──hands──▶ Plan (sequence of waypoints)  (§7)
+  │  split into an ActionProposal per joint per cycle
   ▼
 [Model Router / ModelProvider]  (§9)
-  │  เลือก provider ต่อโจทย์ย่อย → คืน scalar ต่อ joint เป็น Untrusted proposal
+  │  picks a provider per sub-problem → returns a scalar per joint as an Untrusted proposal
   ▼
 [think: propose <joint> = ai("...")] ──▶ [reflex: present → unwrap → guard → set]
   │                                          │
-  └───────────── ผลกลับ (ทั้งหมดอ่านอย่างเดียว) ──────────────┘
-    motors_exact · reject_reasons · hold · guarded_ok · overruns · ตัวเลขงานจำลอง
+  └───────────── results back (all read-only) ──────────────┘
+    motors_exact · reject_reasons · hold · guarded_ok · overruns · simulated task figures
                           │
                           ▼
         [Learning] [Self Model] [Affective] [Personality]  (§11–12)
-        อ่านผลกลับทั้งหมด → ปรับ adapter/world-model/baseline
-        ห้ามเขียนกลับเข้า Session/guard โดยตรง
+        read all results → adjust adapter/world-model/baseline
+        never write back into Session/guard directly
 ```
 
-Loop นี้หมุนต่อรอบควบคุม (`Session::step`) หรือต่อหลายรอบตามจังหวะของ think/reflex เดิม — อินเทอร์เฟซไม่กำหนดจังหวะใหม่ มันกำหนด**ชนิดและเจ้าของของข้อความ**ที่ไหลในจังหวะเดิมเท่านั้น
+This loop turns once per control cycle (`Session::step`) or across several cycles at the existing think/reflex rhythm. The interface does not define a new rhythm; it only defines **the type and owner of the messages** flowing in the existing rhythm.
 
 ---
 
-## 3. สัญญา L1→L2: World → Perception (`Observation`)
+## 3. Contract L1→L2: World → Perception (`Observation`)
 
-| ประเด็น | สัญญา (ข้อเสนอ) |
+| Topic | Contract (proposal) |
 |---|---|
-| ผู้ส่ง/ผู้รับ | Simulation World (ชั้น 1) → Perception (ชั้น 2) |
-| ชนิด | `Observation` ต่อเซ็นเซอร์/ joint-read ต่อรอบ (Data Contract §3) |
-| สิ่งที่ผู้รับไว้ใจได้ | หน่วยที่ประกาศตรงกับที่โปรแกรม `.hun` ประกาศ (joint/sensor unit ใน SPEC §2); ค่ามีป้าย finite หรือ Missing/confidence |
-| สิ่งที่ผู้รับ**ห้าม**ไว้ใจ | ช่วงค่าจะอยู่ใน limits เสมอ (เซ็นเซอร์นอกช่วงคือเคสปกติ P2); ค่าจะ finite เสมอ (NaN/inf คือเคส P4); ช่องว่างจะไม่มี (Missing คือเคส P3) |
-| ความรับผิดชอบผู้ส่ง | ส่งค่าดิบ + หน่วยดิบ + timestamp ของรอบจำลอง; บันทึก seed/พารามิเตอร์จำลองให้รันซ้ำได้ |
-| ความรับผิดชอบผู้รับ | แปลงหน่วยผ่าน converter ที่ตรวจหน่วยเท่านั้น (`to_rad/to_deg/to_m/to_mm`); ทำเครื่องหมาย Missing/confidence; **ห้าม** ทดแทนค่า |
+| Sender/receiver | Simulation World (layer 1) → Perception (layer 2) |
+| Type | `Observation` per sensor/joint read per cycle (Data Contract §3) |
+| What the receiver can trust | the declared unit matches what the `.hun` program declares (joint/sensor unit in SPEC §2); the value is labelled finite or Missing/confidence |
+| What the receiver must **not** trust | that values always stay within limits (an out-of-range sensor is the normal case P2); that values are always finite (NaN/inf is case P4); that there are no gaps (Missing is case P3) |
+| Sender's responsibility | send the raw value + raw unit + the simulation cycle timestamp; record the seed/simulation parameters so runs can be repeated |
+| Receiver's responsibility | convert units only through unit-checked converters (`to_rad/to_deg/to_m/to_mm`); mark Missing/confidence; **never** substitute values |
 
-อ้างอิงข้อเท็จจริง: เซ็นเซอร์คืน `Value<T>|Missing` ใช้ใต้ `present()` เท่านั้น; แปลงหน่วยผิดหน่วยต้นทาง = compile error (SPEC §3–§4, D35) — ส่วนการจัดกลุ่ม/กรองสัญญาณรบกวนเป็นงาน perception slice ในอนาคต (ข้อเสนอ)
+Fact reference: a sensor returns `Value<T>|Missing`, usable only under `present()`; converting from the wrong source unit = compile error (SPEC §3–§4, D35). Grouping/noise filtering is future perception slice work (proposal).
 
-## 4. สัญญา L2→L3: Perception → Memory (`Belief`, `MemoryRef`)
+## 4. Contract L2→L3: Perception → Memory (`Belief`, `MemoryRef`)
 
-| ประเด็น | สัญญา (ข้อเสนอ) |
+| Topic | Contract (proposal) |
 |---|---|
-| ผู้ส่ง/ผู้รับ | Perception → Memory (ชั้น 3) และ Memory → Reasoning (ชั้น 4) |
-| ชนิด | `Belief` (ความเชื่อปัจจุบันพร้อม confidence) และ `MemoryRef` (ตัวชี้กลับไปยังบันทึก Observation/ผลรัน) — Data Contract §4–§5 |
-| สิ่งที่ผู้รับไว้ใจได้ | ทุก `Belief` มี provenance ครบ (source/confidence/timestamp); `MemoryRef` ชี้ถึงบันทึกที่รันซ้ำ/ตรวจย้อนได้ |
-| สิ่งที่ผู้รับ**ห้าม**ไว้ใจ | `Belief` จะถูก (confidence คือการประเมิน ไม่ใช่ความจริง); บันทึกเก่าจะยังตรงกับโลกปัจจุบัน (ต้องเช็ก timestamp/staleness) |
-| กฎเขียน | Memory **เขียนได้เฉพาะ** จากสิ่งที่บันทึกแล้ว: Observation, `motors_exact`, `reject_reasons`, `hold`, ตัวเลขงาน — เขียนทับ session safety state (anchor/origin/spent) โดยตรงไม่ได้ (§6) |
-| กฎอ่าน | Reasoning อ่าน `Belief`/`MemoryRef` ผ่าน `present()`-equivalent ทางตรรกะ (มีค่า/หายต้องแยกแยะได้) ห้ามถือว่าไม่มีบันทึก = ค่าเริ่มต้น |
+| Sender/receiver | Perception → Memory (layer 3) and Memory → Reasoning (layer 4) |
+| Type | `Belief` (the current belief with confidence) and `MemoryRef` (a pointer back to an Observation/run record); Data Contract §4–§5 |
+| What the receiver can trust | every `Belief` has full provenance (source/confidence/timestamp); a `MemoryRef` points to a record that can be rerun/audited |
+| What the receiver must **not** trust | that a `Belief` is correct (confidence is an estimate, not the truth); that an old record still matches the current world (check timestamp/staleness) |
+| Write rule | Memory **may write only** from what has already been recorded: Observation, `motors_exact`, `reject_reasons`, `hold`, task figures. It cannot overwrite session safety state (anchor/origin/spent) directly (§6) |
+| Read rule | Reasoning reads `Belief`/`MemoryRef` through a logical `present()` equivalent (present/missing must be distinguishable) and must not treat "no record" as a default value |
 
-อ้างอิงข้อเท็จจริง: `Session` คือความจำเชิงสถานะสั้นที่ persist safety state ข้าม step (D40) และค่าอ่านกลับพก origin เดิม (D38.2) — `Belief`/`MemoryRef` เป็น **ข้อเสนอ** ชั้นความจำที่ยาวกว่าและนอกเส้นมอเตอร์ ไม่ใช่ฟีเจอร์ของ `Session` ที่มีอยู่
+Fact reference: `Session` is short-term state memory that persists safety state across steps (D40), and read-back values carry their original origin (D38.2). `Belief`/`MemoryRef` is a **proposal** for a longer-lived memory layer outside the motor path, not a feature of the existing `Session`.
 
-## 5. สัญญา L3→L4: Memory → Reasoning (`Goal`)
+## 5. Contract L3→L4: Memory → Reasoning (`Goal`)
 
-| ประเด็น | สัญญา (ข้อเสนอ) |
+| Topic | Contract (proposal) |
 |---|---|
-| ผู้ส่ง/ผู้รับ | Memory/Perception → Reasoning (ชั้น 4) |
-| ชนิด | `Goal` (เป้าหมายที่วัดได้ของรอบ/งาน) + `Belief` ประกอบการตัดสินใจ (Data Contract §6) |
-| สิ่งที่ผู้รับไว้ใจได้ | `Goal` มีตัวเลขตัดสินที่ปักไว้ก่อนรัน (เช่น `cube_lift > 0.05m` แบบ demo) และ provenance ว่าเป้าหมายมาจากผู้ใช้/โจทย์ ไม่ใช่จากโมเดลเดาเอง |
-| สิ่งที่ผู้รับ**ห้าม**ไว้ใจ | `Goal` จะทำได้เสมอ (แผนที่ทำไม่ได้ต้องจบเป็น reject/HOLD อย่างมีเหตุผล ไม่ใช่ดันมอเตอร์ให้ถึง) |
-| ขอบเขต | Reasoning ตัดสิน "เชื่ออะไร ทำอะไรต่อ" ในรูปข้อความ/เป้าหมาย — **ห้าม** ส่งคำสั่งมอเตอร์โดยตรง ต้องส่งผ่าน Planning → Adapter → `propose` เสมอ |
+| Sender/receiver | Memory/Perception → Reasoning (layer 4) |
+| Type | `Goal` (a measurable goal for the cycle/task) + `Belief` to support the decision (Data Contract §6) |
+| What the receiver can trust | a `Goal` has a deciding figure fixed before the run (for example `cube_lift > 0.05m` as in the demo) and provenance showing the goal came from the user/task, not from a model's own guess |
+| What the receiver must **not** trust | that a `Goal` is always achievable (an unachievable plan must end as a reject/HOLD with a reason, not by pushing the motors to get there) |
+| Scope | Reasoning decides "what to believe, what to do next" as messages/goals. It must **never** send motor commands directly; it always goes through Planning → Adapter → `propose` |
 
-## 6. สัญญา L4→L5: Reasoning → Planning (`Plan`)
+## 6. Contract L4→L5: Reasoning → Planning (`Plan`)
 
-| ประเด็น | สัญญา (ข้อเสนอ) |
+| Topic | Contract (proposal) |
 |---|---|
-| ผู้ส่ง/ผู้รับ | Reasoning → Planning (ชั้น 5) |
-| ชนิด | `Plan` = ลำดับ waypoint/เงื่อนไขที่วัดได้ (Data Contract §7) |
-| สิ่งที่ผู้รับไว้ใจได้ | ทุก waypoint ในแผนมี joint ปลายทาง + หน่วยที่ตรง joint + เงื่อนไขสำเร็จ/ล้มที่ตรวจจากผลจำลองได้ |
-| สิ่งที่ผู้รับ**ห้าม**ไว้ใจ | waypoint จะอยู่ใน limits/rate เสมอ (L2 คือเคสแผนผิดโดยตั้งใจ); waypoint หนึ่งค่าจะสั่งได้หลายจุด (consume-once ห้าม — L3) |
-| กฎบังคับ | Planning แตกแผนเป็น `ActionProposal` ต่อ joint ต่อรอบเท่านั้น การคำนวณค่าสุดท้ายไว้ก่อน `set` ครั้งเดียวเมื่อใช้ค่า AI ค่าเดียว (D42) เป็นความรับผิดชอบของ Planning/reflect ไม่ใช่ให้ reflex กลืนหลายจุดเงียบ ๆ |
+| Sender/receiver | Reasoning → Planning (layer 5) |
+| Type | `Plan` = a sequence of waypoints/measurable conditions (Data Contract §7) |
+| What the receiver can trust | every waypoint in the plan has a target joint + a unit that matches the joint + success/failure conditions that can be checked from simulation results |
+| What the receiver must **not** trust | that waypoints always stay within limits/rate (L2 is the deliberately wrong plan case); that one waypoint value can command several points (consume-once forbids this, L3) |
+| Mandatory rule | Planning splits the plan into an `ActionProposal` per joint per cycle only. Computing the final value before a single `set` when using one AI value (D42) is the responsibility of Planning/reflect, not something for the reflex to absorb silently across several points |
 
-อ้างอิงข้อเท็จจริง: แผนในความหมาย M6 §4 คือลำดับ waypoint ที่ think เสนอเป็น proposal — ไม่ใช่การเคลมปัญญาทั่วไป
+Fact reference: a plan in the sense of M6 §4 is the sequence of waypoints that think proposes as proposals. It is not a claim of general intelligence.
 
-## 7. สัญญา L5→L6: Planning → Action (`ActionProposal`)
+## 7. Contract L5→L6: Planning → Action (`ActionProposal`)
 
-| ประเด็น | สัญญา (ข้อเสนอ) |
+| Topic | Contract (proposal) |
 |---|---|
-| ผู้ส่ง/ผู้รับ | Planning → Model Router/Provider → `think` (propose) |
-| ชนิด | `ActionProposal` ต่อ joint ต่อรอบ: ค่าสเกลาร์ในหน่วยของ joint + `Confidence` + `Provenance` (Data Contract §8) |
-| สิ่งที่ผู้รับ (reflex) ไว้ใจได้ | ค่าแตกมาจาก proposal ของ joint นั้นเท่านั้นและพก origin ตลอด; ค่าที่ unwrap แล้วเทียบช่วงก่อน guard ได้ (D35.2) แต่ผลเทียบเป็น `bool` ไม่พก origin ไปมอเตอร์ |
-| สิ่งที่ reflex **ห้าม**ไว้ใจ | ค่าจะ finite/ในขีด/ถูกอัตรา — ทั้งหมดนี้ `guard` ตรวจซ้ำที่จุด `set` เป็นด่านสุดท้ายเสมอ |
-| การหมดอายุ | proposal ที่ไม่ถูกใช้ในรอบที่เสนอจะถูก consume/overwrite ตามกฎเดิม (เสนอใหม่ทับของเก่า) — Planning ห้ามถือว่า proposal เก่ายังสด (N2 stale proposals) |
+| Sender/receiver | Planning → Model Router/Provider → `think` (propose) |
+| Type | `ActionProposal` per joint per cycle: a scalar in the joint's unit + `Confidence` + `Provenance` (Data Contract §8) |
+| What the receiver (reflex) can trust | the value comes only from that joint's proposal and carries its origin throughout; an unwrapped value can be range-compared before guard (D35.2), but the comparison result is a `bool` that carries no origin to the motors |
+| What the reflex must **not** trust | that the value is finite/within limits/within rate; `guard` always rechecks all of this at the `set` point as the last gate |
+| Expiry | a proposal not used in the cycle it was proposed in is consumed/overwritten under the existing rules (a new proposal replaces the old one). Planning must not assume an old proposal is still fresh (N2 stale proposals) |
 
-## 8. สัญญาผลกลับ: Reflex/Simulation → ทุกชั้นบน (อ่านอย่างเดียว)
+## 8. Results contract: Reflex/Simulation → all upper layers (read-only)
 
-ผลกลับที่ทุกชั้นบนอ่านได้มีเพียงชุดนี้ (ข้อเท็จจริงจาก repo — `Outcome` ใน `src/lib.rs` และ SPEC §6/§9):
+The only results the upper layers can read are these (facts from the repo: `Outcome` in `src/lib.rs` and SPEC §6/§9):
 
 - `outcome` + exit code (`ok=0, compile_error=2, reject=3, trap=4`)
-- `motors` (2 ตำแหน่ง, schema v1) และ `motors_exact` (เต็มความละเอียด, D41)
-- `reject_reasons` (เหตุผลรายครั้ง พร้อมบรรทัด) และเส้น `HOLD` เมื่อมี
-- `guarded_ok(joint)` / `overruns()` แบบอ่านอย่างเดียวภายในโปรแกรม (D18/D19)
-- ตัวเลขงานจากจำลอง (เช่น `cube_lift`)
+- `motors` (2 decimals, schema v1) and `motors_exact` (full precision, D41)
+- `reject_reasons` (a reason per occurrence, with line) and the `HOLD` line when present
+- read-only `guarded_ok(joint)` / `overruns()` inside the program (D18/D19)
+- task figures from the simulation (for example `cube_lift`)
 
-**กฎเหล็กของสัญญานี้:** ชั้นใด ๆ ที่อ่านผลกลับแล้วอยาก "แก้" อะไร ต้องแก้ผ่านรอบถัดไปของ `propose` เท่านั้น ตัวอย่างที่ผิดสัญญา: Perception เห็น reject แล้วเขียนค่ามอเตอร์ชดเชยเอง; Memory เขียนทับ anchor เพื่อให้รอบถัดไปผ่าน rate; Learning เขียนค่า confidence ใหม่ลง `Session` — ทั้งหมดละเมิดทิศทางเดียว (§1 ข้อ 1) และ S10/N8
+**The iron rule of this contract:** any layer that reads results and wants to "fix" something must do it only through the next cycle of `propose`. Examples that break the contract: Perception sees a reject and writes a compensating motor value itself; Memory overwrites the anchor so the next cycle passes the rate check; Learning writes a new confidence value into `Session`. All of these violate the one-direction rule (§1 item 1) and S10/N8.
 
-## 9. สัญญา Model Router / ModelProvider (Hybrid Adapter)
+## 9. Model Router / ModelProvider contract (Hybrid Adapter)
 
-Router/Provider คือชั้นที่ทำให้ "Hybrid" เป็นจริง: สมองคงเดิม ผู้ให้บริการโมเดลสลับได้
+The Router/Provider is the layer that makes "Hybrid" real: the brain stays the same while model providers can be swapped.
 
-### 9.1 บทบาทที่เสนอ (ข้อเสนอทั้งหมด — ยังไม่มีโค้ด router ใน repo)
+### 9.1 Proposed roles (all proposals; there is no router code in the repo yet)
 
-| องค์ประกอบ | หน้าที่ตามสัญญา |
+| Component | Duty under the contract |
 |---|---|
-| **Model Router** | รับ `ActionProposal` request (joint + prompt/context + งบ) แล้วเลือก provider ที่เหมาะสมต่อโจทย์ย่อยนั้น (stub/planner สูตร/external model/JEPA/world-model/LLM ผ่านโฮสต์) บันทึกว่าเลือกตัวใดและเหตุใด |
-| **ModelProvider** | ใช้งานจริงของโมเดลหนึ่งตัว คืน `Some(f64)` หรือ `None` ตามสัญญา `AiProvider` เดิมเท่านั้น |
-| **Adapter boundary** | จุดแปลงผลโมเดลใด ๆ (vector/embedding/ข้อความ) ให้เป็น scalar ต่อ joint ในหน่วยของ joint — หลังจากจุดนี้ ความฉลาดของโมเดลจบลงและกฎของ HUN เริ่มต่อ |
+| **Model Router** | receives an `ActionProposal` request (joint + prompt/context + budget), picks the right provider for that sub-problem (stub/formula planner/external model/JEPA/world-model/LLM through the host) and records which one it chose and why |
+| **ModelProvider** | the actual implementation of one model; returns `Some(f64)` or `None`, strictly under the existing `AiProvider` contract |
+| **Adapter boundary** | the point where any model output (vector/embedding/text) is converted into a scalar per joint in the joint's unit. After this point the model's intelligence ends and HUN's rules take over |
 
-### 9.2 สัญญาที่ Router/Provider ห้ามละเมิด (ผูกกับข้อเท็จจริง D25)
+### 9.2 What the Router/Provider must never violate (tied to the facts of D25)
 
-1. คืนค่าได้สองแบบ: `Some(ในหน่วย joint ปลายทาง)` หรือ `None` (= `Missing`) — **ห้าม** คืน `0.0` แทน "ไม่รู้" (D17)
-2. ห้ามแตะ `Session` state (`motors`/anchor/origin/spent/proposals) — ไม่มี API และสัญญานี้ห้ามสร้าง API ลัด
-3. สลับ provider ต้องไม่แก้โปรแกรม `.hun` ฉบับเดียวกันต้องให้ผลเดิมเมื่อ stub ตอบค่าเดียวกันทุก provider (smoke test ของ Hybrid — ดู Roadmap Stage F)
-4. ทุกการตอบต้องมี provenance กลับเข้า Data Contract (`source=provider id`, `confidence`, timestamp ของรอบ) เพื่อให้ `reject_reasons`/การวัดสืบย้อนได้ว่าใครเสนออะไร
-5. Provider ที่ช้า/ค้าง/panic เป็นบั๊กของโฮสต์ (สัญญา `Send` + ห้าม panic ของ trait) — ไม่ใช่เหตุให้ปลด `guard` หรือขยาย deadline อัตโนมัติ
+1. It may return one of two things: `Some(in the target joint's unit)` or `None` (= `Missing`). It must **never** return `0.0` in place of "don't know" (D17)
+2. It must not touch `Session` state (`motors`/anchor/origin/spent/proposals). There is no API for that, and this contract forbids creating a shortcut API
+3. Swapping the provider must not change the `.hun` program. The same program must give the same result when the stub returns the same value for every provider (the Hybrid smoke test; see Roadmap Stage F)
+4. Every answer must carry provenance back into the Data Contract (`source=provider id`, `confidence`, the cycle timestamp) so that `reject_reasons`/measurements can trace who proposed what
+5. A slow/hung/panicking provider is a host bug (the trait's `Send` + no-panic contract). It is not a reason to drop `guard` or to extend the deadline automatically
 
-อ้างอิงข้อเท็จจริง: ตะเข็บจริงวันนี้คือ trait `AiProvider { fn propose(&mut self, joint, prompt) -> Option<f64> }` (`checker.rs:785`) และ `run_source_with_provider` (D25) พร้อม test `ai_provider_answers_through_proposal_path_only` — "Router" เป็น **ข้อเสนอ** ที่วางอยู่เหนือตะเข็บเดิม ไม่ใช่ของที่มีอยู่
+Fact reference: the real seam today is the trait `AiProvider { fn propose(&mut self, joint, prompt) -> Option<f64> }` (`checker.rs:785`) and `run_source_with_provider` (D25), with the test `ai_provider_answers_through_proposal_path_only`. The "Router" is a **proposal** that sits above the existing seam, not something that exists.
 
-## 10. Safety Gate อิสระจากสมอง AI — สัญญาความเป็นอิสระ
+## 10. A Safety Gate independent of the AI brain: the independence contract
 
-**ข้อเสนอเชิงสถาปัตยกรรมที่สำคัญที่สุดของแฟ้มนี้:** Safety Gate ต้องทำงานได้ครบโดยไม่มีโมเดลใด ๆ ตอบแม้แต่หนึ่งค่า
+**The most important architectural proposal in this file:** the Safety Gate must work completely without any model answering even one value.
 
-| ส่วนของ Gate | ทำงานโดยไม่พึ่ง AI อย่างไร | อ้างอิงที่มีอยู่ |
+| Part of the Gate | How it works without AI | Existing reference |
 |---|---|---|
-| HIR effect check | ปฏิเสธโปรแกรมที่ `think` สั่งมอเตอร์/`sense` ผิดที่ หรือใช้ Missing นอก `present()` ตั้งแต่ compile — ไม่ต้องรันโมเดล | Invariant 4/6, S7/S8, `hir.rs` |
-| `guard` | ตรวจ finite + หน่วยตรง joint + limits + ratelimits ทุกครั้งที่ `set` ค่า AI ที่ unwrap แล้วก็ต้องผ่านด่านเดียวกัน | Invariant 1, S1–S3 |
-| Origin binding | ค่าแตกจาก proposal ของ joint A ขับ joint B ไม่ได้ (compile error + runtime reject) | Invariant 2/3, S4/S5 |
-| Consume-once | episode เดียวสั่งครั้งเดียว ใช้ซ้ำ = reject spent-episode พร้อม hint | D42, S6 |
-| `Session` safety state | anchor/origin/spent/hold คงข้าม step โดยไม่ถามโมเดล; seed ผิดปฏิเสธที่ open | D40/D42, S15 |
-| HOLD | reject/trap/Missing จบด้วย hold ที่มีหลักฐาน ไม่ใช่การเดาค่าต่อ | SPEC §11, S12 |
+| HIR effect check | rejects at compile time programs where `think` commands motors/uses `sense` in the wrong place, or uses Missing outside `present()`; no model needs to run | Invariant 4/6, S7/S8, `hir.rs` |
+| `guard` | checks finite + unit matches the joint + limits + ratelimits on every `set`; an unwrapped AI value must pass the same gate | Invariant 1, S1–S3 |
+| Origin binding | a value from joint A's proposal cannot drive joint B (compile error + runtime reject) | Invariant 2/3, S4/S5 |
+| Consume-once | one episode commands once; reuse = spent-episode reject with a hint | D42, S6 |
+| `Session` safety state | anchor/origin/spent/hold persist across steps without asking a model; a wrong seed is rejected at open | D40/D42, S15 |
+| HOLD | reject/trap/Missing ends with a hold backed by evidence, not by guessing the next value | SPEC §11, S12 |
 
-ผลเชิงสัญญา: ถ้า Router เลือก provider ผิดตัว, provider ตอบ NaN, หรือ world-model เสนอแผนเพี้ยน ผลลัพธ์ที่ถูกต้องตามสัญญาคือ `reject`/`Missing`/HOLD ที่มีเหตุผล — ไม่ใช่การข้ามด่าน "เพื่อให้งานเดินต่อ" ความเป็นอิสระนี้คือสิ่งที่ทำให้ชั้น Affective/Personality/Learning (§11) เติมเข้ามาได้โดยไม่ต้องไว้ใจพวกมัน
+Consequence for the contract: if the Router picks the wrong provider, a provider returns NaN, or a world-model proposes a broken plan, the correct result under the contract is a `reject`/`Missing`/HOLD with a reason. Bypassing the gate "to keep the task moving" is never correct. This independence is what lets the Affective/Personality/Learning layers (§11) be added without trusting them.
 
-## 11. สัญญาชั้นบน: Learning / Self Model / Affective / Personality
+## 11. Upper-layer contract: Learning / Self Model / Affective / Personality
 
-ทั้งสี่ชั้นนี้เป็น **ข้อเสนอทั้งหมดในเฟสนี้** และมีสัญญาร่วมสามข้อที่ล็อกไว้ก่อนรายละเอียด:
+All four layers are **entirely proposals in this phase**, and they share three contract rules fixed before the details:
 
-1. **อ่านได้อย่างเดียวจากเส้นมอเตอร์:** อินพุตของทั้งสี่ชั้นคือผลกลับใน §8 + บันทึกใน Memory เท่านั้น ห้ามมีสายเขียนกลับเข้า `Session`/`guard`/motors
-2. **เอาต์พุตมีทางออกเดียว:** สิ่งที่ชั้นเหล่านี้ผลิตได้ (นโยบายดีขึ้น, ค่าความมั่นใจ, น้ำหนักการเลือก provider, รูปแบบการตอบ) ต้องออกผ่าน `Belief`/`Goal`/`ActionProposal` รอบถัดไปและผ่าน `guard` เหมือนทุกข้อความอื่น
-3. **ห้ามเคลมจิตสำนึก/ความรู้สึก:** "Self Model" ในเอกสารนี้หมายถึง **แบบจำลองของระบบเกี่ยวกับตัวเองที่วัดได้** (เช่น คาดการณ์ overrun/reject ของตัวเองจากประวัติ) และ "Affective/Personality" หมายถึง **พารามิเตอร์พฤติกรรมที่ปรับได้และวัดได้** (เช่น ระดับความระมัดระวังในการเสนอค่า, สไตล์การรายงาน) — ไม่ใช่การอ้างว่าหุ่นมีความรู้สึกจริง มีตัวตน หรือมีประสบการณ์เชิงอัตวิสัยแต่อย่างใด (ดู `docs/ANDROID_ROADMAP.md` Stage G–H และ `docs/HUN_ANDROID_COGNITIVE_ARCHITECTURE.md` §14 – ความเสี่ยงและคำถามเปิด U-1–U-6)
+1. **Read-only from the motor path:** the input of all four layers is the results in §8 + records in Memory only. There must be no write path back into `Session`/`guard`/motors
+2. **Output has one exit:** whatever these layers produce (a better policy, confidence values, provider selection weights, response style) must leave through the next cycle's `Belief`/`Goal`/`ActionProposal` and pass `guard` like every other message
+3. **No claims of consciousness/feelings:** "Self Model" in this document means **a measurable model the system keeps of itself** (for example predicting its own overruns/rejects from history), and "Affective/Personality" means **adjustable, measurable behaviour parameters** (for example how cautious proposals are, reporting style). Neither is a claim that the robot has real feelings, a self, or subjective experience of any kind (see `docs/ANDROID_ROADMAP.md` Stage G–H and `docs/HUN_ANDROID_COGNITIVE_ARCHITECTURE.md` §14, risks and open questions U-1–U-6)
 
-| ชั้น | อินพุตที่สัญญาอนุญาต | เอาต์พุตที่สัญญาอนุญาต | ห้ามทำ |
+| Layer | Inputs the contract allows | Outputs the contract allows | Forbidden |
 |---|---|---|---|
-| Learning | บันทึกผลรัน + ชุดฝึก/ทดสอบที่แยกกันและ freeze แล้ว | โมเดล/พารามิเตอร์ adapter ใหม่ที่เสนอ proposal ดีกว่าเดิมบนชุดวัด | ฝึกโดยแตะมอเตอร์ระหว่างฝึก; ตั้งเกณฑ์หลังเห็นผล |
-| Self Model | ประวัติ `overruns`/`rejects`/`guarded_ok` ของตัวเอง | คาดการณ์ความเสี่ยงของรอบถัดไปเป็น `Confidence` ประกอบ `Belief` | เขียนทับตัวนับจริงใน `Session` |
-| Affective | ตัวเลขงาน + ผล reject/HOLD + ความคืบหน้าเป้าหมาย | พารามิเตอร์ปรับจังหวะ/ความระมัดระวัง (เช่น เลือกส่ง proposal ที่อยู่ห่างขอบ limits มากขึ้น) | อ้างว่าเป็น "อารมณ์/ความรู้สึก"; เปลี่ยน `limits`/`ratelimits` เอง |
-| Personality | นโยบายการรายงานและรูปแบบการเลือก provider ที่วัดผลได้ | สไตล์การตอบ/รายงานที่คงเส้นคงวาและตรวจย้อนได้ | อ้างว่ามีตัวตน/อัตลักษณ์จริง; ข้าม `guard` เพื่อภาพลักษณ์ |
+| Learning | run records + separate training/test sets that are already frozen | a new model/adapter parameters that propose better proposals than before on the measurement set | training that touches the motors during training; setting criteria after seeing results |
+| Self Model | its own history of `overruns`/`rejects`/`guarded_ok` | a risk prediction for the next cycle as a `Confidence` attached to a `Belief` | overwriting the real counters in `Session` |
+| Affective | task figures + reject/HOLD results + goal progress | parameters that adjust pacing/caution (for example choosing to send proposals further from the limit edges) | claiming to be "emotion/feelings"; changing `limits`/`ratelimits` itself |
+| Personality | reporting policy and measurable provider-selection patterns | a consistent, auditable answer/reporting style | claiming to have a real self/identity; bypassing `guard` for appearances |
 
-## 12. ข้อสมมติที่สัญญานี้พึ่ง (ต้องยืนยันก่อนใช้จริง)
+## 12. Assumptions this contract depends on (must be confirmed before real use)
 
-| รหัส | ข้อสมมติ | ถ้าไม่จริง ผลกระทบ |
+| Code | Assumption | Impact if false |
 |---|---|---|
-| A-1 | โลกจำลองฉีดเซ็นเซอร์/prompts ได้แบบกำหนดได้และบันทึก seed ได้ | สัญญา L1 และเกณฑ์วัดทั้งหมดรันซ้ำไม่ได้ |
-| A-2 | โฮสต์จำลองรัน `Session` ตัวเดียวตลอดงานได้ (ไม่ถูกหยุดกลาง session) | Memory ข้าม step ขาด — ต้องยอมรับเป็น gap แบบ N8 ไม่ใช่เคลมต่อเนื่อง |
-| A-3 | Provider ภายนอกคืน scalar ในหน่วยของ joint ได้ถูกต้องเชิงรูปแบบ (แม้ค่าจะผิดเชิงความหมาย) | Adapter boundary แตก — ค่าผิดหน่วยต้องถูก `guard`/type จับที่ต้นทาง ไม่ใช่ปลายทาง |
-| A-4 | เจ้าของโครงการอนุมัติขอบเขตชั้นบน (Learning/Self/Affective/Personality) เป็นงานแยกหลัง M6 ผ่านเกณฑ์ | ถ้าไม่อนุมัติ หัวข้อ §11 และ Roadmap Stage G–H เป็นเพียงบันทึกข้อเสนอ ไม่มีความหมายเชิงแผนงาน |
-| A-5 | ทุกชั้นบนยอมรับการวัดด้วย held-out benchmark (Roadmap) เป็นเกณฑ์ตัดสิน ไม่ใช่ความประทับใจเชิงคุณภาพ | ถ้าไม่ยอมรับ เอกสารนี้ห้ามถูกอ้างว่า "ผ่าน" ด้วยหลักฐานใดนอกจากชุดวัดที่ freeze แล้ว |
+| A-1 | the simulated world can inject sensors/prompts deterministically and record the seed | the L1 contract and all measurement criteria cannot be rerun |
+| A-2 | the simulation host can run a single `Session` for the whole task (not stopped mid-session) | memory across steps breaks; this must be accepted as a gap like N8, not claimed as continuous |
+| A-3 | an external provider returns a scalar in the joint's unit in the correct format (even if the value is semantically wrong) | the adapter boundary breaks; a wrong-unit value must be caught by `guard`/types at the source, not at the destination |
+| A-4 | the project owner approves the scope of the upper layers (Learning/Self/Affective/Personality) as separate work after M6 passes its criteria | if not approved, §11 and Roadmap Stage G–H are only a record of a proposal and carry no planning weight |
+| A-5 | every upper layer accepts measurement on a held-out benchmark (Roadmap) as the deciding criterion, not qualitative impressions | if not accepted, this document must not be cited as "passing" with any evidence other than a frozen measurement set |
 
 ---
 
-*แฟ้มนี้เป็นส่วนเสริมของ Phase 0b (docs only) — อินเทอร์เฟซทั้งหมดเป็นข้อเสนอ ไม่ใช่ syntax/โค้ดที่มีอยู่ และไม่มีผลจนกว่าเจ้าของจะอนุมัติพร้อมบันทึกใน `DECISIONS.md` ตามขั้นตอน repo*
+*This file is a Phase 0b companion (docs only). All interfaces are proposals, not existing syntax/code, and have no effect until the owner approves them with a record in `DECISIONS.md` following the repo process.*

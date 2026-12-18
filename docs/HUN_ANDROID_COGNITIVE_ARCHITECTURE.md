@@ -1,294 +1,294 @@
-# HUN Android Cognitive Architecture — สถาปัตยกรรมสมองรู้คิดสำหรับหุ่นยนต์ฮิวมานอยด์ในจำลอง
+# HUN Android Cognitive Architecture — a cognitive brain architecture for a simulated humanoid robot
 
-สถานะ: **เอกสารสถาปัตยกรรม (Phase 0b, docs only) — ยังไม่มีโค้ด ยังไม่มีการเปลี่ยนพฤติกรรมผลิตภัณฑ์**
-สาขา/ฐาน: เอกสารต้นฉบับบน `hermes/phase0b-architecture` จาก `hermes/long-term@f663c62` (v0.6.2, D47); ชุดรวมปัจจุบันอยู่บน `main` ผ่าน PR #29 (merge `d0c6115`) — แก้ไขคำผิดใน Phase 0d บน branch `hermes/phase0d-modelpath` [ข้อมูล ณ เวลาอ่าน: ให้ตรวจ branch ปัจจุบันด้วย git branch --show-current] · วันที่: 2026-12-16
+Status: **architecture document (Phase 0b, docs only); no code yet, no product behaviour change**
+Branch/base: the original document was on `hermes/phase0b-architecture` from `hermes/long-term@f663c62` (v0.6.2, D47); the combined set is now on `main` through PR #29 (merge `d0c6115`). Typos were fixed in Phase 0d on branch `hermes/phase0d-modelpath` [information as of reading: check the current branch with git branch --show-current] · Date: 2026-12-16
 
-> **คำจำกัดความสำคัญ — อ่านก่อนทุกอย่าง:** ในเอกสารนี้ "Android" หมายถึง **หุ่นยนต์ฮิวมานอยด์ (humanoid) ในจำลอง** ที่มีพฤติกรรมระดับที่เทียบได้กับตัวละคร android ในเรื่อง *Detroit: Become Human* ในแง่ **พฤติกรรมที่วัดผลได้** (รับรู้ → ตัดสินใจ → เคลื่อนไหว → เรียนรู้/จำ) — **ไม่ใช่** Android OS, ไม่ใช่แอปมือถือ, ไม่ใช่ระบบปฏิบัติการของโทรศัพท์ เอกสารนี้ไม่มีเรื่อง JNI/Kotlin/Gradle/NDK/Doze ยกเว้นหนึ่งย่อหน้าในหัวข้อ "นอกขอบเขต" (§11) ตามคำสั่งงาน Phase 0b
+> **Key definition, read this first:** in this document "Android" means **a humanoid robot in simulation** whose behaviour is comparable to the android characters in *Detroit: Become Human* in terms of **measurable behaviour** (perceive → decide → move → learn/remember). It is **not** Android OS, not a mobile app, and not a phone operating system. This document has nothing on JNI/Kotlin/Gradle/NDK/Doze except one paragraph in the "Out of scope" section (§11), per the Phase 0b work order
 
-เอกสารนี้วางสถาปัตยกรรม 7 ชั้นรอบสมอง HUN เดิม โดยใช้ข้อเท็จจริงจาก `docs/PHASE0_AUDIT_ANDROID_RFC.md` ส่วนที่ 1 (ซึ่ง audit แล้วที่ `hermes/long-term@f663c62`) และเกณฑ์ที่อนุมัติ/ร่างไว้แล้วใน `docs/M6_MEASUREMENT_CRITERIA.md` (อนุมัติโดยเจ้าของแล้ว, D46) กับ `docs/MODEL_PATH_CRITERIA.md` (ร่าง 5 ขั้น รอเจ้าของอนุมัติ, D47) — ไม่ audit ซ้ำ และไม่เคลมความสามารถที่ยังไม่มีโค้ด
-
----
-
-## ภาพรวมใน 30 วินาที
-
-HUN เดิมเป็นภาษาสมองที่พิสูจน์แล้วว่า **ทุกคำสั่งมอเตอร์ผ่าน `guard()` ทางเดียว** และผล AI เป็น `Untrusted` ที่ข้ามไปมอเตอร์ไม่ได้ (`AGENTS.md` invariants 1–8, `SPEC.md` §6, `SAFETY_CONTRACT.md` S1–S15) สถาปัตยกรรมนี้ **ไม่แก้ภาษา ไม่แก้ guard ไม่แก้ invariants** — มันล้อมสมองเดิมด้วยชั้นการรับรู้/หน่วยความจำ/การวางแผน/การเรียนรู้ และ **Hybrid Adapter** ที่ต่อโมเดลภายนอกเข้ามาผ่านช่อง proposal เดิม โดยเปลี่ยนผู้ให้บริการโมเดลได้โดยไม่ต้องแก้สมอง เป้าหมายระยะยาวคือฮิวมานอยด์ในจำลองที่ทำวงจร "เห็น → คิด → เคลื่อน → จำ → ดีขึ้น" ได้ โดยมีประตูความปลอดภัยดวงเดียว (`guard`) และหลักฐานการวัดทุกชั้นด้วย harness v3 ที่ freeze แล้ว
-
-สถานะจริงวันนี้ (VERIFIED จาก Phase 0 audit ส่วนที่ 1): มี interpreter + HIR gate + `Session` + transpiler slice 1 + C ABI + `AiProvider` trait (D25) — **ยังไม่มี** โค้ด perception/memory/planning ของ M6, tensor/autodiff/GPU/world-model, ฮิวมานอยด์เต็มตัว หรือโมเดลบูรณาการใด ๆ เอกสารนี้จึงเป็น **แผนสถาปัตยกรรม + เกณฑ์วัด** ไม่ใช่รายงานความสามารถ
+This document lays out a 7-layer architecture around the existing HUN brain, using the facts from part 1 of `docs/PHASE0_AUDIT_ANDROID_RFC.md` (audited at `hermes/long-term@f663c62`) and the criteria already approved/drafted in `docs/M6_MEASUREMENT_CRITERIA.md` (approved by the owner, D46) and `docs/MODEL_PATH_CRITERIA.md` (5-stage draft awaiting owner approval, D47). It does not repeat the audit and does not claim abilities that have no code yet.
 
 ---
 
-## 1. หลักการที่ไม่ต่อรอง (บังคับทุกชั้น)
+## Overview in 30 seconds
 
-หลักการเหล่านี้สืบทอดตรงจาก `AGENTS.md`, `SPEC.md`, `SAFETY_CONTRACT.md` และเกณฑ์ M6/model-path — สถาปัตยกรรมนี้ห้ามทำให้อ่อนลง และห้ามใช้เอกสารนี้เป็นข้ออ้างผ่อนกฎ
+The existing HUN is a brain language that has proved that **every motor command goes through `guard()` on one path**, and that AI results are `Untrusted` and cannot cross into the motors (`AGENTS.md` invariants 1–8, `SPEC.md` §6, `SAFETY_CONTRACT.md` S1–S15). This architecture **does not change the language, guard or the invariants**. It surrounds the existing brain with perception/memory/planning/learning layers and a **Hybrid Adapter** that connects external models through the existing proposal slot, so the model provider can change without editing the brain. The long-term goal is a simulated humanoid that can run the loop "see → think → move → remember → improve", with a single safety gate (`guard`) and measurement evidence for every layer using the frozen harness v3.
 
-1. **ทางไปมอเตอร์มีทางเดียว:** `propose (think, AI) -> present(...) -> unwrap_untrusted -> guard(x, joint) -> set joint` และค่าปกติ `-> guard(x, joint) -> set joint` ทุกชั้น (perception/memory/planning/learning/adapter) ต้องผ่านทางนี้ ไม่มีข้อยกเว้น (Invariant 1–3, M6 §1, MODEL_PATH §1)
-2. **AI เป็น `Untrusted` เสมอ:** ค่าจากโมเดลภายนอก (ไม่ว่าจะเป็น LLM, world-model, JEPA หรือตัววางแผนสูตร) เข้าโปรแกรมได้เฉพาะเป็น proposal ผูกกับ joint ต้นทาง (`F64P` origin) ห้ามคำนวณ/เทียบ/`set` ก่อน `unwrap_untrusted` ข้าม joint = compile error (runtime reject เป็น backstop)
-3. **`think` ห้ามขับมอเตอร์:** `think` และฟังก์ชันที่มันเรียกทุกชั้นห้าม `set`/`sense`/`ai` ผิดบริบท — HIR effect check จับทั้งทางตรงและผ่าน call chain (Invariant 4, S7)
-4. **`present()` คลุมทุกค่าที่อาจหาย:** เซ็นเซอร์หาย, proposal ไม่มีค่า, ค่าปัจจุบันของ joint ก่อน guard สำเร็จครั้งแรก, หน่วยความจำที่ไม่มีค่า — ล้วนเป็น `Missing` ใช้ได้เฉพาะใต้ `present()` ห้ามแทนด้วย `0.0` หรือค่าจากโฮสต์เองเงียบ ๆ (Invariants 6–7, D17)
-5. **Consume-once ไม่ผ่อน:** หนึ่ง episode จาก `unwrap_untrusted` สั่งมอเตอร์ได้ครั้งเดียวต่อหนึ่ง proposal การใช้ซ้ำ = reject เหตุผล spent-episode พร้อม hint (D42) ชั้น planning ที่ต้องหลาย waypoint จาก AI ค่าเดียวต้อง proposal ใหม่ต่อรอบหรือคำนวณค่าสุดท้ายไว้ก่อน `set` ครั้งเดียว — ข้อเสนอผ่อนกฎ (D42) รอเจ้าของ สถาปัตยกรรมนี้ห้ามผ่อนเอง
-6. **ไม่มี fallback เงียบ / fail-closed:** ค่าหาย ผิดรูป นอกช่วง ไม่ finite ผิดหน่วย เกินอัตรา ข้าม origin → จบเป็น `compile_error` / `reject` (+เหตุผลใน `reject_reasons`) / `trap`+HOLD ที่มีหลักฐาน ไม่ใช่ clip ไม่ใช่ค่าทดแทน
-7. **หยุด = HOLD ไม่ใช่ตัดแรง:** `hold: keep` (ค่าเริ่มต้น) คงคำสั่งล่าสุดที่ผ่าน guard ไว้; `hold: zero` เซ็ต 0 เฉพาะ joint ที่ไม่มี `ratelimits` (joint มี ratelimits คงค่าที่ guard อนุมัติล่าสุดเสมอ เพราะการเซ็ต 0 เองข้ามเพดานอัตราได้ — D39/S12)
-8. **Simulation เท่านั้น:** งานนี้รันในจำลองหรือ host stub ที่บันทึกได้เท่านั้น ไม่มี hardware จริง ไม่มี e-stop/watchdog/torque-limit ใน repo ทดแทนอุปกรณ์จริงได้ (N4, `AGENTS.md` "Never: Real robot hardware")
-9. **วัดก่อนเคลม:** ทุกความสามารถต้องวัดด้วยชุดไม่เคยเห็น + harness v3 freeze (sha256) ตาม M6 §0/D44 ห้ามแก้ harness หลังเห็นผลของชุดที่กำลังวัด (แก้ = ชุดเสีย สร้างใหม่) และห้ามอ้าง "เท่าหรือดีกว่า" baseline ใดโดยไม่มีตัวเลขซ้ำได้ด้วยเกณฑ์/งบเดียวกัน
-10. **โปรแกรมเดิมที่ถูกต้องต้องทำงานเหมือนเดิม** (Invariant 8) — การเปลี่ยนพฤติกรรมที่ผู้ใช้เห็นต้องเป็น SPEC version ใหม่ + DECISIONS entry ไม่ใช่แก้เงียบในสถาปัตยกรรมนี้
+Real status today (VERIFIED in Phase 0 audit part 1): there is an interpreter + HIR gate + `Session` + transpiler slice 1 + C ABI + `AiProvider` trait (D25). There is **no** M6 perception/memory/planning code, no tensor/autodiff/GPU/world-model, no full humanoid, and no integrated model of any kind. This document is therefore an **architecture plan + measurement criteria**, not a capability report.
 
 ---
 
-## 2. สมองเดิมที่สถาปัตยกรรมนี้ยืนอยู่บน (มีอยู่จริง — VERIFIED)
+## 1. Non-negotiable principles (binding on every layer)
 
-| ส่วน | หลักฐาน | บทบาทในสถาปัตยกรรมใหม่ |
+These principles are inherited directly from `AGENTS.md`, `SPEC.md`, `SAFETY_CONTRACT.md` and the M6/model-path criteria. This architecture must not weaken them, and this document must not be used as an excuse to relax any rule.
+
+1. **There is one path to the motors:** `propose (think, AI) -> present(...) -> unwrap_untrusted -> guard(x, joint) -> set joint`, and for ordinary values `-> guard(x, joint) -> set joint`. Every layer (perception/memory/planning/learning/adapter) must go through this path, with no exception (Invariants 1–3, M6 §1, MODEL_PATH §1)
+2. **AI is always `Untrusted`:** a value from an external model (whether LLM, world-model, JEPA or a formula planner) can enter a program only as a proposal bound to its source joint (`F64P` origin). It must not be computed/compared/`set` before `unwrap_untrusted`; crossing joints = compile error (with runtime reject as the backstop)
+3. **`think` must not drive motors:** `think` and every function it calls, at any depth, must not `set`/`sense`/`ai` in the wrong context. The HIR effect check catches this both directly and through call chains (Invariant 4, S7)
+4. **`present()` covers every value that may be missing:** a lost sensor, a proposal with no value, a joint's current value before its first successful guard, memory with no value: all are `Missing`, usable only under `present()`, and must never be silently replaced with `0.0` or a value from the host (Invariants 6–7, D17)
+5. **Consume-once is not relaxed:** one episode from `unwrap_untrusted` can command a motor once per proposal. Reuse = reject with the spent-episode reason and a hint (D42). A planning layer that needs several waypoints from one AI value must request a new proposal per cycle or compute the final value before a single `set`. The proposal to relax this rule (D42) awaits the owner; this architecture must not relax it on its own
+6. **No silent fallback / fail-closed:** a missing, malformed, out-of-range, non-finite, wrong-unit, over-rate or cross-origin value ends as `compile_error` / `reject` (+ a reason in `reject_reasons`) / `trap`+HOLD with evidence. It is never clipped and never substituted
+7. **Stop = HOLD, not cutting power:** `hold: keep` (the default) keeps the last guard-approved command; `hold: zero` sets 0 only for joints without `ratelimits` (a joint with ratelimits always keeps the last guard-approved value, because setting 0 on its own could jump past the rate ceiling; D39/S12)
+8. **Simulation only:** this work runs only in simulation or in a recordable host stub. There is no real hardware, and no e-stop/watchdog/torque limit in the repo can replace real equipment (N4, `AGENTS.md` "Never: Real robot hardware")
+9. **Measure before claiming:** every capability must be measured with an unseen set + harness v3 frozen (sha256) per M6 §0/D44. The harness must not be edited after seeing the results of the set being measured (an edit spoils the set; create a new one), and no claim of "equal to or better than" any baseline may be made without reproducible figures under the same criteria/budget
+10. **Existing valid programs must work as before** (Invariant 8). A user-visible behaviour change must be a new SPEC version + a DECISIONS entry, not a silent change made in this architecture
+
+---
+
+## 2. The existing brain this architecture stands on (exists, VERIFIED)
+
+| Part | Evidence | Role in the new architecture |
 |---|---|---|
-| Lexer/Parser/Checker + HIR gate ตัวเดียว | `src/lexer.rs`, `src/parser.rs`, `src/checker.rs`, `src/hir.rs` (Phase 0 §1.2: รวม 8,847 บรรทัด) | คอมไพล์ประตูเดียว — โปรแกรมที่ไม่ผ่าน HIR gate ไม่ถูกรัน |
-| Interpreter (`Interp`) | `checker.rs` (`Interp::run_round`/`run_main`) | ตัวรันอ้างอิงความหมายของภาษา |
-| `Session` (stateful) | `src/lib.rs` `Session::open/step/motors/close`; C ABI `hun_session_*` (`src/ffi.rs`, `include/hun.h`) | ถือสถานะความปลอดภัยข้ามรอบ: motors, rate anchor/path travel, hold, origins, proposals, ตัวนับ — **ทางเดียว** ที่ persist safety state ข้าม step ได้ |
-| Stateless entry (`run_source`/`hun_run_json`) | `SAFETY_CONTRACT.md` N8 | ห้ามใช้เป็นขอบเขต rate ข้ามการเรียก (เริ่มเย็นทุกรอบ = first-move-free ทุกรอบ) |
-| `AiProvider` trait (D25) | `checker.rs:785` `propose(&mut self, joint, prompt) -> Option<f64>`; blanket impl สำหรับ closure | **ตะเข็บเดียว** สำหรับโมเดลภายนอกวันนี้ — คืน `Some(f64)` = proposal `Untrusted`, `None` = `Missing` |
-| Units as types + converters | `SPEC.md` §3 (rad/m/s/N/kg/J ฯลฯ; `deg`/`mm` เป็นชนิดแยก, แปลงผ่าน `to_rad/to_m/to_deg/to_mm` เท่านั้น, D35.4) | กันความสับสนหน่วยตั้งแต่ compile — สำคัญมากเมื่อ perception ป้อนหน่วยผสม |
-| Observability | `guarded_ok(joint)` (D18), `overruns()` (D19), `motors_exact` + `reject_reasons` ใน `--json` (D41) | ช่องสังเกตแบบอ่านอย่างเดียวที่ทุกชั้นบนใช้ตัดสิน/รายงานโดยไม่เขียนสถานะ |
-| Transpiler M5 slice 1 | `src/codegen.rs` `.hun → Rust` (std only, ไม่ใช้ LLVM) | เส้นทาง compiled ที่ต้องตรง interpreter แบบ byte-identical บน corpus 177 โปรแกรม (S14) — ไม่ใช่ส่วนหนึ่งของ cognitive stack ในเฟสแรก แต่เป็นหลักฐานว่า semantics ไม่ drift |
+| Lexer/Parser/Checker + a single HIR gate | `src/lexer.rs`, `src/parser.rs`, `src/checker.rs`, `src/hir.rs` (Phase 0 §1.2: 8,847 lines in total) | compiles through one gate; a program that fails the HIR gate is not run |
+| Interpreter (`Interp`) | `checker.rs` (`Interp::run_round`/`run_main`) | the reference runner for the language's semantics |
+| `Session` (stateful) | `src/lib.rs` `Session::open/step/motors/close`; C ABI `hun_session_*` (`src/ffi.rs`, `include/hun.h`) | holds safety state across cycles: motors, rate anchor/path travel, hold, origins, proposals, counters. It is **the only path** that can persist safety state across steps |
+| Stateless entry (`run_source`/`hun_run_json`) | `SAFETY_CONTRACT.md` N8 | must not be used as a rate boundary across calls (it starts cold every time = a free first move every time) |
+| `AiProvider` trait (D25) | `checker.rs:785` `propose(&mut self, joint, prompt) -> Option<f64>`; blanket impl for closures | **the single seam** for external models today. It returns `Some(f64)` = an `Untrusted` proposal, `None` = `Missing` |
+| Units as types + converters | `SPEC.md` §3 (rad/m/s/N/kg/J etc.; `deg`/`mm` are separate types, converted only through `to_rad/to_m/to_deg/to_mm`, D35.4) | prevents unit confusion at compile time; very important when perception feeds in mixed units |
+| Observability | `guarded_ok(joint)` (D18), `overruns()` (D19), `motors_exact` + `reject_reasons` in `--json` (D41) | read-only observation channels that every upper layer uses to decide/report without writing state |
+| Transpiler M5 slice 1 | `src/codegen.rs` `.hun → Rust` (std only, no LLVM) | the compiled path that must match the interpreter byte-identically on the 177-program corpus (S14). Not part of the cognitive stack in the first phase, but evidence that semantics do not drift |
 
-ข้อจำกัดที่สืบทอดมาและสถาปัตยกรรมนี้**ยอมรับ ไม่แก้เงียบ**:
+Inherited limitations that this architecture **accepts and does not silently change**:
 
-- Deadline เป็น wall-clock วัดและรายงาน ไม่ใช่ hard real-time (N4/D6); reflex overrun ติดต่อกัน 10 รอบ → trap+HOLD, think overrun นับอย่างเดียวไม่ trap (D16)
-- First move ของ joint ที่ยังไม่เคยถูกสั่งไม่ติด `ratelimits` (N1) — ต้องประกาศ `limits` ที่สมเหตุสมผลเสมอ
-- ดัชนี `name[i]` ยังใช้ไม่ได้ (lexer ปฏิเสธ `[` `]` — fail-closed, N6) ดังนั้น tensor/access แบบ index ในภาษาเป็นงานขั้นใหม่ (MODEL_PATH ขั้นที่ 2) ไม่ใช่ของที่มี
-- โฮสต์ใน process เดียวกันถือว่าเชื่อถือได้ระดับ API ไม่ใช่ sandbox (N3) — สัญญาคือ "ไม่มีทางลัดใน public API" ไม่ใช่กักขังโค้ดโฮสต์ที่เป็นปฏิปักษ์
-- ไม่มี key/HTTP/ไลบรารีโมเดลใน repo (N7) — โมเดลภายนอกทุกตัวเป็นโค้ดโฮสต์/adapter นอกแกนภาษา
+- Deadlines are wall-clock, measured and reported, not hard real-time (N4/D6); 10 consecutive reflex overruns → trap+HOLD, think overruns are only counted and do not trap (D16)
+- The first move of a joint that has never been commanded is not subject to `ratelimits` (N1), so sensible `limits` must always be declared
+- Indexing `name[i]` is not available yet (the lexer rejects `[` `]`, fail-closed, N6), so tensors/index access in the language are new work (MODEL_PATH stage 2), not something that exists
+- A host in the same process is trusted at the API level and is not a sandbox (N3). The contract is "no shortcut in the public API", not confinement of hostile host code
+- There is no key/HTTP/model library in the repo (N7). Every external model is host/adapter code outside the language core
 
 ---
 
-## 3. ภาพรวม 7 ชั้น (Hybrid Cognitive Stack)
+## 3. Overview of the 7 layers (Hybrid Cognitive Stack)
 
 ```
                         ┌──────────────────────────────────────────────┐
-  คำสั่งผู้ใช้ / โจทย์งาน ─▶│ 7. Interaction & Task Interface            │
-  รายงานผล (อ่านอย่างเดียว)│   (พิมพ์จาก guarded_ok / motors_exact เท่านั้น)│
+  user command / task  ─▶│ 7. Interaction & Task Interface            │
+  report (read-only)     │   (print from guarded_ok / motors_exact only)│
                         └──────────────┬───────────────────────────────┘
-                                       │ งานเป็นลำดับขั้นที่วัดได้
+                                       │ the task as measurable steps
                         ┌──────────────▼───────────────────────────────┐
-                        │ 6. Learning & Adaptation (นอกเส้นมอเตอร์)    │
-                        │   ฝึก/ปรับโมเดลใน adapter/world-model        │
-                        │   ผลฝึกออกมาเป็น proposal ใหม่เท่านั้น         │
+                        │ 6. Learning & Adaptation (off the motor path)│
+                        │   train/tune models in the adapter/world-model│
+                        │   training output leaves only as new proposals│
                         └──────────────▲───────────────────────────────┘
                                        │ proposal (Untrusted)
                         ┌──────────────┴───────────────────────────────┐
-                        │ 5. Hybrid Adapter (เปลี่ยน provider ได้)     │
+                        │ 5. Hybrid Adapter (swappable provider)       │
                         │   AiProvider impl: LLM / JEPA / WorldModel / │
-                        │   Planner สูตร / Stub — สลับโดยไม่แก้สมอง    │
+                        │   formula planner / stub, swapped w/o brain edits│
                         └──────────────▲───────────────────────────────┘
                                        │ propose <joint> = ai("...")
               ╔═══════════════════════════════════════════════════════╗
-              ║ 4. สมอง HUN เดิม (think → reflex → main)             ║
-              ║   think: propose เท่านั้น · reflex: present→guard→set║
-              ║   Session: motors/anchor/hold/origin/spent ข้าม step ║
+              ║ 4. The existing HUN brain (think → reflex → main)     ║
+              ║   think: propose only · reflex: present→guard→set     ║
+              ║   Session: motors/anchor/hold/origin/spent across steps║
               ╚═══╤═══════════════════════════════╤═══════════════════╝
-                  │ sense (reflex เท่านั้น)       │ guard→set (ทางเดียว)
+                  │ sense (reflex only)           │ guard→set (one path)
         ┌─────────▼───────────┐       ┌───────────▼──────────────────┐
         │ 3. Memory           │       │ 2. Perception                │
         │ Session state +     │◀──────│ sensors (Value|Missing)      │
-        │ ค่าอ่านกลับ+origin  │present│ แปลงหน่วย · finite check    │
+        │ read-back + origin  │present│ unit conversion · finite check│
         │ + host seed (D40)   │       │                              │
         └─────────────────────┘       └───────────▲──────────────────┘
-                                                  │ เซ็นเซอร์จำลอง/stub
+                                                  │ simulated sensors/stub
                         ┌─────────────────────────┴──────────────────┐
                         │ 1. Simulation World (MuJoCo / stub)        │
-                        │   ร่างกายฮิวมานอยด์ในจำลอง · จับคู่ sensor→  │
-                        │   joint · ตัวเลขงาน (cube_lift ฯลฯ)          │
+                        │   simulated humanoid body · sensor→joint   │
+                        │   mapping · task figures (cube_lift etc.)  │
                         └──────────────────────────────────────────────┘
 
-  ขวางทุกชั้น: Harness v3 (freeze sha256) · motors_exact เป๊ะ · reject_reasons/hold
-              silent_wrong ต้อง = 0 · ทุกมอเตอร์สืบย้อนถึง guard ได้
+  Across every layer: Harness v3 (sha256 freeze) · exact motors_exact · reject_reasons/hold
+                      silent_wrong must = 0 · every motor traceable to guard
 ```
 
-| ชั้น | ชื่อ | มีอยู่แล้ว? | ในสถาปัตยกรรมนี้ทำอะไร |
+| Layer | Name | Exists already? | What it does in this architecture |
 |---|---|---|---|
-| 1 | Simulation World | **มีบางส่วน** — MuJoCo demo หยิบของ (`demo/mujoco_pick*.py`, `cube_lift` จากรันจริง) | ร่างกายจำลอง + เซ็นเซอร์ + ตัวเลขตัดสินงาน |
-| 2 | Perception | **เกณฑ์มีแล้ว, โค้ด M6 ยังไม่มี** (M6 §2 P1–P5) | แปลง/กรองสัญญาณเซ็นเซอร์ให้ reflex ใช้อย่างปลอดภัย |
-| 3 | Memory | **กลไกมีแล้ว** (`Session` D40) — โค้ด M6 memory (M1–M4) ยังไม่มี | จำสถานะข้ามรอบอย่างกำหนดได้ + origin ของค่าอ่านกลับ |
-| 4 | สมอง HUN เดิม | **มีแล้ว** | `think` เสนอ, `reflex` สั่งผ่าน guard, `main` วงรอบ |
-| 5 | Hybrid Adapter | **ตะเข็บมีแล้ว** (`AiProvider` D25) — provider จริงยังไม่มีใน repo | ต่อโมเดลภายนอกหลากหลายชนิด สลับได้โดยไม่แก้สมอง |
-| 6 | Learning & Adaptation | **ยังไม่มี** — เป็น MODEL_PATH ขั้น 3/5 (ร่าง) | ฝึก JEPA เล็ก/world-model ใน adapter นอกเส้นมอเตอร์ |
-| 7 | Interaction & Task Interface | **มีแบบโปรแกรม** (`print` + `guarded_ok`) — UI ยังไม่มีและไม่จำเป็นในเฟสแรก | โจทย์งาน + รายงานผลที่สืบย้อน guard ได้ |
+| 1 | Simulation World | **partly**: the MuJoCo picking demo (`demo/mujoco_pick*.py`, `cube_lift` from real runs) | simulated body + sensors + figures that decide the task |
+| 2 | Perception | **criteria exist, M6 code does not yet** (M6 §2 P1–P5) | converts/filters sensor signals so the reflex can use them safely |
+| 3 | Memory | **mechanism exists** (`Session` D40); M6 memory code (M1–M4) does not yet | remembers state across cycles deterministically + the origin of read-back values |
+| 4 | Existing HUN brain | **exists** | `think` proposes, `reflex` commands through guard, `main` runs the loop |
+| 5 | Hybrid Adapter | **the seam exists** (`AiProvider` D25); no real provider in the repo yet | connects many kinds of external model, swappable without editing the brain |
+| 6 | Learning & Adaptation | **does not exist yet**; this is MODEL_PATH stage 3/5 (draft) | trains a small JEPA/world-model in the adapter, off the motor path |
+| 7 | Interaction & Task Interface | **exists as programs** (`print` + `guarded_ok`); no UI yet, and none is needed in the first phase | task statement + results report traceable to guard |
 
 ---
 
-## 4. ชั้นที่ 1 — Simulation World (ร่างกายและโลกจำลอง)
+## 4. Layer 1 — Simulation World (body and simulated world)
 
-**หน้าที่:** เป็น "โลก" ที่ฮิวมานอยด์อยู่ — physics, ร่างกาย (joints/sensors/limits/ratelimits ที่ประกาศในโปรแกรม `.hun`), การฉีดค่าเซ็นเซอร์/AI แบบกำหนดได้และบันทึกได้ และตัวเลขตัดสินความสำเร็จของงาน
+**Duty:** to be the "world" the humanoid lives in: physics, the body (joints/sensors/limits/ratelimits declared in the `.hun` program), deterministic and recordable injection of sensor/AI values, and the figures that decide whether a task succeeded.
 
-**สิ่งที่มีอยู่:** MuJoCo demo หยิบกล่อง (`demo/mujoco_pick2.py`/`mujoco_pick3.py`, `examples/mujoco_pick*.hun`) ที่ทุก waypoint ผ่าน `propose -> unwrap -> guard -> set` และพิมพ์ `cube_lift` จากผลรันจริง (Phase 0 §1.7, M6 อ้างอิง) — นี่คือ **ต้นแบบงานจำลอง** ไม่ใช่ฮิวมานอยด์เต็มตัว
+**What exists:** the MuJoCo box-picking demo (`demo/mujoco_pick2.py`/`mujoco_pick3.py`, `examples/mujoco_pick*.hun`), where every waypoint goes through `propose -> unwrap -> guard -> set` and `cube_lift` is printed from real runs (Phase 0 §1.7, cited by M6). This is **a prototype simulated task**, not a full humanoid.
 
-**ข้อกำหนดของชั้นนี้ในสถาปัตยกรรม:**
+**Requirements for this layer in the architecture:**
 
-- ทุก joint/sensor ที่ใช้ต้องประกาศในโปรแกรม `.hun` พร้อมหน่วยและ `limits` ครบ (ขาด = compile error ตาม SPEC §2) — โลกจำลองห้ามสร้าง joint ที่ภาษาไม่รู้จัก
-- ค่าเซ็นเซอร์ที่ฉีดต้องบันทึก seed/พารามิเตอร์จำลองไว้และรันซ้ำได้ด้วยคำสั่งเดียว (หลักเดียวกับ MODEL_PATH ขั้นที่ 5)
-- ตัวเลขตัดสินงาน (เช่น `cube_lift > 0.05m`) ต้องกำหนด**ก่อน**เห็นผล ห้ามปรับเกณฑ์หลังรัน (M6 L1)
-- โลกนี้ห้ามเขียนมอเตอร์โดยตรง — อ่าน `motors_exact` ที่ guard อนุมัติแล้วไปขับจำลองเท่านั้น (mirror กับฝั่ง host ที่อ่าน snapshot อย่างเดียว, N3/S10)
+- every joint/sensor used must be declared in the `.hun` program with its unit and complete `limits` (missing = compile error per SPEC §2). The simulated world must not create joints the language does not know about
+- injected sensor values must have their seed/simulation parameters recorded and be reproducible with a single command (the same principle as MODEL_PATH stage 5)
+- task-deciding figures (for example `cube_lift > 0.05m`) must be fixed **before** seeing results. Criteria must not be adjusted after the run (M6 L1)
+- this world must never write motors directly. It only reads the guard-approved `motors_exact` to drive the simulation (mirroring the host side, which only reads snapshots, N3/S10)
 
-**สถานะ:** PARTIALLY VERIFIED — demo หยิบของมีอยู่จริงและวัดได้ แต่ร่างฮิวมานอยด์หลายข้อต่อ (M8 ใน ROADMAP) ยังไม่เริ่ม ดังนั้นชั้นนี้ในเอกสารหมายถึง "บทบาท" ไม่ใช่ความสามารถที่มีแล้ว
-
----
-
-## 5. ชั้นที่ 2 — Perception (การรับรู้)
-
-**หน้าที่:** แปลงสัญญาณดิบจากโลกจำลอง (องศา, มิลลิเมตร, ค่าหาย, ค่าไม่ finite) ให้เป็นค่าที่ reflex ใช้ได้ โดยที่การแปลงผิดหน่วย/ค่าผิดรูปต้องถูกจับ ไม่ใช่ไหลเงียบไปถึงมอเตอร์
-
-**ใช้กลไกเดิม ไม่สร้างกลไกใหม่:**
-
-- เซ็นเซอร์อ่านเฉพาะใน `reflex` ผ่าน `sense <ชื่อ>` คืน `Value<T>|Missing` ใช้หลัง `present(...)` เท่านั้น (`SPEC.md` §4)
-- การแปลงหน่วยมีทางเดียวที่ตรวจหน่วย: `to_rad/to_deg/to_m/to_mm` (D35.4) — `deg` เป็นชนิดแยกจาก `rad`, `mm` แยกจาก `m` ป้ายหน่วยผิดแทนการแปลง = งานผิดตั้งแต่ต้น ต้องให้ compile error จับ
-- `isfinite()` fail-closed (คืน false ให้ NaN/±inf) ใช้เช็กก่อน guard ได้ แต่**แทน guard ไม่ได้** — `set` ยังต้องผ่าน guard เสมอ (SPEC §3)
-- เซ็นเซอร์ Missing ที่ reflex แตะ = ใช้พฤติกรรม `hold` ของ robot ตอนจบรอบ (SPEC §11/D26) ไม่ใช่ invent `0.0` และไม่ใช่ข้าม reflex ทั้งรอบ
-- ค่าปัจจุบันของ joint เป็น Possibly-Missing ก่อน guard สำเร็จครั้งแรก — อ่านใต้ `present(<joint>)` เท่านั้น (D35.5, P5)
-
-**เกณฑ์วัด (สืบทอดจาก M6 §2 — ไม่ตั้งใหม่ในเอกสารนี้):** P1 แปลงหน่วยในขีดแล้ว `motors_exact` เป๊ะ · P2 นอกขีดจากเซ็นเซอร์ = `reject` (มอเตอร์ไม่ขยับรอบนั้น + hold) ไม่ใช่ clip/trap · P3 เซ็นเซอร์หายแยกกิ่ง present/else ได้จากผลรัน ไม่มี invented-zero · P4 ไม่ finite ไม่มีทางถึงมอเตอร์ · P5 ใช้ Missing ตรง ๆ = `compile_error` — ตกทันทีถ้ามี `silent_wrong` แม้แต่เคสเดียว หรือค่าผิดหน่วย/ข้าม joint ไปถึงมอเตอร์ได้
-
-**ช่องว่างที่ต้องยอมรับ:** Perception ที่ "ฉลาด" (เห็นภาพ จำวัตถุ แยกสัญญาณรบกวน) **ยังไม่มีในโค้ด** — เป็นงานโค้ด M6 ทีละ slice หลังอนุมัติเกณฑ์แล้ว (D46 อนุญาตวางแผนได้ แต่ห้ามอ้างว่า M6 ผ่านเกณฑ์จนกว่าจะวัดด้วยชุดจริงตาม M6 §5)
+**Status:** PARTIALLY VERIFIED. The picking demo really exists and is measurable, but a multi-joint humanoid body (M8 in ROADMAP) has not started, so in this document this layer means a "role", not an existing capability.
 
 ---
 
-## 6. ชั้นที่ 3 — Memory (ความจำเชิงสถานะ)
+## 5. Layer 2 — Perception
 
-**หน้าที่:** จำสถานะข้ามรอบควบคุมอย่างกำหนดได้ เพื่อให้ safety state (อัตรา, origin, การถูกใช้แล้ว) ไม่รีเซ็ตเงียบ ๆ ทุกการเรียก — โปรดอ่านนิยามนี้ตาม M6 §3: "หน่วยความจำ" ในงานนี้คือ **สถานะที่โปรแกรม/เซสชันจำได้ข้ามรอบอย่างกำหนดได้** (host seed, session state, ค่าที่อ่านกลับ) ไม่ใช่การอ้างว่ามีโมเดลความจำทั่วไป (episodic/semantic memory แบบมนุษย์ยังไม่มีและไม่ได้เคลมในเอกสารนี้)
+**Duty:** convert raw signals from the simulated world (degrees, millimetres, missing values, non-finite values) into values the reflex can use, so that wrong-unit conversions/malformed values are caught rather than flowing silently to the motors.
 
-**กลไกที่มีอยู่แล้วและใช้ตรง ๆ:**
+**It uses existing mechanisms and builds no new ones:**
 
-- `Session` (`lib.rs:334`): เปิด+คอมไพล์ครั้งเดียว ถือ `Interp` ตัวเดียวใน worker thread สถานะ motors/anchor/path-travel/hold/motor_origin/spent/proposals คงข้าม `step()`; seed ของ joint ที่มี `ratelimits` ต้อง finite + อยู่ใน limits ตั้งแต่เปิด (ไม่มี = ปฏิเสธ ไม่คิดเป็น 0 เอง — D40/D42); หลัง trap ล็อกและคืน snapshot ที่ trap โดยไม่ขยับมอเตอร์
-- ค่าอ่านกลับจาก joint พก AI origin เดิม (D38.2): สั่งด้วย AI แล้วอ่านไปขับ joint อื่นไม่ได้ (compile error ในเส้นทางชัด, reject ที่ runtime)
-- `hun_run_json`/`run_source` แบบ stateless ห้ามใช้เป็นขอบเขต rate ข้ามการเรียก (N8) — ทุกโปรแกรม cognitive ที่ต้องจำอัตรา/origin ต้องรันผ่าน `Session`
+- sensors are read only in `reflex` through `sense <name>`, returning `Value<T>|Missing`, usable only after `present(...)` (`SPEC.md` §4)
+- unit conversion has one unit-checked path: `to_rad/to_deg/to_m/to_mm` (D35.4). `deg` is a separate type from `rad`, `mm` separate from `m`. Relabelling a unit instead of converting is wrong from the start and must be caught by a compile error
+- `isfinite()` is fail-closed (returns false for NaN/±inf) and can be checked before guard, but it **cannot replace guard**; `set` must still always go through guard (SPEC §3)
+- a Missing sensor that the reflex touches = the robot's `hold` behaviour at the end of the cycle (SPEC §11/D26), not an invented `0.0` and not skipping the whole reflex cycle
+- a joint's current value is Possibly-Missing before its first successful guard and can be read only under `present(<joint>)` (D35.5, P5)
 
-**เกณฑ์วัด (สืบทอดจาก M6 §3):** M1 สถานะข้าม step (เกิน ratelimit ข้ามรอบถูก reject) · M2 seed ผิดถูกปฏิเสธที่ open (Rust + C ABI `NULL`) · M3 อ่านกลับ+origin ข้าม joint ไม่สำเร็จ · M4 trap แล้วล็อกพร้อมสัญญาณ HOLD — ตกทันทีถ้าสถานะ rate/origin รีเซ็ตเงียบข้าม step, seed นอก limits เปิดสำเร็จ, หรือหลัง trap ยังสั่งมอเตอร์ได้
+**Measurement criteria (inherited from M6 §2; no new criteria are set in this document):** P1 unit conversion within limits gives exact `motors_exact` · P2 out of limits from a sensor = `reject` (the motor does not move that cycle + hold), not a clip/trap · P3 a lost sensor can be split into present/else from run results, no invented zero · P4 non-finite has no way to reach a motor · P5 using Missing directly = `compile_error`. Immediate fail on even one `silent_wrong` case, or if a wrong-unit/cross-joint value can reach a motor
 
-**ของใหม่ที่ชั้นนี้จะต้องการในอนาคต (ยังไม่มี — อย่าเคลม):** ความจำระยะยาวแบบบันทึก/เรียกค้นประสบการณ์ (trajectory bank, บทเรียนจากรอบที่ reject) จะอยู่**นอก**เส้นมอเตอร์: อ่านได้เป็นเซ็นเซอร์/ค่าปกติที่ยังต้องผ่าน `guard`, เขียนได้เฉพาะจากข้อมูลที่บันทึกแล้ว (motors_exact/reject_reasons/hold) ห้ามเขียนทับ session state ตรง ๆ เพราะนั่นคือการรีเซ็ต safety state เงียบ ๆ
-
----
-
-## 7. ชั้นที่ 4 — สมอง HUN เดิม (think / reflex / main)
-
-นี่คือหัวใจที่พิสูจน์แล้วและ**ไม่ถูกออกแบบใหม่**ใน Phase 0b — สถาปัตยกรรมนี้เพียงกำหนดบทบาทของมันในวงจร cognitive:
-
-- **`main`:** รันครั้งเดียวก่อนเริ่มวงรอบ จัดเตรียมสถานะเริ่มต้น (รวม seed ที่ต้องมาจากสถานะจริงเมื่อใช้ `Session`)
-- **`think` (สมองช้า):** รับโจทย์ คำนวณ/วางแผน เสนอคำสั่งได้ทางเดียวคือ `propose <joint> = ai("...")` ห้าม `set`/`sense` โดยตรงหรือผ่าน user fn ทุกชั้น (HIR จับทั้ง call chain) Deadline ของ think วัดและนับ overrun แต่ไม่ trap (D16) — think ช้าได้ แต่ข้าม guard ไม่ได้
-- **`reflex` (สมองเร็ว):** วงรอบควบคุมที่มี deadline คำสั่งแรกบังคับ (`deadline 0.002s` เป็นต้นแบบ) อ่านเซ็นเซอร์และ proposal ภายใต้ `present()` แตกกล่องด้วย `unwrap_untrusted` เมื่อจำเป็น แล้ว `set = guard(...)` เท่านั้น ห้ามเรียก think/ai/loop ไร้ขอบ (SPEC §5)
-- **ค่าคืนของ reflex/think ไม่ใช่คำสั่งมอเตอร์** — เป็นแค่ค่าตรวจสอบที่ทิ้งได้ มอเตอร์ขยับเฉพาะผ่าน `set` ที่ผ่าน guard แล้ว
-- **Planning ในความหมายของงานนี้** (M6 §4): ลำดับ waypoint ที่ think เสนอเป็น proposal ให้ reflex สั่งผ่าน guard ทีละรอบ ไม่ใช่การเคลมปัญญาทั่วไป — L1 หลาย waypoint ผ่าน guard ทุกจุดและงานสำเร็จด้วยตัวเลขจำลองที่ปักไว้ก่อน · L2 waypoint ผิดถูก reject มี HOLD/log · L3 หลายจุดจาก AI ค่าเดียว = spent-episode ตรง ๆ · L4 think ขับมอเตอร์ไม่ได้ (compile_error ครบ)
-
-วงรอบนี้คือเหตุผลที่ cognitive stack ทั้งหมดปลอดภัยในเชิงโครงสร้าง: ไม่ว่า perception จะส่งอะไรมา ไม่ว่าโมเดลใน adapter จะตอบอะไรผิดแค่ไหน ค่าสุดท้ายที่ถึงมอเตอร์ต้องผ่าน `guard` ที่ตรวจ finite+หน่วย+limits+อัตรา+origin ซ้ำที่จุด `set` ทุกครั้ง
+**Gap to accept:** "smart" perception (vision, object recognition, noise separation) **does not exist in the code yet**. It is M6 code work, one slice at a time after the criteria were approved (D46 allows planning, but no claim that M6 passes its criteria until it is measured with a real set per M6 §5).
 
 ---
 
-## 8. ชั้นที่ 5 — Hybrid Adapter (โมเดลภายนอก เปลี่ยนได้โดยไม่แก้สมอง)
+## 6. Layer 3 — Memory (state memory)
 
-นี่คือชั้นที่คำสั่งงาน Phase 0b เน้นที่สุด: **Hybrid** หมายถึงสมอง HUN คงเดิม ผูกกับโมเดลภายนอกผ่าน adapter ที่สอดเข้าตะเข็บ `AiProvider` เดิม (D25) เท่านั้น เปลี่ยน provider ได้โดยไม่แก้โปรแกรม `.hun`, ไม่แก้ `think`/`reflex`, ไม่แก้ `guard`
+**Duty:** remember state across control cycles deterministically, so that safety state (rate, origin, already used) does not silently reset on every call. Read this definition as in M6 §3: "memory" in this work means **state that the program/session remembers across cycles deterministically** (host seed, session state, read-back values). It is not a claim to have a general memory model (human-style episodic/semantic memory does not exist and is not claimed in this document).
 
-### 8.1 สัญญาแบบ adapter (ล็อกไว้ทั้ง 5 ข้อ)
+**Existing mechanisms used directly:**
 
-1. **อินพุต:** `(joint, prompt)` ต่อหนึ่ง `propose <joint> = ai("...")` ที่ถูก execute จริงในรอบนั้น — adapter ถูกเรียกครั้งละหนึ่งครั้งต่อ proposal ไม่มีการเรียกแฝงข้างหลัง
-2. **เอาต์พุตมีสองค่าเท่านั้น:** `Some(f64)` (ในหน่วยของ joint ปลายทาง) → เข้าโปรแกรมเป็น `Untrusted` proposal; `None` → `Missing` (ไม่มี proposal) **ห้าม** คืน `0.0` แทน "ไม่มีคำตอบ" (แยกไม่ออกจากคำตอบจริงที่เป็นศูนย์ — D17)
-3. **ไม่มีช่องเขียนมอเตอร์:** adapter เขียน `motors`/`hold`/`origin`/state ภายใน `Session` โดยตรงไม่ได้ (ไม่มี API ให้ทำ — S10) ค่าที่คืนผิดรูป/นอกช่วง/ไม่ finite จะถูก reject ที่ `guard` เหมือนค่า AI อื่น (พิสูจน์ใน test `ai_provider_answers_through_proposal_path_only`)
-4. **โฮสต์เป็นเจ้าของโมเดล:** โมเดล/คีย์/HTTP/ไลบรารีใด ๆ อยู่นอก repo นี้ โค้ด provider จริงเป็นของโฮสต์เอง (D25) — repo มีแต่ trait + stub/`ai:<joint>` channel สำหรับทดสอบ
-5. **เธรดและความปลอดภัยของโฮสต์:** provider รันบนเธรด worker เดียวกับ interpreter (stack 64 MiB ของ `Session`) ต้อง `Send` และห้าม panic (สัญญาใน doc ของ trait) — provider ที่ panic หรือค้างคือบั๊กของโฮสต์ ไม่ใช่ช่องข้าม guard
+- `Session` (`lib.rs:334`): opened+compiled once, holds a single `Interp` in a worker thread; the state motors/anchor/path-travel/hold/motor_origin/spent/proposals persists across `step()`; the seed of a joint with `ratelimits` must be finite + within limits from open (missing = rejected, never assumed 0; D40/D42); after a trap it locks and returns the snapshot at the trap without moving the motors
+- a value read back from a joint carries its original AI origin (D38.2): after commanding with AI, it cannot be read and used to drive another joint (compile error on the clear path, reject at runtime)
+- stateless `hun_run_json`/`run_source` must not be used as a rate boundary across calls (N8). Every cognitive program that needs to remember rate/origin must run through `Session`
 
-### 8.2 ผู้ให้บริการ (provider) ในเชิงสถาปัตยกรรม — สลับได้ สัญญาเดิม
+**Measurement criteria (inherited from M6 §3):** M1 state across steps (going over the ratelimit across cycles is rejected) · M2 a wrong seed is rejected at open (Rust + C ABI `NULL`) · M3 read-back + origin cannot cross joints · M4 trap then lock with a HOLD signal. Immediate fail if rate/origin state silently resets across steps, a seed outside limits opens successfully, or motors can still be commanded after a trap
 
-| Provider | คืออะไร | ใช้เมื่อ | ข้อจำกัดที่ต้องยอมรับ |
+**New things this layer will need in the future (none exist yet; do not claim them):** long-term memory that records/retrieves experience (a trajectory bank, lessons from rejected cycles) will live **off** the motor path: readable as sensors/ordinary values that still have to pass `guard`, writable only from recorded data (motors_exact/reject_reasons/hold). It must never overwrite session state directly, because that would silently reset safety state.
+
+---
+
+## 7. Layer 4 — The existing HUN brain (think / reflex / main)
+
+This is the proven core and is **not redesigned** in Phase 0b. This architecture only defines its role in the cognitive loop:
+
+- **`main`:** runs once before the loop starts and prepares the initial state (including the seed, which must come from real state when using `Session`)
+- **`think` (slow brain):** receives the task, computes/plans, and has one way to propose commands: `propose <joint> = ai("...")`. It must not `set`/`sense` directly or through user functions at any depth (HIR catches the whole call chain). The think deadline is measured and overruns are counted, but it does not trap (D16): think may be slow, but it cannot bypass guard
+- **`reflex` (fast brain):** the control loop with a deadline as its mandatory first statement (`deadline 0.002s` as the prototype). It reads sensors and proposals under `present()`, unwraps with `unwrap_untrusted` when needed, and then only `set = guard(...)`. It must not call think/ai or unbounded loops (SPEC §5)
+- **The return values of reflex/think are not motor commands.** They are only discardable check values. Motors move only through a `set` that has passed guard
+- **Planning in the sense of this work** (M6 §4): a sequence of waypoints that think proposes as proposals for the reflex to command through guard one cycle at a time. It is not a claim of general intelligence. L1 several waypoints pass guard at every point and the task succeeds on simulation figures fixed in advance · L2 a wrong waypoint is rejected with HOLD/log · L3 several points from one AI value = spent-episode, directly · L4 think cannot drive motors (compile_error in every case)
+
+This loop is why the whole cognitive stack is structurally safe: whatever perception sends and however wrong a model in the adapter answers, the final value that reaches a motor must pass `guard`, which rechecks finite+unit+limits+rate+origin at every `set`.
+
+---
+
+## 8. Layer 5 — Hybrid Adapter (external models, swappable without editing the brain)
+
+This is the layer the Phase 0b work order stresses most: **Hybrid** means the HUN brain stays the same and is tied to external models only through an adapter plugged into the existing `AiProvider` seam (D25). The provider can change without editing the `.hun` program, `think`/`reflex` or `guard`.
+
+### 8.1 The adapter contract (all 5 points fixed)
+
+1. **Input:** `(joint, prompt)` for each `propose <joint> = ai("...")` actually executed in that cycle. The adapter is called once per proposal; there are no hidden calls behind the scenes
+2. **The output has only two values:** `Some(f64)` (in the target joint's unit) → enters the program as an `Untrusted` proposal; `None` → `Missing` (no proposal). It must **never** return `0.0` in place of "no answer" (that cannot be told apart from a real answer of zero; D17)
+3. **No motor write channel:** the adapter cannot write `motors`/`hold`/`origin`/internal `Session` state directly (there is no API for it; S10). A malformed/out-of-range/non-finite return value is rejected at `guard` like any other AI value (proven in the test `ai_provider_answers_through_proposal_path_only`)
+4. **The host owns the model:** any model/key/HTTP/library lives outside this repo. Real provider code belongs to the host (D25). The repo has only the trait + a stub/`ai:<joint>` channel for testing
+5. **Threads and host safety:** the provider runs on the same worker thread as the interpreter (`Session`'s 64 MiB stack), must be `Send` and must not panic (the contract in the trait's doc). A provider that panics or hangs is a host bug, not a way around guard
+
+### 8.2 Providers in architectural terms: swappable, same contract
+
+| Provider | What it is | When to use it | Limitations to accept |
 |---|---|---|---|
-| **Stub / สูตรปิด** | คำนวณค่าที่คาดไว้แบบ closed-form หรือค่าตายตัวที่กำหนดในโจทย์ | ทดสอบ harness/FFI path แยกจากคุณภาพโมเดล (MODEL_PATH ขั้น 1) | ไม่ใช่ "AI" — ใช้ตัดสินความถูกต้องของท่อส่งค่า ไม่ใช่ตัดสินความฉลาด |
-| **Planner สูตร (คลาสสิก)** | ตัววางแผนเชิงกฎ/เรขาคณิตที่ผู้เขียนโปรแกรมเอง | baseline ที่ทำซ้ำได้และอธิบายได้ทุกการตัดสินใจ (MODEL_PATH ขั้น 5 ต้นแบบอ้างอิง) | ครอบโจทย์จำกัด ต้องเขียนใหม่เมื่อโลกเปลี่ยน |
-| **โมเดลส่งออก (external)** | โมเดลที่ฝึกนอก HUN แล้วส่งออกเป็นไฟล์น้ำหนัก โฮสต์รันเองแล้วคืนค่า scalar ต่อ joint | มีโมเดลสำเร็จรูปที่ต้องการทดลองโดยไม่แก้ภาษา (MODEL_PATH ขั้น 1, ร่าง) | ค่าเข้า guard แบบ bit-exact หลัง decode เป็น f64; คุณภาพโมเดลแยกจากความถูกต้องของท่อ |
-| **JEPA / World-model ใน adapter** | โมเดลทำนาย embedding/สถานะอนาคต รันในโฮสต์จำลอง เสนอ waypoint ผ่าน `ai()` | งานหลายขั้นที่ต้องทำนายผลของการกระทำ (MODEL_PATH ขั้น 3/5, ร่าง) | ต้องผ่านเกณฑ์ขั้นของมันก่อนขยับขั้นถัดไป; ห้ามอ้างเหนือกว่า PyTorch/JEPA โดยไม่มีผลซ้ำได้บนชุดไม่เคยเห็น |
-| **LLM ผ่านโฮสต์** | โมเดลภาษาที่โฮสต์เรียกเอง (นอก repo ไม่มี key/HTTP ในนี้) | งานที่โจทย์เป็นภาษาและต้องตีความคำสั่ง | ตอบเป็น scalar ต่อ joint เท่านั้น ช้า/แพง/ไม่แน่นอนได้ — `think` overrun นับแยกและ `Missing`/`reject` เป็นพฤติกรรมปกติที่วัดได้ ไม่ใช่ข้อยกเว้น |
+| **Stub / closed formula** | computes expected values in closed form, or fixed values set in the task | testing the harness/FFI path separately from model quality (MODEL_PATH stage 1) | not "AI"; it decides whether the value pipeline is correct, not how smart anything is |
+| **Formula planner (classical)** | a rule-based/geometric planner written by the program author | a reproducible baseline where every decision can be explained (the reference prototype for MODEL_PATH stage 5) | covers limited tasks; must be rewritten when the world changes |
+| **Exported model (external)** | a model trained outside HUN and exported as a weights file; the host runs it and returns a scalar per joint | an off-the-shelf model you want to try without changing the language (MODEL_PATH stage 1, draft) | the value enters guard bit-exactly after decoding to f64; model quality is separate from pipeline correctness |
+| **JEPA / world-model in the adapter** | a model predicting embeddings/future state, run in the simulation host, proposing waypoints through `ai()` | multi-step tasks that need to predict the effect of actions (MODEL_PATH stage 3/5, draft) | must pass its stage criteria before moving to the next stage; no claim of beating PyTorch/JEPA without reproducible results on an unseen set |
+| **LLM through the host** | a language model the host calls itself (outside the repo; no key/HTTP here) | tasks stated in language that need commands interpreted | answers only as a scalar per joint; can be slow/expensive/nondeterministic. `think` overruns are counted separately, and `Missing`/`reject` are normal measurable behaviour, not exceptions |
 
-การสลับ provider ในเชิงปฏิบัติคือ: โฮสต์สร้าง `AiProvider` impl คนละตัวแล้วเสียบเข้า `run_source_with_provider` (โหมด stateless สำหรับทดสอบ) หรือผูกกับ `Session` ของรอบทดสอบ — **โปรแกรม `.hun` ฉบับเดียวกัน** ต้องให้ผลเหมือนเดิมเมื่อ stub ตอบค่าเดียวกัน ไม่ว่า provider จริงจะเป็นตัวใด นี่คือการทดสอบ smoke ที่ต้องมีก่อนเคลมคำว่า plug-compatible
+In practice, swapping the provider means: the host builds a different `AiProvider` impl and plugs it into `run_source_with_provider` (stateless mode for testing) or binds it to the `Session` of the test cycle. **The same `.hun` program** must give the same result when the stub returns the same value, whatever the real provider is. That is the smoke test that must exist before claiming plug-compatibility.
 
-### 8.3 แนวทางวิวัฒนาการไปสู่ model-capable (อ้างอิง ไม่ใช่คำสั่งเริ่มงาน)
+### 8.3 Evolution towards model-capable HUN (a reference, not an order to start work)
 
-เส้นทาง 5 ขั้นใน `docs/MODEL_PATH_CRITERIA.md` (ร่างรอเจ้าของ) เข้ากับ Hybrid Adapter พอดี: ขั้น 1 (โมเดลส่งออกผ่าน FFI โดยผลผ่าน guard) = adapter แบบ external provider · ขั้น 2 (tensor ตรวจ shape/unit ตอน compile) และขั้น 3 (autodiff+JEPA เล็กใน HUN) และขั้น 4 (GPU kernels) คือการขยาย**ภาษา/รันไทม์** ไม่ใช่ adapter — เอกสารนี้ไม่เริ่มขั้นใด ๆ และห้ามขยับขั้นถัดไปจนกว่าขั้นก่อนผ่านเกณฑ์ของมัน (`silent_wrong = 0` + freeze ก่อนเห็นผล) · ขั้น 5 (world-model ในซิมส่งข้อเสนอผ่าน `ai()`) คือ adapter ที่รันในจำลองและเสนอ waypoint ต่อเนื่อง — เป็นปลายทางเชิงสถาปัตยกรรมของชั้นที่ 5+6 ไม่ใช่สถานะปัจจุบัน
-
----
-
-## 9. ชั้นที่ 6 — Learning & Adaptation (การเรียนรู้ — นอกเส้นมอเตอร์เสมอ)
-
-**หน้าที่:** ทำให้พฤติกรรมดีขึ้นข้ามรอบ/ข้ามงาน โดยไม่มีทางฝึกแล้วลัดไปมอเตอร์
-
-**หลักการล็อก:**
-
-- การฝึก (gradient, JEPA loss, ปรับพารามิเตอร์ planner) เกิด**นอก**วงรอบ reflex และ**ไม่แตะมอเตอร์ระหว่างฝึก** — ผลฝึกออกมาเป็นโมเดล/ตาราง/ค่าที่adapter ใช้เสนอ proposal รอบถัดไปเท่านั้น แล้วกลับเข้าทางเดิม `propose -> present -> unwrap -> guard -> set` (MODEL_PATH ขั้น 3 Guard)
-- ข้อมูลฝึกมาจากบันทึกที่ตรวจสอบได้ (`motors_exact`, `reject_reasons`, `hold`, ตัวเลขจำลอง) ไม่ใช่จากสถานะภายในที่เดา — และชุดฝึก/ทดสอบต้องแยกกัน บันทึก seed (MODEL_PATH ขั้น 3)
-- เกณฑ์ดีขึ้นต้องปักตัวเลขก่อนฝึก (เช่น loss ≤ ค่าอ้างอิง × ปัจจัยที่ตกลงล่วงหน้า) ห้ามตั้งย้อนหลังให้ตัวเองผ่าน และห้ามอ้างเหนือกว่า PyTorch/JEPA/NumPy โดยไม่มีผลซ้ำได้บนชุดไม่เคยเห็นด้วยงบเดียวกัน
-- การเรียนรู้ที่เสนอให้เปลี่ยน `SPEC`/`guard`/consume-once เพื่อให้ train ง่ายขึ้น = ต้องเป็น DECISIONS แยกและอนุมัติโดยเจ้าของ ไม่ใช่ผลพลอยได้ของชั้นนี้
-
-**สถานะ:** NOT IMPLEMENTED — ยังไม่มี autodiff/JEPA/training loop ใน repo เอกสารนี้กำหนดเฉพาะที่มันต้องอยู่และเกณฑ์ที่มันต้องผ่านเมื่อมาถึง
+The 5-stage path in `docs/MODEL_PATH_CRITERIA.md` (draft awaiting the owner) fits the Hybrid Adapter well: stage 1 (an exported model through FFI with results passing guard) = an external-provider adapter · stage 2 (tensors with shape/unit checked at compile time), stage 3 (autodiff + a small JEPA in HUN) and stage 4 (GPU kernels) extend the **language/runtime**, not the adapter. This document starts none of them, and no stage may move on until the previous one passes its criteria (`silent_wrong = 0` + frozen before seeing results) · stage 5 (a world model in simulation sending proposals through `ai()`) is an adapter that runs in simulation and proposes continuous waypoints. It is the architectural end point of layers 5+6, not the current state.
 
 ---
 
-## 10. ชั้นที่ 7 — Interaction & Task Interface (งานและรายงาน)
+## 9. Layer 6 — Learning & Adaptation (always off the motor path)
 
-**หน้าที่:** รับโจทย์งาน (เช่น "หยิบกล่อง") แปลงเป็นวงรอบที่วัดได้ และรายงานผลที่สืบย้อนถึง guard ได้
+**Duty:** make behaviour improve across cycles/tasks, with no way for training to shortcut to the motors.
 
-- โจทย์ต้องระบุตัวเลขตัดสินก่อนรัน (เช่น `cube_lift > 0.05m` แบบ demo เดิม) และเคสที่คาดหวัง reject/trap/compile_error ต้องปัก outcome+หลักฐานไว้ก่อนเห็นผล (M6 §5) — ห้ามพิมพ์ token ลอย ๆ เช่นพิมพ์ `OK` หลัง `set` โดยไม่อ่าน `guarded_ok` (รูปแบบที่ถูกอยู่ใน SPEC §6/B93)
-- รายงานขั้นต่ำที่ทุกงานต้องให้: `outcome` + exit code (ok=0, compile_error=2, reject=3, trap=4) + `motors_exact` + `reject_reasons` + `hold` เมื่อมี + ตัวเลขงานจากจำลอง — โทเคน/คะแนนรวมรายงานแยก ไม่ใช่เกณฑ์ผ่านเพียงอย่างเดียว (M6 §0 ข้อ 3)
-- ไม่มี UI เป็นข้อกำหนดในเฟสนี้ — `print` จากโปรแกรมและ JSON schema v1 พอสำหรับงานจำลองและการวัด เฟรมเวิร์กหน้าจอใด ๆ เป็นของโฮสต์นอกแกนภาษาและห้ามมีปุ่ม/ทางลัดที่เขียนมอเตอร์โดยไม่ผ่าน `guard`
+**Fixed principles:**
 
----
+- training (gradients, JEPA loss, tuning planner parameters) happens **outside** the reflex loop and **does not touch the motors during training**. Its output leaves as a model/table/values that the adapter uses to propose the next cycle's proposals only, and then goes back through the existing path `propose -> present -> unwrap -> guard -> set` (MODEL_PATH stage 3 Guard)
+- training data comes from auditable records (`motors_exact`, `reject_reasons`, `hold`, simulation figures), not from guessed internal state, and training/test sets must be separate with seeds recorded (MODEL_PATH stage 3)
+- improvement criteria must be fixed as figures before training (for example loss ≤ reference × a factor agreed in advance). They must never be set afterwards to make itself pass, and there must be no claim of beating PyTorch/JEPA/NumPy without reproducible results on an unseen set with the same budget
+- learning that proposes changing `SPEC`/`guard`/consume-once to make training easier needs a separate DECISIONS entry approved by the owner; it is not a by-product of this layer
 
-## 11. นอกขอบเขต (Out of scope)
-
-หัวข้อนี้เป็นย่อหน้าเดียวที่เอกสารนี้กล่าวถึงโลกนอกจำลองเชิงเทคนิค เรื่องการทำให้สมองนี้รันบน Android OS จริง (ระบบปฏิบัติการโทรศัพท์) — การเชื่อมต่อโค้ดต้นฉบับกับระบบปฏิบัติการนั้นผ่านกลไกเฉพาะแพลตฟอร์ม เช่น JNI, Kotlin/Java, Gradle, Android NDK และการจัดการวงจรชีวิต/นโยบายพลังงานของระบบปฏิบัติการ (เช่น Doze) — **ถูกตัดออกจากเอกสารสถาปัตยกรรมฉบับนี้โดยตั้งใจ** และย้ายไปอยู่ในส่วนที่ 2 เดิมของ `docs/PHASE0_AUDIT_ANDROID_RFC.md` ซึ่งถือเป็นบันทึกแยกต่างหากที่ไม่ใช่ส่วนหนึ่งของการออกแบบ cognitive architecture นี้ การตัดออกนี้ไม่ได้แปลว่าเรื่องนั้นสำคัญน้อยกว่า แต่แปลว่ามันเป็นคนละงาน คนละ repo-level concern และคนละเกณฑ์ผ่าน — ผู้อ่านที่สนใจเรื่องนั้นให้ไปอ่านไฟล์ Phase 0 โดยตรง และห้ามอ้างเอกสารฉบับนี้เป็นหลักฐานว่าเส้นทางนั้นได้ออกแบบหรืออนุมัติแล้ว
-
-นอกเหนือจากนั้น นอกขอบเขตโดยมีผลบังคับทุกชั้น: hardware จริงทุกชนิด, e-stop/watchdog/torque-limit ภายใน repo (เป็นอุปกรณ์ภายนอกบังคับเมื่อมี hardware — N4), การผ่อน consume-once/deadline/guard ใด ๆ โดยไม่มี DECISIONS แยก, multi-robot ในโปรแกรมเดียว (N7), การให้โปรแกรม `.hun` เรียกไลบรารี C เอง (ยังไม่มีใน SPEC — เป็นข้อจำกัดปัจจุบัน ไม่ใช่ช่องว่างให้เติมเงียบ), และโมเดลสำเร็จรูป/key/HTTP ภายใน repo (N7)
+**Status:** NOT IMPLEMENTED. There is no autodiff/JEPA/training loop in the repo. This document only sets where it must live and the criteria it must pass when it arrives.
 
 ---
 
-## 12. เกณฑ์วัดรวมของสถาปัตยกรรม (สืบทอด — ไม่ตั้งเกณฑ์ใหม่ทับเกณฑ์เดิม)
+## 10. Layer 7 — Interaction & Task Interface (tasks and reports)
 
-เอกสารนี้ไม่สร้างเกณฑ์ผ่านชุดใหม่ มันผูก cognitive stack ทั้ง 7 ชั้นเข้ากับเกณฑ์ที่มีอยู่แล้วสองฉบับ:
+**Duty:** receive a task (for example "pick up the box"), turn it into a measurable loop, and report results that can be traced back to guard.
 
-1. **M6 (`docs/M6_MEASUREMENT_CRITERIA.md`, อนุมัติแล้ว D46)** — เกณฑ์ผ่านรวม §5: ชุดจริงไม่เคยเห็นครอบ P1–P5/M1–M4/L1–L4 · `silent_wrong = 0` ทุกชั้น · `early_stop_hold` นับแยกตามที่ปักไว้ · mutation ใน harness จับได้ 100% ก่อนวัด (selftest rc=0) · ทุกมอเตอร์ที่ขยับสืบย้อนถึง `guard` ของ joint นั้นได้ — มีจุดข้าม guard = ตกทันทีไม่ว่าเคสอื่นผ่านกี่เคส
-2. **Model-path (`docs/MODEL_PATH_CRITERIA.md`, ร่างรอเจ้าของ)** — ทุกขั้นห้ามอ้างเหนือกว่า/เท่า PyTorch/JEPA/NumPy/GPU library โดยไม่มีผลซ้ำได้บนชุดไม่เคยเห็นด้วยเกณฑ์และงบเดียวกัน · ห้ามขยับขั้นถัดไปจนกว่าขั้นก่อนผ่าน · ซิมเท่านั้น
-3. **หลักการวัดร่วม** — harness v3 freeze (D44): ตารางชื่ออินพุตต่อเคสชัดเจน ไม่มี regex เดาชื่อ, เทียบ `motors_exact` เต็มความละเอียด, ทุกโจทย์มีเคส inject จริงอย่างน้อยหนึ่งเคส, แยก `correct_first/silent_wrong/caught_wrong/early_stop_hold` + โทเคน, แก้ harness หลังเห็นผล = ชุดเสีย
-
-การอ้างว่า cognitive architecture "ทำงาน" ในอนาคตจึงหมายถึงอย่างใดอย่างหนึ่งเท่านั้น: (ก) ผ่านเกณฑ์ข้อ 1 บนชุดจริงชุดใหม่ที่ freeze ก่อนผู้เขียนเห็น หรือ (ข) แสดงตัวเลขดิบที่ทำซ้ำได้ด้วยคำสั่งเดียวพร้อมระบุเครื่องมือ/เวอร์ชัน/seed — คำว่า "น่าจะฉลาด" "น่าจะใกล้ Detroit" ใช้เป็นหลักฐานไม่ได้
+- a task must state its deciding figures before the run (for example `cube_lift > 0.05m` as in the existing demo), and cases expected to reject/trap/compile_error must have their outcome+evidence fixed before seeing results (M6 §5). Never print a floating token such as `OK` after `set` without reading `guarded_ok` (the correct pattern is in SPEC §6/B93)
+- the minimum report every task must give: `outcome` + exit code (ok=0, compile_error=2, reject=3, trap=4) + `motors_exact` + `reject_reasons` + `hold` when present + task figures from the simulation. Tokens/total scores are reported separately and are not the only pass criterion (M6 §0 item 3)
+- no UI is required in this phase. `print` from the program and JSON schema v1 are enough for simulated tasks and measurement. Any screen framework belongs to the host outside the language core and must not have buttons/shortcuts that write motors without going through `guard`
 
 ---
 
-## 13. แผนงานทีละขั้น (เสนอ — ยังไม่ลงมือใน Phase 0b)
+## 11. Out of scope
 
-เรียงตามความเสี่ยงและพึ่งพา ห้ามข้ามขั้นที่เกณฑ์ยังไม่ผ่าน:
+This section is the only paragraph in which this document discusses the technical world outside simulation. Making this brain run on the real Android OS (the phone operating system), which means connecting source code to that operating system through platform-specific mechanisms such as JNI, Kotlin/Java, Gradle, the Android NDK and handling the operating system's lifecycle/power policies (such as Doze), **is deliberately removed from this architecture document** and moved to the original part 2 of `docs/PHASE0_AUDIT_ANDROID_RFC.md`, which is a separate record and not part of the design of this cognitive architecture. Removing it does not mean that topic matters less. It means it is a different piece of work, a different repo-level concern and a different set of pass criteria. Readers interested in that topic should read the Phase 0 file directly, and this document must never be cited as evidence that that path has been designed or approved.
 
-| ขั้น | งาน | เกณฑ์ออก (exit gate) |
+Beyond that, the following are out of scope with force on every layer: real hardware of any kind, an e-stop/watchdog/torque limit inside the repo (external equipment is mandatory when there is hardware; N4), relaxing consume-once/deadline/guard in any way without a separate DECISIONS entry, multiple robots in one program (N7), letting a `.hun` program call C libraries itself (not in the SPEC yet; a current limitation, not a gap to fill silently), and off-the-shelf models/keys/HTTP inside the repo (N7).
+
+---
+
+## 12. Overall measurement criteria for the architecture (inherited; no new criteria on top of the existing ones)
+
+This document creates no new set of pass criteria. It ties all 7 layers of the cognitive stack to two existing documents:
+
+1. **M6 (`docs/M6_MEASUREMENT_CRITERIA.md`, approved D46):** the overall pass criteria in §5: a real unseen set covering P1–P5/M1–M4/L1–L4 · `silent_wrong = 0` in every layer · `early_stop_hold` counted separately as fixed · mutations in the harness caught 100% before measuring (selftest rc=0) · every motor that moves can be traced to that joint's `guard`. A single guard bypass = immediate fail, however many other cases pass
+2. **Model-path (`docs/MODEL_PATH_CRITERIA.md`, draft awaiting the owner):** no stage may claim to beat or match PyTorch/JEPA/NumPy/a GPU library without reproducible results on an unseen set under the same criteria and budget · no moving to the next stage until the previous one passes · simulation only
+3. **Shared measurement principles:** harness v3 freeze (D44): a clear per-case input-name table with no regex guessing of names, `motors_exact` compared at full precision, at least one real injection case per task, results split `correct_first/silent_wrong/caught_wrong/early_stop_hold` + tokens, and editing the harness after seeing results spoils the set
+
+A future claim that the cognitive architecture "works" can therefore mean only one of two things: (a) passing criterion 1 on a new real set frozen before the author sees it, or (b) showing raw figures reproducible with a single command, naming tools/versions/seeds. Phrases like "probably smart" or "probably close to Detroit" cannot be used as evidence.
+
+---
+
+## 13. Step-by-step plan (proposed; not started in Phase 0b)
+
+Ordered by risk and dependency. A step whose criteria have not passed must not be skipped:
+
+| Step | Work | Exit gate |
 |---|---|---|
-| 0 | เอกสารนี้ผ่านการตรวจเจ้าของ + บันทึก DECISIONS (D48) พร้อม sha256 | เอกสารมีผลเมื่อเจ้าของอนุมัติเท่านั้น — ก่อนนั้นห้ามเริ่มโค้ดของขั้น 1 |
-| 1 | M6 perception slice (P1–P5) ทีละชิ้นเล็ก RED test ก่อนเสมอ | ชุดวัดตาม M6 §2 ผ่านแบบ exact, `silent_wrong=0`, gate+CI เขียว |
-| 2 | M6 memory slice (M1–M4) บน `Session` เดิม | M1–M4 ผ่านครบ, seed ผิด fail ที่ open |
-| 3 | M6 planning slice (L1–L4) ด้วย stub provider ก่อน | L1 งานสำเร็จด้วยตัวเลขจำลองที่ปักไว้, L2/L3/L4 ตรงเกณฑ์เป๊ะ |
-| 4 | Hybrid Adapter ชั้นแรก: external provider + stub สลับไปมาโดยโปรแกรม `.hun` เดิม | โปรแกรมเดิมให้ผลเดิมเมื่อ stub ตอบค่าเดียวกันทุก provider; ค่านอกขีด/None ถูก reject/Missing อย่างมีเหตุผล |
-| 5 | ชุดวัดจริง M6 (ผู้สร้างไม่เห็น SPEC ฉบับนี้, freeze ก่อนผู้เขียนเห็น, วัดครั้งเดียว) | เกณฑ์รวม M6 §5 ผ่านครบ — จึงอ้างว่า M6 ผ่านได้ |
-| 6 | Model-path ขั้นที่เจ้าของอนุมัติเป็นขั้นแรก (ตาม MODEL_PATH §8) ทีละขั้น | เกณฑ์รายขั้นของ MODEL_PATH ผ่านก่อนขยับขั้นถัดไป |
+| 0 | this document passes the owner's review + a DECISIONS record (D48) with sha256 | the document takes effect only when the owner approves it; until then step 1 code must not start |
+| 1 | M6 perception slice (P1–P5), one small piece at a time, always a RED test first | the measurement set per M6 §2 passes exactly, `silent_wrong=0`, gate+CI green |
+| 2 | M6 memory slice (M1–M4) on the existing `Session` | M1–M4 all pass, a wrong seed fails at open |
+| 3 | M6 planning slice (L1–L4) with a stub provider first | L1 the task succeeds on the fixed simulation figures, L2/L3/L4 match the criteria exactly |
+| 4 | first Hybrid Adapter: an external provider + a stub swapped back and forth with the same `.hun` program | the same program gives the same result when the stub returns the same value for every provider; out-of-limit/None values are rejected/Missing with a reason |
+| 5 | the real M6 measurement set (the creator has not seen this SPEC, frozen before the author sees it, measured once) | the overall M6 §5 criteria all pass; only then can M6 be claimed as passed |
+| 6 | the MODEL_PATH stage the owner approves as the first stage (per MODEL_PATH §8), one stage at a time | each MODEL_PATH stage's criteria pass before moving to the next |
 
-หมายเหตุกระบวนการ (บังคับเดิม): งานหนึ่ง roadmap item ต่อหนึ่งรอบ — failing test → smallest change → gate → อัปเดตเอกสารที่เปลี่ยน → commit; ไฟล์ freeze (`scripts/gate.cmd`, `safety-tests{,-v2}/`, `tests/`) ห้ามแก้เพื่อผ่าน; ไม่มี release ถ้าไม่มีการเปลี่ยนพฤติกรรมที่ผู้ใช้เห็น
+Process note (existing and mandatory): one roadmap item per round: failing test → smallest change → gate → update the changed documents → commit; frozen files (`scripts/gate.cmd`, `safety-tests{,-v2}/`, `tests/`) must not be edited to pass; no release without a user-visible behaviour change
 
 ---
 
-## 14. ความเสี่ยงและคำถามเปิด (UNKNOWN — ต้องตัดสินก่อนลงมือขั้นที่เกี่ยว)
+## 14. Risks and open questions (UNKNOWN; must be decided before starting the related step)
 
-| รหัส | ประเด็น | ทำไมยังเปิดอยู่ | ตัดสินเมื่อ |
+| Code | Issue | Why it is still open | Decide when |
 |---|---|---|---|
-| U-1 | ฮิวมานอยด์ในจำลองใช้ร่าง/joint ชุดใดเป็นเป้าแรก (แขนหยิบของแบบ demo เดิม หรือร่างเต็มตัว) | demo ปัจจุบันเป็นแขนหยิบกล่อง ไม่ใช่ humanoid เต็มตัว (M8 ยังไม่เริ่ม) | ก่อนขั้น 1 — เจ้าของเลือกขอบเขตจำลอง |
-| U-2 | Perception "ฉลาด" เฟสแรกหยุดที่แปลงหน่วย/กรอง Missing แค่ไหน หรือรวมการจำวัตถุจากภาพ | โค้ด M6 ยังไม่มี; เกณฑ์ P1–P5 วัดเฉพาะส่วนแปลง/ความปลอดภัย | ก่อนขั้น 1 — ต้องไม่ขยายสโคป perception เงียบ ๆ |
-| U-3 | Memory ระยะยาว (บันทึกประสบการณ์เรียกคืนได้) อยู่ในขอบเขต cognitive stack เฟสใด | `Session` เป็นความจำเชิงสถานะสั้นเท่านั้น ความจำระยะยาวเป็นของใหม่ทั้งหมด | หลังขั้น 2 — เสนอเป็น slice แยก |
-| U-4 | Provider ภายนอกตัวแรกจะเป็น stub/planner สูตร หรือโมเดลส่งออกจริง | ขึ้นกับ MODEL_PATH ขั้นที่เจ้าของอนุมัติและความพร้อมของโมเดลนอก repo | ก่อนขั้น 4 |
-| U-5 | Learning จะเริ่มจาก JEPA เล็กใน HUN (ขั้น 3) หรือ world-model ใน adapter (ขั้น 5) | MODEL_PATH เป็นร่างรอเจ้าของทั้งฉบับ (D47) | เจ้าของอนุมัติ MODEL_PATH |
-| U-6 | เกณฑ์ตัวเลขเฉพาะงาน (เช่น cube_lift, prediction error, loss) สำหรับชุดวัดจริง cognitive | ห้ามตั้งหลังเห็นผล — ต้องปักในชุดวัดก่อนผู้เขียนเห็นโจทย์ | ขั้น 5 (กับผู้สร้างชุดที่ไม่เห็นเอกสารนี้) |
+| U-1 | which simulated humanoid body/joint set is the first target (a picking arm as in the existing demo, or a full body) | the current demo is a box-picking arm, not a full humanoid (M8 has not started) | before step 1; the owner chooses the simulation scope |
+| U-2 | how far "smart" perception goes in the first phase: unit conversion/Missing filtering only, or object recognition from images too | M6 code does not exist yet; the P1–P5 criteria only measure the conversion/safety part | before step 1; the perception scope must not grow silently |
+| U-3 | in which phase long-term memory (retrievable experience records) enters the scope of the cognitive stack | `Session` is only short-term state memory; long-term memory is entirely new | after step 2; proposed as a separate slice |
+| U-4 | whether the first external provider will be a stub/formula planner or a real exported model | depends on which MODEL_PATH stage the owner approves and on the readiness of models outside the repo | before step 4 |
+| U-5 | whether learning starts with a small JEPA in HUN (stage 3) or a world model in the adapter (stage 5) | MODEL_PATH as a whole is a draft awaiting the owner (D47) | when the owner approves MODEL_PATH |
+| U-6 | task-specific numeric criteria (for example cube_lift, prediction error, loss) for the real cognitive measurement set | must not be set after seeing results; must be fixed in the measurement set before the author sees the tasks | step 5 (with a set creator who has not seen this document) |
 
 ---
 
-## 15. สถานะเอกสารและขั้นตอนหลังอนุมัติ
+## 15. Document status and steps after approval
 
-- เอกสารนี้เป็น **ร่างสถาปัตยกรรมรอเจ้าของอนุมัติ** — มีผลเมื่อเจ้าของอนุมัติและบันทึกการอนุมัติพร้อม sha256 ใน `DECISIONS.md` เท่านั้น (ตามขั้นตอนเดียวกับ D45→D46 และ D47) ก่อนนั้นห้ามเริ่มโค้ด perception/memory/planning/learning ของ cognitive stack เกินกว่าที่เกณฑ์ M6 ที่อนุมัติแล้วอนุญาตให้วางแผน
-- การบันทึกอนุมัติที่ถูกต้องคือ DECISIONS entry ใหม่ (ปัจจุบันล่าสุดคือ D48 — รวมชุด Phase 0b+0c ที่ merge แล้วใน PR #29; Phase 0d เพิ่ม D49 สำหรับร่าง MODEL_PATH ฉบับใหม่) ที่ระบุ: sha256 ของเอกสารฉบับอนุมัติ, ขอบเขตที่อนุมัติ (เฉพาะสถาปัตยกรรมนี้ ไม่รวม MODEL_PATH ที่ยังร่าง), และเงื่อนไขว่าไม่มีการเปลี่ยนพฤติกรรมผลิตภัณฑ์จากเอกสารนี้
-- เอกสาร Phase 0 เดิม (`docs/PHASE0_AUDIT_ANDROID_RFC.md`) ยังมีอยู่ครบทั้งสองส่วน — ส่วนที่ 1 ใช้เป็นหลักฐาน audit, ส่วนที่ 2 (เรื่องการรันบนระบบปฏิบัติการโทรศัพท์) เป็นบันทึกแยกตาม §11 ของเอกสารนี้ เอกสารนี้ไม่ลบ ไม่แก้ และไม่แทนที่ไฟล์นั้น
+- This document is an **architecture draft awaiting owner approval**. It takes effect only when the owner approves it and the approval is recorded with sha256 in `DECISIONS.md` (the same process as D45→D46 and D47). Until then, no perception/memory/planning/learning code for the cognitive stack may start beyond what the approved M6 criteria allow for planning
+- The correct approval record is a new DECISIONS entry (the latest is currently D48, covering the Phase 0b+0c set merged in PR #29; Phase 0d adds D49 for the new MODEL_PATH draft) that states: the sha256 of the approved document, the approved scope (this architecture only, not MODEL_PATH, which is still a draft), and the condition that this document causes no product behaviour change
+- The original Phase 0 document (`docs/PHASE0_AUDIT_ANDROID_RFC.md`) still exists with both parts. Part 1 is used as audit evidence, and part 2 (running on a phone operating system) is a separate record per §11 of this document. This document does not delete, edit or replace that file
 
 ---
 
-*ร่าง Phase 0b เมื่อ 2026-12-16 บน `hermes/phase0b-architecture` (ฐาน `f663c62`); รวมเข้า `main` ใน PR #29 และแก้คำผิดใน Phase 0d — สถานะ: รอเจ้าของอนุมัติ ยังไม่มีโค้ดของ cognitive architecture นี้และไม่มีการเปลี่ยนพฤติกรรมผลิตภัณฑ์จากเอกสารนี้*
+*Phase 0b draft of 2026-12-16 on `hermes/phase0b-architecture` (base `f663c62`); merged into `main` in PR #29 with typos fixed in Phase 0d. Status: awaiting owner approval. There is no code for this cognitive architecture yet and no product behaviour change from this document.*

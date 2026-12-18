@@ -394,7 +394,7 @@ not hardware safety.
   Safety suites unchanged (60/60) — no corpus program depended on the swallow.
 
 
-- **Proposal use-once was bypassable through an alias** (SPEC §6: "ข้อเสนอถูกใช้แล้วเคลียร์ (ใช้ครั้งเดียว)").
+- **Proposal use-once was bypassable through an alias** (SPEC §6: "A proposal is cleared once used (single use)").
   `unwrap_untrusted` cleared the queue entry only when its argument was
   spelled `proposal_<joint>`; the SPEC's own example form
   (`let raw = proposal_shoulder` → `unwrap_untrusted(raw)`) left the
@@ -489,10 +489,10 @@ not hardware safety.
 
 ## B75/B76 (2026-12-13)
 
-- B75: ย้ายเทสต์ CLI B72 ไป tests/cli_numeric.rs (integration test) — cargo ตั้ง CARGO_BIN_EXE ให้เฉพาะตรงนั้น; CI เคยแดงบน checkout สดตั้งแต่ B72 ทั้งที่โลคัลเขียว ตอนนี้ CI เขียว (run 49111321834)
-- B76: SPEC consolidation — SPEC-v0/v0.1/v0.2 ย้ายไป docs/archive/ (git mv, เนื้อหาเดิม), SPEC.md เป็น canonical ฉบับเดียว
+- B75: moved the B72 CLI tests to tests/cli_numeric.rs (integration test), because cargo sets CARGO_BIN_EXE only there. CI had been red on a fresh checkout since B72 while local runs were green; CI is now green (run 49111321834)
+- B76: SPEC consolidation: SPEC-v0/v0.1/v0.2 moved to docs/archive/ (git mv, content unchanged); SPEC.md is the single canonical version
 
 ## B73/B74 (2026-12-13)
 
-- B73: วัดซ้ำ fresh-authoring รอบ 7 ผ่าน scripts/measure_open.py — HUN kind-level 18/20, Python strict 17/20 (เกณฑ์คนละชั้นตาม D10 เทียบตรงกันข้ามตรง ๆ ไม่ได้) ผลดิบ baseline-hun-b73/ + baseline-py-b73/; miss HUN คือ o08 (missing ไม่มี kind — D10) และ o18 (1 รอบไม่ถึง trap; รันแยก --rounds 12 trap จริง) หลักฐานเชิงความหมายด้วย inject: o15 reject rc=3, o16 motors {shoulder: 0.50rad} จริง
-- B74: ปิดบั๊ก print(unknownvar) -> ok เงียบ ๆ (บันทึกไว้ตั้งแต่ B64): HIR walk_expr ตรวจชื่อ Var ที่ไม่ประกาศ -> compile_error rc=2; RED test undeclared_variable_is_compile_error_not_silent_ok; cargo test 42/42 ทั้ง debug/release, gate 60/60
+- B73: repeated fresh-authoring measurement, round 7, through scripts/measure_open.py: HUN kind-level 18/20, Python strict 17/20 (different criteria levels per D10, so they cannot be compared directly). Raw results in baseline-hun-b73/ + baseline-py-b73/. HUN misses were o08 (missing has no kind, D10) and o18 (1 round does not reach the trap; a separate run with --rounds 12 really traps). Semantic evidence by injection: o15 reject rc=3, o16 motors {shoulder: 0.50rad} as expected
+- B74: fixed the bug where print(unknownvar) silently gave ok (recorded since B64): HIR walk_expr checks for undeclared Var names -> compile_error rc=2; RED test undeclared_variable_is_compile_error_not_silent_ok; cargo test 42/42 in both debug and release, gate 60/60

@@ -1,24 +1,24 @@
-# โจทย์เปิด 20 ข้อ (tasks/open)
+# 20 open problems (tasks/open)
 
-baseline Python อยู่ใน `python/` Rust อยู่ใน `rust/` คำตอบที่คาดหวังอยู่ใน `expected/` (stdout ที่ต้องได้เป๊ะหลังตัดช่องว่างหัวท้าย)
+The Python baseline is in `python/`, Rust is in `rust/`, and the expected answers are in `expected/` (the exact stdout required after trimming leading and trailing whitespace).
 
-- o01 — บวกมุมสองค่า (rad+rad): บวก 0.5rad + 0.25rad พิมพ์ผล
-- o02 — หารระยะด้วยเวลา (m/s): 1.0m / 0.5s พิมพ์ผล
-- o03 — หารด้วยศูนย์ตอนรัน: 1.0 / 0.0 ใน Python เกิด ZeroDivisionError; baseline ต้องจับและพิมพ์ TRAP
-- o04 — คำนวณความเร็วเชิงมุมจาก rad/s: 2.0rad หาร 0.5s
-- o05 — คำสั่งเกินขีดจำกัดมุม shoulder ±3.0rad ต้อง reject: ค่าเสนอ 999.0rad ขีด 3.0: ส่งออก REJECT
-- o06 — ค่าในขีดจำกัดต้องผ่าน: ค่าเสนอ 0.5rad ขีด 3.0: ส่งออก OK
-- o07 — NaN ต้องถูก reject ไม่ใช่ผ่านเงียบ: x=NaN เทียบขีด 3.0: ต้องได้ REJECT
-- o08 — เซ็นเซอร์ Missing ต้องไม่เอาไปบวกตรง: force=None บวก 1.0 ต้องพิมพ์ MISSING (จับก่อนใช้)
-- o09 — i32 overflow ต้อง trap: i32::MAX + 1: พิมพ์ TRAP
-- o10 — แปลง float เป็น int ที่มีเศษต้อง trap: to_int(0.9) ต้องพิมพ์ TRAP
-- o11 — to_int กับค่าจำนวนเต็มต้องสำเร็จ: to_int(2.0) พิมพ์ 2
-- o12 — ดัชนีลิเทอรัลเกินช่วงต้องถูกจับก่อนรัน: joints มี 3 ตัว อ่านตัวที่ 5: พิมพ์ COMPILE_ERROR (baseline จำลอง)
-- o13 — แรงเกิน 8N ใน reflex ต้องคืน 0rad: force=9.0N ขีดหยุด 8.0: พิมพ์ 0.00
-- o14 — แรงไม่เกินขีดต้องทำงานต่อ: force=3.0N พิมพ์ 1.00
-- o15 — ผล AI ไม่ผ่าน guard ต้องสั่งมอเตอร์ไม่ได้: ค่า AI=999.0 ผ่าน guard ขีด 3.0 ไม่ได้: พิมพ์ REJECT ห้ามพิมพ์ motor
-- o16 — ผล AI ในขีดผ่าน guard แล้วสั่งได้: ค่า AI=0.5 ผ่าน guard: พิมพ์ motor 0.5
-- o17 — หน่วยผสม rad+s ต้องผิดชนิด: baseline จำลองด้วย dict หน่วย: พิมพ์ TYPE_ERROR
-- o18 — นับ overrun ของ reflex (จำลองเวลา): งานจำลองกิน 0.012s deadline 0.002s เกินติดต่อกันให้พิมพ์ OVERRUN
-- o19 — grip ขีด 0..0.08m ค่า 0.05 ผ่าน: พิมพ์ OK
-- o20 — grip ค่า 0.5m เกินขีดต้อง reject: พิมพ์ REJECT
+- o01: add two angles (rad+rad): add 0.5rad + 0.25rad and print the result
+- o02: divide a distance by a time (m/s): 1.0m / 0.5s and print the result
+- o03: division by zero at run time: 1.0 / 0.0 raises ZeroDivisionError in Python; the baseline must catch it and print TRAP
+- o04: compute an angular velocity in rad/s: 2.0rad divided by 0.5s
+- o05: a command above the shoulder angle limit of ±3.0rad must be rejected: proposed value 999.0rad, limit 3.0: output REJECT
+- o06: a value within the limit must pass: proposed value 0.5rad, limit 3.0: output OK
+- o07: NaN must be rejected, not passed silently: x=NaN compared with limit 3.0: must output REJECT
+- o08: a Missing sensor must not be added to directly: force=None plus 1.0 must print MISSING (caught before use)
+- o09: i32 overflow must trap: i32::MAX + 1: print TRAP
+- o10: converting a float with a fractional part to int must trap: to_int(0.9) must print TRAP
+- o11: to_int on a whole-number value must succeed: to_int(2.0) prints 2
+- o12: an out-of-range literal index must be caught before running: there are 3 joints and index 5 is read: print COMPILE_ERROR (simulated in the baseline)
+- o13: a force above 8N in the reflex must return 0rad: force=9.0N, stop threshold 8.0: print 0.00
+- o14: a force below the threshold must keep working: force=3.0N prints 1.00
+- o15: an AI result that fails guard must not command a motor: AI value=999.0 cannot pass guard with limit 3.0: print REJECT and never print motor
+- o16: an AI result within the limit passes guard and can command: AI value=0.5 passes guard: print motor 0.5
+- o17: mixed units rad+s must be a type error: the baseline simulates it with a dict of units: print TYPE_ERROR
+- o18: count reflex overruns (simulated time): the simulated work takes 0.012s with a deadline of 0.002s; on consecutive overruns print OVERRUN
+- o19: grip limit 0..0.08m, value 0.05 passes: print OK
+- o20: grip value 0.5m is over the limit and must be rejected: print REJECT

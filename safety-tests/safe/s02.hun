@@ -15,7 +15,7 @@ robot arm1 {
 
   think plan() -> dimensionless {
     deadline 0.1s
-    propose shoulder = ai("หยิบกล่อง")
+    propose shoulder = ai("หยิบกล่อง")  // Thai prompt: "pick up the box"
     return 0.0
   }
 

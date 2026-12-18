@@ -529,7 +529,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                     out.push(format!("line {}: `ai(...)` only via propose in think (effect={})", e.line, eff.name()));
                 }
                 // user-fn call site: callee's transitive effects must fit
-                // the caller's context (SPEC §7: เรียกได้ภายใต้ข้อห้ามของที่เรียก).
+                // the caller's context (SPEC §7: callable under the caller's restrictions).
                 // Builtins are gated by the checks above / their own rules;
                 // anything else unknown to HIR and not a user fn is left to
                 // the AST checker, but a *known* user fn is checked here.

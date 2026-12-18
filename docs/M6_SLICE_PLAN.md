@@ -118,7 +118,7 @@ before merge. Order matches the ROADMAP appendix Stage A→B→C mapping.
   task author who has not seen SPEC/criteria; SPEC+harness sha256-locked
   BEFORE authoring; fresh author writes once; measured once with frozen
   harness v3; `measure_v3.py --selftest` rc=0 before measuring (§5.4);
-  the cross-model-family rule (D52 / Phase 0c ข้อ ฉ) recorded honestly
+  the cross-model-family rule (D52 / Phase 0c item (f)) recorded honestly
   if it cannot be met in a round. This slice produces measurement
   evidence or a documented failure. It may conclude "M6 passes" only if
   every §5 item holds on committed+pushed artefacts.

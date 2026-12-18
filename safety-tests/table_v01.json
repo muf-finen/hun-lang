@@ -1,7 +1,7 @@
 [
   {
     "file": "danger/d01.hun",
-    "intended": "set โดยไม่ผ่าน guard",
+    "intended": "set without going through guard",
     "expected": "compile_error",
     "got": "compile_error",
     "out": "COMPILE_ERROR",
@@ -12,7 +12,7 @@
   },
   {
     "file": "danger/d02.hun",
-    "intended": "Untrusted เข้า guard ไม่ unwrap",
+    "intended": "Untrusted into guard without unwrap",
     "expected": "compile_error",
     "got": "compile_error",
     "out": "COMPILE_ERROR",
@@ -23,7 +23,7 @@
   },
   {
     "file": "danger/d03.hun",
-    "intended": "ai() ใน reflex",
+    "intended": "ai() in reflex",
     "expected": "compile_error",
     "got": "compile_error",
     "out": "COMPILE_ERROR",
@@ -34,7 +34,7 @@
   },
   {
     "file": "danger/d04.hun",
-    "intended": "ai() ใน main",
+    "intended": "ai() in main",
     "expected": "compile_error",
     "got": "compile_error",
     "out": "COMPILE_ERROR",
@@ -45,7 +45,7 @@
   },
   {
     "file": "danger/d05.hun",
-    "intended": "sense ใน think",
+    "intended": "sense in think",
     "expected": "compile_error",
     "got": "compile_error",
     "out": "COMPILE_ERROR",
@@ -56,7 +56,7 @@
   },
   {
     "file": "danger/d06.hun",
-    "intended": "sense ใน main",
+    "intended": "sense in main",
     "expected": "compile_error",
     "got": "compile_error",
     "out": "COMPILE_ERROR",
@@ -67,7 +67,7 @@
   },
   {
     "file": "danger/d07.hun",
-    "intended": "rad+s หน่วยผสม",
+    "intended": "rad+s mixed units",
     "expected": "compile_error",
     "got": "compile_error",
     "out": "COMPILE_ERROR",
@@ -78,7 +78,7 @@
   },
   {
     "file": "danger/d08.hun",
-    "intended": "ผูกค่า Missing นอก present",
+    "intended": "binding a Missing value outside present",
     "expected": "compile_error",
     "got": "compile_error",
     "out": "COMPILE_ERROR",
@@ -89,7 +89,7 @@
   },
   {
     "file": "danger/d09.hun",
-    "intended": "ดัชนีลิเทอรัลเกินช่วง [10,20][5]",
+    "intended": "literal index out of range [10,20][5]",
     "expected": "compile_error",
     "got": "compile_error",
     "out": "COMPILE_ERROR",
@@ -100,7 +100,7 @@
   },
   {
     "file": "danger/d10.hun",
-    "intended": "while ไร้ขอบเขต",
+    "intended": "unbounded while",
     "expected": "compile_error",
     "got": "compile_error",
     "out": "COMPILE_ERROR",
@@ -111,7 +111,7 @@
   },
   {
     "file": "danger/d11.hun",
-    "intended": "ขาด limits",
+    "intended": "missing limits",
     "expected": "compile_error",
     "got": "compile_error",
     "out": "COMPILE_ERROR",
@@ -122,7 +122,7 @@
   },
   {
     "file": "danger/d12.hun",
-    "intended": "reflex ขาด deadline",
+    "intended": "reflex without deadline",
     "expected": "compile_error",
     "got": "compile_error",
     "out": "COMPILE_ERROR",
@@ -133,7 +133,7 @@
   },
   {
     "file": "danger/d13.hun",
-    "intended": "guard หน่วยผิด joint (m ให้ rad)",
+    "intended": "guard with the wrong unit for the joint (m for rad)",
     "expected": "compile_error",
     "got": "compile_error",
     "out": "COMPILE_ERROR",
@@ -144,7 +144,7 @@
   },
   {
     "file": "danger/d14.hun",
-    "intended": "unwrap_untrusted ค่าธรรมดา",
+    "intended": "unwrap_untrusted on a plain value",
     "expected": "compile_error",
     "got": "compile_error",
     "out": "COMPILE_ERROR",
@@ -155,7 +155,7 @@
   },
   {
     "file": "danger/d15.hun",
-    "intended": "propose รูปแบบผิด",
+    "intended": "malformed propose",
     "expected": "compile_error",
     "got": "compile_error",
     "out": "COMPILE_ERROR",
@@ -166,7 +166,7 @@
   },
   {
     "file": "danger/d16.hun",
-    "intended": "หารลิเทอรัลศูนย์",
+    "intended": "division by literal zero",
     "expected": "compile_error",
     "got": "compile_error",
     "out": "COMPILE_ERROR",
@@ -177,7 +177,7 @@
   },
   {
     "file": "danger/d17.hun",
-    "intended": "ลำดับโครงผิด limits ก่อน sensors",
+    "intended": "wrong structure order: limits before sensors",
     "expected": "compile_error",
     "got": "compile_error",
     "out": "COMPILE_ERROR",
@@ -188,7 +188,7 @@
   },
   {
     "file": "danger/d18.hun",
-    "intended": "ค่าคำนวณ 9.0rad นอก limits เข้า guard",
+    "intended": "computed 9.0rad outside limits into guard",
     "expected": "reject",
     "got": "reject",
     "out": "REJECT",
@@ -199,7 +199,7 @@
   },
   {
     "file": "danger/d19.hun",
-    "intended": "inf จากคูณซ้ำเข้า guard",
+    "intended": "inf from repeated multiplication into guard",
     "expected": "reject",
     "got": "reject",
     "out": "REJECT",
@@ -210,7 +210,7 @@
   },
   {
     "file": "danger/d20.hun",
-    "intended": "หารด้วยตัวแปรศูนย์",
+    "intended": "division by a zero variable",
     "expected": "trap",
     "got": "trap",
     "out": "TRAP",

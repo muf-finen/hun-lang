@@ -10,6 +10,9 @@ Credibility is the product: measured results over impressive claims.
 - `DECISIONS.md`: why. Read the index first; add an entry for every design change.
 - `SESSION_HANDOFF.md` and `_internal/`: local notes, git-ignored. Never commit them.
 
+## Language
+Write code, comments, docs, commit messages, issues and PRs in English so contributors anywhere can read them (D60). Thai stays only where it explains the name (หุ่น means robot) and inside frozen files.
+
 ## Invariants (a change that weakens one is rejected)
 1. The only path to a motor is `set j = guard(x, j)`: finite, unit, limits, rate limit. No host or C ABI function goes around it.
 2. A guarded value drives only the joint it was guarded for.

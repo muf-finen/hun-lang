@@ -1,232 +1,232 @@
-# COGNITIVE DATA CONTRACT — สัญญาชนิดข้อมูลสำหรับ HUN Cognitive Architecture
+# COGNITIVE DATA CONTRACT — data type contract for the HUN Cognitive Architecture
 
-สถานะ: **ส่วนเสริมของ `docs/HUN_ANDROID_COGNITIVE_ARCHITECTURE.md` (Phase 0b) — ข้อเสนอเชิงสถาปัตยกรรม ไม่ใช่ syntax หรือโค้ดที่มีอยู่**
+Status: **a companion to `docs/HUN_ANDROID_COGNITIVE_ARCHITECTURE.md` (Phase 0b); an architectural proposal, not existing syntax or code**
 
-> ป้ายบังคับ: ทุกชนิด/ฟิลด์/กฎในแฟ้มนี้เป็น **ข้อเสนอ ไม่ใช่ syntax/โค้ดที่มีอยู่** เว้นแต่ระบุว่าเป็นข้อเท็จจริงจาก repo พร้อมอ้างอิง (ไฟล์/เอกสาร/test) — แฟ้มนี้ไม่สร้างชนิดใหม่ในภาษา ไม่แก้ `SPEC.md` และไม่แก้โค้ดใด ๆ เป็นเพียงสัญญาข้อมูลระหว่างชั้นที่ต้องผ่านการอนุมัติแยกก่อนกลายเป็นแผนโค้ด
+> Mandatory label: every type/field/rule in this file is a **proposal, not existing syntax/code**, unless it is marked as a fact from the repo with a reference (file/document/test). This file creates no new type in the language, does not change `SPEC.md` and does not change any code. It is only a data contract between layers, which needs separate approval before it becomes a code plan.
 
-แฟ้มนี้กำหนด **8 ชนิด** ที่ไหลระหว่างชั้นของ cognitive stack: `Observation`, `Belief`, `MemoryRef`, `Goal`, `Plan`, `ActionProposal`, `Confidence`, `Provenance` ทุกชนิด**ต้อง**มีชุดฟิลด์ร่วมด้านล่าง (§2) และผูกกับกลไกที่มีจริงสามตัว: `AiProvider` (D25), `Session` (D40) และ `Untrusted`/`Guarded` provenance (SPEC §6) — ไม่ใช่การออกแบบชนิดภาษาใหม่ แต่เป็นรูปแบบข้อความที่ชั้นต่าง ๆ ส่งให้กันก่อนที่สมอง HUN จะรับเป็น proposal/sensor ตามกฎเดิม
+This file defines **8 types** that flow between the layers of the cognitive stack: `Observation`, `Belief`, `MemoryRef`, `Goal`, `Plan`, `ActionProposal`, `Confidence`, `Provenance`. Every type **must** have the shared set of fields below (§2) and is tied to three mechanisms that really exist: `AiProvider` (D25), `Session` (D40) and `Untrusted`/`Guarded` provenance (SPEC §6). This is not the design of new language types. It is the message format the layers pass to each other before the HUN brain receives them as proposals/sensors under the existing rules.
 
-อ่านคู่กับ `docs/INTERFACES.md` (ใครส่งอะไรให้ใคร) และ `docs/ANDROID_ROADMAP.md` (สร้างชั้นใดก่อน-หลังและวัดอย่างไร)
+Read together with `docs/INTERFACES.md` (who sends what to whom) and `docs/ANDROID_ROADMAP.md` (which layer to build first and how to measure it).
 
 ---
 
-## 1. วิธีอ่านแฟ้มนี้
+## 1. How to read this file
 
-- หัวข้อ **"ข้อเท็จจริง (มีอยู่)"** = อ้างอิงได้จาก repo ปัจจุบัน ตรวจซ้ำได้ด้วยไฟล์/test ที่ระบุ
-- หัวข้อ **"ข้อเสนอ"** = รูปแบบที่เสนอให้ชั้นต่าง ๆ ใช้ร่วมกัน ยังไม่มีโค้ดรองรับ
-- หัวข้อ **"ข้อสมมติ"** = เงื่อนไขที่ต้องยืนยัน ระบุผลกระทบถ้าไม่จริง
-- คำว่า "ต้อง" ในแฟ้มนี้หมายถึง **เงื่อนไขของสัญญาข้อเสนอ** (ถ้าจะอ้างว่า conform กับสัญญานี้) ไม่ใช่ข้อบังคับของภาษา HUN ที่มีอยู่
+- Sections marked **"Fact (exists)"** can be cited from the current repo and rechecked with the named file/test
+- Sections marked **"Proposal"** are formats proposed for the layers to share; no code supports them yet
+- Sections marked **"Assumption"** are conditions that must be confirmed, with the impact if they are false
+- The word "must" in this file means **a condition of the proposed contract** (for anything that claims to conform to it), not a rule of the existing HUN language
 
-## 2. ฟิลด์ร่วมที่ทุกชนิดต้องมี (ข้อเสนอ — provenance envelope)
+## 2. Shared fields every type must have (proposal: provenance envelope)
 
-**นิยาม envelope (Phase 0c — แก้การวนซ้ำ):** envelope คือชุดฟิลด์ร่วมที่**ฝังอยู่ในข้อความหลักแต่ละชนิด** (ฝังในตัว ไม่ใช่ห่อรอบนอก) `Confidence` (§10) และ `Provenance` (§11) คือ**ส่วนประกอบของ envelope** ไม่ใช่ข้อความอิสระที่ถูก envelope ห่อซ้ำ — กล่าวคือ มีข้อความหลัก 6 ชนิด (`Observation`, `Belief`, `MemoryRef`, `Goal`, `Plan`, `ActionProposal`) แต่ละชนิดฝัง envelope ชิ้นเดียวที่มีส่วนประกอบ `Confidence` + `Provenance` (+ `timestamp`/`source`/`Missing`) อยู่ข้างใน ส่วน §10–§11 นิยามเฉพาะสองส่วนประกอบนั้น ไม่ได้สร้างข้อความชนิดที่ 7–8 ที่ต้องมี envelope ของตัวเอง:
+**Envelope definition (Phase 0c, fixes a circular definition):** the envelope is the shared set of fields **embedded in each main message type** (embedded inside, not wrapped around the outside). `Confidence` (§10) and `Provenance` (§11) are **components of the envelope**, not independent messages that the envelope wraps again. In other words, there are 6 main message types (`Observation`, `Belief`, `MemoryRef`, `Goal`, `Plan`, `ActionProposal`), and each embeds one envelope that contains the `Confidence` + `Provenance` (+ `timestamp`/`source`/`Missing`) components. §10–§11 define only those two components; they do not create a 7th and 8th message type needing an envelope of their own.
 
-ทุกข้อความหลัก (6 ชนิดข้างบน) ต้องฝัง envelope เดียวกันนี้:
+Every main message (the 6 types above) must embed this same envelope:
 
-| ฟิลด์ | ชนิด (ข้อเสนอ) | ความหมาย |
+| Field | Type (proposal) | Meaning |
 |---|---|---|
-| `timestamp` | เวลาตรรกะของรอบจำลอง + เวลาโฮสต์ประกอบ | ลำดับเหตุการณ์และ staleness ตัดสินได้ (proposal เก่า/Observation เก่าต้องเห็นอายุ) |
-| `source` | ตัวระบุผู้ผลิต (sensor id / provider id / ชั้นผู้ผลิต / ผู้ใช้) | สืบย้อนได้ว่าใครผลิตข้อความนี้ |
-| `confidence` | ค่า `Confidence` (§10) | ผู้รับรู้ระดับความไว้ใจโดยไม่ต้องเดา |
-| `provenance` | ค่า `Provenance` (§11) | เส้นทางกำเนิด (รวม origin joint สำหรับค่าที่แตกจาก proposal) |
-| `missing` / สถานะหาย | โครงสร้างแยก present/absent ชัดเจน | `Missing` คือสถานะที่ถูกกฎหมาย ไม่ใช่ค่าศูนย์ (ดู §12) |
+| `timestamp` | logical time of the simulation cycle + host time as supporting data | event order and staleness can be decided (an old proposal/Observation must show its age) |
+| `source` | producer identifier (sensor id / provider id / producing layer / user) | traces who produced this message |
+| `confidence` | a `Confidence` value (§10) | the receiver knows the trust level without guessing |
+| `provenance` | a `Provenance` value (§11) | the origin path (including the origin joint for values derived from a proposal) |
+| `missing` / absence state | a structure that clearly separates present/absent | `Missing` is a legal state, not zero (see §12) |
 
-ความรับผิดชอบสามข้อที่ envelope นี้บังคับ:
+Three responsibilities this envelope enforces:
 
-1. **ห้ามตัด provenance ทิ้งกลางทาง** — ชั้นใดแปลงข้อความ (เช่น Perception รวม Observation เป็น `Belief`) ต้องรวม provenance ของต้นทางไว้ในผลลัพธ์ ไม่ใช่เริ่มนับหนึ่งใหม่ว่า "ตัวเองผลิต"
-2. **timestamp ต้องเทียบกันได้ในหนึ่งงาน** — ทุกชั้นในงานเดียวกันใช้กรอบเวลาเดียวกัน (รอบจำลอง) เวลาโฮสต์เป็นข้อมูลประกอบเท่านั้น ห้ามตัดสิน staleness ด้วยนาฬิกาคนละตัว
-3. **confidence ต้องมีเจ้าของและวิธีคำนวณที่ระบุได้** — ตัวเลขลอย ๆ ที่ "รู้สึกมั่นใจ" โดยไม่บอกวิธีมา = ผิดสัญญา (ดู §10)
+1. **Never strip provenance along the way.** A layer that transforms a message (for example Perception combining Observations into a `Belief`) must carry the source provenance into the result, not start over as if it were the producer
+2. **Timestamps must be comparable within one task.** Every layer in the same task uses the same time frame (the simulation cycle). Host time is supporting data only. Staleness must never be decided with a different clock
+3. **Confidence must have an owner and a stated method of computation.** A floating number that "feels confident" without saying where it came from breaks the contract (see §10)
 
-**ข้อเท็จจริงที่สัญญานี้ยืนอยู่บน:** ค่าที่แตกจาก proposal พก origin ของ joint ต้นทางตลอด (`F64P` provenance ใน SPEC §6/D21) และค่าอ่านกลับจาก joint ที่สั่งด้วย AI ยังพก origin เดิม (D38.2) — envelope เป็นการ**ขยายหลัก provenance เดิม**นั้นให้ครอบข้อความ cognitive ไม่ใช่การทิ้งหลักเดิม
+**Facts this contract stands on:** a value derived from a proposal carries the origin of its source joint throughout (`F64P` provenance in SPEC §6/D21), and a value read back from a joint commanded by AI still carries its original origin (D38.2). The envelope **extends that existing provenance principle** to cover cognitive messages; it does not discard the existing principle.
 
-## 3. `Observation` — สิ่งที่โลกจำลองรายงาน
+## 3. `Observation`: what the simulated world reports
 
-| ฟิลด์ | ข้อเสนอ |
+| Field | Proposal |
 |---|---|
-| `sensor` / `joint-read` | ชื่อเซ็นเซอร์หรือ joint ที่อ่าน (ต้องตรงกับที่ประกาศในโปรแกรม `.hun`) |
-| `value` | ค่าในหน่วยดิบที่เซ็นเซอร์รายงาน + หน่วยนั้นระบุชัด |
-| `converted` | ค่าหลังแปลงหน่วย (ถ้ามี) พร้อมตัวแปลงที่ใช้ (`to_rad` ฯลฯ) |
+| `sensor` / `joint-read` | name of the sensor or joint read (must match what the `.hun` program declares) |
+| `value` | the value in the raw unit the sensor reports + that unit stated explicitly |
+| `converted` | the value after unit conversion (if any) with the converter used (`to_rad` etc.) |
 | envelope | `timestamp`/`source`/`confidence`/`provenance`/`missing` (§2) |
 
-กฎสัญญา:
+Contract rules:
 
-- เซ็นเซอร์หายหรืออ่านไม่ได้ → `missing=true` และ `value` ว่าง ห้ามเติม 0.0
-- ค่าดิบนอกช่วงหรือแปลงแล้วนอก limits ยังเป็น `Observation` ที่ถูกต้อง — การตัดสิน reject เป็นหน้าที่ของ `guard` ที่ปลายทาง ไม่ใช่หน้าที่ของ Perception ที่จะกรองทิ้งเงียบ ๆ
-- ค่าไม่ finite ต้องถูกทำเครื่องหมายใน provenance/confidence ชัดเจนและไหลไปถึง `guard` เพื่อถูก reject ที่นั่น (หรือถูกแยกกิ่งด้วย `isfinite()` ในโปรแกรม) ห้ามแปลงเป็นค่าจำกัดเงียบ ๆ
+- A lost or unreadable sensor → `missing=true` and an empty `value`. Never fill in 0.0
+- A raw value out of range, or a converted value outside limits, is still a valid `Observation`. Deciding a reject is the job of `guard` at the destination, not a job for Perception to filter out silently
+- A non-finite value must be clearly marked in provenance/confidence and flow on to `guard` to be rejected there (or be branched on with `isfinite()` in the program). Never convert it silently into a finite value
 
-**ข้อเท็จจริง:** เซ็นเซอร์คืน `Value<T>|Missing` ใช้ใน reflex ใต้ `present()` เท่านั้น; การแปลงหน่วยรับเฉพาะหน่วยต้นทางเป๊ะ (SPEC §3–§4, D35.4) · **ข้อเสนอ:** การจัดกลุ่ม Observation หลายตัวเป็นฉาก/เหตุการณ์และความมั่นใจของเซ็นเซอร์แต่ละตัว
+**Fact:** a sensor returns `Value<T>|Missing`, usable in a reflex only under `present()`; unit conversion accepts only the exact source unit (SPEC §3–§4, D35.4) · **Proposal:** grouping several Observations into a scene/event and per-sensor confidence
 
-## 4. `Belief` — ความเชื่อปัจจุบันของระบบ
+## 4. `Belief`: the system's current belief
 
-`Belief` คือข้อสรุปชั่วคราวที่ Reasoning/Memory ถืออยู่ตอนนี้ว่าโลกเป็นอย่างไร (เช่น "กล่องอยู่เหนือพื้น 0.06m" "joint elbow อยู่ที่ขอบ limits")
+A `Belief` is a provisional conclusion that Reasoning/Memory currently holds about the world (for example "the box is 0.06m above the floor", "the elbow joint is at the edge of its limits").
 
-| ฟิลด์ | ข้อเสนอ |
+| Field | Proposal |
 |---|---|
-| `subject` | สิ่งที่เชื่อเกี่ยวกับ (joint/วัตถุ/เงื่อนไขงาน) |
-| `claim` | ค่าหรือเงื่อนไขที่เชื่อ พร้อมหน่วย |
-| `based_on` | รายการ `MemoryRef`/`Observation` ที่สนับสนุน (โยงกลับได้) |
-| envelope | §2 โดยเฉพาะ `confidence` ต้องมาจากวิธีที่ระบุได้ |
+| `subject` | what the belief is about (joint/object/task condition) |
+| `claim` | the believed value or condition, with unit |
+| `based_on` | a list of supporting `MemoryRef`/`Observation` (traceable) |
+| envelope | §2; in particular `confidence` must come from a stated method |
 
-กฎสัญญา:
+Contract rules:
 
-- `Belief` ที่ไม่มี `based_on` เลยต้องมี `confidence` ต่ำสุดตามนิยามและถูกทำเครื่องหมายว่าเป็นข้อสันนิษฐานของโมเดล ไม่ใช่ข้อเท็จจริงจากเซ็นเซอร์
-- `Belief` ขัดกันสองตัวอยู่ร่วมกันได้ในสัญญานี้ (เก็บทั้งคู่พร้อม provenance คนละสาย) — การตัดสินว่าตัวใดชนะเป็นหน้าที่ของ Reasoning โดยบันทึกเหตุผล ไม่ใช่การลบตัวแพ้ทิ้งเงียบ ๆ
-- `Belief` หมดอายุได้ตาม `timestamp`: Belief เก่าที่ไม่ได้รับการยืนยันใหม่ต้องลด confidence หรือย้ายเป็นข้อสันนิษฐาน ห้ามถือว่าสดตลอดกาล (คู่กับ N2 stale proposals ฝั่งคำสั่ง)
+- A `Belief` with no `based_on` at all must have the lowest defined `confidence` and be marked as a model assumption, not a fact from a sensor
+- Two contradictory `Belief`s may coexist under this contract (both kept, each with its own provenance). Deciding which wins is Reasoning's job, with the reason recorded. The loser is never deleted silently
+- A `Belief` can expire by `timestamp`: an old Belief that has not been reconfirmed must lose confidence or become an assumption. It must never be treated as fresh forever (the counterpart of N2 stale proposals on the command side)
 
-**ข้อเท็จจริง:** ไม่มีชนิด `Belief` ในภาษาวันนี้ — สิ่งที่มีคือค่าปัจจุบันของ joint ที่อ่านใต้ `present(<joint>)` และ `Session` state (SPEC §4, D35.5/D40) · **ข้อเสนอ:** `Belief` ทั้งก้อนเป็นชั้นข้อความนอกภาษา
+**Fact:** there is no `Belief` type in the language today; what exists is the current value of a joint read under `present(<joint>)` and `Session` state (SPEC §4, D35.5/D40) · **Proposal:** the whole `Belief` is a message layer outside the language
 
-## 5. `MemoryRef` — ตัวชี้กลับไปยังบันทึก
+## 5. `MemoryRef`: a pointer back to a record
 
-`MemoryRef` ไม่ใช่ตัวความจำเอง แต่เป็น**ใบเสร็จ**ที่ชี้ว่าข้อสรุปหนึ่งมาจากบันทึกชิ้นใด รันซ้ำ/ตรวจย้อนได้
+A `MemoryRef` is not the memory itself. It is a **receipt** that points to which record a conclusion came from, so it can be rerun/audited.
 
-| ฟิลด์ | ข้อเสนอ |
+| Field | Proposal |
 |---|---|
-| `record_id` | รหัสบันทึก (Observation/ผลรัน/ตัวเลขงาน) |
-| `kind` | ชนิดบันทึกที่ชี้ถึง |
-| `digest` | ลายนิ้วมือของบันทึก (เพื่อยืนยันว่าไม่ถูกแก้ย้อนหลังในชุดวัด) |
-| envelope | `source`=`memory`/บันทึกต้นทาง, `timestamp` ของการบันทึก |
+| `record_id` | record identifier (Observation/run result/task figure) |
+| `kind` | the kind of record it points to |
+| `digest` | a fingerprint of the record (to confirm it was not edited afterwards in a measurement set) |
+| envelope | `source`=`memory`/the source record, `timestamp` of the recording |
 
-กฎสัญญา:
+Contract rules:
 
-- ทุก `Belief`/`Goal`/`Plan` ที่อ้างอิงอดีตต้องอ้างผ่าน `MemoryRef` อย่างน้อยหนึ่งตัว (หรือประกาศชัดว่าไม่มีอดีตอ้างอิง)
-- บันทึกที่ `MemoryRef` ชี้ถึงในชุดวัดต้อง freeze ได้ด้วย sha256 ตาม harness v3 (D44) — ชี้ถึงสิ่งที่แก้ย้อนหลังได้อิสระ = ผิดสัญญาการวัด
-- `MemoryRef` ที่ชี้ถึงบันทึกที่ถูกลบ/หมดอายุต้องตอบ "หาย" อย่างชัดเจน (Missing ฝั่งความจำ) ไม่ใช่ชี้ไปค่าอื่นที่ใกล้เคียง
+- Every `Belief`/`Goal`/`Plan` that refers to the past must do so through at least one `MemoryRef` (or state clearly that it refers to no past)
+- Records a `MemoryRef` points to in a measurement set must be freezable by sha256 under harness v3 (D44). Pointing to something that can be freely edited afterwards breaks the measurement contract
+- A `MemoryRef` pointing to a deleted/expired record must answer "missing" explicitly (Missing on the memory side), not point to some other similar value
 
-**ข้อเท็จจริง:** บันทึกที่ตรวจย้อนได้วันนี้คือผลรัน (`motors_exact`/`reject_reasons`/`hold` ใน `--json`, D41) และสถานะใน `Session` — การจัดเก็บระยะยาวแบบเรียกค้นเป็น **ข้อเสนอ** (ดูข้อสมมติ A-2/A-4 ใน INTERFACES §12)
+**Fact:** the auditable records today are run results (`motors_exact`/`reject_reasons`/`hold` in `--json`, D41) and the state in `Session`. Long-term retrievable storage is a **proposal** (see assumptions A-2/A-4 in INTERFACES §12)
 
-### 5.1 Memory ทั้ง 5 ชนิดในสัญญานี้ (ข้อเสนอ — ระดับพฤติกรรมที่วัดได้ ไม่ใช่การอ้างจิตวิทยามนุษย์)
+### 5.1 The 5 kinds of memory in this contract (proposal: measurable behaviour, not a claim about human psychology)
 
-Verification ของงานนี้กำหนดให้สัญญาครอบ **Memory 5 ชนิด** — ตารางนี้แยกบทบาทและเกณฑ์สังเกตของแต่ละชนิดโดยไม่เคลมเกินกลไกที่มีอยู่:
+The verification for this work requires the contract to cover **5 kinds of memory**. This table separates the role and observable criteria of each kind without claiming more than the existing mechanisms:
 
-| # | ชนิด (ข้อเสนอ) | เก็บอะไร | ผูกกับของจริงอย่างไร | เกณฑ์สังเกต (วัดได้) |
+| # | Kind (proposal) | What it stores | How it ties to what exists | Observable criteria (measurable) |
 |---|---|---|---|---|
-| 1 | **Working / Session State** | สถานะรอบปัจจุบันข้าม step: motors, anchor/path travel, hold, origin, spent/proposals | `Session` (D40) — **ข้อเท็จจริง** | M1/M2/M4 ของ M6: ข้าม step ไม่รีเซ็ต, seed ผิด fail ที่ open, trap แล้วล็อก |
-| 2 | **Sensory Buffer** | Observation ล่าสุดต่อเซ็นเซอร์/joint-read พร้อม timestamp | `sense`/`present()` ปัจจุบัน (SPEC §4) — ข้อเท็จจริงครึ่งเดียว, buffer แบบจัดกลุ่มเป็นข้อเสนอ | P3/P5: หาย/ยังไม่เคย guard = Missing แยก present/else ได้ ไม่มี invented-zero |
-| 3 | **Episodic Run Log** | บันทึกต่อตอนงาน/ต่อรัน: Observation, `motors_exact`, `reject_reasons`, `hold`, ตัวเลขงาน | `--json` schema v1 (D41) — ข้อเท็จจริงในโหมดหนึ่งรัน, การเรียกค้นข้ามรันเป็นข้อเสนอ | รันซ้ำตอนเดียวกันได้ตัวเลขเดิม; `MemoryRef` ชี้บันทึกที่ freeze sha256 ได้ |
-| 4 | **Semantic / Rule Memory** | กฎ/ข้อเท็จจริงทั่วไปที่สกัดจากหลายตอน (เช่น "waypoint แบบนี้มัก reject เหตุผล rate") พร้อมที่มา | ไม่มีกลไกใน repo — **ข้อเสนอทั้งหมด** | กฎทุกข้อมี `MemoryRef` กลับไปตอนต้นทาง + วัดบน held-out ว่ากฎยังช่วย/ไม่ช่วยตามที่เคลม |
-| 5 | **Procedural / Policy Memory** | ขั้นตอน/นโยบายที่ทำซ้ำได้ (planner template, น้ำหนัก Router, พารามิเตอร์ Learning) | `AiProvider`/adapter เดิมเป็นตะเข็บ — เนื้อหาเป็นข้อเสนอ | เปลี่ยนนโยบายแล้ววัดผลต่างบน held-out ด้วยงบเท่าเดิม; ห้ามเขียนทับ safety state |
+| 1 | **Working / Session State** | current cycle state across steps: motors, anchor/path travel, hold, origin, spent/proposals | `Session` (D40): **fact** | M6's M1/M2/M4: no reset across steps, a wrong seed fails at open, locked after a trap |
+| 2 | **Sensory Buffer** | the latest Observation per sensor/joint read, with timestamp | current `sense`/`present()` (SPEC §4): half fact; a grouped buffer is a proposal | P3/P5: missing/never guarded = Missing, present/else can be told apart, no invented zero |
+| 3 | **Episodic Run Log** | a record per episode/run: Observation, `motors_exact`, `reject_reasons`, `hold`, task figures | `--json` schema v1 (D41): fact for a single run; retrieval across runs is a proposal | rerunning the same episode gives the same figures; a `MemoryRef` points to a record that can be frozen by sha256 |
+| 4 | **Semantic / Rule Memory** | general rules/facts extracted from several episodes (for example "this kind of waypoint is often rejected for rate reasons") with their source | no mechanism in the repo: **entirely a proposal** | every rule has a `MemoryRef` back to its source episodes + is measured on held-out data to check whether it helps as claimed |
+| 5 | **Procedural / Policy Memory** | repeatable procedures/policies (planner templates, Router weights, Learning parameters) | the existing `AiProvider`/adapter is the seam; the content is a proposal | change the policy and measure the difference on held-out data with the same budget; never overwrite safety state |
 
-กฎร่วมทั้ง 5 ชนิด: ทุกชนิดอ่าน/เขียนผ่าน envelope (§2) และทิศทางเดียวของ INTERFACES §8 — ชนิดที่ 4–5 อ่านได้เฉพาะจากบันทึก (ชนิดที่ 3) และเขียนได้เฉพาะเป็นข้อความใหม่ ไม่มีความจำชนิดใดเขียน motors/`Session` state โดยตรง
+Shared rules for all 5 kinds: every kind reads/writes through the envelope (§2) and the one-direction rule of INTERFACES §8. Kinds 4–5 can read only from records (kind 3) and can write only as new messages. No kind of memory writes motors/`Session` state directly.
 
-## 6. `Goal` — เป้าหมายที่วัดได้
+## 6. `Goal`: a measurable goal
 
-| ฟิลด์ | ข้อเสนอ |
+| Field | Proposal |
 |---|---|
-| `statement` | เป้าหมายเป็นภาษาคน/โจทย์ (เช่น "หยิบกล่องให้สูงเกิน 0.05m") |
-| `success_metric` | ตัวเลขตัดสินที่ปักไว้ก่อนรัน + เงื่อนไขผ่าน/ตก |
-| `expected_rejects` | เคสที่คาดหวัง reject/trap/compile_error พร้อมหลักฐานที่ต้องเห็น |
-| envelope | `source` ต้องระบุว่าเป้าหมายมาจากผู้ใช้/โจทย์ ไม่ใช่โมเดลเดาขึ้นเอง |
+| `statement` | the goal in human/task language (for example "lift the box higher than 0.05m") |
+| `success_metric` | the deciding figure fixed before the run + pass/fail condition |
+| `expected_rejects` | cases expected to reject/trap/compile_error, with the evidence that must appear |
+| envelope | `source` must state that the goal came from the user/task, not something the model guessed |
 
-กฎสัญญา:
+Contract rules:
 
-- `Goal` ที่ไม่มี `success_metric` ที่ปักไว้ก่อนเห็นผล = ผิดสัญญาการวัด (เทียบเท่า "ปรับเกณฑ์หลังรัน" ที่ M6 L1 ห้าม)
-- เปลี่ยนเป้าหมายกลางงานได้เฉพาะโดยสร้าง `Goal` ใหม่พร้อม provenance ใหม่ ห้ามแก้ตัวเลขตัดสินของ `Goal` เดิมย้อนหลังในชุดวัดเดียวกัน
+- A `Goal` without a `success_metric` fixed before seeing results breaks the measurement contract (equivalent to "adjusting the criteria after the run", which M6 L1 forbids)
+- A goal can change mid-task only by creating a new `Goal` with new provenance. The deciding figures of an existing `Goal` must never be edited afterwards within the same measurement set
 
-**ข้อเท็จจริง:** วันนี้ "เป้าหมาย" อยู่ในโจทย์งานและตัวเลขจำลองของ demo (เช่น `cube_lift`) ไม่ได้เป็นชนิดในภาษา — `Goal` เป็นข้อเสนอชั้นข้อความ
+**Fact:** today "goals" live in the task statement and the demo's simulation figures (for example `cube_lift`); they are not a type in the language. `Goal` is a message-layer proposal
 
-## 7. `Plan` — แผนเป็นการลำดับที่ตรวจได้
+## 7. `Plan`: a plan as a checkable sequence
 
-| ฟิลด์ | ข้อเสนอ |
+| Field | Proposal |
 |---|---|
-| `goal_ref` | `MemoryRef`/`Goal` ที่แผนนี้รับผิดชอบ |
-| `waypoints` | ลำดับขั้นตอน: joint ปลายทาง, ค่าเป้าหมาย (หรือเงื่อนไข), หน่วย, เงื่อนไขสำเร็จ/ล้มต่อขั้น |
-| `fallbacks` | พฤติกรรมเมื่อขั้นหนึ่งถูก reject: หยุด+HOLD / ข้ามไปขั้นกำหนด / ขอแผนใหม่ — ต้องระบุล่วงหน้า |
-| envelope | §2; ทุก waypoint สืบสายกลับถึง `Goal` และ `Belief` ที่ใช้ตัดสินใจได้ |
+| `goal_ref` | the `MemoryRef`/`Goal` this plan is responsible for |
+| `waypoints` | sequence of steps: target joint, target value (or condition), unit, success/failure condition per step |
+| `fallbacks` | behaviour when a step is rejected: stop+HOLD / skip to a given step / request a new plan; must be stated in advance |
+| envelope | §2; every waypoint traces back to the `Goal` and `Belief` used for the decision |
 
-กฎสัญญา:
+Contract rules:
 
-- แผนที่ไม่มี `fallbacks` ที่ระบุไว้ถือว่าไม่สมบูรณ์ตามสัญญา — พฤติกรรมเริ่มต้นเมื่อไม่มี fallback คือหยุดแบบมี HOLD/เหตุผล ไม่ใช่เดาค่าต่อ
-- Waypoint ที่ต้องใช้ค่า AI ค่าเดียวหลายจุด: สัญญาบังคับให้ Planning คำนวณค่าสุดท้ายไว้ก่อน `set` ครั้งเดียว หรือขอ proposal ใหม่ต่อรอบ (consume-once, D42) ห้ามออกแบบแผนที่สันนิษฐานว่าจะ `guard` ซ้ำ episode เดิมได้หลายครั้ง
-- แผนถูก reject บางขั้นไม่ใช่ความล้มเหลวของสัญญา — ความล้มเหลวคือแผนที่ทำให้มอเตอร์ขยับโดยไม่ผ่าน `guard` หรือไม่มีหลักฐานเหตุผล (M6 L2)
+- A plan without stated `fallbacks` is incomplete under the contract. The default behaviour without a fallback is to stop with HOLD/a reason, not to keep guessing values
+- Waypoints that need one AI value at several points: the contract requires Planning to compute the final value before a single `set`, or to request a new proposal per cycle (consume-once, D42). Never design a plan that assumes the same episode can be `guard`ed several times
+- A plan with some steps rejected is not a contract failure. A failure is a plan that moves the motors without passing `guard` or without evidence of the reason (M6 L2)
 
-**ข้อเท็จจริง:** "แผน" ที่มีอยู่จริงคือลำดับ waypoint ใน demo/โปรแกรม `.hun` ที่ think เสนอเป็น proposal ทีละรอบ (M6 §4) — `Plan` เป็นข้อเสนอการจัดกลุ่ม waypoint เป็นข้อความก้อนเดียว
+**Fact:** the "plan" that really exists is the waypoint sequence in the demo/`.hun` programs that think proposes as a proposal each cycle (M6 §4). `Plan` is a proposal to group waypoints into one message
 
-## 8. `ActionProposal` — ข้อเสนอคำสั่งต่อ joint ต่อรอบ
+## 8. `ActionProposal`: a command proposal per joint per cycle
 
-นี่คือชนิดเดียวที่**แตะขอบของสมองจริง** และเป็นจุดที่สัญญานี้ผูกตรงกับกลไกที่มีอยู่มากที่สุด
+This is the only type that **touches the edge of the real brain**, and the point where this contract is most directly tied to existing mechanisms.
 
-| ฟิลด์ | ข้อเสนอ | ผูกกับของจริงอย่างไร |
+| Field | Proposal | How it ties to what exists |
 |---|---|---|
-| `joint` | joint ปลายทาง (ชื่อที่ประกาศใน `.hun`) | origin binding: ค่านี้ผูกกับ joint เดียว (Invariant 2) |
-| `value` / `prompt` | ค่าสเกลาร์ในหน่วย joint (หลัง adapter decode) หรือ prompt ดิบก่อน decode | โหมด `ai_kv`/provider คืน `Some(f64)` ในหน่วย joint (D25) |
-| `episode` | ตัวระบุการใช้ครั้งเดียวของ proposal นี้ | consume-once/spent-episode (D42): ใช้ซ้ำใน episode เดียวกัน = reject |
-| envelope | `source`=provider id, `confidence`, `timestamp` รอบ, `provenance` รวม origin | `Untrusted<T>` พก provenance จนถึง `unwrap_untrusted` (SPEC §6) |
+| `joint` | target joint (the name declared in `.hun`) | origin binding: this value is bound to one joint (Invariant 2) |
+| `value` / `prompt` | a scalar in the joint's unit (after adapter decode) or the raw prompt before decode | `ai_kv` mode/provider returns `Some(f64)` in the joint's unit (D25) |
+| `episode` | identifier for the single use of this proposal | consume-once/spent-episode (D42): reuse in the same episode = reject |
+| envelope | `source`=provider id, `confidence`, cycle `timestamp`, `provenance` including origin | `Untrusted<T>` carries provenance until `unwrap_untrusted` (SPEC §6) |
 
-กฎสัญญา (ทั้งหมดสืบทอดจากของจริง ไม่ใช่กฎใหม่):
+Contract rules (all inherited from what exists; none are new rules):
 
-1. ค่านี้เป็น `Untrusted` จนถึงจุด `unwrap_untrusted` ใน reflex — ชั้นก่อนหน้านั้น (Router/Provider/Planning) ห้ามคำนวณต่อด้วยค่าดิบราวกับว่าเป็นค่าที่เชื่อได้ (เทียบช่วงได้**หลัง** unwrap เท่านั้น, D35.2)
-2. `None`/ไม่มีคำตอบ = `Missing` ไม่ใช่ `value=0.0` (D17)
-3. ข้าม joint = ผิดสัญญาและต้องจบเป็น compile error หรือ reject cross-joint พร้อม hint ตามเส้นทางที่มีอยู่ (D21)
-4. ใช้ซ้ำ episode เดิม = reject spent-episode พร้อม hint วิธีแก้ (D42) ไม่ใช่สำเร็จเงียบ ๆ
-5. ค่าสุดท้ายที่ถึงมอเตอร์คือสิ่งที่ `guard` อนุมัติและบันทึกใน `motors_exact` — ถ้าต่างจากที่เสนอ ต้องมี `reject_reasons` อธิบาย ไม่ใช่แก้ค่าตรงกลางเงียบ ๆ
+1. This value is `Untrusted` until the `unwrap_untrusted` point in a reflex. Earlier layers (Router/Provider/Planning) must not compute further with the raw value as if it were trustworthy (range comparison is allowed only **after** unwrap, D35.2)
+2. `None`/no answer = `Missing`, not `value=0.0` (D17)
+3. Crossing joints breaks the contract and must end as a compile error or a cross-joint reject with a hint, through the existing path (D21)
+4. Reusing the same episode = spent-episode reject with a hint on how to fix it (D42), never a silent success
+5. The final value that reaches the motors is what `guard` approved and recorded in `motors_exact`. If it differs from what was proposed, `reject_reasons` must explain it; the value is never edited silently in between
 
-**ข้อเสนอเพิ่มเติม:** ฟิลด์ `budget` (งบเวลารอบ/จำนวนครั้งที่ยอมให้ provider คิดต่อหนึ่ง proposal) เพื่อให้ `think` overrun ถูกนับและรายงานอย่างมีขอบเขต — เป็นข้อเสนอ ยังไม่มีใน trait ปัจจุบัน
+**Further proposal:** a `budget` field (cycle time budget/number of attempts a provider may take per proposal) so that `think` overruns are counted and reported within bounds. This is a proposal; it is not in the current trait
 
-## 9. กฎทั่วไปของ provenance ข้ามชนิด (ข้อเสนอที่ขยายของจริง)
+## 9. General rules for provenance across types (proposal extending what exists)
 
-| สถานการณ์ | กฎ |
+| Situation | Rule |
 |---|---|
-| Observation → Belief | `Belief.provenance` ต้องรวม `source` ของ Observation ต้นทางทุกตัวที่อ้างใน `based_on` |
-| Belief/MemoryRef → Goal/Plan | เป้าหมายและแผนต้องโยงกลับด้วย `MemoryRef` ไปยัง Belief/บันทึกที่ใช้ตัดสิน |
-| Plan → ActionProposal | ทุก proposal ต้องระบุ waypoint ที่มันมาจาก (`Plan` ref) เพื่อให้ reject ย้อนถึงแผนได้ |
-| ActionProposal → motors | เส้นทางสุดท้ายที่ตรวจได้คือ `motors_exact` + `reject_reasons` + origin ใน runtime — ห้ามอ้างว่า proposal ที่ถูก reject "เกือบได้สั่ง" |
+| Observation → Belief | `Belief.provenance` must include the `source` of every source Observation cited in `based_on` |
+| Belief/MemoryRef → Goal/Plan | goals and plans must link back with a `MemoryRef` to the Belief/record used for the decision |
+| Plan → ActionProposal | every proposal must state the waypoint it came from (`Plan` ref) so a reject can be traced back to the plan |
+| ActionProposal → motors | the final checkable path is `motors_exact` + `reject_reasons` + origin at runtime. Never claim that a rejected proposal "almost commanded" |
 
-**ข้อเท็จจริง:** provenance ระดับ joint origin/cross-joint reject มีอยู่แล้ว (D21/D38) — ส่วน provenance ระดับข้อความ (ใครเสนอ แผนไหน ความมั่นใจเท่าใด) เป็นข้อเสนอที่ต้องฝากไปกับข้อความ ไม่ใช่ฟีเจอร์ภาษา
+**Fact:** provenance at the level of joint origin/cross-joint reject already exists (D21/D38). Provenance at the message level (who proposed, which plan, what confidence) is a proposal that has to travel with the message; it is not a language feature
 
-## 10. `Confidence` — ความมั่นใจที่มีนิยาม
+## 10. `Confidence`: confidence with a definition
 
-`Confidence` เป็น**ส่วนประกอบของ envelope** (§2) ไม่ใช่ข้อความอิสระที่ถูกห่อซ้ำ และไม่ใช่ตัวเลขลอย ๆ — มันคือโครงสร้างที่มีเจ้าของและวิธีคำนวณฝังอยู่ในข้อความหลักที่แบกมัน:
+`Confidence` is **a component of the envelope** (§2), not an independent message wrapped again, and not a floating number. It is a structure with an owner and a method of computation, embedded in the main message that carries it:
 
-| ฟิลด์ | ข้อเสนอ |
+| Field | Proposal |
 |---|---|
-| `value` | คะแนนในช่วงที่นิยามไว้ของงานนั้น (งานต้องระบุสเกลก่อนวัด) |
-| `method` | วิธีคำนวณ (เช่น ระยะห่างจากเซ็นเซอร์สองตัว, ผลรวมน้ำหนักหลักฐาน, ความสม่ำเสมอของผลรันซ้ำ) |
-| `calibration_ref` | อ้างอิงชุดวัดที่ปรับเทียบคะแนนนี้ (ถ้ามี) — คะแนนที่ไม่มี calibration ต้องติดป้ายว่าไม่เคยปรับเทียบ |
-| envelope | ผู้ผลิตและเวลาคำนวณ |
+| `value` | a score within the range defined for that task (the task must state the scale before measuring) |
+| `method` | how it is computed (for example the distance between two sensors, a weighted sum of evidence, consistency across repeated runs) |
+| `calibration_ref` | a reference to the measurement set that calibrates this score (if any). A score with no calibration must be labelled as never calibrated |
+| envelope | producer and time of computation |
 
-กฎสัญญา:
+Contract rules:
 
-- ห้ามใช้ `Confidence` สูงต่ำเป็นเหตุผลข้าม `guard` — confidence สูงไม่ทำให้ค่าผิดหน่วยผ่านได้ และ confidence ต่ำไม่ทำให้ค่าที่ถูก reject กลายเป็นผ่าน
-- การใช้ confidence เพื่อ**เลือก**ว่า proposal ใดควรส่ง (ก่อน guard) ทำได้และควรวัดแยก — การใช้เพื่อ**ยกเว้น**การตรวจที่ guard ทำไม่ได้
-- ถ้าไม่มีวิธีคำนวณที่ระบุได้ ให้ใส่ `value` ที่สื่อว่าไม่ทราบโดยตรง (Missing ฝั่ง confidence) ดีกว่าตัวเลขเดา
+- High or low `Confidence` is never a reason to bypass `guard`. High confidence does not let a wrong-unit value pass, and low confidence does not turn a rejected value into a pass
+- Using confidence to **choose** which proposal to send (before guard) is allowed and should be measured separately. Using it to **exempt** a value from guard's checks is not allowed
+- If there is no stated method of computation, put in a `value` that directly says unknown (Missing on the confidence side) rather than a guessed number
 
-**ข้อเท็จจริง:** วันนี้ภาษามี `isfinite()` และ `guarded_ok()` เป็นช่องสังเกตแบบสองค่า — ไม่มีชนิดความมั่นใจแบบต่อเนื่อง · **ข้อสมมติ:** งานแรกที่จะใช้ confidence ต้องนิยามสเกลและวิธีปรับเทียบก่อนวัด ไม่ใช่ยืมตัวเลขจากโมเดลสำเร็จรูปโดยไม่มี calibration_ref
+**Fact:** today the language has `isfinite()` and `guarded_ok()` as two-valued observation channels; there is no continuous confidence type · **Assumption:** the first task to use confidence must define the scale and calibration method before measuring, not borrow numbers from an off-the-shelf model without a calibration_ref
 
-## 11. `Provenance` — เส้นทางกำเนิดที่ตรวจย้อนได้
+## 11. `Provenance`: an auditable origin path
 
-`Provenance` เป็น**ส่วนประกอบของ envelope** (§2) ไม่ใช่ข้อความอิสระที่ถูกห่อซ้ำ — ตารางด้านล่างนิยามฟิลด์ของส่วนประกอบนี้เท่านั้น:
+`Provenance` is **a component of the envelope** (§2), not an independent message wrapped again. The table below only defines the fields of this component:
 
-| ฟิลด์ | ข้อเสนอ |
+| Field | Proposal |
 |---|---|
-| `origin` | ผู้ผลิตชั้นแรกสุด (sensor id / provider id / ผู้ใช้ / โมเดลที่ฝึกแล้วพร้อมเวอร์ชัน) |
-| `chain` | ลำดับชั้นที่ข้อความผ่านมา (เช่น `Observation → Belief → Plan → ActionProposal`) |
-| `joint_origin` | สำหรับค่าที่แตกจาก proposal: joint ต้นทาง (ผูกตรงกับของจริง D21) |
-| `episode` | สำหรับ proposal: ตัวระบุการใช้ครั้งเดียว (ผูกตรงกับ D42) |
-| `seen_in_run` | อ้างอิงผลรันที่พิสูจน์ข้อความนี้เคยเกิดขึ้น (เมื่อมี) |
+| `origin` | the very first producer (sensor id / provider id / user / trained model with version) |
+| `chain` | the sequence of layers the message passed through (for example `Observation → Belief → Plan → ActionProposal`) |
+| `joint_origin` | for values derived from a proposal: the source joint (tied directly to the real D21) |
+| `episode` | for a proposal: the single-use identifier (tied directly to D42) |
+| `seen_in_run` | a reference to the run result proving this message occurred (when available) |
 
-กฎสัญญา: provenance ที่ขาดช่วงกลาง (chain ข้ามชั้นโดยไม่มีบันทึก) ต้องถูกทำเครื่องหมายว่าไม่สมบูรณ์ — ข้อความเช่นนั้นยังส่งต่อได้ในระบบจำลองเพื่อการทดลอง แต่**ห้าม**ถูกนับเป็นหลักฐานผ่านเกณฑ์ใด ๆ จนกว่าโซ่จะสมบูรณ์
+Contract rule: provenance with a gap in the middle (a chain that skips a layer without a record) must be marked incomplete. Such a message can still be passed along in the simulated system for experiments, but it must **not** count as evidence for passing any criterion until the chain is complete.
 
-## 12. `Missing` — กฎร่วมทุกชนิด
+## 12. `Missing`: shared rules for every type
 
-1. ทุกชนิดมีสถานะหายที่แยกจาก "ค่าศูนย์" ชัดเจนในรูปแบบ (present/absent หรือชนิด union) — ห้ามเข้ารหัสความหายเป็น `0`/`null` ที่ตีความต่อเป็นค่าจริงได้
-2. ผู้รับต้องแยกกิ่ง present/absent ได้จากตัวข้อความเองโดยไม่ต้องถามผู้ส่งเพิ่ม (เทียบเท่า `present()` ฝั่งภาษา)
-3. ข้อความที่หายไปกลางโซ่ (เช่น Belief ที่อ้าง MemoryRef ที่หาย) ต้องคงอยู่ในรูป Missing พร้อม provenance ของจุดที่หาย ห้ามลบเงียบแล้วทำเหมือนไม่เคยอ้าง
-4. ในชุดวัด `Missing` ที่คาดหวังต้องปักไว้เป็น outcome ที่ตรวจได้ (เทียบเท่า P3/Missing case) ไม่ใช่ครอบคลุมด้วยเคสผ่านเพียงอย่างเดียว
+1. Every type has an absence state clearly separate from "zero" in its format (present/absent or a union type). Absence must never be encoded as `0`/`null` that could be read further as a real value
+2. The receiver must be able to branch on present/absent from the message itself without asking the sender (the equivalent of `present()` in the language)
+3. A message that goes missing mid-chain (for example a Belief citing a MemoryRef that is missing) must stay as Missing with the provenance of where it went missing. It must never be deleted silently as if it had never been cited
+4. In a measurement set, expected `Missing` cases must be fixed as checkable outcomes (equivalent to the P3/Missing case), not covered only by passing cases
 
-**ข้อเท็จจริง:** หลักนี้คือ Invariants 6–7 และพฤติกรรม `Value<T>|Missing`/`Untrusted` ที่มีอยู่ — สัญญานี้ขยายไปครอบข้อความหลักทั้งหกชนิด (รวมฟิลด์ Missing ใน envelope ของ Confidence/Provenance ด้วย)
+**Fact:** this principle is Invariants 6–7 and the existing `Value<T>|Missing`/`Untrusted` behaviour. This contract extends it to cover all six main message types (including the Missing field in the Confidence/Provenance envelope)
 
-## 13. การผูกกับกลไกที่มีจริง (สรุปการตรวจสอบย้อนกลับ)
+## 13. Ties to existing mechanisms (traceability summary)
 
-| กลไกจริง | ผูกกับชนิดใด | สถานะ |
+| Real mechanism | Tied to which type | Status |
 |---|---|---|
-| `AiProvider.propose(joint, prompt) -> Option<f64>` (D25) | `ActionProposal` (ผล `Some`/`None`) | ข้อเท็จจริง — ตะเข็บมีอยู่, provider จริงนอก repo |
-| `Untrusted<T>` + `unwrap_untrusted` + origin (D21/D24/D38) | `ActionProposal` → reflex | ข้อเท็จจริง |
-| `guard` / `Guarded<T>` / `reject_reasons` / `motors_exact` (SPEC §6, D41) | ผลลัพธ์ของ `ActionProposal` | ข้อเท็จจริง |
-| `Session` + seed/anchor/origin/spent (D40/D42) | `MemoryRef` (ระยะสั้น) + envelope timestamp/episode | ข้อเท็จจริง (ส่วนยึดโยง) / ข้อเสนอ (ส่วนระยะยาว) |
-| `Value<T>\|Missing` + `present()` (SPEC §4) | `Observation` และสถานะหายทุกชนิด | ข้อเท็จจริง |
-| `guarded_ok()` / `overruns()` (D18/D19) | อินพุตของ Self Model (ข้อเสนอ) | ข้อเท็จจริง (ช่องสังเกต) |
-| ชนิด tensor/waypoint index ในภาษา | — | **ยังไม่มี** (MODEL_PATH ขั้น 2 เป็นร่าง) — Data Contract นี้ไม่สันนิษฐานว่ามี |
+| `AiProvider.propose(joint, prompt) -> Option<f64>` (D25) | `ActionProposal` (the `Some`/`None` result) | fact: the seam exists, real providers live outside the repo |
+| `Untrusted<T>` + `unwrap_untrusted` + origin (D21/D24/D38) | `ActionProposal` → reflex | fact |
+| `guard` / `Guarded<T>` / `reject_reasons` / `motors_exact` (SPEC §6, D41) | the result of an `ActionProposal` | fact |
+| `Session` + seed/anchor/origin/spent (D40/D42) | `MemoryRef` (short term) + envelope timestamp/episode | fact (the anchoring part) / proposal (the long-term part) |
+| `Value<T>\|Missing` + `present()` (SPEC §4) | `Observation` and the absence state of every type | fact |
+| `guarded_ok()` / `overruns()` (D18/D19) | input to the Self Model (proposal) | fact (observation channel) |
+| tensor/waypoint index types in the language | — | **do not exist yet** (MODEL_PATH stage 2 is a draft); this Data Contract does not assume they exist |
 
 ---
 
-*แฟ้มนี้เป็นส่วนเสริมของ Phase 0b (docs only) — ทุกชนิดเป็นข้อเสนอ ไม่ใช่ syntax/โค้ดที่มีอยู่ และไม่มีผลจนกว่าเจ้าของจะอนุมัติพร้อมบันทึกใน `DECISIONS.md` ตามขั้นตอน repo*
+*This file is a Phase 0b companion (docs only). Every type is a proposal, not existing syntax/code, and has no effect until the owner approves it with a record in `DECISIONS.md` following the repo process.*

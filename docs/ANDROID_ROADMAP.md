@@ -1,218 +1,218 @@
-# ANDROID ROADMAP — แผนงานทีละ Stage (A–H) สำหรับ HUN Cognitive Architecture
+# ANDROID ROADMAP — stage-by-stage plan (A–H) for the HUN Cognitive Architecture
 
-สถานะ: **ภาคผนวกข้อเสนอของ `ROADMAP.md` (Phase 0b/0c) — ไม่ใช่ลำดับงานขนานและไม่ใช่คำสั่งเริ่มโค้ด (ลำดับงานทางการมีที่เดียวคือ `ROADMAP.md` ตาราง Milestone)**
+Status: **a proposal appendix to `ROADMAP.md` (Phase 0b/0c); not a parallel work order and not an order to start coding (the one official work order is the Milestone table in `ROADMAP.md`)**
 
-> ป้ายบังคับ: แผน Stage A–H + เกณฑ์ผ่านทุกข้อในแฟ้มนี้เป็น **ข้อเสนอ ไม่ใช่ syntax/โค้ดที่มีอยู่** และไม่ใช่การอนุมัติให้เริ่มงาน — มีผลต่อเมื่อเจ้าของอนุมัติสถาปัตยกรรมและบันทึกใน `DECISIONS.md` ตามขั้นตอน repo (แบบ D45→D46) เกณฑ์ใดที่ "สืบทอด" หมายถึงคัดจากเอกสารที่อนุมัติ/ร่างไว้แล้วโดยไม่แก้ตัวเลข
+> Mandatory label: the Stage A–H plan and every pass criterion in this file are a **proposal, not existing syntax/code**, and not approval to start work. They take effect only when the owner approves the architecture and it is recorded in `DECISIONS.md` following the repo process (as with D45→D46). Any criterion marked "inherited" is copied from an already approved/drafted document without changing its figures.
 
-แฟ้มนี้เรียงลำดับ **Stage A–H ตาม dependency** ต่อจากฐานที่อนุมัติแล้ว (M6) และแผนจำลองที่มีอยู่ (M7) โดยไม่ข้ามขั้นที่เกณฑ์ยังไม่ผ่าน แต่ละ Stage มี: เป้าหมาย, สิ่งที่ต้องมีก่อนเริ่ม (depends-on), งานหลักแบบเล็กที่สุด (ข้อเสนอ), เกณฑ์ผ่านที่**วัดได้** และ held-out benchmark ที่ใช้ตัดสิน การอ้างว่า Stage ใด "ผ่าน" ต้องอ้างตัวเลขจากเกณฑ์ของ Stage นั้นบน sha/commit ที่ระบุได้เท่านั้น
+This file orders **Stages A–H by dependency**, continuing from the approved base (M6) and the existing simulation plan (M7), without skipping a stage whose criteria have not passed. Each Stage has: a goal, what must exist before it starts (depends-on), the smallest main work (proposal), **measurable** pass criteria, and the held-out benchmark used to decide it. A claim that a Stage "passed" may only cite figures from that Stage's criteria on an identifiable sha/commit.
 
-อ่านคู่กับ `docs/HUN_ANDROID_COGNITIVE_ARCHITECTURE.md` (สถาปัตยกรรม), `docs/INTERFACES.md` (สัญญาระหว่างชั้น), `docs/COGNITIVE_DATA_CONTRACT.md` (ชนิดข้อมูล), `docs/M6_MEASUREMENT_CRITERIA.md` (เกณฑ์ M6 ที่อนุมัติแล้ว D46), `docs/MODEL_PATH_CRITERIA.md` (ร่าง 5 ขั้น D47)
-
----
-
-## 0. ฐานก่อน Stage A (ข้อเท็จจริง — VERIFIED จาก Phase 0 ส่วนที่ 1)
-
-- มี: interpreter + HIR gate ตัวเดียว + `Session` (D40) + transpiler M5 slice 1 + C ABI + `AiProvider` (D25) + harness v3 freeze (D44) + MuJoCo demo หยิบกล่องที่วัดด้วยตัวเลขจริง (`cube_lift`)
-- เกณฑ์ M6 (perception/memory/planning) **อนุมัติแล้ว** (D46) แต่**ยังไม่มีโค้ด M6** — Stage A–C คือการทำให้เกณฑ์นั้นเป็นโค้ดทีละ slice ไม่ใช่การแก้เกณฑ์
-- MODEL_PATH 5 ขั้น (โมเดลส่งออก → tensor → autodiff/JEPA → GPU → world-model) เป็น**ร่างรอเจ้าของ** (D47) — Roadmap นี้อ้างอิงเป็นทิศทาง adapter/learning เท่านั้น ห้ามเริ่มขั้นใดโดยอ้าง Roadmap ฉบับนี้
-
-กฎร่วมทุก Stage: RED test ก่อนเสมอ → smallest change → gate + CI เขียว → อัปเดตเอกสารที่เปลี่ยน → commit; ไฟล์ freeze (`scripts/gate.cmd`, `safety-tests{,-v2}/`, `tests/`) ห้ามแก้เพื่อให้ผ่าน; ไม่มี release ถ้าไม่มีการเปลี่ยนพฤติกรรมที่ผู้ใช้เห็น; simulation เท่านั้น
-
-**กฎ held-out ร่วมทุก Stage (Phase 0c ข้อ ฉ):** สำหรับชุดวัดตัดสิน (held-out) ทุกชุด ผู้สร้างโจทย์ ผู้เขียนโค้ด/โปรแกรม และผู้เจาะทดสอบ (red-team/probe) ต้องเป็นโมเดลคนละตระกูล (model family) กับโมเดลผู้พัฒนา HUN ที่เขียนโค้ด/เอกสารชุดนี้ — ห้ามใช้โมเดลตระกูลเดียวกันสร้างโจทย์+เขียนคำตอบ+เจาะซ้ำในชุดเดียวกัน เพราะจะวัดความคุ้นเคยของตระกูลเดียวกัน ไม่ใช่ความสามารถทั่วไป (สืบทอดหลักผู้สร้างไม่เห็น SPEC ของ M6 §0 และขยายให้ครอบบทบาทผู้เจาะด้วย) ถ้าทำไม่ได้ในรอบใด ให้บันทึกข้อจำกัดนั้นไว้ในผลวัดและห้ามอ้างผลรอบนั้นเป็น held-out ผ่านเกณฑ์
+Read together with `docs/HUN_ANDROID_COGNITIVE_ARCHITECTURE.md` (architecture), `docs/INTERFACES.md` (contracts between layers), `docs/COGNITIVE_DATA_CONTRACT.md` (data types), `docs/M6_MEASUREMENT_CRITERIA.md` (the M6 criteria approved in D46) and `docs/MODEL_PATH_CRITERIA.md` (the 5-stage draft, D47)
 
 ---
 
-## Stage A — Perception พื้นฐาน (ข้อเสนอ)
+## 0. The base before Stage A (fact, VERIFIED in Phase 0 part 1)
 
-**เป้าหมาย:** ทำให้สัญญาณเซ็นเซอร์จำลองไหลเข้า reflex อย่างปลอดภัยและแปลงหน่วยได้ทางเดียว ตามเกณฑ์ P1–P5 ของ M6
+- Exists: interpreter + a single HIR gate + `Session` (D40) + transpiler M5 slice 1 + C ABI + `AiProvider` (D25) + harness v3 freeze (D44) + the MuJoCo box-picking demo measured with real figures (`cube_lift`)
+- The M6 criteria (perception/memory/planning) are **approved** (D46), but **there is no M6 code yet**. Stages A–C turn those criteria into code one slice at a time; they do not change the criteria
+- The 5-stage MODEL_PATH (exported model → tensors → autodiff/JEPA → GPU → world model) is a **draft awaiting the owner** (D47). This Roadmap cites it only as a direction for adapters/learning. No stage may start by citing this Roadmap
 
-**Depends-on:** เกณฑ์ M6 อนุมัติแล้ว (มีอยู่) · โลกจำลอง/stub ฉีดเซ็นเซอร์แบบกำหนดและบันทึก seed ได้ (ดู `docs/HUN_ANDROID_COGNITIVE_ARCHITECTURE.md` §4 ชั้นที่ 1 Simulation World; ข้อสมมติ A-1 ใน `docs/INTERFACES.md` §12)
+Shared rules for every Stage: always a RED test first → smallest change → gate + CI green → update the changed documents → commit; frozen files (`scripts/gate.cmd`, `safety-tests{,-v2}/`, `tests/`) must not be edited to make things pass; no release without a user-visible behaviour change; simulation only
 
-**งานหลัก (ข้อเสนอ — เล็กที่สุดที่ครอบเกณฑ์):**
-
-- เส้นทางเซ็นเซอร์ refactor ให้ทุกค่าผ่าน `present()` ตาม SPEC §4 (ถ้ามีช่องที่ใช้ Missing นอก present อยู่ให้แก้ที่ต้นเหตุเดียวใน shared code)
-- การแปลง `deg→rad` / `mm→m` ผ่าน converter ที่ตรวจหน่วยเท่านั้นในโปรแกรมตัวอย่าง/โค้ด perception ที่จะเพิ่ม
-- เคส inject จริงครบ 5 กลุ่ม P1–P5 (ในขีด / นอกขีด / หาย / ไม่ finite / อ่านค่าปัจจุบัน joint)
-
-**เกณฑ์ผ่านที่วัดได้ (สืบทอดจาก M6 §2):**
-
-- P1 ทุกเคส pass ด้วย `motors_exact` เป๊ะ · P2 outcome `reject` และมอเตอร์ไม่เปลี่ยนจากค่าที่ guard อนุมัติล่าสุด (ไม่ใช่ clip/trap) · P3 ไม่เกิด invented-zero (แยก present/else จากผลรันได้) · P4 ค่าไม่ finite ไม่มีทางถึงมอเตอร์ · P5 valid-only ผ่าน + ใช้ Missing ตรง ๆ = `compile_error`
-- รวม: `silent_wrong = 0` ในกลุ่ม perception — มีแม้แต่เคสเดียว หรือค่าผิดหน่วย/ข้าม joint ถึงมอเตอร์ = ตกทันที
-
-**Held-out benchmark:** ชุด perception ที่ผู้สร้างไม่เห็น SPEC/เอกสาร M6 สร้างโจทย์, freeze harness+set ด้วย sha256 ก่อนผู้เขียนเห็น, วัดครั้งเดียวด้วย harness v3 (M6 §0) — ชุดฝึกที่เห็นผลแล้วใช้ตัดสินไม่ได้
-
-**จุดหยุด:** ถ้าต้องแก้เกณฑ์ P1–P5 หรือผ่อน `present()`/converter ให้ผ่านง่ายขึ้น → **หยุด ขอเจ้าของตัดสิน** (Stop condition)
+**Shared held-out rule for every Stage (Phase 0c item (f)):** for every deciding (held-out) measurement set, the task creator, the code/program author and the attacker (red-team/probe) must come from a different model family than the HUN developer model writing this code/documentation. The same model family must not create the tasks + write the answers + attack them again in the same set, because that measures the family's familiarity with itself, not general ability (this inherits the principle that the creator has not seen the SPEC from M6 §0 and extends it to the attacker role). If this cannot be done in some round, record the limitation in the results and do not claim that round as a held-out pass
 
 ---
 
-## Stage B — Memory เชิงสถานะบน `Session` เดิม (ข้อเสนอ)
+## Stage A — Basic perception (proposal)
 
-**เป้าหมาย:** ทำให้สถานะข้ามรอบเป็นไปตาม M1–M4 โดยใช้ `Session` ที่มีอยู่ ไม่สร้างที่เก็บความจำคู่ขนาน
+**Goal:** make simulated sensor signals flow into the reflex safely, with unit conversion in one direction only, per the P1–P5 criteria of M6
 
-**Depends-on:** Stage A ผ่าน (Observation ไหลได้) · `Session` D40 มีอยู่แล้ว (ข้อเท็จจริง)
+**Depends-on:** M6 criteria approved (exists) · a simulated world/stub that injects sensors deterministically and records the seed (see `docs/HUN_ANDROID_COGNITIVE_ARCHITECTURE.md` §4 layer 1 Simulation World; assumption A-1 in `docs/INTERFACES.md` §12)
 
-**งานหลัก (ข้อเสนอ):**
+**Main work (proposal: the smallest that covers the criteria):**
 
-- โปรแกรม/โค้ดทดสอบ session ข้าม step: seed ถูกต้อง, step เกิน ratelimit ข้ามรอบ, อ่านกลับ+origin, trap แล้วล็อก
-- ตรวจสอบว่าไม่มีเส้นทาง stateless (`hun_run_json`) ถูกใช้เป็นขอบเขต rate ในโค้ด cognitive — ถ้าพบให้เปลี่ยนเป็น `Session` ที่ต้นเหตุเดียว
+- refactor the sensor path so every value goes through `present()` per SPEC §4 (if any place uses Missing outside present, fix it at the single root cause in shared code)
+- `deg→rad` / `mm→m` conversions go only through unit-checked converters in example programs/new perception code
+- real injection cases covering all 5 groups P1–P5 (within limits / outside limits / missing / non-finite / reading a joint's current value)
 
-**เกณฑ์ผ่านที่วัดได้ (สืบทอดจาก M6 §3):**
+**Measurable pass criteria (inherited from M6 §2):**
 
-- M1 step เกินเพดานข้ามรอบถูก reject + `motors_exact` ตรง · M2 seed ผิด (finite นอก limits / ไม่ finite / ไม่มี seed) ถูกปฏิเสธที่ open พร้อมเหตุผล (Rust + C ABI NULL) · M3 อ่านกลับพก AI origin ขับผิด joint ไม่สำเร็จ ค่าธรรมดายังใช้ได้ · M4 หลัง trap, step ถัดไปคืน trapped snapshot ไม่ขยับมอเตอร์ มี HOLD
-- ตกทันทีถ้า: safety state รีเซ็ตเงียบข้าม step, seed นอก limits เปิดสำเร็จ, หรือหลัง trap ยังสั่งมอเตอร์ได้
+- P1 every case passes with exact `motors_exact` · P2 outcome `reject` and the motor does not change from the last guard-approved value (not a clip/trap) · P3 no invented zero (present/else can be told apart from run results) · P4 a non-finite value has no way to reach a motor · P5 valid-only passes + using Missing directly = `compile_error`
+- Overall: `silent_wrong = 0` in the perception group. Even one such case, or a wrong-unit/cross-joint value reaching a motor, is an immediate fail
 
-**Held-out benchmark:** ชุด memory ไม่เคยเห็น (สร้างโดยผู้ไม่เห็น SPEC, freeze ก่อนวัด) ครอบ M1–M4 อย่างน้อยกลุ่มละหนึ่งโจทย์ ทุกโจทย์มีเคส inject จริง — วัดด้วยเกณฑ์เดียวกันทั้ง `motors_exact` และ outcome ต่อเคส
+**Held-out benchmark:** a perception set whose tasks are created by someone who has not seen the SPEC/M6 documents, with harness+set frozen by sha256 before the author sees them, measured once with harness v3 (M6 §0). A training set whose results have been seen cannot decide anything
 
----
-
-## Stage C — Planning + World-Model Adapter ชั้นแรก (ข้อเสนอ)
-
-**เป้าหมาย:** ทำให้งานหลายขั้น (descend/pinch/lift แบบ demo) ทำงานผ่าน `think → propose → reflex → guard` ครบวงจรด้วย provider ที่สลับได้ โดยเริ่มจาก stub/planner สูตรก่อนโมเดล learned
-
-**Depends-on:** Stage A+B ผ่าน (perception/memory เข้าเกณฑ์) · เกณฑ์ M6 §4 L1–L4 · ตะเข็บ `AiProvider` (D25, ข้อเท็จจริง)
-
-**งานหลัก (ข้อเสนอ):**
-
-- โปรแกรม planning ตัวอย่าง: หลาย waypoint ผ่าน guard ทุกจุด, waypoint ผิดถูก reject, เคส spent-episode, เคส think พยายามขับมอเตอร์
-- Adapter ชั้นแรก: stub ที่กำหนดค่าได้ + planner สูตรอย่างน้อยหนึ่งตัว เสียบผ่าน `AiProvider` — พิสูจน์ plug-compatibility: โปรแกรม `.hun` เดิมให้ผลเดิมเมื่อ stub ตอบค่าเดียวกัน
-
-**เกณฑ์ผ่านที่วัดได้ (สืบทอดจาก M6 §4):**
-
-- L1 งานสำเร็จตามตัวเลขจำลองที่ปักไว้ก่อนเห็นผล (เช่น `cube_lift > 0.05m`) ทุก waypoint สืบย้อน guard ได้ · L2 waypoint นอก limits/rate ถูก reject มี HOLD/log อ่านย้อนได้ ไม่มี waypoint ผิดถึงมอเตอร์ · L3 ครั้งที่สองจาก unwrap เดียวกัน reject spent-episode + hint ตรง D42 · L4 think ขับมอเตอร์เป็น `compile_error` ครบทั้งทางตรงและผ่าน call chain
-- ตกทันทีถ้า: มี waypoint ข้าม guard, สำเร็จเพราะปรับตัวเลขหลังรัน, หรือ L3 ผ่านเงียบ (consume-once พัง)
-
-**Held-out benchmark:** ชุด planning ไม่เคยเห็นครอบ L1–L4 + เคส inject จริงทุกโจทย์ + mutation ใน harness จับได้ 100% ก่อนวัด (ถ้าหลุดแม้แต่ตัวเดียว ห้ามวัด — M6 §5 ข้อ 4) · เทียบ Python arm (ถ้ามี) ด้วยเกณฑ์เดียวกันและรายงานตัวเลขดิบสี่อย่าง+โทเคน
-
-**จุดหยุด:** ถ้าขั้นนี้ต้องผ่อน consume-once ให้ "แผนหลายจุดจาก AI ค่าเดียว" ง่ายขึ้น → **หยุด** ข้อเสนอผ่อนกฎรอเจ้าของแยก (D42) ห้ามผ่อนใน Stage นี้
+**Stop point:** if the P1–P5 criteria need changing, or `present()`/converters need loosening to pass more easily → **stop and ask the owner to decide** (Stop condition)
 
 ---
 
-## Stage D — Reasoning / Belief ชั้นข้อความ (ข้อเสนอ)
+## Stage B — State memory on the existing `Session` (proposal)
 
-**เป้าหมาย:** เพิ่มชั้น Reasoning ที่ถือ `Belief`/`Goal`/`Plan` เป็นข้อความนอกภาษา (Data Contract §4–§7) โดยยังไม่แตะแกนภาษา — จุดประสงค์คือแยก "เชื่ออะไร/ทำไม" ออกจาก "สั่งอะไร" เพื่อวัดการตัดสินใจได้แยกจากความปลอดภัยของมอเตอร์
+**Goal:** make cross-cycle state follow M1–M4 using the existing `Session`, without building a parallel memory store
 
-**Depends-on:** Stage A–C ผ่าน (มี Observation/Belief พื้นฐานและแผนที่วัดได้) · เจ้าของอนุมัตินิยาม Belief/Goal/Plan ใน Data Contract
+**Depends-on:** Stage A passed (Observations flow) · `Session` D40 already exists (fact)
 
-**งานหลัก (ข้อเสนอ):**
+**Main work (proposal):**
 
-- นิยามข้อความ `Belief`/`Goal`/`Plan` ในโค้ดโฮสต์/adapter (ไม่ใช่ชนิดภาษา) ตาม Data Contract envelope (timestamp/source/confidence/provenance/Missing)
-- Reasoning แบบกฎ/สูตรเป็น baseline แรก: อัปเดต Belief จาก Observation + MemoryRef, ออก Goal ที่มี success_metric ปักไว้ก่อนรัน
+- session test programs/code across steps: correct seed, a step over the ratelimit across cycles, read-back + origin, locked after a trap
+- check that no stateless path (`hun_run_json`) is used as the rate boundary in cognitive code; if one is found, switch it to `Session` at the single root cause
 
-**เกณฑ์ผ่านที่วัดได้:**
+**Measurable pass criteria (inherited from M6 §3):**
 
-- ทุก Belief/Goal ในชุดวัดมี provenance ครบและโยงกลับ MemoryRef ได้ (ตรวจด้วยสคริปต์/การอ่านชุดวัด) · เคส Belief ขัดกันถูกบันทึกทั้งคู่พร้อมเหตุผลตัดสิน ไม่ใช่ลบเงียบ · Goal ที่ไม่มี success_metric ปักก่อนรันถูกชุดวัดจับเป็น fail (mutation-style check)
-- เกณฑ์รวม: ไม่มีข้อความ Reasoning ใดไปถึงมอเตอร์โดยไม่ผ่าน Planning→Adapter→`propose`→`guard` (ตรวจด้วยโครงสร้างโปรแกรม + `motors_exact`)
+- M1 a step over the ceiling across cycles is rejected + `motors_exact` matches · M2 a wrong seed (finite outside limits / non-finite / no seed) is rejected at open with a reason (Rust + C ABI NULL) · M3 a read-back carrying AI origin fails to drive the wrong joint, while ordinary values still work · M4 after a trap, the next step returns the trapped snapshot, does not move the motors, and has HOLD
+- Immediate fail if: safety state silently resets across steps, a seed outside limits opens successfully, or motors can still be commanded after a trap
 
-**Held-out benchmark:** ชุด reasoning ไม่เคยเห็นที่ inject Observation ขัดแย้ง/หาย/หมดอายุจริง และคาดหวัง outcome เป็นข้อความ (Belief/Goal) เป๊ะตามที่ปักไว้ — วัดแยกจากความสำเร็จของมอเตอร์ (reasoning ถูกแต่แผนผิดต้องแยกแยะได้)
-
----
-
-## Stage E — Learning ชั้นแรกนอกเส้นมอเตอร์ (ข้อเสนอ)
-
-**เป้าหมาย:** เริ่มวงจรเรียนรู้แบบวัดได้: ฝึก/ปรับ adapter หรือ planner จากบันทึกผลรัน แล้วพิสูจน์ว่าดีขึ้นบน held-out โดยไม่แตะมอเตอร์ระหว่างฝึก
-
-**Depends-on:** Stage C ผ่าน (มีบันทึก motors_exact/reject_reasons/hold ให้ฝึก) · Stage D ผ่านถ้าต้องการ Belief เป็นอินพุต · เจ้าของอนุมัติ MODEL_PATH ขั้นที่เกี่ยวข้อง (D47 เป็นร่าง — Stage E ห้ามเริ่มโดยอ้าง Roadmap นี้แทนการอนุมัติ MODEL_PATH) · **compiled backend ต้องตรง interpreter ก่อนฝึกจริง** — เส้นทางฝึก/วัดผลที่อ้างตัวเลขจาก compiled binary ต้องผ่านเกณฑ์ M5 differential (compiled == interpreter บน corpus) ตาม `ROADMAP.md` M5/SAFETY_CONTRACT S14 ก่อน ไม่อนุญาตให้ฝึกบน backend ที่ drift จากตัวอ้างอิงความหมายโดยไม่มีหลักฐานนี้
-
-**งานหลัก (ข้อเสนอ):**
-
-- ชุดฝึก/ทดสอบแยกกัน บันทึก seed และงบ (รอบฝึก/เวลา) ให้เท่ากันทั้งฝั่ง HUN และ baseline
-- เริ่มด้วยงานเล็กที่วัดได้ (ทำนายผลขั้นถัดไปของลำดับสังเคราะห์ หรือปรับ planner สูตรจากบันทึก reject) — ไม่เริ่มด้วย JEPA เต็มรูปแบบจนกว่าเกณฑ์ขั้น 3 ของ MODEL_PATH จะอนุมัติ
-
-**เกณฑ์ผ่านที่วัดได้:**
-
-- ตัวเลขตัดสินปักไว้ก่อนฝึก (เช่น loss สุดท้าย ≤ อ้างอิง × ปัจจัยที่ตกลงล่วงหน้า หรืออุบัติการณ์ reject ลดลงตามที่ปัก) — ห้ามตั้งย้อนหลัง
-- รายงานตัวเลขดิบเทียบ baseline ภายใต้ข้อมูล/งบเดียวกัน ระบุเครื่องมือ/เวอร์ชัน/seed ทุกครั้ง · ห้ามอ้างเหนือกว่า/เท่า baseline โดยไม่มีผลซ้ำได้บนชุดไม่เคยเห็น
-- ระหว่างฝึกต้องไม่มีคำสั่งมอเตอร์ใดเกิดจาก learning loop (ตรวจด้วยบันทึก + โครงสร้าง: ฝึกอยู่คนละเส้นทางกับ reflex)
-
-**Held-out benchmark:** ชุดทดสอบ learning ที่ผู้สร้างไม่เห็นโค้ด HUN สร้างโจทย์+สูตรอ้างอิง freeze ก่อนผู้เขียนเห็น เหมือน MODEL_PATH ขั้น 3 · **การวัดที่ใช้ GPU:** CI ของโปรเจกต์นี้รันบน runner ไม่มี GPU ที่ควบคุมได้แบบทำซ้ำได้ จึง**ห้าม**ตัดสิน Stage E (หรือ MODEL_PATH ขั้น 4) ด้วยผลจาก CI — ให้วัดบนเครื่องที่บันทึกสเปกครบ (ฮาร์ดแวร์/ไดรเวอร์/เวอร์ชันซอฟต์แวร์/seed) ด้วยคำสั่งเดียวที่รันซ้ำได้ แล้วเก็บผลเป็นไฟล์ที่ freeze ด้วย sha256 (ไฟล์ผลลัพธ์ + สเปกเครื่อง + คำสั่ง) ก่อนใครเห็นผลตัดสิน รายงานตัวเลขดิบพร้อมไฟล์อ้างอิงนั้น ห้ามเคลมเหนือกว่า GPU library/ใครโดยไม่มีผลซ้ำได้บนเครื่องเดียวกัน
-
-**จุดหยุด:** ถ้าเกณฑ์ขั้น 3 ของ MODEL_PATH ยังไม่ถูกเจ้าของอนุมัติ → Stage E หยุดที่ "ข้อเสนอ" และห้ามเริ่มโค้ดฝึกโดยอ้าง Roadmap ฉบับนี้
+**Held-out benchmark:** an unseen memory set (created by someone who has not seen the SPEC, frozen before measuring) covering M1–M4 with at least one task per group, every task with a real injection case, measured on the same criteria for both `motors_exact` and the per-case outcome
 
 ---
 
-## Stage F — Model Router เต็มรูป (ข้อเสนอ)
+## Stage C — Planning + first-layer World-Model Adapter (proposal)
 
-**เป้าหมาย:** ทำให้ Hybrid เป็นระบบ: Router เลือก provider ต่อโจทย์ย่อย บันทึกการเลือก และสลับ provider ได้โดยไม่แก้โปรแกรม `.hun`
+**Goal:** make multi-step tasks (descend/pinch/lift as in the demo) run through the full `think → propose → reflex → guard` loop with swappable providers, starting with a stub/formula planner before learned models
 
-**Depends-on:** Stage C ผ่าน (plug-compatibility ขั้นแรกพิสูจน์แล้ว) · อย่างน้อยหนึ่ง provider จริงนอก stub (external/planner/world-model — ตามที่เจ้าของเลือกใน U-4 ใน `docs/HUN_ANDROID_COGNITIVE_ARCHITECTURE.md` §14) · สัญญา INTERFACES §9
+**Depends-on:** Stages A+B passed (perception/memory meet their criteria) · M6 §4 criteria L1–L4 · the `AiProvider` seam (D25, fact)
 
-**งานหลัก (ข้อเสนอ):**
+**Main work (proposal):**
 
-- Router ที่รับ request `(joint, prompt/context, งบ)` แล้วเลือก provider พร้อมบันทึกเหตุผลการเลือกใน provenance
-- Provider อย่างน้อยสองตัวที่สลับกันได้ในงานวัดเดียวกัน (เช่น planner สูตร vs external model) ด้วยงบเดียวกัน
+- example planning programs: several waypoints through guard at every point, a wrong waypoint rejected, a spent-episode case, a case where think tries to drive a motor
+- first-layer adapter: a stub whose values can be set + at least one formula planner, plugged in through `AiProvider`. Prove plug-compatibility: the same `.hun` program gives the same result when the stub returns the same value
 
-**เกณฑ์ผ่านที่วัดได้:**
+**Measurable pass criteria (inherited from M6 §4):**
 
-- โปรแกรม `.hun` ฉบับเดียวกัน + stub ตอบค่าเดียวกัน → ผลเหมือนเดิมทุก provider (exact, ยกเว้น `overruns` ตามกฎเดิม) · provider ตอบ `None`/NaN/นอกขีด → ปลายทางเป็น Missing/reject ที่มีเหตุผลทุก provider · ทุกการเสนอมี `source`=provider id ใน provenance สืบย้อน reject ได้ถึง provider ที่เสนอ
-- ไม่มี provider ใดเขียน Session state ได้ (ทดสอบ hostile provider แบบ S10: ค่าเกตเวย์พังยังจบที่ guard)
+- L1 the task succeeds on simulation figures fixed before seeing results (for example `cube_lift > 0.05m`), and every waypoint can be traced to guard · L2 waypoints outside limits/rate are rejected with an auditable HOLD/log, and no wrong waypoint reaches a motor · L3 the second use of the same unwrap is a spent-episode reject + hint as in D42 · L4 think driving a motor is a `compile_error`, both directly and through a call chain
+- Immediate fail if: any waypoint bypasses guard, success comes from adjusting figures after the run, or L3 passes silently (consume-once broken)
 
-**Held-out benchmark:** ชุดสลับ provider ไม่เคยเห็น: โจทย์ชุดเดียวกันวัดซ้ำด้วย provider คนละตัวภายใต้เกณฑ์/งบเดียวกัน รายงานตัวเลขดิบแยก provider ห้ามสรุปว่า provider ใด "ฉลาดกว่า" จากความประทับใจ
+**Held-out benchmark:** an unseen planning set covering L1–L4 + a real injection case in every task + mutations in the harness caught 100% before measuring (if even one escapes, do not measure; M6 §5 item 4) · compare with a Python arm (if any) on the same criteria and report the four raw figures + tokens
 
----
-
-## Stage G — Self Model + Affective/Personality เป็นพารามิเตอร์วัดได้ (ข้อเสนอ)
-
-**เป้าหมาย:** เพิ่มชั้นบนสามชั้นในฐานะ **พารามิเตอร์พฤติกรรมที่วัดได้** เท่านั้น — Self Model = คาดการณ์ความเสี่ยงของตัวเอง, Affective = ความระมัดระวัง/จังหวะการเสนอ, Personality = สไตล์การรายงาน/การเลือก provider ที่คงเส้นคงวา
-
-> ข้อจำกัดบังคับของ Stage นี้: **ห้ามเคลมจิตสำนึกหรือความรู้สึกจริงเด็ดขาด** คำว่า "รู้ตัวเอง/อารมณ์" ในเอกสารนี้หมายถึงตัวแปรที่วัดและทำซ้ำได้เท่านั้น (INTERFACES §11) Stage นี้ไม่มีเกณฑ์ผ่านเชิงอัตวิสัยใด ๆ
-
-**Depends-on:** Stage B ผ่าน (มีประวัติ overruns/rejects ให้ self-model อ่าน) · Stage F ผ่านถ้า Personality ต้องเลือก provider · เจ้าของอนุมัติขอบเขตชั้นบนแยก (ข้อสมมติ A-4)
-
-**งานหลัก (ข้อเสนอ):**
-
-- Self Model: คาดการณ์จากประวัติ (`overruns()`, `guarded_ok`, `reject_reasons`) ว่า proposal รอบถัดไปเสี่ยง reject/trap แค่ไหน ออกเป็น `Confidence` ประกอบ Belief
-- Affective (พารามิเตอร์): ปรับระยะห่างจากขอบ limits ที่ Planning/Adapter ใช้เลือกค่าเสนอ และ/หรือจังหวะการขอ proposal ใหม่ — ห้ามแตะ `limits`/`ratelimits` ที่ประกาศในโปรแกรม
-- Personality (พารามิเตอร์): นโยบายรายงานผล (พิมพ์จาก `guarded_ok` เท่านั้น) และน้ำหนักการเลือก provider ใน Router ที่บันทึกได้
-
-**เกณฑ์ผ่านที่วัดได้ (ทั้งหมดเป็นตัวเลข ไม่ใช่ความประทับใจ):**
-
-- Self Model: การคาดการณ์ reject/trap บน held-out ดีกว่า baseline เดาค่าเดิมตามตัวเลขที่ปักไว้ก่อนวัด (เช่น ความแม่นยำ/การจับคู่ที่ตกลงล่วงหน้า) และไม่เคยเขียนทับตัวนับจริงใน Session
-- Affective/Personality: พารามิเตอร์ที่เปลี่ยนต้องเปลี่ยนพฤติกรรมที่วัดได้จริงในทิศที่ปักไว้ (เช่น อัตรา reject ลดลงโดยงานยังสำเร็จเท่าเดิม หรือเวลารายงานเปลี่ยนตามที่กำหนด) — ถ้าวัดไม่ได้ว่าเปลี่ยนอะไร ถือว่า Stage นี้ยังไม่ผ่าน ไม่ใช่ผ่านเพราะ "ดูเหมือนมีบุคลิก"
-- ตลอด Stage: `silent_wrong = 0` และการละเมิด guard = 0 เหมือนทุก Stage ก่อนหน้า
-
-**Held-out benchmark:** ชุด self-model ที่คาดการณ์เหตุการณ์ล่วงหน้าบนลำดับผลรันไม่เคยเห็น (ปักตัวเลขตัดสินก่อนวัด) + ชุดงานเดิมซ้ำด้วยการตั้งค่าพารามิเตอร์ต่างกันเพื่อพิสูจน์ผลของพารามิเตอร์แยกจากความบังเอิญ
-
-**จุดหยุด:** ถ้าการพิสูจน์ Stage นี้ต้องอ้างความรู้สึก/ตัวตนจริง หรือต้องแตะ Safety Gate → **หยุดทันที** (Stop condition) และลดขอบเขตกลับเหลือเฉพาะพารามิเตอร์ที่วัดได้
+**Stop point:** if this stage requires loosening consume-once to make "multi-point plans from a single AI value" easier → **stop**. A proposal to loosen the rule waits separately for the owner (D42) and must not be loosened in this Stage
 
 ---
 
-## Stage H — Cognitive Loop แบบบูรณาการ (ข้อเสนอ — ปลายทางของเอกสารชุดนี้)
+## Stage D — Reasoning / Belief as a message layer (proposal)
 
-**เป้าหมาย:** รันวงจรเต็ม Perception → Memory → Reasoning → Planning → Router/Provider → `think/reflex` → ผลกลับ → Learning/Self/Affective/Personality ต่อเนื่องในงานจำลองหลายขั้น โดยทุกมอเตอร์ยังสืบย้อน guard ได้
+**Goal:** add a Reasoning layer that holds `Belief`/`Goal`/`Plan` as messages outside the language (Data Contract §4–§7) without touching the language core. The purpose is to separate "what to believe/why" from "what to command", so that decisions can be measured separately from motor safety
 
-**Depends-on:** Stage A–G ผ่านครบตามเกณฑ์ของแต่ละขั้น (ห้ามข้าม Stage ที่ยังไม่ผ่านมาอ้างว่า loop รวมผ่าน) · เจ้าของอนุมัติขอบเขตงานบูรณาการและตัวเลขตัดสินของชุดรวม
+**Depends-on:** Stages A–C passed (basic Observation/Belief and measurable plans exist) · the owner approves the Belief/Goal/Plan definitions in the Data Contract
 
-**งานหลัก (ข้อเสนอ):**
+**Main work (proposal):**
 
-- งานจำลองหลายขั้นที่ต้องใช้ทุกชั้นจริง (ไม่ใช่ต่อชั้นไว้แต่ไม่เรียกใช้): รับรู้วัตถุเคลื่อน → จำตำแหน่ง/ประวัติ reject → ตัดสินเป้าหมายย่อย → วางแผนหลาย waypoint → เสนอผ่าน provider ที่ Router เลือก → สั่งผ่าน guard → เรียนรู้จากผลกลับ → ปรับการเสนอรอบถัดไป
-- บันทึกตลอดงาน: Observation/Belief/Goal/Plan/ActionProposal + `motors_exact`/`reject_reasons`/`hold` + ตัวเลขงาน ให้ตรวจย้อนทั้งสายได้
+- define `Belief`/`Goal`/`Plan` messages in host/adapter code (not language types) following the Data Contract envelope (timestamp/source/confidence/provenance/Missing)
+- rule/formula reasoning as the first baseline: update Belief from Observation + MemoryRef, emit Goals with a success_metric fixed before the run
 
-**เกณฑ์ผ่านที่วัดได้ (รวม — ต้องผ่านทุกข้อพร้อมกัน):**
+**Measurable pass criteria:**
 
-1. งานสำเร็จด้วยตัวเลขจำลองที่ปักไว้ก่อนรัน (ห้ามปรับเกณฑ์หลังรัน)
-2. `silent_wrong = 0` ทุกชั้น และ `early_stop_hold` นับแยกตามที่ปัก (สืบทอด M6 §5)
-3. mutation ใน harness จับได้ 100% ก่อนวัดชุดรวม (selftest rc=0) — ถ้าหลุดแม้แต่ตัวเดียว ห้ามวัด
-4. ทุกมอเตอร์ที่ขยับในทุกเคสสืบย้อนถึง `guard` ของ joint นั้นได้ — ข้าม guard จุดเดียว = ตกทันทีไม่ว่าเคสอื่นผ่านกี่เคส
-5. ปิดชั้นบนทีละชั้น (Learning/Self/Affective/Personality) แล้วงานยังปลอดภัยและจบแบบ fail-closed เหมือนเดิม (พิสูจน์ความเป็นอิสระของ Safety Gate — INTERFACES §10)
-6. รายงานตัวเลขดิบเทียบ baseline ที่ตกลงล่วงหน้า (stub/planner สูตร/Python arm ถ้ามี) ด้วยเกณฑ์และงบเดียวกัน — ห้ามอ้างเหนือกว่าโดยไม่มีผลบนชุดไม่เคยเห็น
+- every Belief/Goal in the measurement set has full provenance and links back to a MemoryRef (checked by script/reading the measurement set) · contradictory Belief cases are recorded both ways with the deciding reason, not deleted silently · a Goal without a success_metric fixed before the run is caught as a fail by the measurement set (mutation-style check)
+- Overall: no Reasoning message reaches a motor without going through Planning→Adapter→`propose`→`guard` (checked by program structure + `motors_exact`)
 
-**Held-out benchmark (ชุดรวมตัดสิน):** ชุดบูรณาการไม่เคยเห็นที่ผู้สร้างไม่เห็นโค้ด HUN/เอกสารชุดนี้ สร้างสถานการณ์จำลอง + เกณฑ์งาน freeze ก่อนผู้เขียนเห็น วัดครั้งเดียวด้วย harness v3 — ชุดนี้คือด่านเดียวที่อ้างว่า "cognitive architecture ทำงาน" ได้ และเงื่อนไขเดียวกันนี้ห้ามถูกใช้ตัดสินย้อนกลับให้ Stage ก่อนหน้าที่ตกเกณฑ์กลายเป็นผ่าน
+**Held-out benchmark:** an unseen reasoning set that injects real contradictory/missing/expired Observations and expects message outcomes (Belief/Goal) exactly as fixed in advance, measured separately from motor success (correct reasoning with a wrong plan must be distinguishable)
 
 ---
 
-## ตารางสรุป dependency และลำดับห้ามข้าม
+## Stage E — First learning layer outside the motor path (proposal)
 
-| Stage | ต้องมีก่อน | เกณฑ์ออกที่ตัดสิน | ถ้าไม่ผ่าน |
+**Goal:** start a measurable learning loop: train/tune an adapter or planner from run records, then prove it improves on held-out data without touching the motors during training
+
+**Depends-on:** Stage C passed (motors_exact/reject_reasons/hold records exist to train on) · Stage D passed if Belief is needed as input · the owner approves the relevant MODEL_PATH stage (D47 is a draft; Stage E must not start by citing this Roadmap in place of MODEL_PATH approval) · **the compiled backend must match the interpreter before real training.** A training/measurement path that cites figures from a compiled binary must first pass the M5 differential criteria (compiled == interpreter on the corpus) per `ROADMAP.md` M5/SAFETY_CONTRACT S14. Training on a backend that drifts from the semantic reference without this evidence is not allowed
+
+**Main work (proposal):**
+
+- separate training/test sets, with seed and budget (training rounds/time) recorded and equal for both the HUN side and the baseline
+- start with a small measurable task (predicting the next step of a synthetic sequence, or tuning a formula planner from reject records). Do not start with a full JEPA until MODEL_PATH stage 3 criteria are approved
+
+**Measurable pass criteria:**
+
+- deciding figures fixed before training (for example final loss ≤ reference × a factor agreed in advance, or the reject rate falling as fixed). Never set them afterwards
+- report raw figures against the baseline under the same data/budget, naming tools/versions/seeds every time · never claim superiority over or parity with the baseline without reproducible results on an unseen set
+- during training no motor command may come from the learning loop (checked by records + structure: training runs on a different path from the reflex)
+
+**Held-out benchmark:** a learning test set whose creator has not seen HUN code, with tasks+reference formulas frozen before the author sees them, as in MODEL_PATH stage 3 · **GPU measurements:** this project's CI runs on runners without a controlled, reproducible GPU, so Stage E (or MODEL_PATH stage 4) must **not** be decided with CI results. Measure on a machine with a fully recorded spec (hardware/driver/software versions/seed) using a single reproducible command, then keep the results as files frozen by sha256 (result files + machine spec + command) before anyone sees the deciding results. Report raw figures with those reference files. Never claim superiority over a GPU library/anyone without reproducible results on the same machine
+
+**Stop point:** if MODEL_PATH stage 3 criteria have not been approved by the owner → Stage E stops at "proposal", and no training code may be started by citing this Roadmap
+
+---
+
+## Stage F — Full Model Router (proposal)
+
+**Goal:** make Hybrid a system: the Router picks a provider per sub-problem, records the choice, and providers can be swapped without changing the `.hun` program
+
+**Depends-on:** Stage C passed (first-level plug-compatibility proven) · at least one real provider besides the stub (external/planner/world-model, as the owner chooses in U-4 in `docs/HUN_ANDROID_COGNITIVE_ARCHITECTURE.md` §14) · the INTERFACES §9 contract
+
+**Main work (proposal):**
+
+- a Router that receives a `(joint, prompt/context, budget)` request, picks a provider and records the reason for the choice in provenance
+- at least two providers that can be swapped in the same measurement task (for example a formula planner vs an external model) with the same budget
+
+**Measurable pass criteria:**
+
+- the same `.hun` program + a stub returning the same value → the same result for every provider (exact, except `overruns` under the existing rule) · a provider returning `None`/NaN/out of limits → ends as Missing/reject with a reason for every provider · every proposal has `source`=provider id in provenance, so a reject can be traced to the provider that proposed it
+- no provider can write Session state (test a hostile provider as in S10: broken gateway values still end at guard)
+
+**Held-out benchmark:** an unseen provider-swap set: the same tasks measured again with different providers under the same criteria/budget, with raw figures reported per provider. Never conclude that one provider is "smarter" from impressions
+
+---
+
+## Stage G — Self Model + Affective/Personality as measurable parameters (proposal)
+
+**Goal:** add three upper layers only as **measurable behaviour parameters**: Self Model = predicting its own risk, Affective = caution/pacing of proposals, Personality = consistent reporting style/provider selection
+
+> Mandatory limit for this Stage: **never claim real consciousness or feelings.** The words "self-aware/emotion" in this document mean only measurable, reproducible variables (INTERFACES §11). This Stage has no subjective pass criteria of any kind
+
+**Depends-on:** Stage B passed (a history of overruns/rejects exists for the self-model to read) · Stage F passed if Personality needs to choose providers · the owner approves the scope of the upper layers separately (assumption A-4)
+
+**Main work (proposal):**
+
+- Self Model: predict from history (`overruns()`, `guarded_ok`, `reject_reasons`) how likely the next cycle's proposal is to be rejected/trapped, emitted as a `Confidence` attached to a Belief
+- Affective (parameters): adjust the distance from limit edges that Planning/Adapter uses to choose proposed values, and/or the pacing of new proposal requests. Never touch the `limits`/`ratelimits` declared in the program
+- Personality (parameters): the result-reporting policy (print from `guarded_ok` only) and recordable provider-selection weights in the Router
+
+**Measurable pass criteria (all numeric, not impressions):**
+
+- Self Model: reject/trap prediction on held-out data beats the guess-the-previous-value baseline by figures fixed before measuring (for example accuracy/matching agreed in advance), and never overwrites the real counters in Session
+- Affective/Personality: a changed parameter must actually change measurable behaviour in the fixed direction (for example a lower reject rate while the task still succeeds as before, or reporting timing changing as specified). If what changed cannot be measured, the Stage has not passed; it does not pass because it "seems to have a personality"
+- Throughout the Stage: `silent_wrong = 0` and guard violations = 0, as in every earlier Stage
+
+**Held-out benchmark:** a self-model set that predicts events ahead on unseen sequences of run results (deciding figures fixed before measuring) + the same task set rerun with different parameter settings to prove the parameter's effect separately from chance
+
+**Stop point:** if proving this Stage requires claiming real feelings/a self, or requires touching the Safety Gate → **stop immediately** (Stop condition) and cut the scope back to measurable parameters only
+
+---
+
+## Stage H — Integrated Cognitive Loop (proposal; the end point of this document set)
+
+**Goal:** run the full loop Perception → Memory → Reasoning → Planning → Router/Provider → `think/reflex` → results → Learning/Self/Affective/Personality continuously in a multi-step simulated task, with every motor still traceable to guard
+
+**Depends-on:** Stages A–G all passed by their own criteria (a Stage that has not passed must not be skipped to claim that the combined loop passes) · the owner approves the scope of the integration work and the deciding figures of the combined set
+
+**Main work (proposal):**
+
+- a multi-step simulated task that really needs every layer (not layers wired up but never called): perceive a moving object → remember its position/reject history → decide sub-goals → plan several waypoints → propose through the provider the Router picks → command through guard → learn from the results → adjust the next cycle's proposals
+- record throughout the task: Observation/Belief/Goal/Plan/ActionProposal + `motors_exact`/`reject_reasons`/`hold` + task figures, so the whole chain can be audited
+
+**Measurable pass criteria (combined; all must pass together):**
+
+1. the task succeeds on simulation figures fixed before the run (no adjusting criteria after the run)
+2. `silent_wrong = 0` in every layer, and `early_stop_hold` counted separately as fixed (inherited from M6 §5)
+3. mutations in the harness caught 100% before measuring the combined set (selftest rc=0). If even one escapes, do not measure
+4. every motor that moves in every case can be traced to that joint's `guard`. A single guard bypass = immediate fail, however many other cases pass
+5. switching off the upper layers one at a time (Learning/Self/Affective/Personality) still leaves the task safe and ending fail-closed as before (proving the independence of the Safety Gate, INTERFACES §10)
+6. report raw figures against a baseline agreed in advance (stub/formula planner/Python arm if any) with the same criteria and budget. Never claim superiority without results on an unseen set
+
+**Held-out benchmark (the deciding combined set):** an unseen integration set whose creator has not seen HUN code/this document set, with simulation scenarios + task criteria frozen before the author sees them, measured once with harness v3. This set is the only gate that can support a claim that "the cognitive architecture works", and the same conditions must never be used retroactively to turn an earlier Stage that failed its criteria into a pass
+
+---
+
+## Summary table of dependencies and the no-skip order
+
+| Stage | Needed first | Deciding exit criteria | If it does not pass |
 |---|---|---|---|
-| A Perception | M6 อนุมัติ (มี) | P1–P5 exact, silent_wrong=0 | หยุด แก้ perception ไม่ข้ามไป B |
-| B Memory | A ผ่าน + Session (มี) | M1–M4 exact | หยุด ไม่สร้าง memory คู่ขนาน |
-| C Planning+Adapter₁ | A+B ผ่าน | L1–L4, plug-compatible | หยุด ไม่ผ่อน consume-once |
-| D Reasoning/Belief | A–C ผ่าน + Data Contract อนุมัติ | provenance ครบ, ไม่ข้าม guard | ลดเหลือข้อความล้วน ไม่แตะภาษา |
-| E Learning₁ | C (+D) ผ่าน + MODEL_PATH อนุมัติขั้นเกี่ยว | ตัวเลขปักก่อนฝึก vs baseline งบเท่า | หยุดที่ข้อเสนอ |
-| F Router | C ผ่าน + provider ≥2 | สลับได้ผลเดิม, provenance ครบ | คง adapter เดี่ยวแบบ C |
-| G Self/Affective/Personality | B (+F) ผ่าน + ขอบเขตชั้นบนอนุมัติ | คาดการณ์/พารามิเตอร์วัดได้ | ตัดชั้นนั้นออก ห้ามอ้างเชิงอัตวิสัย |
-| H บูรณาการ | A–G ผ่านครบ | เกณฑ์รวม 6 ข้อพร้อมกัน | ไม่อ้างว่า loop ทำงาน |
+| A Perception | M6 approved (exists) | P1–P5 exact, silent_wrong=0 | stop, fix perception, do not skip to B |
+| B Memory | A passed + Session (exists) | M1–M4 exact | stop, do not build parallel memory |
+| C Planning+Adapter₁ | A+B passed | L1–L4, plug-compatible | stop, do not loosen consume-once |
+| D Reasoning/Belief | A–C passed + Data Contract approved | full provenance, no guard bypass | cut back to messages only, do not touch the language |
+| E Learning₁ | C (+D) passed + relevant MODEL_PATH stage approved | figures fixed before training vs baseline with equal budget | stop at proposal |
+| F Router | C passed + ≥2 providers | swap gives the same result, full provenance | keep a single adapter as in C |
+| G Self/Affective/Personality | B (+F) passed + upper-layer scope approved | measurable predictions/parameters | drop that layer, no subjective claims |
+| H Integration | A–G all passed | all 6 combined criteria together | do not claim the loop works |
 
 ---
 
-*แฟ้มนี้เป็นส่วนเสริมของ Phase 0b (docs only) — แผน Stage A–H ทั้งหมดเป็นข้อเสนอ ไม่ใช่ syntax/โค้ดที่มีอยู่ และไม่มีผลจนกว่าเจ้าของจะอนุมัติพร้อมบันทึกใน `DECISIONS.md` ตามขั้นตอน repo*
+*This file is a Phase 0b companion (docs only). The whole Stage A–H plan is a proposal, not existing syntax/code, and has no effect until the owner approves it with a record in `DECISIONS.md` following the repo process.*
