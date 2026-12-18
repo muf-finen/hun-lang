@@ -167,7 +167,7 @@ Every number here comes with the command that produced it. Re-run the command be
 | Area | Result | Reproduce |
 |---|---|---|
 | Test suite | 103 tests pass at `e946c61` (v0.8.0): 84 library, including the C ABI, 1 binary, 1 author-guide, 8 CLI and 9 M5 differential | `cargo test` |
-| Frozen safety suites | 60 of 60 files match the expected outcome and exit code: 40 dangerous programs rejected, 20 safe programs accepted | `scripts\gate.cmd` or `scripts/gate.sh` |
+| Frozen safety suites | 60 of 60 files match the expected outcome and exit code: 40 dangerous programs rejected, 20 safe programs accepted | See [Reproduce the safety suites](#reproduce-the-safety-suites) |
 | Interpreter vs transpiler | Byte-identical `--json` on the 177-program corpus (examples, both safety suites, `adversarial/`), on Linux, macOS and Windows in CI | `cargo test --test m5_diff` |
 | Differential fuzz | Generated programs with user functions, nested `return`/`break` and AI values in conditions, compared between interpreter and compiled binary. 150 cases on every PR. Its first runs found the bugs fixed as D55 and D57 | `scripts/diff_fuzz.py` |
 | Fuzz and property smoke | 300 seeded fuzz cases end in controlled outcomes; 200 property cases, 0 failures | `scripts/fuzz-smoke.py`, `scripts/property_smoke.py` |
@@ -179,6 +179,26 @@ Every number here comes with the command that produced it. Re-run the command be
 </p>
 
 The demo is a simulation. The friction grasp is sensitive to its parameters (see [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md)), and simulation results are not evidence of safety on physical hardware.
+
+### Reproduce the safety suites
+
+From a fresh clone, with Rust stable and Python 3 on `PATH`:
+
+```bash
+# Linux: the full project gate (cargo test, release build, both suites).
+# CI runs this on every push (job gate-linux). It is written for macOS too,
+# but CI does not run it there.
+bash scripts/gate.sh
+```
+
+```powershell
+# Windows: build, then check both suites against their expected outcomes.
+cargo test
+cargo build --release
+python scripts\gate_suites.py target\release\hun-interp.exe
+```
+
+The last command prints `gate suites: 60/60 files match expected (outcome kind + exit code)` and exits 0. On Windows, `scripts\gate.cmd` runs the same checks, but it uses a Rust toolchain installed inside the repository (`.cargo` and `.rustup` in the repo root), so it fails on a fresh clone. `scripts/gate.sh` does not work on Windows: it looks for the binary without the `.exe` suffix.
 
 ## Status
 
@@ -226,7 +246,7 @@ Read [`CONTRIBUTING.md`](CONTRIBUTING.md) first. The rules that matter most:
 - Write the failing test first, and record language changes in `DECISIONS.md`.
 - State a number only with the command that produced it.
 
-The gate must exit 0 before every commit: `scripts\gate.cmd` on Windows, `scripts/gate.sh` on Linux and macOS.
+The gate must pass before every commit: `bash scripts/gate.sh` on Linux, or the Windows commands in [Reproduce the safety suites](#reproduce-the-safety-suites).
 
 ## Security
 

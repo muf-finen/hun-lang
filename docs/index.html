@@ -48,7 +48,17 @@ nav.links a{color:var(--muted);text-decoration:none}
 nav.links a:hover{color:var(--text)}
 .gh{font-size:14px;color:var(--text);text-decoration:none;border:1px solid var(--line);border-radius:8px;padding:7px 12px;white-space:nowrap}
 .gh:hover{border-color:var(--muted);color:var(--text)}
-@media (max-width:860px){nav.links{display:none}.gh{margin-left:auto}}
+/* Below 860px the section links move to a second row that scrolls sideways: every section stays one tap away, no script needed. */
+@media (max-width:860px){
+  html{scroll-padding-top:116px}
+  header.top .wrap{flex-wrap:wrap;height:auto;gap:0 16px;padding-top:10px}
+  .gh{margin-left:auto}
+  nav.links{order:3;flex:0 0 100%;margin:8px -24px 0;padding:0 24px 8px;gap:6px;overflow-x:auto;scrollbar-width:none;
+    -webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+  nav.links::-webkit-scrollbar{display:none}
+  nav.links a{flex:0 0 auto;display:flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:999px;font-size:14px}
+  nav.links a:focus-visible{outline-offset:-2px}
+}
 
 /* hero */
 .hero{padding:76px 0 28px}
@@ -194,6 +204,7 @@ footer ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
       <a href="#evidence">Evidence</a>
       <a href="#status">Status</a>
       <a href="#install">Install</a>
+      <a href="#roadmap">Roadmap</a>
       <a href="#docs">Docs</a>
     </nav>
     <a class="gh" href="https://github.com/muf-finen/hun-lang">GitHub</a>
@@ -362,7 +373,7 @@ got Unknown</pre>
       <thead><tr><th scope="col">Area</th><th scope="col">Result</th><th scope="col">Reproduce</th></tr></thead>
       <tbody>
         <tr><td>Test suite</td><td>103 tests pass at <code>e946c61</code> (v0.8.0): 84 library including the C ABI, 1 binary, 1 author guide, 8 CLI, 9 interpreter-vs-transpiler</td><td>cargo test</td></tr>
-        <tr><td>Frozen safety suites</td><td>60 of 60 files match their expected outcome and exit code: 40 dangerous programs rejected, 20 safe programs accepted</td><td>scripts/gate.sh</td></tr>
+        <tr><td>Frozen safety suites</td><td>60 of 60 files match their expected outcome and exit code: 40 dangerous programs rejected, 20 safe programs accepted</td><td>bash scripts/gate.sh<br>python scripts/gate_suites.py</td></tr>
         <tr><td>Interpreter vs transpiler</td><td>Byte-identical <code>--json</code> on a 177-program corpus, on Linux, macOS and Windows in CI</td><td>cargo test --test m5_diff</td></tr>
         <tr><td>Differential fuzz</td><td>150 generated programs per PR, interpreter against compiled binary. Its first runs found the bugs fixed as D55 and D57</td><td>scripts/diff_fuzz.py</td></tr>
         <tr><td>Fuzz and properties</td><td>300 seeded fuzz cases end in controlled outcomes; 200 property cases with 0 failures</td><td>scripts/fuzz-smoke.py</td></tr>
