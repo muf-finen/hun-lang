@@ -531,7 +531,8 @@ red-team เจอ 3 root cause (7 ไฟล์ breach, 51 หยุดถูก
 บทเรียน gate: รัน gate.cmd ใน worktree พัง (CARGO_HOME/RUSTUP_HOME ผูกกับ root ของ checkout หลัก) และ `cmd //c` จาก git-bash ให้ rc=0 โดยไม่ได้รันอะไร → นับเฉพาะ log ที่มี `GATE PASS`
 ขอบเขต: ไม่แก้ tag/release เก่า, ไม่ย้าย tag, ไม่ force-push; ไม่มีการเปลี่ยนพฤติกรรมภาษา
 
-## D59 — เจ้าของตัดสินเป้าหมายปลายของ HUN: safety infrastructure for AI/robotics (docs only) (2026-12-18)
+## D60 — เจ้าของตัดสินเป้าหมายปลายของ HUN: safety infrastructure for AI/robotics (docs only) (2026-12-18)
+(renumbered from D59: `origin/main` had already used D59 for "เกณฑ์ benchmark อันตราย" — PR #69, approved, sha256 `b01538b3…`; this entry was pushed to `hermes/long-term` as D59 in 81018a1 and is renumbered here by a new commit, no history rewrite. See HUN-19.)
 ที่มา: เจ้าของโครงการตอบคำถามเป้าหมายปลายผ่าน Human-in-the-loop interaction ของงาน HUN-5 (Paperclip, resolved 2026-12-18T13:47:50Z): เลือกรายการ "Safety infrastructure for AI/robotics" จาก 4 ทางเลือก (ภาษา Rust/Python-class / safety infrastructure / แพลตฟอร์มรวม / บริษัทเทคโนโลยี)
 ผลต่อการจัดลำดับงาน (ไม่แตะลำดับทางการใน `ROADMAP.md`):
 - HUN ถูกตัดสินให้เป็น **safety infrastructure สำหรับ AI/robotics เป็นหลัก**: ตัวตัดสินคุณค่าที่เด่นที่สุดของโครงการคือช่อง proposal ของ AI (propose → present → unwrap_untrusted → guard → set, invariant 1–4 ของ AGENTS.md) ซึ่งควรใช้ได้จริงจากโปรแกรมควบคุมหุ่น/AI ภายนอก ไม่ใช่การที่ HUN ถูก Adoption เป็นภาษางานทั่วไป
