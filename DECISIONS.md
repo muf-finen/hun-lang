@@ -62,11 +62,11 @@ Each entry below records what was decided at the time and is not edited afterwar
 | D63 | A Session step reports only its own HOLD events and reject reasons | In use (v0.9.0) |
 | D64 | Opaque C ABI session handles | In use (v0.9.0) |
 | D65 | A Session gives each step its own fuel budget | In use (v0.9.0) |
-| D66 | Dual license MIT OR Apache-2.0 | In use from the next release |
-| D67 | Step rate measured by HUN (`min_period`) | Approved 2026-12-18; implemented for the next release |
-| D68 | Bounded record of spent AI values | Approved 2026-12-18; implemented for the next release |
-| D69 | Per-joint outcome in `StepReport` | Approved 2026-12-18; implemented for the next release |
-| D71 | Per-joint outcomes in the C ABI session step | Proposed 2026-12-18; implemented for the next release once merged |
+| D66 | Dual license MIT OR Apache-2.0 | In use from v0.10.0 |
+| D67 | Step rate measured by HUN (`min_period`) | Approved 2026-12-18; in v0.10.0 |
+| D68 | Bounded record of spent AI values | Approved 2026-12-18; in v0.10.0 |
+| D69 | Per-joint outcome in `StepReport` | Approved 2026-12-18; in v0.10.0 |
+| D71 | Per-joint outcomes in the C ABI session step | Proposed 2026-12-18; for the next release once merged |
 
 The "Not yet decided" section below is out of date. For open work see `ROADMAP.md`.
 
@@ -740,7 +740,7 @@ Result:
 - The precondition holds. In the interpreter each think, reflex and `main` block has its own variables and a function's return value is taken by its caller, so an `FJ` value cannot outlive its round. A motor readback gets a new episode. The transpiler mirrors this.
 - `anchor_rates`, which runs at the start of every round in both the interpreter and the transpiled runtime, now records the round's base and empties `spent_fj`; `guard` treats an episode at or below the base as spent.
 - Tests (red on v0.9.0, green now): `spent_ai_record_stays_bounded_over_many_rounds` (10,000 rounds; the record had 10,000 entries before, at most 1 now) and `ai_value_from_an_earlier_round_is_refused` (a value kept by a test hook, which no program can do, is rejected with the consume-once reason). `runtime_mirrors_the_d68_round_base` pins the same check in the transpiled runtime, which no program can reach either; it fails if the check is removed.
-- All 142 tests, both safety suites (60/60), the M5 differential tests and `scripts/diff_fuzz.py` pass. The ROS 2 bridge with 3 proposals per step stayed at about 3 MB resident over 1,000,000 steps (3,068 kB to 3,144 kB; 108 MB at 400,000 steps on v0.9.0). `mujoco_pick3` with 4 AI proposals per round, 100,000 rounds: peak RSS 11.0 MiB in the interpreter and 11.0 MiB compiled, against 34.5 MiB and 33.9 MiB on v0.9.0 code.
+- All 142 tests, both safety suites (60/60), the M5 differential tests and `scripts/diff_fuzz.py` pass. The ROS 2 bridge with 3 proposals per step stayed at about 3 MB resident over 1,000,000 steps (3,068 kB to 3,144 kB; 108 MB at 400,000 steps on v0.9.0). `mujoco_pick3` with 4 AI proposals per round, 100,000 rounds: peak RSS 11.0 MiB in the interpreter and 11.0 MiB compiled, against 34.5 MiB and 33.9 MiB on v0.9.0 code. Corrected in the v0.10.0 release PR: those 11.0 MiB were the measuring Python process's own size, because a child forked from Python starts at Python's size and `getrusage` keeps that peak. Sampled from `/proc` as `scripts/bench.py` does, the peak is 2.9 MiB in the interpreter and 2.3 MiB compiled, the same as `arm3_sensor`, which has no AI.
 - Hosts see no difference: no program could reach the new reject path.
 
 ## D69 — Report per joint what each step did, so a HOLD is not read as an applied AI target (2026-12-18) — **approved by the owner 2026-12-18**
