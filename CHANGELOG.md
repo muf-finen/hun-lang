@@ -17,6 +17,14 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   inside a block are unaffected (top-level returns keep the same code
   path and fuel accounting). Tests: `nested_return_in_user_fn_returns_and_stops`,
   `compiled_matches_interpreter_nested_fn_return`.
+- **`--compile` now accepts programs that reassign a fn parameter (D55).**
+  The interpreter treats a parameter as an ordinary variable (SPEC
+  section 7), so `fn clamp1(x: rad) -> rad { if x > 1.0rad { x = 1.0rad }
+  return x }` runs, but the generated Rust bound parameters immutably:
+  `--compile` exited 0 and rustc then failed with E0594. Parameters are
+  now emitted `mut`. Found by a differential fuzzer (interpreter vs
+  compiled binary on generated programs with user fns). Test:
+  `compiled_matches_interpreter_fn_param_assign`.
 
 ## [0.7.0] - 2026-12-17
 Alpha (0.x): interpreter and simulation evidence only; not hard real-time,

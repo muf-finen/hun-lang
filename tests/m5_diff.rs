@@ -669,3 +669,35 @@ fn compiled_matches_interpreter_nested_fn_return() {
     assert!(eq, "json mismatch (overruns normalized; interp={} compiled={})\ninterp: {want_text}\ncompiled: {gtext}",
         wi.as_deref().unwrap_or("<missing>"), gc.as_deref().unwrap_or("<missing>"));
 }
+
+// D55: assigning to a fn parameter is accepted by the interpreter (a
+// parameter is an ordinary variable, SPEC section 7) but the generated
+// Rust bound parameters immutably, so `--compile` succeeded and rustc
+// then failed (E0594). Found by scripts/diff_fuzz.py.
+#[test]
+fn compiled_matches_interpreter_fn_param_assign() {
+    let rustc = std::env::var("HUN_RUSTC").ok().filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "rustc".to_string());
+    let src = "hun 0\nrobot r {\n  joints: elbow: rad\n  limits: elbow: -2.5rad..2.5rad\n  fn clamp1(x: rad) -> rad {\n    if x > 1.0rad { x = 1.0rad }\n    return x\n  }\n  fn bump(x: rad, n: i32) -> rad {\n    for i in 0..<3 { if i < n { x = x + 0.25rad } }\n    return x\n  }\n  reflex control() -> rad { deadline 0.002s\n    set elbow = guard(clamp1(2.0rad), elbow)\n    return 0.0rad }\n  think plan() -> dimensionless { deadline 0.1s return 0.0 }\n  main {\n    print(clamp1(0.5rad), clamp1(3.0rad), bump(0.0rad, 2))\n  }\n}\n";
+    let tmp = std::env::temp_dir().join("hun-m5-d55param");
+    std::fs::create_dir_all(&tmp).unwrap();
+    let hun_path = tmp.join("d55param.hun");
+    std::fs::write(&hun_path, src).unwrap();
+    let interp = env!("CARGO_BIN_EXE_hun-interp").to_string();
+    let (want_rc, want_text) = run(&interp, &[hun_path.to_string_lossy().as_ref(), "--json", "--rounds", "2"]);
+    assert_eq!(want_rc, 0, "interp sanity: {want_text}");
+    assert!(want_text.contains("\"0.50rad 1.00rad 0.50rad\""), "interp param assignment: {want_text}");
+    let rs_path = tmp.join("d55param.rs");
+    let (crc, ctext) = run(&interp, &[hun_path.to_string_lossy().as_ref(), "--compile", rs_path.to_string_lossy().as_ref()]);
+    assert_eq!(crc, 0, "--compile must succeed: {ctext}");
+    let exe_path = tmp.join("d55param.exe");
+    let r = Command::new(&rustc)
+        .args(["-O", &rs_path.to_string_lossy(), "-o", &exe_path.to_string_lossy()])
+        .output().expect("rustc");
+    assert!(r.status.success(), "generated code must compile: {}", String::from_utf8_lossy(&r.stderr));
+    let (grc, gtext) = run(&exe_path.to_string_lossy(), &[hun_path.to_string_lossy().as_ref(), "--json", "--rounds", "2"]);
+    assert_eq!(grc, want_rc, "rc compiled={grc} interp={want_rc}");
+    let (eq, wi, gc) = json_eq_except_overruns(want_text.trim(), gtext.trim());
+    assert!(eq, "json mismatch (overruns normalized; interp={} compiled={})\ninterp: {want_text}\ncompiled: {gtext}",
+        wi.as_deref().unwrap_or("<missing>"), gc.as_deref().unwrap_or("<missing>"));
+}
