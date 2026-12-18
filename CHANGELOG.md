@@ -13,6 +13,17 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   while `outcome` stayed `"ok"`. A new key in schema v1; nothing else in
   the JSON changes, and `hun_run_json` does not change. Treat an outcome
   kind you do not know as not commanded.
+- **The gate now checks that every `adversarial/` program still gets its
+  expected outcome (#54).** Before, the 110 red-team programs were only
+  used to check that the interpreter and the compiled binary agree, so a
+  change that made both accept a dangerous program would have passed.
+  `tests/adversarial_expected.rs` runs each program twice, plain and with a
+  sensor value and AI proposals, and compares the outcome kind, the exit
+  code and the reason (or, for a legal control, its motor values) with the
+  new `adversarial/expected-outcomes.txt`. The manifest must list every
+  program and must agree with the predictions already frozen in the repo.
+  It runs in `cargo test`, so in both gate scripts and every CI job. All
+  110 programs get their expected outcome; none of the dangerous ones runs.
 
 ### Fixed
 - **The C ABI error reply for a dead session handle had fewer keys.** A
