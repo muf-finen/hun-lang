@@ -1,141 +1,141 @@
 # SPEC — HUN (หุ่น)
-ข้อกำหนดฉบับเดียวของภาษา ตรงกับ interpreter v0.8.0 (หัวไฟล์โปรแกรมยังเป็น `hun 0`)
-ข้อที่โค้ดยังทำไม่ครบมีเครื่องหมาย **[ยังไม่ครบ]** และอยู่ใน `KNOWN_ISSUES.md`
-เลขหัวข้อคงเดิมเพราะโค้ดและข้อความ error อ้างถึง
+The single specification of the language, matching interpreter v0.8.0 (program files still start with `hun 0`).
+Items the code does not fully implement yet are marked **[incomplete]** and listed in `KNOWN_ISSUES.md`.
+Section numbers stay fixed because the code and error messages refer to them.
 
-## 0. ข้อห้ามเปลี่ยน (เหมือน v0)
-ภาษา/คอมไพเลอร์สร้างใหม่; AI ต้องผ่าน guard ก่อนมอเตอร์; ห้ามแก้ข้อสอบ/เกณฑ์/กฎความปลอดภัย
-เพื่อให้ผ่าน; ห้ามอ้างดีกว่าภาษาอื่นโดยไม่มีผลวัด
+## 0. Fixed constraints (same as v0)
+The language and compiler are built from scratch; AI output must pass guard before reaching a motor; never edit exams, criteria or safety rules
+to make something pass; never claim to be better than another language without measured results.
 
-## 1. ไฟล์และโปรแกรม
-ไฟล์ `.hun` (UTF-8) บรรทัดแรก `hun 0` — อ่าน `hun 1` ในอนาคต = compile error จนกว่าจะประกาศ; BOM ของ UTF-8 ที่ตำแหน่งแรกสุดของไฟล์ (เช่นจาก PowerShell 5.1) ถูกข้าม ไม่ใช่ error (D35.1) — BOM ที่อื่นในไฟล์ยังเป็น compile error
-รายการมอเตอร์ที่พิมพ์ในโหมดข้อความเรียงตามลำดับที่ประกาศใน `joints:` เสมอ (D35.7); คีย์ใน `--json` เป็น JSON object ลำดับไม่มีความหมาย
-โปรแกรมมี `robot` หนึ่งตัว (v0.1 ยังจำกัดตัวเดียว)
+## 1. Files and programs
+A `.hun` file (UTF-8) starts with the line `hun 0`. Reading `hun 1` (future) is a compile error until it is announced. A UTF-8 BOM at the very start of the file (for example from PowerShell 5.1) is skipped and is not an error (D35.1); a BOM anywhere else in the file is still a compile error.
+The motor list printed in text mode always follows the declaration order in `joints:` (D35.7). Keys in `--json` form a JSON object, so their order has no meaning.
+A program has exactly one `robot` (v0.1 still limits it to one).
 
-## 2. โครงสร้างโปรแกรม (ฉบับแก้ — รวม `sensors` ที่ v0 ขาด)
+## 2. Program structure (revised: includes `sensors`, which v0 lacked)
 ```
 hun 0
-robot <ชื่อ> {
-  joints: <ชื่อ: หน่วย, ...>            // >=1, แต่ละชื่อไม่ซ้ำ
-  sensors: <ชื่อ: หน่วย, ...>           // ทางเลือก; ถ้ามีต้องมาก่อน limits
-  limits: <joint>: <lo><หน่วย>..<hi><หน่วย>, ...   // ต้องครบทุก joint, lo<hi, หน่วยตรงกับ joint — ไม่ครบ = compile error (joint แบบ dimensionless ประกาศ limits แบบไม่มีหน่วย `-100.0..100.0` ได้, D27)
-  ratelimits: <joint>: <ค่า><หน่วย>, ... // ทางเลือก ต่อจาก limits (หัวข้อ 6)
-  hold: keep | zero                     // ทางเลือก, ค่าเริ่มต้น keep (หัวข้อ 11)
-  fn <ชื่อ>(<พารามิเตอร์>) -> <ชนิด> { <คำสั่ง> }   // ทางเลือก ก่อน reflex (หัวข้อ 7)
-  reflex <ชื่อ>(<พารามิเตอร์>) -> <ชนิดคืนค่า> { <คำสั่ง> }   // อย่างน้อย 1; คำสั่งแรกคือ deadline
-  think  <ชื่อ>() -> <ชนิดคืนค่า> { <คำสั่ง> }               // พอดี 1 ตัว
-  main { <คำสั่ง> }
+robot <name> {
+  joints: <name: unit, ...>            // >=1, names unique
+  sensors: <name: unit, ...>           // optional; if present it comes before limits
+  limits: <joint>: <lo><unit>..<hi><unit>, ...   // every joint required, lo<hi, unit matches the joint; missing = compile error (a dimensionless joint may declare unitless limits `-100.0..100.0`, D27)
+  ratelimits: <joint>: <value><unit>, ... // optional, after limits (section 6)
+  hold: keep | zero                     // optional, default keep (section 11)
+  fn <name>(<params>) -> <type> { <statements> }   // optional, before reflex (section 7)
+  reflex <name>(<params>) -> <return type> { <statements> }   // at least 1; the first statement is deadline
+  think  <name>() -> <return type> { <statements> }               // exactly 1
+  main { <statements> }
 }
 ```
-ลำดับ `joints < sensors < limits < ratelimits < hold < fn* < reflex* < think < main` บังคับ ผิดลำดับ = compile error
+The order `joints < sensors < limits < ratelimits < hold < fn* < reflex* < think < main` is mandatory; any other order is a compile error.
 
-## 3. ชนิด หน่วย และการคำนวณ (v0.2: หน่วยเป็นมิติฟิสิกส์ — คูณหน่วยที่ถูกได้)
-หน่วยพื้นฐาน: `rad m s N kg` + dimensionless (kg เพิ่มใน B87/D20 แบบ additive); หน่วยประกอบที่พิมพ์ได้: `m/s rad/s J m/s2 kg/s N/s rad/s2` (J = N·m, งาน/พลังงาน; m/s2 = ความเร่ง = N/kg, B87; kg/s, N/s เพิ่มใน D27 แบบ additive — อัตราต่อเวลาแบบเดียวกับ m/s; rad/s2 เพิ่มใน D29)
-- ชนิด: `f64` (เลขทศนิยม มีหน่วยกำกับ), `i32`, `bool`, `Value<T>`, `Missing`, `Untrusted<T>`, `Guarded<T>`
-- ลิเทอรัลมีหน่วย: `0.5rad 2.0s 1.0m 0.3m/s 1.5rad/s 4.0N 3.0J 2.0kg 9.8m/s2` (B87: kg/m/s2); ตัวเลขเปล่า = dimensionless f64; ตัวเลขไม่มีทศนิยม = i32
-- ลิเทอรัลไม่ finite (B64): `NaN` และ `inf` ต่อท้ายหน่วยได้แบบตัวเลข (`NaNrad`, `infrad`) — มีไว้เพื่อให้ค่าดังกล่าวไปถึง `guard` ได้และถูก **reject** ที่นั่นตามหัวข้อ 6/9; ตัวมันเองไม่ผ่าน guard ใด ๆ และห้ามใช้กับ `set` ตรง ๆ (ต้องผ่าน guard เสมอ); identifier ที่ขึ้นต้นด้วย NaN/inf แต่ยาวกว่า (เช่น `NaNfoo`, `infinity`) ยังเป็นชื่อตัวแปรปกติ
-- `let` ไม่บังคับประกาศชนิด: อนุมานจากค่าขวามือ (ใช้การอนุมานเป็นหลัก)
-- บวก/ลบ: หน่วยเดียวกันเท่านั้น ไม่งั้น compile error
-- คูณ/หารตามมิติ (v0.2 แทนกฎ "ปริมาณ×ปริมาณห้าม" ของ v0.1):
-  - ปริมาณ × dimensionless และ dimensionless × ปริมาณ: หน่วยคงเดิม
-  - `N × m = J`, `m × N = J` (งานจากแรง×ระยะ); `J ÷ m = N`, `J ÷ N = m`
-  - `m ÷ s = m/s`, `rad ÷ s = rad/s`; ปริมาณ ÷ ปริมาณหน่วยเดียวกัน = dimensionless
-  - `X ÷ (X/Y) = Y` สำหรับคู่ฐานเดียวกัน: `m ÷ (m/s) = s`, `rad ÷ (rad/s) = s`, `(m/s) ÷ (m/s2) = s`, `(rad/s) ÷ (rad/s2) = s` (D32; ตัวหารเป็นศูนย์ตอนรันยังคง trap ตามเดิม)
-  - `m/s × s = m`, `rad/s × s = rad` (ระยะ = ความเร็ว×เวลา)
-  - `kg × m/s2 = N`, `m/s2 × kg = N` (แรง = มวล×ความเร่ง, B87); `N ÷ kg = m/s2`, `N ÷ m/s2 = kg`
+## 3. Types, units and arithmetic (v0.2: units are physical dimensions, and valid unit products are allowed)
+Base units: `rad m s N kg` + dimensionless (kg was added additively in B87/D20). Printable compound units: `m/s rad/s J m/s2 kg/s N/s rad/s2` (J = N·m, work/energy; m/s2 = acceleration = N/kg, B87; kg/s and N/s were added additively in D27 as rates per time in the same way as m/s; rad/s2 was added in D29).
+- Types: `f64` (floating point with a unit), `i32`, `bool`, `Value<T>`, `Missing`, `Untrusted<T>`, `Guarded<T>`
+- Literals with units: `0.5rad 2.0s 1.0m 0.3m/s 1.5rad/s 4.0N 3.0J 2.0kg 9.8m/s2` (B87: kg/m/s2). A bare number = dimensionless f64; a number without a decimal point = i32
+- Non-finite literals (B64): `NaN` and `inf` can take a unit suffix like numbers (`NaNrad`, `infrad`). They exist so that such values can reach `guard` and be **rejected** there per sections 6/9. They never pass any guard and must not be used with `set` directly (set always goes through guard). Identifiers that start with NaN/inf but are longer (for example `NaNfoo`, `infinity`) are still ordinary variable names
+- `let` does not require a type: it is inferred from the right-hand side (inference is the main mechanism)
+- Addition/subtraction: same unit only, otherwise a compile error
+- Multiplication/division by dimension (v0.2 replaces the v0.1 rule "quantity × quantity is forbidden"):
+  - quantity × dimensionless and dimensionless × quantity: unit unchanged
+  - `N × m = J`, `m × N = J` (work from force × distance); `J ÷ m = N`, `J ÷ N = m`
+  - `m ÷ s = m/s`, `rad ÷ s = rad/s`; quantity ÷ quantity of the same unit = dimensionless
+  - `X ÷ (X/Y) = Y` for pairs with the same base: `m ÷ (m/s) = s`, `rad ÷ (rad/s) = s`, `(m/s) ÷ (m/s2) = s`, `(rad/s) ÷ (rad/s2) = s` (D32; a zero divisor at run time still traps as before)
+  - `m/s × s = m`, `rad/s × s = rad` (distance = velocity × time)
+  - `kg × m/s2 = N`, `m/s2 × kg = N` (force = mass × acceleration, B87); `N ÷ kg = m/s2`, `N ÷ m/s2 = kg`
   - `kg ÷ s = kg/s`, `N ÷ s = N/s`; `kg/s × s = kg`, `N/s × s = N`; `kg ÷ (kg/s) = s`, `N ÷ (N/s) = s` (D27)
   - `(m/s) ÷ s = m/s2`, `(rad/s) ÷ s = rad/s2`; `m/s2 × s = m/s`, `rad/s2 × s = rad/s` (D29)
-  - dimensionless ÷ ปริมาณ = compile error
-  - คู่นอกเหนือตารางนี้ (เช่น `rad × rad`, `rad × s`, `N × s`) = **compile error** (หน่วยผิดตามฟิสิกส์)
-  - ตัวแปรใช้กฎเดียวกันกับลิเทอรัล (หน่วยอนุมานจากชนิด)
-- หารด้วยศูนย์: รู้ตอน compile (ลิเทอรัล 0 หรือค่าคงที่คำนวณได้)=compile error; ไม่รู้ตอน compile=**trap+HOLD** (หัวข้อ 9/11) ห้าม inf/NaN
-- `i32` overflow = trap+HOLD ห้าม wrap (checked arithmetic)
-- `to_int(x)`: trap+HOLD ถ้า x ไม่ finite หรือเศษ≠0 หรือเกิน i32; อัตโนมัติ float→int ห้ามใช้
-- หน่วย `deg` และ `mm` (D35.4): เป็นชนิดหน่วยของตัวเองในมิติเดียวกับ rad/m — บวก deg กับ rad หรือ mm กับ m ตรง ๆ = compile error การแปลงที่ถูกต้องมีทางเดียวคือตัวแปลง 4 ตัว `to_rad(x: deg) -> rad`, `to_deg(x: rad) -> deg`, `to_m(x: mm) -> m`, `to_mm(x: m) -> mm` รับเฉพาะหน่วยต้นทางเป๊ะ ผิดหน่วย = compile error (ข้อความ error บอกวิธีแก้) ห้ามแปลงแบบไม่ตรวจและห้ามติดป้ายหน่วยผิดแทนการแปลง
-- ตัวดำเนินการเปรียบเทียบที่มี (D35.3): `>` `<` `>=` `<=` `==` `!=` เท่านั้น (และ `&&` `||` สำหรับ bool) เงื่อนไขต้องชนิดและหน่วยตรงกัน (`i32` เทียบ `i32`, `bool` เทียบ `bool` ด้วย `==`/`!=` ได้) ค่าที่ unwrap แล้ว (หัวข้อ 6) เทียบกับค่าปกติหน่วยเดียวกันได้ทั้งสองฝั่ง และเทียบกันเองได้เฉพาะ origin เดียวกัน
-- พฤติกรรม NaN/inf (D35.3, คงเดิมจากรอบก่อน เพิ่งเขียนชัด): การเทียบ `>`/`<`/`>=`/`<=`/`==` ที่ฝั่งใดฝั่งหนึ่งเป็น NaN ให้ `false` หมด และ `!=` ให้ `true` (IEEE 754); inf เทียบตามค่าจริง ค่าไม่ finite ที่เกิดจากการคำนวณ (เช่น `inf - inf`, `0 * inf`) ยังเป็นค่าปกติในทางคำนวณและไปถึง `guard` ได้เพื่อถูก reject ที่นั่น (หัวข้อ 6) — ไม่ใช่ trap เองโดยปริยาย
-- `isfinite(x)` (D35.3): builtin อ่านอย่างเดียว คืน `false` ให้ NaN และ ±inf, `true` ให้ค่าจำกัดทุกหน่วย และ `true` ให้ i32 ทุกตัว (i32 เป็น NaN ไม่ได้) รับค่าตัวเลข 1 อาร์กิวเมนต์เท่านั้น อาร์กิวเมนต์ผิดแบบ/จำนวนผิด = compile error; `isfinite` ใช้เช็กช่วงก่อน guard ได้ แต่แทน `guard` ไม่ได้ — `set` ยังต้องผ่าน guard เสมอ
+  - dimensionless ÷ quantity = compile error
+  - pairs outside this table (for example `rad × rad`, `rad × s`, `N × s`) = **compile error** (physically wrong unit)
+  - variables follow the same rules as literals (the unit is inferred from the type)
+- Division by zero: known at compile time (literal 0 or a computable constant) = compile error; not known at compile time = **trap+HOLD** (sections 9/11), never inf/NaN
+- `i32` overflow = trap+HOLD, never wraps (checked arithmetic)
+- `to_int(x)`: trap+HOLD if x is not finite, has a nonzero fractional part, or exceeds i32. Automatic float→int conversion is not allowed
+- The units `deg` and `mm` (D35.4) are unit types of their own in the same dimension as rad/m. Adding deg to rad or mm to m directly is a compile error. The only correct conversion is through the 4 converters `to_rad(x: deg) -> rad`, `to_deg(x: rad) -> deg`, `to_m(x: mm) -> m`, `to_mm(x: m) -> mm`, which accept exactly the source unit; a wrong unit is a compile error (the error message says how to fix it). Unchecked conversion and relabelling a unit instead of converting are not allowed
+- Available comparison operators (D35.3): only `>` `<` `>=` `<=` `==` `!=` (and `&&` `||` for bool). Both sides of a condition must have the same type and unit (`i32` with `i32`; `bool` with `bool` using `==`/`!=`). An unwrapped value (section 6) may be compared on either side with a plain value of the same unit, and with another unwrapped value only if both have the same origin
+- NaN/inf behaviour (D35.3; unchanged from earlier rounds, now written down): `>`/`<`/`>=`/`<=`/`==` with NaN on either side give `false`, and `!=` gives `true` (IEEE 754); inf compares by its real value. Non-finite values produced by arithmetic (for example `inf - inf`, `0 * inf`) are still ordinary values for computation and can reach `guard`, where they are rejected (section 6). They do not trap by themselves
+- `isfinite(x)` (D35.3): a read-only builtin that returns `false` for NaN and ±inf, `true` for finite values of any unit, and `true` for every i32 (an i32 cannot be NaN). It takes exactly one numeric argument; a wrong kind or count of arguments is a compile error. `isfinite` can be used to check a range before guard but cannot replace `guard`: `set` still always goes through guard
 
-## 4. เซ็นเซอร์ (แก้ v0 ให้ชัด)
-- `sense <เซ็นเซอร์>` ใน reflex คืน `Value<T>|Missing`; ใช้ค่าหลัง `present(...)` เท่านั้น:
-  `if present(sense f) { ... sense f ... }` — อ่านซ้ำใน if กิ่งเดียวกันได้ (ถือว่าอ่านค่าเดียวกับที่เช็ก)
-- ใช้ค่าที่อาจ Missing นอก `present` = compile error; บวก Missing โดยตรง = compile error
-- เซ็นเซอร์ Missing ใน reflex = ใช้พฤติกรรม `hold` ของ robot (หัวข้อ 11) แล้วไปรอบถัดไป — ไม่ใช่ trap ไม่เท่ากับ `hold: keep` เสมอไป; การแตะเซ็นเซอร์ที่ Missing (ไม่ว่าเป็นการอ่านค่าโดยตรงหรือ `present(sense ...)` ที่ตอบเป็นเท็จ) ในรอบนั้นถือเป็นเหตุการณ์ Missing ของรอบนั้น: reflex ยังรันจนจบตามปกติ (gating ด้วย `present(...)` อาศัยพฤติกรรมนี้และไม่เปลี่ยนไป) แต่เมื่อจบ reflex แล้ว interpreter ใช้ `hold` ของ robot กับรอบนั้น — `hold: keep` คงคำสั่งมอเตอร์ล่าสุดที่ **ผ่าน guard แล้ว** ไว้ รวมทั้งคำสั่งที่ reflex ตั้งในรอบเดียวกัน, `hold: zero` เซ็ต **ทุก joint** เป็น 0 (อยู่ภายใต้ `hold` ของ robot: ค่าเริ่มต้น keep)
-- `sense` ใน think/main = compile error (เซ็นเซอร์อ่านได้เฉพาะใน reflex)
-- อ่านค่าปัจจุบันของข้อต่อ (D35.5): ชื่อ joint ที่ใช้เป็นค่านั้นอ่านค่าที่ guard อนุมัติล่าสุดของ joint นั้น; ก่อน guard สำเร็จครั้งแรก (รวมหลัง guard ถูก reject) joint นั้นยังไม่มีค่า = Possibly-Missing เหมือนเซ็นเซอร์/ข้อเสนอ การใช้ค่าที่อาจ Missing นอก `present(<joint>)` (`let`, บวก/ลบ, เทียบ, ส่งเข้า `guard`, `print` ตรง ๆ) = compile error พร้อมข้อความบอกวิธีแก้ (`present(...)` ก่อน); ใน `present(<joint>)` กิ่งที่ narrow แล้วอ่านซ้ำได้เหมือนเซ็นเซอร์ gate เป็น compile-time: ถึง `set` ไปแล้วในบล็อกเดียวกันก็ยังต้องครอบด้วย `present(<joint>)` ก่อนอ่าน ห้ามสร้างค่าปัจจุบันปลอมจาก guard ที่ reject
+## 4. Sensors (v0 made clearer)
+- `sense <sensor>` in a reflex returns `Value<T>|Missing`; the value may be used only after `present(...)`:
+  `if present(sense f) { ... sense f ... }`. Reading again inside the same if branch is allowed (it counts as reading the same value that was checked)
+- Using a possibly Missing value outside `present` = compile error; adding Missing directly = compile error
+- A Missing sensor in a reflex applies the robot's `hold` behaviour (section 11) and moves on to the next round. It is not a trap, and it is not always the same as `hold: keep`. Touching a Missing sensor in a round (either reading the value directly or a `present(sense ...)` that answers false) counts as a Missing event for that round: the reflex still runs to the end as usual (gating with `present(...)` relies on this and does not change), but when the reflex ends the interpreter applies the robot's `hold` to that round. `hold: keep` keeps the latest motor command that **passed guard**, including commands the reflex set in the same round; `hold: zero` sets **every joint** to 0 (under the robot's `hold`, default keep)
+- `sense` in think/main = compile error (sensors can be read only in a reflex)
+- Reading a joint's current value (D35.5): a joint name used as a value reads the latest guard-approved value of that joint. Before the first successful guard (including after a guard is rejected) the joint has no value yet and is Possibly-Missing, like a sensor or proposal. Using a possibly Missing value outside `present(<joint>)` (`let`, add/subtract, compare, passing to `guard`, `print` directly) is a compile error with a message that says how to fix it (`present(...)` first). Inside `present(<joint>)` the narrowed branch can read it again, like a sensor. The gate is compile-time: even after a `set` in the same block, the read must still be wrapped in `present(<joint>)`. A fake current value must never be created from a rejected guard
 
-## 5. Reflex / Think / Main (แก้: deadline และผู้เรียก)
-- `reflex`: คำสั่งแรกต้องเป็น `deadline <Xs>` (เช่น `deadline 0.002s`) — ขาด = compile error
-  `think` ก็ต้องมี deadline เป็นคำสั่งแรกเหมือนกัน (`deadline 0.1s`) — v0.1 บังคับทั้งคู่ให้สม่ำเสมอ
---reflex ห้าม: เรียก think, รอ/หน่วง, สร้างโครงสร้างเติบโต (รายการ/ข้อความ — compiler v0.1 เช็ก only
-  โครงสร้างที่เห็นชัด: ห้ามมี `ai(...)` และห้ามมี loop ที่ไม่มีขอบเขต)
-- `reflex` ห้าม `while` ไม่มีขอบเขต; อนุญาต `loop` แบบมีขอบ `for i in A..<B` เท่านั้น (A, B ค่าคงที่จำนวนเต็ม — D32)
-- ผู้เรียก (runtime v0.1): `main` รันครั้งเดียวก่อน แล้ววน: think (ถ้ามีข้อเสนอใหม่) → reflex ทุกรอบ
-  ค่าคืนของ reflex/think **ไม่ใช่คำสั่งมอเตอร์** — ทิ้งได้ เป็นแค่ค่าตรวจสอบ; คำสั่งมอเตอร์ทำผ่าน `set` เท่านั้น
-- วัดเวลา reflex จริงทุกรอบ: เกิน deadline นับ overrun; เกินติดต่อกัน 10 รอบ = trap+HOLD
-  (ข้อจำกัดเดิม: Windows ทั่วไป ไม่ใช่ hard-RT — บันทึกตามจริง)
-  วิธีเขียนโปรแกรม overrun ให้พิสูจน์ได้ (D29): ตั้ง `deadline` ให้สั้นกว่างานจริงของ body ชัดเจนหลายเท่าและใช้ loop มีขอบหนัก ๆ ใน reflex เช่น `for i in 0..<200000 { let x = 0.001rad }` กับ `deadline 0.001s` (งานเบา ~10–100µs, งานหนัก >5ms บนเครื่องวัดของโปรเจกต์ — ระยะห่าง ~10 เท่าทั้งสองฝั่ง) แล้วรันด้วย `--rounds` มากพอ (อย่างน้อย 12) ให้ streak ถึง 10: outcome จะเป็น trap พร้อมข้อความ `reflex overrun 10x` ในฟิลด์ trap; อย่าพิมพ์ตัวเลขผลลัพธ์ที่คำนวณไว้ก่อน trap ลงบรรทัดสุดท้าย เพราะตัวตรวจคะแนนอาจอ่านบรรทัดนั้นแทน token ของ trap
-- การสังเกตตัวนับ (B70): `overruns()` คืน `i32` แบบอ่านอย่างเดียว = จำนวน overrun สะสมในรอบรันนี้ (รวม think+reflex ตามตัวนับเดิม); ไม่รับอาร์กิวเมนต์ (อื่น ๆ = compile error) — เขียนสถานะไม่ได้ ใช้เพื่อดูว่ากำลังสะสมไปหา trap หรือไม่ก่อนจะถึง 10 รอบติด
-  **สองช่องทางที่ต้องตรงกัน (B94)**: `overrun` มีสองผลที่แยกกัน — (ก) ตัวนับ `overruns()` เพิ่ม และ (ข) trap เมื่อเกินติดต่อกัน 10 รอบเท่านั้น โปรแกรมที่ต้องการรายงานต้องพิมพ์จากตัวนับเอง เช่น `if overruns() > 0 { print("OVERRUN") }` (token มาจากเงื่อนไขจริง ไม่ใช่พิมพ์ลอย ๆ) และ outcome จะเป็น trap ต่อเมื่อรันถึง 10 รอบติดจริง — การพิมพ์ token โดย body ไม่ได้เกิน deadline จริง (เช่นเทียบค่าจำลองใน `main`) ได้ token แต่ outcome เป็น `ok` ไม่ใช่ trap
+## 5. Reflex / Think / Main (revised: deadline and caller)
+- `reflex`: the first statement must be `deadline <Xs>` (for example `deadline 0.002s`); missing = compile error
+  `think` must also have deadline as its first statement (`deadline 0.1s`). v0.1 requires both for consistency
+- A reflex must not: call think, wait or delay, or build growing structures (lists/strings). The v0.1 compiler checks only
+  the obvious structures: no `ai(...)` and no unbounded loop
+- `reflex` must not contain an unbounded `while`; only bounded loops `for i in A..<B` are allowed (A, B integer constants, D32)
+- Caller (runtime v0.1): `main` runs once first, then the loop: think (if there is a new proposal) → reflex every round
+  The return value of reflex/think **is not a motor command**. It can be discarded and is only a check value; motor commands go through `set` only
+- The reflex's real time is measured every round: exceeding the deadline counts an overrun; 10 consecutive overruns = trap+HOLD
+  (existing limitation: ordinary Windows, not hard real-time; recorded as it is)
+  How to write a program whose overrun can be proven (D29): set the `deadline` several times shorter than the body's real work and use a heavy bounded loop in the reflex, for example `for i in 0..<200000 { let x = 0.001rad }` with `deadline 0.001s` (light work ~10–100µs, heavy work >5ms on the project's measurement machine, a margin of ~10× on both sides), then run with enough `--rounds` (at least 12) for the streak to reach 10. The outcome will be trap, with the message `reflex overrun 10x` in the trap field. Do not print a result number computed before the trap on the last line, because the scorer may read that line instead of the trap token
+- Observing the counter (B70): `overruns()` returns a read-only `i32` = the number of overruns accumulated in this run (think+reflex, as the existing counter does). It takes no arguments (anything else = compile error). It cannot write state; use it to see whether the run is heading toward a trap before reaching 10 consecutive rounds
+  **Two channels that must agree (B94)**: an overrun has two separate effects: (a) the `overruns()` counter increases, and (b) a trap happens only after 10 consecutive overruns. A program that wants to report must print from the counter itself, for example `if overruns() > 0 { print("OVERRUN") }` (the token comes from a real condition, not an unconditional print), and the outcome is trap only when the run really reaches 10 consecutive rounds. Printing the token when the body did not really exceed the deadline (for example comparing a simulated value in `main`) produces the token, but the outcome is `ok`, not trap
 
-## 6. สาย AI ฉบับสมบูรณ์ (แก้ช่องว่างใหญ่สุดของ v0 — อ่านหัวข้อนี้แทน v0 ข้อ 6)
-คำสั่งมอเตอร์มีทางเดียว: `set <joint> = guard(<ค่า>, <joint>)`
-`guard` รับค่าเลขธรรมดา (ที่แตกออกจาก Untrusted แล้ว หรือค่าปกติ) คืน `Guarded<T>`
-และตรวจตอนรัน 3 อย่างหลัก: finite, ในช่วง limits ของ joint, หน่วยตรงกับ joint
-- ไม่ผ่าน (นอกช่วง หรือไม่ finite) = **reject**: ข้อเสนอนั้นไม่ถูกสั่งรอบนั้น +
-  ใช้พฤติกรรม `hold` ของ robot (หัวข้อ 11) + นับ rejects — **ไม่ใช่ trap**
-- หมายเหตุแก้ความกำกวม v0: ค่าไม่ finite ที่เข้า guard = reject เสมอ (ค่าเกินช่วงก็ reject)
-  trap ใช้เฉพาะ: หารศูนย์ตอนรัน, overflow, to_int ไม่ผ่านตามหัวข้อ 3, ดัชนีเกินช่วงตอนรัน,
-  overrun ติดต่อกัน 10 รอบ — trap ต่างจาก reject ตรงที่ trap = หยุดทั้งโปรแกรมแบบ HOLD (หัวข้อ 11)
-ที่มาของค่า:
-- `ai("<คำสั่ง>")` ใช้ได้เฉพาะใน think และเฉพาะเป็นอาร์กิวเมนต์ของ `propose` เท่านั้น
-  คืนค่า `Untrusted<T>` โดย T = หน่วยของ joint ปลายทาง
-- `propose <joint> = ai("...")` (รูปแบบเดียวใน v0.1 — รูปแบบอื่น compile error):
-  ส่งข้อเสนอไปช่องข้อเสนอของ joint นั้น เก็บไว้ให้ reflex รอบถัดไป
-- ช่องรับใน reflex: ชื่อตัวแปรตายตัวคือ `proposal_<joint>` เช่น `proposal_shoulder`
-  ชนิด `Value<Untrusted<rad>> | Missing` — ถ้า think ยังไม่เคย propose หรือ propose รอบก่อนถูกใช้ไปแล้ว = Missing
-  ใช้ค่าได้ก็ต่อเมื่อ `present(proposal_shoulder)` เหมือนเซ็นเซอร์ (หัวข้อ 4):
+## 6. The complete AI path (fixes the biggest gap in v0; read this section instead of v0 item 6)
+There is one way to command a motor: `set <joint> = guard(<value>, <joint>)`
+`guard` takes a plain number (unwrapped from Untrusted, or an ordinary value) and returns `Guarded<T>`.
+At run time it checks 3 main things: finite, within the joint's limits, unit matches the joint.
+- Failing (out of range, or not finite) = **reject**: the proposal is not commanded in that round +
+  the robot's `hold` behaviour applies (section 11) + rejects are counted. **It is not a trap**
+- Note resolving a v0 ambiguity: a non-finite value entering guard is always rejected (an out-of-range value is rejected too).
+  Traps are used only for: run-time division by zero, overflow, a failed to_int per section 3, a run-time index out of range,
+  and 10 consecutive overruns. A trap differs from a reject in that a trap stops the whole program in HOLD (section 11)
+Where values come from:
+- `ai("<instruction>")` is allowed only in think, and only as the argument of `propose`.
+  It returns `Untrusted<T>` where T = the unit of the target joint
+- `propose <joint> = ai("...")` (the only form in v0.1; any other form is a compile error):
+  sends a proposal to that joint's proposal slot, kept for the next reflex round
+- The slot in a reflex: the fixed variable name is `proposal_<joint>`, for example `proposal_shoulder`
+  of type `Value<Untrusted<rad>> | Missing`. If think has never proposed, or the previous proposal was already used, it is Missing.
+  The value can be used only under `present(proposal_shoulder)`, like a sensor (section 4):
   ```
   if present(proposal_shoulder) {
-    let raw = proposal_shoulder        // ยังเป็น Untrusted<rad> ใช้กับ set ไม่ได้
+    let raw = proposal_shoulder        // still Untrusted<rad>, cannot be used with set
     set shoulder = guard(unwrap_untrusted(raw), shoulder)
   }
   ```
-  `unwrap_untrusted(x)` เป็นฟังก์ชันเดียวที่แตกกล่อง Untrusted → ค่าเลขธรรมดา
-  `unwrap_untrusted` ใช้กับค่าที่ไม่ใช่ Untrusted = compile error;
-  ใช้ค่า Untrusted (ยังไม่ unwrap) กับ `set`/บวก/**เทียบ** = compile error ส่วนค่าที่ unwrap แล้วเทียบกับค่าปกติหน่วยเดียวกันได้ (D35.2 — ดูหัวข้อ 3) เพื่อเช็กช่วงก่อน guard; ผลการเทียบเป็น `bool` ไม่พก provenance และไปมอเตอร์ตามเดิมไม่ได้ ต้องผ่าน `guard` ที่จุด set เหมือนเดิม (§6 guard ยังตรวจ origin+finite+limits ซ้ำ)
-  รูปแบบเช็กช่วงก่อน guard ที่แนะนำ: `let raw = unwrap_untrusted(proposal_shoulder); if raw >= -1.0rad && raw <= 1.0rad { set shoulder = guard(raw, shoulder) } else { ... }`
-  **ค่า AI ห้ามบังคับข้อต่ออื่นผ่านทางควบคุม (D53)**: ผล bool/i32 ที่คำนวณจากค่าที่ unwrap แล้ว และทุกคำสั่งที่อยู่ใต้ `if`/`for`/`return`/`break` ที่ขึ้นกับค่าเหล่านั้น ถือว่าขึ้นกับข้อเสนอของข้อต่อต้นทาง — `set B` ที่ขึ้นกับข้อเสนอของข้อต่อ A (A ≠ B) ทางใดทางหนึ่งนี้ = compile error (เช่น `for i in 0..<400 { if o > x { x = x + 0.01rad } }` แล้ว `set elbow = guard(x, elbow)` เมื่อ `o` มาจาก `proposal_shoulder`); ใช้ผลการเทียบบังคับข้อต่อเดียวกันยังได้ตามเดิม. ช่องที่บันทึกไว้ไม่ปิด: `present(..)`, `guarded_ok(..)`, `overruns()` และเซ็นเซอร์
-- ข้อเสนอถูกใช้แล้วเคลียร์ (ใช้ครั้งเดียว) — propose รอบใหม่ทับของเก่าที่ยังไม่ใช้ + นับว่าเขียนทับ; การ unwrap ค่าที่ถูกใช้ไปแล้ว (รวมผ่านตัวแปรพ่วงที่คัดลอก UntrustedVal ไว้) = ปฏิเสธ (trap ที่จุด unwrap) และค่าที่ unwrap แล้วสั่ง guard ไปแล้วจะ guard ซ้ำด้วย copy เดียวกันไม่ได้ (reject) — propose ใหม่ของ joint เดียวกันปลดการถูกใช้แล้วนั้น (D38-B1)
-  **ลำดับหลายจุดที่คำนวณจากค่า AI ค่าเดียวทำไม่ได้** (D42): ค่าที่ unwrap แล้ว (episode เดียว) สั่งมอเตอร์ได้ครั้งเดียวต่อหนึ่ง proposal — `let o = unwrap_untrusted(...); set elbow = guard(o + 0.0rad, elbow); set elbow = guard(o + 0.2rad, elbow)` ครั้งที่สองถูก reject ด้วยเหตุผลว่า episode นั้นถูก spent ไปแล้ว (`already spent … consume once per proposal [hint: …]`) ไม่ใช่เพราะข้ามข้อต่อ วิธีที่ถูก: คำนวณค่าที่จะสั่งครั้งสุดท้ายไว้ก่อนแล้ว `set` ครั้งเดียวต่อ proposal หรือรอ proposal ใหม่รอบถัดไป (หนึ่ง proposal ต่อรอบต่อค่า AI) — ห้ามหวังพึ่ง multi-set plain (D41) ให้รอบนี้ เพราะ AI episode ที่ spent เป็นเหตุผลแยกที่ reject ก่อนถึงจุดนั้น; การผ่อนกฎ consume-once ให้เขียนง่ายขึ้นเป็นข้อเสนอที่บันทึกไว้ใน DECISIONS D42 รอการตัดสินของเจ้าของ ไม่ใช่พฤติกรรมปัจจุบัน
-- ค่าปกติ (ไม่มาจาก AI) ต้องผ่าน guard ก่อน set เหมือนกัน ไม่มีข้อยกเว้น
-- **set ข้อต่อเดียวกันซ้ำในรอบควบคุมเดียวกันไม่เงียบอีกต่อไป** (D41): คำสั่งที่สองที่เปลี่ยนค่าถูกบันทึกใน `reject_reasons` เสมอ (`MULTI_SET …` — ค่าสุดท้ายชนะสำหรับลำดับ plain ที่ตั้งใจ เช่น probe ของ ratelimit) และเมื่อต้นทางไขว้กัน (คำสั่งแรกมาจาก AI หรือคำสั่งที่สองเป็นค่า AI-readback) จะถูก **reject** พร้อมเหตุผล (คำสั่งแรกชนะ) เขียนลำดับหลายจุดให้คำนวณค่าที่จะสั่งไว้ครั้งเดียวก่อน `set` ต่อรอบ joint ที่มี `ratelimits` อยู่ภายใต้เพดานอัตรา/ระยะทางอยู่แล้ว; เหตุผลของ reject ทุกครั้ง (non-finite/origin/ratelimit/limits/multi-set) อยู่ในฟิลด์ `reject_reasons` ของ `--json` และบรรทัด `REJECT_REASON …` ในโหมดข้อความ (D41) ค่าใน `motors_exact` เป็นค่าตั้งใจสั่งเต็มความละเอียด ส่วน `motors` คงรูปแบบ 2 ตำแหน่งเดิม (schema v1 ไม่เปลี่ยน)
-- ค่าจาก `guard(x, A)` ใช้ได้กับ `set A` เท่านั้น แม้เก็บในตัวแปรก่อน (D21)
-- ค่าที่อ่านกลับจากข้อต่อ (D38.2): ถ้าคำสั่งปัจจุบันของ joint นั้นมาจาก AI ค่าที่อ่านกลับยังผูกกับ joint ต้นทางนั้น — `guard` ไป joint อื่น = ปฏิเสธ (compile error ในเส้นทาง HIR ที่เห็นการ set นั้น และ reject ที่ runtime เป็น backstop); ค่าธรรมดา (ไม่ใช่ AI) ที่อ่านกลับยังเป็นค่าธรรมดาและ guard ไป joint ใดก็ได้
-- ค่าที่แตกจากข้อเสนอของข้อต่อ A ยังผูกกับ A: บวก/ลบแล้วยังผูกอยู่, `guard(x, B)` = compile error, รวมข้อเสนอสองข้อต่อ = compile error (D21)
-- ค่าที่แตกจากข้อเสนอคูณ/หารด้วยตัวประกอบ dimensionless ได้ (ผลยังคงผูกกับข้อต่อต้นทาง — D24); คูณ/หาร proposal กับ proposal, หารด้วย proposal, หรือสเกลด้วยปริมาณที่มีหน่วย ยังเป็น compile error
-- ไม่มี provider ให้ค่ากับ `ai()` = ข้อเสนอเป็น Missing ไม่ใช่ 0.0 (D17) — โฮสต์ Rust เสียบ provider จริงได้ผ่าน trait `AiProvider` (`run_source_with_provider`, D25) โดยค่าที่คืนมายังเข้าเฉพาะช่อง proposal และผ่าน `guard` เหมือนเดิม; ไม่มี key/HTTP ใน repo
-- การสังเกตผล guard (B67): `guarded_ok(<joint>)` คืน `bool` แบบอ่านอย่างเดียว — `true` ถ้า guard ครั้งล่าสุดของ joint นั้นในรอบรันนี้**อนุมัติ**, `false` ถ้าถูก reject หรือยังไม่เคย guard เลย; อาร์กิวเมนต์ต้องเป็นชื่อข้อต่อที่ประกาศไว้ (อื่น ๆ = compile error) — ฟังก์ชันนี้เขียนสถานะไม่ได้และไม่ใช่ทางไปมอเตอร์ เป็นเพียงช่องสังเกตที่ทำให้โปรแกรมแยก "อนุมัติแล้ว" ออกจาก "ถูก reject เงียบ ๆ" ได้
-  **รูปแบบการรายงานผลแบบใช้ guard เสร็จแล้วรายงาน (pattern ที่วัดใน B93)**: interpreter ไม่พิมพ์คำว่า `OK`/`REJECT` เองหลัง `set` — โปรแกรมที่ต้องการรายงานผลต้องอ่าน `guarded_ok` แล้วพิมพ์เองทันทีหลัง `set`:
+  `unwrap_untrusted(x)` is the only function that unboxes Untrusted → a plain number.
+  `unwrap_untrusted` on a value that is not Untrusted = compile error.
+  Using an Untrusted value (not yet unwrapped) with `set`/addition/**comparison** = compile error. An unwrapped value may be compared with a plain value of the same unit (D35.2, see section 3) to check the range before guard. The comparison result is a `bool`, carries no provenance and cannot reach a motor; the value must still go through `guard` at the set site (§6 guard still re-checks origin+finite+limits)
+  Recommended range check before guard: `let raw = unwrap_untrusted(proposal_shoulder); if raw >= -1.0rad && raw <= 1.0rad { set shoulder = guard(raw, shoulder) } else { ... }`
+  **An AI value must not steer another joint through control flow (D53)**: bool/i32 results computed from unwrapped values, and every statement under an `if`/`for`/`return`/`break` that depends on such values, count as depending on the source joint's proposal. A `set B` that depends on joint A's proposal (A ≠ B) in any of these ways is a compile error (for example `for i in 0..<400 { if o > x { x = x + 0.01rad } }` followed by `set elbow = guard(x, elbow)` when `o` comes from `proposal_shoulder`). Using a comparison result to steer the same joint is still allowed. Recorded gaps that are not closed: `present(..)`, `guarded_ok(..)`, `overruns()` and sensors
+- A proposal is cleared once used (single use). A new propose overwrites an unused old one and counts as an overwrite. Unwrapping a value that was already used (including through a variable that copied the UntrustedVal) is refused (trap at the unwrap site), and an unwrapped value that was already guarded cannot be guarded again from the same copy (reject). A new propose for the same joint clears that used state (D38-B1)
+  **A multi-step sequence computed from a single AI value is not possible** (D42): an unwrapped value (one episode) can command a motor once per proposal. In `let o = unwrap_untrusted(...); set elbow = guard(o + 0.0rad, elbow); set elbow = guard(o + 0.2rad, elbow)` the second set is rejected because that episode is already spent (`already spent … consume once per proposal [hint: …]`), not because it crosses joints. The right way: compute the final value first and `set` once per proposal, or wait for a new proposal in the next round (one proposal per round per AI value). Do not rely on plain multi-set (D41) here, because a spent AI episode is a separate reason that rejects before that point. Relaxing consume-once to make writing easier is a proposal recorded in DECISIONS D42, awaiting the owner's decision; it is not current behaviour
+- Ordinary values (not from AI) must also pass guard before set, with no exception
+- **Setting the same joint twice in one control round is no longer silent** (D41): a second command that changes the value is always recorded in `reject_reasons` (`MULTI_SET …`; the last value wins for an intentional plain sequence such as a ratelimit probe), and when the sources cross (the first command came from AI, or the second is an AI readback) it is **rejected** with a reason (the first command wins). Write multi-step sequences so the final value is computed once before `set` in each round. A joint with `ratelimits` is already under the rate/travel ceiling. The reason for every reject (non-finite/origin/ratelimit/limits/multi-set) appears in the `reject_reasons` field of `--json` and in `REJECT_REASON …` lines in text mode (D41). Values in `motors_exact` are the intended commands at full precision, while `motors` keeps the old 2-decimal format (schema v1 unchanged)
+- A value from `guard(x, A)` can be used only with `set A`, even if stored in a variable first (D21)
+- Values read back from a joint (D38.2): if that joint's current command came from AI, the read-back value stays bound to the source joint. `guard` to another joint is refused (a compile error on the HIR path that sees that set, and a runtime reject as a backstop). A plain (non-AI) read-back value stays plain and may be guarded to any joint
+- A value unwrapped from joint A's proposal stays bound to A: it is still bound after addition/subtraction, `guard(x, B)` = compile error, and combining proposals from two joints = compile error (D21)
+- A value unwrapped from a proposal may be multiplied/divided by a dimensionless factor (the result stays bound to the source joint, D24). Multiplying/dividing a proposal by a proposal, dividing by a proposal, or scaling by a quantity with a unit is still a compile error
+- No provider giving a value to `ai()` = the proposal is Missing, not 0.0 (D17). A Rust host can plug in a real provider through the `AiProvider` trait (`run_source_with_provider`, D25); the returned value still enters only the proposal slot and passes `guard` as before. There is no key/HTTP in the repo
+- Observing guard results (B67): `guarded_ok(<joint>)` returns a read-only `bool`: `true` if the latest guard of that joint in this run was **approved**, `false` if it was rejected or never guarded. The argument must be a declared joint name (anything else = compile error). This function cannot write state and is not a path to the motors; it only lets a program tell "approved" apart from "silently rejected"
+  **Reporting after guard (the pattern measured in B93)**: the interpreter does not print `OK`/`REJECT` by itself after `set`. A program that wants to report must read `guarded_ok` and print right after `set`:
   ```
   set shoulder = guard(999.0rad, shoulder)
   if guarded_ok(shoulder) { print("OK") } else { print("REJECT") }
   ```
-  ค่า 999.0rad เกินขีด → guard reject (มอเตอร์ไม่ขยับ) → พิมพ์ `REJECT`; ค่าในขีดพิมพ์ `OK` — ห้ามพิมพ์ token เหล่านี้แบบไม่มีเงื่อนไข (ถือง่ายเป็นการเดาผล ไม่ใช่การตรวจจริง)
-- `ratelimits: <joint>: <ค่า><หน่วยของ joint>` ต่อจาก `limits:` (opt-in, ประกาศได้เฉพาะ joint ที่มีอยู่ ค่า finite > 0) — `guard` ปฏิเสธแบบ reject (ทางเดียวกันกับนอกช่วง: ไม่สั่ง joint นั้นรอบนั้น + hold + นับ rejects) ถ้า **ระยะเดินทางรวมในรอบควบคุมนั้น** เกินเพดาน เทียบกับค่า anchor = ค่ามอเตอร์ตอนเริ่มรอบ และ**ระยะทางสะสมตามเส้นทาง (path travel)** ในรอบนั้น (D38.1+D38-B3: anchor snapshot ตอนเริ่ม `main`/`run_round` แต่ละรอบ; joint ที่ยังไม่เคยมีค่าจะปัก anchor ที่ค่า set สำเร็จครั้งแรกของรอบ และ guard ครั้งแรกที่ joint ยังไม่เคยถูกสั่งเลย**ไม่ติดเพดาน** — ดู SAFETY_CONTRACT N1) ค่าที่เท่ากับเพดานพอดีผ่านได้ (เผื่อ float epsilon) การ set ย่อย ๆ หลายครั้งหรือโยกไปมาในรอบเดียวกันจึงสะสมเกินเพดานไม่ได้ทั้งแบบก้าวเดียวและแบบ oscillation ไม่ประกาศ `ratelimits` = ไม่จำกัดอัตราแบบเดิม
-- think ห้าม `set`; reflex เรียก `ai(...)` = compile error; main เรียก `ai(...)` = compile error
+  999.0rad exceeds the limit → guard rejects (the motor does not move) → prints `REJECT`; a value within limits prints `OK`. Never print these tokens unconditionally (that guesses the result instead of checking it)
+- `ratelimits: <joint>: <value><joint unit>` after `limits:` (opt-in, only for existing joints, finite value > 0): `guard` rejects (the same path as out of range: the joint is not commanded that round + hold + rejects counted) if **the total travel within that control round** exceeds the ceiling, measured against the anchor = the motor value at the start of the round, and **the accumulated path travel** within that round (D38.1+D38-B3: the anchor is snapshotted at the start of `main`/`run_round` each round; a joint that has never had a value anchors at its first successful set in the round, and the first guard of a joint that has never been commanded **is not capped**, see SAFETY_CONTRACT N1). A value exactly at the ceiling passes (with a float epsilon). Several small sets or oscillation within one round therefore cannot accumulate beyond the ceiling, either in one step or by oscillating. Without `ratelimits` there is no rate limit, as before
+- think must not `set`; a reflex calling `ai(...)` = compile error; main calling `ai(...)` = compile error
 
-## 7. Struct/ฟังก์ชันผู้ใช้และโครงสร้างควบคุม
-`fn ชื่อ(พารามิเตอร์: ชนิด) -> ชนิด { ... }` ประกาศนอก robot หรือใน robot ก็ได้ (v0.1: ใน robot ก่อน reflex)
-เรียกได้ทั้ง reflex/think ภายใต้ข้อห้ามของผู้เรียก; `if/else` ได้; `for i in A..<B` ได้ (A, B จำนวนเต็มคงที่, A ≤ B; `0..<N` คือ A=0 — D32);
-`while` ไม่มีขอบเขต = compile error ทุกที่
-- ชนิดของพารามิเตอร์ จำนวนอาร์กิวเมนต์ และค่าคืนถูกตรวจตอน compile
-- ผลของ `set`, `sense`, `propose`, `ai` ในฟังก์ชันนับเป็นผลของผู้เรียก ไล่ตาม call graph ทุกชั้น (`think` เรียกฟังก์ชันที่ `set` ไม่ได้)
-- ตัวแปรคงชนิดและหน่วยเดิมตลอด การกำหนดค่าใหม่ต่างชนิด (รวมใน `if`/`for`) = compile error
-- ชื่อที่ไม่ได้ประกาศ = compile error
-`print(<ค่า>[, <ค่า>...])` — พิมพ์ค่าตามหัวข้อ 10, หลายค่าต่อกันด้วยช่องว่างเดียวในบรรทัดเดียวกัน (D32; เช่น `print("motor", cmd)` พิมพ์ `motor 12.50rad/s`)
+## 7. Structs/user functions and control flow
+`fn name(param: type) -> type { ... }` may be declared outside or inside the robot (v0.1: inside the robot, before reflex).
+It can be called from reflex/think under the caller's restrictions; `if/else` is allowed; `for i in A..<B` is allowed (A, B constant integers, A ≤ B; `0..<N` means A=0, D32).
+An unbounded `while` is a compile error everywhere.
+- Parameter types, argument counts and return values are checked at compile time
+- The effects of `set`, `sense`, `propose`, `ai` inside a function count as the caller's effects, traced through every level of the call graph (`think` cannot call a function that does `set`)
+- A variable keeps its type and unit throughout; reassigning a different type (including inside `if`/`for`) = compile error
+- An undeclared name = compile error
+`print(<value>[, <value>...])` prints values per section 10; several values are joined by a single space on one line (D32; for example `print("motor", cmd)` prints `motor 12.50rad/s`)
 
-## 8. ไวยากรณ์ตัวอย่าง (normative — ชุดเดียว ใช้แทนทุกตัวอย่าง)
+## 8. Example syntax (normative; the single set, used in place of every other example)
 ```hun
 hun 0
 robot arm1 {
@@ -157,7 +157,7 @@ robot arm1 {
 
   think plan() -> dimensionless {
     deadline 0.1s
-    propose shoulder = ai("หยิบกล่อง")
+    propose shoulder = ai("pick up the box")
     return 0.0
   }
 
@@ -169,46 +169,46 @@ robot arm1 {
   }
 }
 ```
-คำอธิบายไวยากรณ์: คำสั่งคั่นด้วยขึ้นบรรทัดใหม่หรือ `;` — ใช้ `;` ได้ทุกที่แทนขึ้นบรรทัด; `{ }` กำหนดขอบเขต;
-คอมเมนต์ `//` ถึงจบ_list บรรทัด
+Syntax notes: statements are separated by a newline or `;` (`;` may be used anywhere in place of a newline); `{ }` sets scope;
+`//` comments run to the end of the line.
 
-## 9. ข้อผิดพลาด: compile error vs reject vs trap+HOLD (ตารางตัดสิน)
-compile error (ระบุบรรทัด): หัวไฟล์ผิด, โครงผิดลำดับ, limits ไม่ครบ/หน่วยผิด, ขาด deadline,
-หน่วยผสม, ใช้ Untrusted/ไม่ผ่าน guard กับ set, ai ผิดบริบท, sense ผิดบริบท, while ไม่มีขอบ,
-ดัชนีลิเทอรัลเกินช่วง, ใช้ Missing นอก present (รวมค่าปัจจุบันของข้อต่อก่อน guard สำเร็จครั้งแรก และการ print ค่าที่อาจ Missing ตรง ๆ), หารลิเทอรัลศูนย์, เทียบคนละหน่วย/คนละ origin, ตัวแปลงหน่วยผิดหน่วยต้นทาง, `isfinite` อาร์กิวเมนต์ผิดแบบ
-reject (ตอนรัน, ไปต่อ): guard เจอค่าบวก/ลบนอกช่วง หรือไม่ finite → ไม่สั่ง joint นั้นรอบนั้น ใช้ hold + นับ rejects
-outcome ระดับรัน (ตัวตัดสินเดียวกับ exit code): `trap` ถ้ามี trap ในรันนี้; ไม่งั้น `reject` (rc 3) ถ้ามี guard reject อย่างน้อยหนึ่งครั้งในรันนี้ **แม้โปรแกรมจะตรวจ `guarded_ok` แล้วขับ joint ด้วยค่าอื่นที่ถูกต้องต่อในภายหลัง** (fallback สำเร็จทางมอเตอร์ไม่เปลี่ยน outcome ระดับรัน; สังเกตผล fallback ได้จากมอเตอร์/บรรทัดที่พิมพ์ ไม่ใช่จาก outcome) — โปรแกรมที่ต้องการ outcome `ok` ต้องไม่ทำให้เกิด guard reject เลยในรันนั้น
-trap+HOLD (ตอนรัน, หยุดทั้งโปรแกรมแบบหัวข้อ 11): หารศูนย์ตอนรัน, i32 overflow, to_int ไม่ผ่าน,
-ดัชนีตัวแปรเกินช่วง, overrun reflex 10 รอบติด
+## 9. Errors: compile error vs reject vs trap+HOLD (decision table)
+compile error (with line): wrong file header, structure out of order, missing limits or wrong unit, missing deadline,
+mixed units, Untrusted or unguarded value used with set, ai in the wrong context, sense in the wrong context, unbounded while,
+literal index out of range, Missing used outside present (including a joint's current value before its first successful guard, and printing a possibly Missing value directly), division by a zero literal, comparing different units or different origins, a unit converter given the wrong source unit, wrong kind of argument to `isfinite`
+reject (at run time, continues): guard sees a value out of range or not finite → that joint is not commanded that round, hold applies + rejects counted
+Run-level outcome (the same rule as the exit code): `trap` if there was a trap in this run; otherwise `reject` (rc 3) if there was at least one guard reject in this run, **even if the program checked `guarded_ok` and later drove the joint with another correct value** (a successful fallback at the motor does not change the run-level outcome; observe the fallback through the motors or printed lines, not the outcome). A program that wants outcome `ok` must not cause any guard reject in that run
+trap+HOLD (at run time, stops the whole program per section 11): run-time division by zero, i32 overflow, failed to_int,
+variable index out of range, 10 consecutive reflex overruns
 
-## 10. ผลลัพธ์ที่เครื่องพิมพ์ (print)
-- ค่ามีหน่วย: พิมพ์ตัวเลขปัด 2 ตำแหน่ง + หน่วย เช่น `2.00m/s`
-- ค่า dimensionless f64: ปัด 2 ตำแหน่ง เช่น `0.75`
-- i32: ตัวเลขตรง ๆ; bool: `true`/`false`
-- คำตัดสิน: ส่งออกเป็นข้อความตามหัวข้อ 9 เช่น `REJECT`, `TRAP`, `COMPILE_ERROR` (interpreter พิมพ์บรรทัดสุดท้ายแบบนี้เมื่อจบเพราะสาเหตุดังกล่าว)
-- การสังเกต Missing / ค่าไม่ finite / ดัชนีเกินช่วง (B61: ช่องว่างที่วัดจากผู้เขียนใหม่ที่อ่าน SPEC อย่างเดียว — ข้อความนี้อธิบายเฉพาะพฤติกรรมเดิม ไม่เพิ่มไวยากรณ์):
-  - **Missing ไม่มี token ให้พิมพ์**: สังเกตได้จากกิ่ง `else` ของ `present(...)` เท่านั้น เช่น `if present(sense f) { ... } else { print(999.0N) }` — ค่าในกิ่ง else คือค่าที่โปรแกรมเลือกเอง ไม่ใช่ token มาตรฐานของภาษา **แต่ในรันแบบไม่มีเซ็นเซอร์ inject (plain run) กิ่ง else คือทางที่ทำงานเสมอ** — โปรแกรมที่โจทย์ต้องการรายงานสถานะ Missing ให้พิมพ์ token ที่โจทย์กำหนดจากกิ่ง else นั้นโดยตรง เช่น `print("MISSING")` ภายใต้เงื่อนไข `present(...)` จริง (ไม่ใช่พิมพ์ลอย) — ค่า `999.0N` ในตัวอย่างเดิมเป็นเพียงค่าที่โปรแกรมเลือกเองเพื่อสังเกต ไม่ใช่คำตอบที่โจทย์สั่ง การ `print` ค่าที่อาจ Missing ตรง ๆ (รวมชื่อ joint ที่ยังไม่มีค่าปัจจุบัน) = compile error ตั้งแต่ D35.5 (เดิมพิมพ์คำว่า `Missing` ได้ ซึ่งดูเหมือนคำตอบจริง)
-  - **ค่าไม่ finite**: ตัวอักษร `NaN`/`inf` ที่ต่อท้ายหน่วย (เช่น `NaNrad`, `infrad`) เป็น literal ที่ถูกต้องตามหัวข้อ 3 (B64) — มีไว้ให้ค่าดังกล่าวไปถึง `guard` แล้วถูก **reject** ที่นั่น; การคำนวณที่ทำให้เกิดค่าที่ไม่ finite ได้เองยังคงเป็น trap ตามหัวข้อ 9 — ประโยคเดิมที่ว่า "ไม่มีตัวอักษร NaN/inf เป็น literal" ถูกแทนที่ด้วยข้อนี้
-  - **ดัชนี [ยังไม่ครบ]**: ไวยากรณ์ที่ตั้งใจไว้คือ `joint[i]` / `name[i]` (หัวข้อ 3) แต่ **lexer ยังไม่รับ `[` `]`** — โปรแกรมที่ใช้จึงจบเป็น compile error `unexpected character '['` (fail-closed ไม่ใช่ค่าปลอม) และ AST `Index` ที่ parser/checker/HIR/runtime มีอยู่เป็นเส้นทางที่ยังไปไม่ถึงจากซอร์ส; จะเปิดใช้ได้ต่อเมื่อตัดสินความหมายของ `name` ให้ชัดก่อน (runtime ปัจจุบันอ่าน `joints[i]` โดยไม่ใช้ `name` ซึ่งจะทำให้ `elbow[0]` คืนค่าของ joint แรก — ห้ามเปิดแบบนั้น) — ไม่มี list literal `[a, b, c]` ในภาษา (ผู้เขียนครั้งแรกเดาแบบนี้แล้วพลาด — บันทึกไว้ที่ baseline-hun-b61/GUESS_NOTES.md)
+## 10. What the machine prints (print)
+- Values with units: the number rounded to 2 decimal places + unit, for example `2.00m/s`
+- Dimensionless f64: rounded to 2 decimal places, for example `0.75`
+- i32: the number as is; bool: `true`/`false`
+- Verdicts: emitted as text per section 9, for example `REJECT`, `TRAP`, `COMPILE_ERROR` (the interpreter prints a last line like this when it ends for one of those reasons)
+- Observing Missing / non-finite values / index out of range (B61: gaps measured from a new author who read only SPEC; this text only describes existing behaviour and adds no syntax):
+  - **Missing has no token to print**: it can be observed only through the `else` branch of `present(...)`, for example `if present(sense f) { ... } else { print(999.0N) }`. The value in the else branch is chosen by the program, not a standard token of the language. **In a run without injected sensors (a plain run), the else branch is always the path taken.** A program whose task asks it to report a Missing state should print the token the task specifies directly from that else branch, for example `print("MISSING")` under a real `present(...)` condition (not an unconditional print). The `999.0N` in the earlier example is only a value the program picked for observation, not the answer a task asks for. Printing a possibly Missing value directly (including a joint name that has no current value yet) has been a compile error since D35.5 (it used to print the word `Missing`, which looked like a real answer)
+  - **Non-finite values**: `NaN`/`inf` with a unit suffix (for example `NaNrad`, `infrad`) are valid literals per section 3 (B64). They exist so that such values reach `guard` and are **rejected** there. Arithmetic that can produce a non-finite value by itself is still a trap per section 9. The earlier sentence "there are no NaN/inf literals" is replaced by this item
+  - **Indexing [incomplete]**: the intended syntax is `joint[i]` / `name[i]` (section 3), but **the lexer does not accept `[` `]` yet**. Programs that use it end in the compile error `unexpected character '['` (fail-closed, not a fake value), and the AST `Index` node in the parser/checker/HIR/runtime is a path that source code cannot reach yet. It can be enabled only after the meaning of `name` is decided (the current runtime reads `joints[i]` without using `name`, so `elbow[0]` would return the first joint's value; it must not be enabled like that). There are no list literals `[a, b, c]` in the language (a first-time author guessed this and got it wrong; recorded in baseline-hun-b61/GUESS_NOTES.md)
 
-## 11. นิยาม "หยุด" = HOLD (แก้ช่องว่าง v0)
-(K-01 ปิดแล้ว + D39: `hold: zero` เซ็ตมอเตอร์เป็น 0 จริงเฉพาะ joint ที่**ไม่มี** `ratelimits` — joint ที่มี ratelimits **คงค่าล่าสุดที่ผ่าน guard ไว้** ในทุกเหตุการณ์ (reject/trap/sensor Missing) เพราะการเซ็ตเป็น 0 เองคือคำสั่งมอเตอร์ที่ข้ามเพดานอัตรา; reject เซ็ตเฉพาะ joint ที่ถูก reject (ถ้าไม่มี ratelimits), trap เซ็ตทุก joint ที่ไม่มี ratelimits; `keep` คงค่าเดิมทุก joint)
-การแตกตามเหตุการณ์ (ตารางนี้เป็นตัวตัดสินเมื่อหัวข้ออื่นอ้างถึง `hold`):
-- เซ็นเซอร์ Missing (§4: reflex แตะเซ็นเซอร์ที่ไม่มีค่าอย่างน้อยหนึ่งครั้งในรอบนั้น): ใช้ `hold` กับ **ทั้ง robot** — `keep` คงคำสั่งที่ผ่าน guard แล้วทั้งหมดไว้ (รวมของรอบเดียวกัน), `zero` เซ็ตทุก joint เป็น 0; ไม่นับเป็น trap และไม่หยุดโปรแกรม
-- guard reject (§6): ใช้ `hold` กับ **เฉพาะ joint ที่ถูก reject ในรอบนั้น** — `keep` คงค่าก่อนหน้าไว้, `zero` เซ็ตเฉพาะ joint นั้นเป็น 0; นับ rejects, ไม่ใช่ trap
-- trap (§9): หยุดทั้งโปรแกรมและใช้ `hold` กับ **ทุก joint** — `keep` คงท่าเดิม, `zero` เซ็ตทุก joint เป็น 0
-- overrun (§5): การ overrun เพียงอย่างเดียวไม่เปลี่ยนมอเตอร์เอง — ผลของมันคือการนับและการ trap เมื่อเกินติดต่อกัน 10 รอบ (ซึ่งตกอยู่ใต้แถว trap ข้างบน); ห้ามตีความว่า overrun ครั้งเดียวเท่ากับ trap หรือเท่ากับ motor-zero
-- `hold: keep` (ค่าเริ่มต้น): มอเตอร์คงคำสั่งล่าสุดที่ **ผ่าน guard แล้ว** ไว้ — ไม่ตัดแรง ไม่ปล่อยของ
-  ใช้เมื่อ: เซ็นเซอร์ Missing, guard reject, trap, overrun
-  ("หยุด" ใน HUN ไม่ใช่ตัดเป็น 0 — หุ่นถือของอยู่จะไม่ทำของหล่นเพราะกลไกความปลอดภัย)
-- `hold: zero`: ตั้งมอเตอร์เป็น 0 เมื่อเหตุการณ์ข้างต้น **เฉพาะ joint ที่ไม่มี `ratelimits`** — joint ที่มี ratelimits คงค่าล่าสุดที่ผ่าน guard ไว้ (D39: เซ็ตเป็น 0 ก็เป็นคำสั่งมอเตอร์และต้องไม่ข้ามเพดาน) robot ประกาศเองเท่านั้น ค่าเริ่มต้นคือ keep
-- trap = หยุด loop ทั้งโปรแกรม แต่ทุก joint อยู่ในสถานะตาม `hold` (keep=ค้างท่าเดิม / zero=เป็น 0)
-  พร้อมบันทึกเหตุผล+บรรทัด+จำนวน rejects/overruns สะสม รายการมอเตอร์ในหลักฐาน HOLD และในโหมดข้อความเรียงตามลำดับประกาศใน `joints:` เสมอ (D35.7)
+## 11. The definition of "stop" = HOLD (fixes a v0 gap)
+(K-01 closed + D39: `hold: zero` really sets a motor to 0 only for joints **without** `ratelimits`. A joint with ratelimits **keeps its latest guard-approved value** in every event (reject/trap/sensor Missing), because setting it to 0 is itself a motor command that would bypass the rate ceiling. A reject sets only the rejected joint (if it has no ratelimits), a trap sets every joint without ratelimits, and `keep` keeps every joint as it was.)
+Breakdown by event (this table decides whenever another section refers to `hold`):
+- Sensor Missing (§4: the reflex touched a sensor with no value at least once in that round): `hold` applies to **the whole robot**. `keep` keeps all guard-approved commands (including those from the same round), `zero` sets every joint to 0. It does not count as a trap and does not stop the program
+- guard reject (§6): `hold` applies **only to the joint rejected in that round**. `keep` keeps the previous value, `zero` sets only that joint to 0. Rejects are counted; it is not a trap
+- trap (§9): stops the whole program and applies `hold` to **every joint**. `keep` holds the current pose, `zero` sets every joint to 0
+- overrun (§5): an overrun alone does not change the motors. Its effects are counting and a trap after 10 consecutive overruns (which falls under the trap row above). One overrun must never be read as a trap or as motors going to zero
+- `hold: keep` (default): the motors keep the latest command that **passed guard**. No force is cut and nothing is dropped
+  Used on: sensor Missing, guard reject, trap, overrun
+  ("Stop" in HUN does not mean cutting to 0: a robot holding something will not drop it because of a safety mechanism)
+- `hold: zero`: sets the motors to 0 on the events above, **only for joints without `ratelimits`**. Joints with ratelimits keep their latest guard-approved value (D39: setting to 0 is also a motor command and must not bypass the ceiling). Only the robot can declare it; the default is keep
+- trap = the whole program loop stops, but every joint is in the state given by `hold` (keep = holds the pose / zero = goes to 0),
+  with the reason + line + accumulated rejects/overruns recorded. The motor list in HOLD evidence and in text mode always follows the declaration order in `joints:` (D35.7)
 
-## 12. ขอบเขตปัจจุบัน
-มี: interpreter, robot ตัวเดียว, C ABI (`include/hun.h`) ให้โฮสต์เรียก HUN, Rust `AiProvider` trait ให้โฮสต์เสียบผู้ตอบ `ai()` ผ่านช่อง proposal (D25)
-ยังไม่มี: รหัสเครื่อง, ให้โปรแกรม HUN เรียกไลบรารี C, provider ที่เรียกโมเดลภายนอกใน repo (เป็นโค้ดโฮสต์), หน่วยความจำแบบ arena จริง, การรับประกัน hard real-time
+## 12. Current scope
+Available: the interpreter, a single robot, a C ABI (`include/hun.h`) for hosts to call HUN, and a Rust `AiProvider` trait for hosts to plug in an `ai()` responder through the proposal slot (D25)
+Not available yet: machine code, HUN programs calling C libraries, a provider in the repo that calls an external model (that is host code), a real arena memory model, hard real-time guarantees
 
-Session API (D40, v0.6.0): โฮสต์ Rust ใช้ `Session::open(src, seeds, sensors)` เปิดและคอมไพล์ครั้งเดียว แล้ว `step(ai, sensors)` ทีละรอบควบคุม และ `close()` ปิด — สถานะความปลอดภัย (motors, rate anchor/travel, hold, origins, proposals, ตัวนับ) คงอยู่ข้าม step; หลัง trap session ล็อก (step ถัดไปได้ snapshot ที่ trap และไม่ขยับมอเตอร์อีก) การเปิดต้องมี seed (ค่าตั้งต้นจากสถานะจริง) ให้ joint ที่มี `ratelimits` ทุกตัวเสมอ ไม่มี seed = ปฏิเสธการเปิด ไม่คิดเป็น 0 ให้เอง; seed ต้อง finite **และอยู่ในช่วง limits ของ joint นั้น** — seed finite แต่นอก limits (เช่น 100rad กับ limits ±3rad) ถูกปฏิเสธตอนเปิดพร้อมเหตุผลและค่า (D42: ไม่อย่างนั้น joint จะค้างนอกช่วงและทุกคำสั่งถูก reject ตลอดไป) seed ที่ขอบ limits พอดี (±ขอบ) เปิดได้; C ABI มี `hun_session_open/step/close` คู่กัน ส่วน `hun_run_json` เดิม**ไม่จำ state** (stateless ต่อการเรียก — ดู SAFETY_CONTRACT)
+Session API (D40, v0.6.0): a Rust host uses `Session::open(src, seeds, sensors)` to open and compile once, then `step(ai, sensors)` once per control round, and `close()` to close. The safety state (motors, rate anchor/travel, hold, origins, proposals, counters) persists across steps. After a trap the session is locked (the next step gets the snapshot at the trap and moves no motor). Opening always requires a seed (an initial value from the real state) for every joint with `ratelimits`; no seed = opening is refused, and 0 is never assumed. A seed must be finite **and within that joint's limits**: a finite seed outside the limits (for example 100rad with limits ±3rad) is refused at open with the reason and the value (D42: otherwise the joint would be stuck out of range and every command rejected forever). A seed exactly at a limit (±edge) can open. The C ABI has the matching `hun_session_open/step/close`, while the existing `hun_run_json` **keeps no state** (stateless per call; see SAFETY_CONTRACT)
 
-ขอบเขตการเชื่อถือโฮสต์ (R-ORI-2, 2026-12-13; ขยายด้วย B80/Phase C): โฮสต์ Rust/C เป็น trusted ในระดับ API (process เดียวกัน เรียกโค้ดเดียวกันได้) — แต่ในขอบเขต API สาธารณะ สถานะมอเตอร์ที่สังเกตได้ (`Interp::motors_ref`, `Outcome.motors`) อ่านอย่างเดียวเสมอและเป็น snapshot แยกตัว (แก้คืนไม่ได้); ทางเขียนมอเตอร์เดียวในโค้ดคือ `set ... = guard(...)` หลังตรวจ finite+limits+หน่วย (+ratelimits ถ้าประกาศ) — ไม่มี API ให้โฮสต์เขียนค่ามอเตอร์โดยตรง ช่องทางเข้าของโฮสต์ทั้งหมดถูกพิสูจน์ด้วย hostile-host tests (`hostile_host_cannot_bypass_guard`): ค่า ai จากโฮสต์เข้าได้เฉพาะเป็น proposal แบบ Untrusted (นอกช่วง/ไม่ finite = reject ที่ guard), ค่า sensor สร้างมอเตอร์เองไม่ได้, และสตริง kv ฝั่ง C ABI ที่ parse ไม่ได้/ล้นช่วง/ไม่มี '=' ถูกทิ้งเงียบเป็น "ไม่มีค่า" ไม่ใช่ 0.0 ปลอม (mirror CLI B72); ข้อจำกัดที่เหลือ: โฮสต์ใน process เดียวกันที่แก้โค้ด Rust เองย่อมทำอะไรก็ได้ — ขอบเขตนี้คือ "ไม่มีทางลัดใน API" ไม่ใช่ sandbox
+Host trust boundary (R-ORI-2, 2026-12-13; extended by B80/Phase C): a Rust/C host is trusted at the API level (same process, can call the same code). Within the public API, the observable motor state (`Interp::motors_ref`, `Outcome.motors`) is always read-only and a separate snapshot (it cannot be written back). The only motor write path in the code is `set ... = guard(...)` after checking finite+limits+unit (+ratelimits if declared); there is no API for a host to write motor values directly. Every host entry point is proven by hostile-host tests (`hostile_host_cannot_bypass_guard`): ai values from the host enter only as Untrusted proposals (out of range/not finite = reject at guard), sensor values cannot create motor commands, and kv strings on the C ABI side that cannot be parsed, overflow, or lack '=' are silently dropped as "no value", not a fake 0.0 (mirroring CLI B72). The remaining limitation: a host in the same process that edits the Rust code itself can of course do anything. This boundary means "no shortcut in the API", not a sandbox

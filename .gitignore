@@ -1,4 +1,4 @@
-# toolchains / build artifacts — ห้ามแตะ hidden/ (ไม่มีใน repo นี้ โฟลเดอร์นี้ถูกย้ายออกโดยผู้ใช้)
+# toolchains / build artifacts. Do not touch hidden/ (not in this repo; the owner moved this folder out)
 .venv/
 .cargo/
 .rustup/
