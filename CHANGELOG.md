@@ -5,6 +5,18 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ## [Unreleased]
 
+### Changed
+- **README, website and brand assets (presentation only; no language,
+  test or gate change).** New mark (two rails joined only by a valve: the
+  guard), wordmark, hero banner, social preview and diagrams
+  (`assets/diagrams/trust-boundary.svg` replaces `safety-pipeline.svg`).
+  Colors carry meaning across all of them: amber = Untrusted AI value,
+  cyan = guarded path, red = reject. README rewritten around verified
+  v0.8.0 output; stale example outputs and test counts corrected (103
+  tests at `e946c61`). `docs/index.html` rebuilt as a dependency-free
+  single page; GitHub Pages serves only `docs/`, so the diagrams it uses
+  are copied into `docs/assets/` and must be re-copied when the originals change.
+
 ## [0.8.0] - 2026-12-18
 Alpha (0.x): interpreter and simulation evidence only; not hard real-time,
 not hardware safety. MINOR bump because of the D53 language change below.

@@ -3,90 +3,513 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HUN — Documentation</title>
-<meta name="description" content="HUN: safety-first programming language for robot/AI brains. Units as types, guard() before any motor, AI output is Untrusted.">
+<title>HUN: a safety-first programming language for robot control</title>
+<meta name="description" content="HUN is a programming language for robot control in which AI output cannot reach a motor without passing guard(). Units are types, AI values are Untrusted, and failures hold the robot's pose. Alpha, simulation only.">
+<meta name="theme-color" content="#0E1116">
+<link rel="icon" href="assets/hun-mark.svg" type="image/svg+xml">
+<link rel="canonical" href="https://muf-finen.github.io/hun-lang/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="HUN: a safety-first programming language for robot control">
+<meta property="og:description" content="AI output is Untrusted. The only path to a motor is guard(). Alpha, simulation only.">
+<meta property="og:url" content="https://muf-finen.github.io/hun-lang/">
+<meta property="og:image" content="https://muf-finen.github.io/hun-lang/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
 <style>
-  :root{color-scheme:light dark}
-  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:880px;margin:2rem auto;padding:0 1rem;line-height:1.6}
-  code,pre{background:rgba(127,127,127,.15);border-radius:6px}
-  pre{padding:1rem;overflow:auto}
-  code{padding:.1rem .3rem}
-  pre code{padding:0;background:none}
-  table{border-collapse:collapse} td,th{border:1px solid rgba(127,127,127,.4);padding:.4rem .6rem}
-  .badge{display:inline-block;border:1px solid rgba(127,127,127,.5);border-radius:999px;padding:.1rem .6rem;margin-right:.4rem;text-decoration:none}
+:root{
+  --bg:#0E1116; --panel:#151A21; --panel-2:#1A2029; --line:#273040;
+  --text:#E6EBF1; --muted:#8B97A6; --dim:#6B7685;
+  --guard:#3FD6E8; --ai:#F2B544; --reject:#F0565C; --num:#A9BCCF;
+  --sans:"Segoe UI Variable Text","Segoe UI",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Inter,Roboto,Arial,sans-serif;
+  --display:"Segoe UI Variable Display","Segoe UI",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Inter,Roboto,Arial,sans-serif;
+  --mono:ui-monospace,"Cascadia Code","JetBrains Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  --wrap:1120px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 var(--sans);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+a{color:var(--guard);text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{color:#8BE8F3}
+:focus-visible{outline:2px solid var(--guard);outline-offset:3px;border-radius:4px}
+code,pre,kbd{font-family:var(--mono);font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0}
+*{scrollbar-color:var(--line) transparent;scrollbar-width:thin}
+:not(pre)>code{font-size:.88em;background:var(--panel-2);border:1px solid var(--line);border-radius:5px;padding:.08em .38em;color:var(--text)}
+.wrap{max-width:var(--wrap);margin:0 auto;padding:0 24px}
+.skip{position:absolute;left:-999px;top:8px;background:var(--guard);color:var(--bg);padding:8px 12px;border-radius:6px;z-index:10}
+.skip:focus{left:8px}
+
+/* header */
+header.top{position:sticky;top:0;z-index:5;background:rgba(14,17,22,.86);backdrop-filter:saturate(140%) blur(10px);border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;align-items:center;gap:28px;height:60px}
+.brand{display:flex;align-items:center;gap:10px;color:var(--text);text-decoration:none;font:700 18px/1 var(--display);letter-spacing:.14em}
+.brand img{width:26px;height:26px}
+nav.links{display:flex;gap:22px;margin-left:auto;font-size:14.5px}
+nav.links a{color:var(--muted);text-decoration:none}
+nav.links a:hover{color:var(--text)}
+.gh{font-size:14px;color:var(--text);text-decoration:none;border:1px solid var(--line);border-radius:8px;padding:7px 12px;white-space:nowrap}
+.gh:hover{border-color:var(--muted);color:var(--text)}
+@media (max-width:860px){nav.links{display:none}.gh{margin-left:auto}}
+
+/* hero */
+.hero{padding:76px 0 28px}
+.hero .grid{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:48px;align-items:start}
+.hero pre{font-size:13px}
+@media (max-width:1080px){.hero .grid{grid-template-columns:1fr;gap:40px}h1{max-width:18ch}}
+.release{display:inline-flex;gap:10px;align-items:center;font-size:13.5px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 12px 4px 6px;text-decoration:none;margin-bottom:26px}
+.release b{font-weight:600;color:var(--bg);background:var(--ai);border-radius:999px;padding:1px 9px;font-size:12.5px}
+.release:hover{color:var(--text);border-color:var(--muted)}
+h1{font:650 clamp(2.3rem,4.6vw,3.6rem)/1.06 var(--display);letter-spacing:-.025em;margin:0 0 22px;max-width:15ch}
+.lede{font-size:1.15rem;color:var(--muted);max-width:52ch;margin:0 0 30px}
+.lede strong{color:var(--text);font-weight:600}
+.cta{display:flex;flex-wrap:wrap;gap:12px}
+.btn{display:inline-block;font-weight:600;font-size:15px;text-decoration:none;border-radius:8px;padding:11px 18px;border:1px solid var(--line);color:var(--text)}
+.btn.primary{background:var(--guard);border-color:var(--guard);color:#071317}
+.btn.primary:hover{background:#7FE6F2;color:#071317}
+.btn:hover{border-color:var(--muted);color:var(--text)}
+.tagline{margin:34px 0 0;color:var(--dim);font-size:14px}
+
+/* code */
+.code{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.code .bar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);font:13px var(--mono);color:var(--muted)}
+.code .bar .tag{font-family:var(--sans);font-size:12.5px;padding:2px 9px;border-radius:999px;border:1px solid}
+.tag.ok{color:var(--guard);border-color:rgba(63,214,232,.4)}
+.tag.err{color:var(--reject);border-color:rgba(240,86,92,.45)}
+pre{margin:0;padding:18px 20px;overflow-x:auto;font-size:13.8px;line-height:1.7;tab-size:2}
+pre.out{background:#0B0E12;border-top:1px solid var(--line);color:var(--muted);font-size:13px;padding:14px 20px}
+pre.out .r{color:var(--reject)} pre.out .ok{color:var(--guard)} pre.out .p{color:var(--dim)}
+.k{color:#C9D3DE;font-weight:600}
+.g{color:var(--guard);font-weight:600}
+.a{color:var(--ai)}
+.n{color:var(--num)}
+.c{color:var(--dim);font-style:italic}
+.s{color:#B8C7A0}
+
+/* signature trace */
+.trace{margin:56px 0 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:
+  linear-gradient(var(--bg),var(--bg)) padding-box,
+  repeating-linear-gradient(90deg,transparent 0 31px,#161C24 31px 32px);}
+.trace svg{display:block;width:100%;height:auto;max-height:220px}
+.trace .pulse{opacity:0}
+@media (prefers-reduced-motion:no-preference){
+  .trace .pulse.go{animation:travel 2.6s cubic-bezier(.45,0,.2,1) .6s 1 forwards}
+  .trace .pulse.bad{animation:travelBad 2.6s cubic-bezier(.45,0,.2,1) 1.4s 1 forwards}
+}
+@keyframes travel{0%{opacity:1;offset-distance:0%}92%{opacity:1}100%{opacity:1;offset-distance:100%}}
+@keyframes travelBad{0%{opacity:1;offset-distance:0%}100%{opacity:1;offset-distance:100%}}
+
+/* sections */
+section{padding:88px 0 0}
+section:last-of-type{padding-bottom:40px}
+h2{font:650 clamp(1.7rem,3vw,2.3rem)/1.15 var(--display);letter-spacing:-.02em;margin:0 0 14px}
+h3{font:600 1.08rem/1.3 var(--sans);margin:0 0 8px}
+.intro{color:var(--muted);max-width:66ch;margin:0 0 36px;font-size:1.05rem}
+.figure{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.figure img{display:block;width:100%;height:auto}
+.figure.demo{margin-top:32px;max-width:760px}
+@media (max-width:640px){.trace{display:none}.figure{overflow-x:auto}.figure img{min-width:720px}.figure.demo img{min-width:0}.figure figcaption{position:sticky;left:0}}
+.figure figcaption{padding:12px 18px;border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
+
+/* rules */
+.rules{border-top:1px solid var(--line)}
+.rule{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.6fr) 110px;gap:28px;padding:22px 0;border-bottom:1px solid var(--line)}
+.rule .f{color:var(--muted)}
+.rule .f b{display:block;color:var(--text);font-weight:600;margin-bottom:2px}
+.rule .when{font-size:13px;color:var(--muted);text-align:right;white-space:nowrap}
+.rule .when span{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+.rule .when .rt{border-color:rgba(63,214,232,.45);color:var(--guard)}
+@media (max-width:760px){.rule{grid-template-columns:1fr;gap:6px}.rule .when{text-align:left}}
+
+/* examples */
+.examples{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.examples .code pre{font-size:13px}
+.examples p{color:var(--muted);font-size:14.5px;margin:0;padding:14px 20px 0}
+@media (max-width:1000px){.examples{grid-template-columns:1fr}}
+
+/* evidence */
+.table{width:100%;border-collapse:collapse;font-size:15px}
+.table th{text-align:left;font-weight:600;color:var(--muted);font-size:13.5px;padding:0 16px 12px 0;border-bottom:1px solid var(--line)}
+.table td{padding:16px 16px 16px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.table td:first-child{font-weight:600;white-space:nowrap}
+.table td:last-child{font-family:var(--mono);font-size:13px;color:var(--muted);white-space:nowrap}
+.table .em{color:var(--ai)}
+.scroll{overflow-x:auto}
+.note{margin:22px 0 0;color:var(--muted);font-size:14.5px;max-width:72ch}
+
+/* status */
+.status{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.status > div{background:var(--panel);padding:22px}
+.status h3{display:flex;align-items:center;gap:9px}
+.status h3 i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.status ul{margin:0;padding:0 0 0 18px;color:var(--muted);font-size:14.5px}
+.status li{margin:0 0 6px}
+@media (max-width:1000px){.status{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:600px){.status{grid-template-columns:1fr}}
+
+/* install */
+.steps{counter-reset:s;display:grid;gap:18px;max-width:820px;padding:0;margin:0;list-style:none}
+.steps li{counter-increment:s;display:grid;grid-template-columns:34px minmax(0,1fr);gap:16px}
+.steps li::before{content:counter(s);font:600 14px/32px var(--mono);text-align:center;width:32px;height:32px;border:1px solid var(--line);border-radius:50%;color:var(--muted)}
+.steps .code{margin-top:10px}
+.steps p{margin:4px 0 0;color:var(--muted)}
+.opts{margin-top:30px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;max-width:980px}
+.opts > div{border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+.opts p{margin:0;color:var(--muted);font-size:14.5px}
+@media (max-width:760px){.opts{grid-template-columns:1fr}}
+
+/* roadmap */
+.miles{list-style:none;margin:0;padding:0;border-left:2px solid var(--line);max-width:760px}
+.miles li{position:relative;padding:0 0 18px 26px}
+.miles li::before{content:"";position:absolute;left:-7px;top:7px;width:12px;height:12px;border-radius:50%;background:var(--bg);border:2px solid var(--line)}
+.miles li.done::before{background:var(--guard);border-color:var(--guard)}
+.miles li.part::before{border-color:var(--guard)}
+.miles b{font-weight:600}
+.miles span{color:var(--muted)}
+
+/* docs */
+.docs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.docs a{display:block;text-decoration:none;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+.docs a:hover{border-color:var(--guard)}
+.docs a b{display:block;font-family:var(--mono);font-size:14.5px;color:var(--guard);font-weight:600;margin-bottom:4px}
+.docs a span{color:var(--muted);font-size:14.5px}
+@media (max-width:900px){.docs{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){.docs{grid-template-columns:1fr}}
+
+footer{margin-top:96px;border-top:1px solid var(--line);padding:36px 0 56px;color:var(--muted);font-size:14.5px}
+footer .wrap{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:40px}
+footer p{margin:0 0 10px;max-width:60ch}
+footer .limits{border-left:3px solid var(--ai);padding-left:16px}
+footer ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+@media (max-width:760px){footer .wrap{grid-template-columns:1fr}.hero .grid{grid-template-columns:1fr;gap:40px}.hero{padding-top:48px}}
 </style>
 </head>
 <body>
-<h1>HUN — Documentation</h1>
-<p><a class="badge" href="https://github.com/muf-finen/hun-lang">GitHub repo</a>
-<a class="badge" href="https://github.com/muf-finen/hun-lang/releases">Releases / binaries</a>
-<a class="badge" href="https://github.com/muf-finen/hun-lang/actions/workflows/ci.yml">CI status</a></p>
+<a class="skip" href="#main">Skip to content</a>
 
-<p><strong>Current release: v0.7.0 (alpha).</strong> HUN (หุ่น = "robot" in Thai) is a new, safety-first language for robot
-control, built from scratch: its own lexer, parser, unit/safety checker and
-interpreter in Rust (std only, no LLVM).</p>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="HUN home"><img src="assets/hun-mark.svg" alt="" width="26" height="26">HUN</a>
+    <nav class="links" aria-label="Sections">
+      <a href="#why">Why HUN</a>
+      <a href="#language">Language</a>
+      <a href="#evidence">Evidence</a>
+      <a href="#status">Status</a>
+      <a href="#install">Install</a>
+      <a href="#docs">Docs</a>
+    </nav>
+    <a class="gh" href="https://github.com/muf-finen/hun-lang">GitHub</a>
+  </div>
+</header>
 
-<h2>Why HUN exists</h2>
-<ul>
-  <li><strong>Units are types</strong> — <code>0.5rad + 2.0s</code> is a compile error; <code>N × m = J</code> is fine.</li>
-  <li><strong>The only path to a motor is <code>guard()</code></strong> — finite + range + unit checks plus the optional per-round <code>ratelimits</code> travel cap, for human and AI values alike. No silent clipping: out-of-range is a counted <em>reject</em>.</li>
-  <li><strong>AI output is <code>Untrusted&lt;T&gt;</code></strong> — it cannot reach a motor directly. It flows <code>propose → present → unwrap_untrusted → guard → set</code>.</li>
-  <li><strong>Two clocks</strong> — <code>reflex</code> (deadline-bound fast loop) and <code>think</code> (slow planner) cannot write each other's state.</li>
-  <li><strong>Stop means HOLD</strong> — on trap/reject the robot keeps its last guarded pose (<code>hold: keep</code>, default) instead of cutting torque and dropping the load.</li>
-  <li><strong>Missing ≠ crash</strong> — sensors/proposals are <code>Value | Missing</code>; using a possibly-missing value without <code>present()</code> is a compile error.</li>
-</ul>
+<main id="main">
+<div class="hero" id="top">
+  <div class="wrap grid">
+    <div>
+      <a class="release" href="https://github.com/muf-finen/hun-lang/releases/latest"><b>v0.8.0</b>Alpha, simulation only. See the release notes</a>
+      <h1>AI can suggest the motion. Only the guard can command it.</h1>
+      <p class="lede">HUN is a programming language for robot control. Units are types, AI output is <code>Untrusted</code>, and the only path to a motor is <code>guard()</code>. Mistakes that would move a robot the wrong way are compile errors or counted rejects, never silent.</p>
+      <div class="cta">
+        <a class="btn primary" href="#install">Get started</a>
+        <a class="btn" href="https://github.com/muf-finen/hun-lang/blob/main/SPEC.md">Read the spec</a>
+      </div>
+      <p class="tagline">Safety at the core. Intelligence in motion. หุ่น (<i>hun</i>) means robot in Thai.</p>
+    </div>
 
-<h2>Quick start</h2>
-<pre><code># Windows x86-64 binary from Releases, or build (Rust stable):
-cargo build --release
+    <div class="code" role="group" aria-label="Example: an AI proposal guarded before it reaches the shoulder joint">
+      <div class="bar"><span>examples/pick.hun</span><span class="tag ok">compiles</span></div>
+<pre><code data-hun>think plan() -> dimensionless {
+  deadline 0.1s
+  propose shoulder = ai("pick the box")
+  return 0.0
+}
 
-./target/release/hun-interp examples/pick.hun --rounds 1 --ai shoulder=0.5
-# shoulder=0.50rad
-# OK</code></pre>
+reflex control() -> rad {
+  deadline 0.002s
+  if present(proposal_shoulder) {
+    set shoulder = guard(unwrap_untrusted(proposal_shoulder), shoulder)
+  }
+  return 0.0rad
+}</code></pre>
+<pre class="out" aria-label="Output"><span class="p">$ hun-interp examples/pick.hun --rounds 1 --ai shoulder=0.5</span>
+shoulder=0.5rad
+<span class="ok">OK</span>
+<span class="p">$ hun-interp examples/pick_phases.hun --rounds 1 --ai shoulder=9.9</span>
+0.75rad
+6.00J
+REJECT_REASON line 14: joint 'shoulder' value 9.9 out of range [-3, 3] (limits)
+<span class="r">REJECT</span></pre>
+    </div>
+  </div>
 
-<p>A program that tries to drive a motor straight from AI output is rejected
-at compile time:</p>
-<pre><code>$ hun-interp examples/bad_direct_ai.hun
-COMPILE_ERROR
-HIR effect check: line 15: set needs Guarded&lt;T&gt; from guard(..., shoulder), got Unknown [hint: route the value through guard(...): set &lt;joint&gt; = guard(&lt;value&gt;, &lt;joint&gt;)]</code></pre>
+  <div class="trace" aria-hidden="true">
+    <div class="wrap">
+      <svg viewBox="0 0 1120 200" font-family="ui-monospace,'Cascadia Code',SFMono-Regular,Menlo,Consolas,monospace" font-size="14">
+        <defs>
+          <marker id="tc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3FD6E8"/></marker>
+          <marker id="tr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#F0565C"/></marker>
+        </defs>
+        <text x="20" y="54" fill="#F2B544">ai("pick the box")</text>
+        <circle cx="28" cy="80" r="6" fill="#F2B544"/>
+        <path d="M34 80H612" stroke="#F2B544" stroke-width="2.5" stroke-dasharray="7 7"/>
+        <text x="120" y="112" fill="#8B97A6">propose</text>
+        <text x="250" y="112" fill="#8B97A6">present()</text>
+        <text x="400" y="112" fill="#8B97A6">unwrap_untrusted()</text>
+        <path d="M662 30V180" stroke="#273040" stroke-width="2" stroke-dasharray="3 5"/>
+        <text x="642" y="194" text-anchor="end" fill="#6B7685">untrusted</text>
+        <text x="682" y="194" fill="#6B7685">guarded</text>
+        <path d="M620 62L662 80L620 98Z M704 62L662 80L704 98Z" fill="#3FD6E8"/>
+        <path d="M662 80V48M650 48H674" stroke="#3FD6E8" stroke-width="2.5" stroke-linecap="round"/>
+        <text x="662" y="36" text-anchor="middle" fill="#3FD6E8">guard(x, shoulder)</text>
+        <path d="M704 80H1000" stroke="#3FD6E8" stroke-width="2.5" marker-end="url(#tc)"/>
+        <text x="1012" y="85" fill="#E6EBF1">set shoulder</text>
+        <path d="M662 98V150H1000" stroke="#F0565C" stroke-width="2" fill="none" marker-end="url(#tr)"/>
+        <text x="682" y="140" fill="#F0565C">REJECT: NaN, out of range, wrong unit</text>
+        <text x="1012" y="155" fill="#E6EBF1">HOLD</text>
+        <circle class="pulse go" r="5" fill="#F2B544" style="offset-path:path('M28 80H662H1000')"/>
+        <circle class="pulse bad" r="5" fill="#F0565C" style="offset-path:path('M28 80H662V150H1000')"/>
+      </svg>
+    </div>
+  </div>
+</div>
 
-<h2>Demo (MuJoCo)</h2>
-<p><img src="https://raw.githubusercontent.com/muf-finen/hun-lang/main/demo/pick2_sheet.png" alt="HUN MuJoCo pick demo storyboard" style="max-width:100%"></p>
-<p>Guarded descent + tendon pinch + lift. <strong>Disclosure:</strong> the demo
-defaults to a friction grasp (<code>GRASP=friction</code>, the path the CI job
-measures: friction-only lift); <code>GRASP=weld</code> is an opt-in rigid-connect
-model kept for comparison. Both behaviours are measured
-and documented in <code>demo/mujoco_pick2.py</code>.</p>
+<section id="why">
+  <div class="wrap">
+    <h2>Why HUN exists</h2>
+    <p class="intro">Robot programs fail in ways general-purpose languages have no words for. HUN gives each failure a rule that is either enforced before the program runs or checked on every motor command.</p>
+    <div class="rules">
+      <div class="rule"><div class="f"><b>Units mixed up</b>radians added to seconds, degrees read as radians</div><div>Units are types. <code>0.5rad + 2.0s</code> does not compile, while <code>2.0N * 3.0m</code> is <code>6.00J</code>. Conversions go only through <code>to_rad</code>, <code>to_deg</code>, <code>to_m</code> and <code>to_mm</code>.</div><div class="when"><span>compile time</span></div></div>
+      <div class="rule"><div class="f"><b>Bad values reach a motor</b>NaN, infinity, out of range, too fast</div><div><code>set j = guard(x, j)</code> is the only way to command a motor. The guard checks finiteness, unit, limits, the per-round rate cap and one command per joint per round. A failure is a counted reject with a reason. Values are never clipped.</div><div class="when"><span class="rt">every command</span></div></div>
+      <div class="rule"><div class="f"><b>Model output drives an actuator</b>raw, unchecked, or aimed at the wrong joint</div><div>AI values are <code>Untrusted</code>. They follow <code>propose → present → unwrap_untrusted → guard → set</code> and stay bound to the joint they were proposed for, through arithmetic, functions and control flow.</div><div class="when"><span>compile time</span></div></div>
+      <div class="rule"><div class="f"><b>The planner moves the arm</b>slow code in the fast loop, or the reverse</div><div><code>think</code> plans and may only propose. <code>reflex</code> is deadline-bound and is the only place that sets motors: no <code>ai()</code> and only bounded loops.</div><div class="when"><span>compile time</span></div></div>
+      <div class="rule"><div class="f"><b>A missing reading becomes zero</b>a sensor drops out, a model does not answer</div><div>Sensors and proposals are <code>Value | Missing</code>. A possibly-missing value can be used only inside <code>present(...)</code>. No answer means <code>Missing</code>, never an invented <code>0.0</code>.</div><div class="when"><span>compile time</span></div></div>
+      <div class="rule"><div class="f"><b>Stopping drops the load</b>torque cut on the first error</div><div>On a reject or trap the robot holds. <code>hold: keep</code>, the default, keeps the last guarded pose. <code>hold: zero</code> is opt-in per robot.</div><div class="when"><span class="rt">on failure</span></div></div>
+    </div>
+  </div>
+</section>
 
-<h2>Deployment</h2>
-<table>
-<tr><th>Platform</th><th>How</th></tr>
-<tr><td>Windows / Linux / macOS (x86-64)</td><td>GitHub Releases binaries (built by <code>.github/workflows/release.yml</code> on <code>v*</code> tags) + SHA-256 files</td></tr>
-<tr><td>Any other platform</td><td><code>cargo build --release</code> from source (Rust stable, std only)</td></tr>
-<tr><td>Docs (this site)</td><td>GitHub Pages from <code>docs/</code> via <code>.github/workflows/pages.yml</code></td></tr>
-<tr><td>CI gates</td><td><code>.github/workflows/ci.yml</code>: dangerous suites rejected, safe suites accepted, README example runs</td></tr>
-</table>
+<section id="boundary">
+  <div class="wrap">
+    <h2>The trust boundary</h2>
+    <p class="intro">Every step before the guard is checked by the compiler. The guard is the one runtime check, and it applies to human-written values and AI values alike.</p>
+    <figure class="figure">
+      <img src="assets/trust-boundary.svg" width="1200" height="560" loading="lazy" alt="AI output enters through propose in think as Untrusted or Missing, is read only inside present() in reflex, unwrapped with unwrap_untrusted (bound to its joint, consumed once), and must pass guard(x, j) before set j. A failed guard is REJECT, exit 3, and HOLD applies. Any other route to set is a COMPILE_ERROR.">
+      <figcaption>Specified in SPEC §6. Each property is listed with its test in SAFETY_CONTRACT.md.</figcaption>
+    </figure>
+  </div>
+</section>
 
-<h2>Evidence, not claims</h2>
-<ul>
-  <li><code>safety-tests/</code> + <code>safety-tests-v2/</code> — dangerous programs must be rejected, safe ones must run.</li>
-  <li><code>adversarial/</code> — red-team programs written to break the guard.</li>
-  <li><code>KNOWN_ISSUES.md</code> — what does not work yet.</li>
-  <li><code>DECISIONS.md</code> — every design decision with its reason.</li>
-  <li><code>SPEC.md</code> — the language specification.</li>
-  <li><code>SAFETY_CONTRACT.md</code> — every guaranteed property, its test, and what is NOT guaranteed (no e-stop/watchdog replacement).</li>
-  <li><code>AUTHOR_GUIDE.md</code> — authoring guide with machine-tested examples.</li>
-</ul>
+<section id="language">
+  <div class="wrap">
+    <h2>The language, by example</h2>
+    <p class="intro">Each output below is copied from <code>hun-interp</code> v0.8.0. The first and last examples run in CI on every push.</p>
+    <div class="examples">
+      <div class="code">
+        <div class="bar"><span>examples/hello.hun</span><span class="tag ok">runs</span></div>
+        <p>Units are physical dimensions, so they multiply and divide correctly.</p>
+<pre><code data-hun>main {
+  set shoulder = guard(0.5rad, shoulder)
+  print(2.0N * 3.0m)
+  print(1.0m / 0.5s)
+}</code></pre>
+<pre class="out">6.00J
+2.00m/s
+<span class="ok">OK</span></pre>
+      </div>
+      <div class="code">
+        <div class="bar"><span>a unit mistake</span><span class="tag err">compile error</span></div>
+        <p>Adding an angle to a duration is caught before anything runs.</p>
+<pre><code data-hun>main {
+  let t = 0.5rad + 2.0s
+}</code></pre>
+<pre class="out"><span class="r">COMPILE_ERROR</span>
+HIR effect check: line 14: unit mismatch
+in '+': "rad" vs "s"</pre>
+      </div>
+      <div class="code">
+        <div class="bar"><span>examples/bad_direct_ai.hun</span><span class="tag err">compile error</span></div>
+        <p>Model output wired straight to a motor has no path to compile.</p>
+<pre><code data-hun>main {
+  set shoulder = ai("pick the box")
+}</code></pre>
+<pre class="out"><span class="r">COMPILE_ERROR</span>
+HIR effect check: line 15: set needs
+Guarded&lt;T&gt; from guard(..., shoulder),
+got Unknown</pre>
+      </div>
+    </div>
+  </div>
+</section>
 
-<h2>Roadmap</h2>
-<ol>
-  <li>Real AI provider path through the same Untrusted &#8594; present &#8594; unwrap &#8594; guard chain (host code; the <code>AiProvider</code> seam landed in D25 — no key/HTTP in this repo).</li>
-  <li>Codegen beyond M5 slice 1 (the <code>.hun &#8594; Rust</code> transpiler with no LLVM is proven on 177 programs; further slices need an ADR).</li>
-  <li>Perception / memory / planning layers above the reflex/think split.</li>
-  <li>C library calls through the same guard path; contact/grasp research beyond the current friction-default demo.</li>
-</ol>
+<section id="architecture">
+  <div class="wrap">
+    <h2>Architecture</h2>
+    <p class="intro">Rust, <code>std</code> only, no LLVM. The interpreter and the <code>--compile</code> transpiler share one checked intermediate representation, so a program that fails the gate never runs on either path.</p>
+    <figure class="figure">
+      <img src="assets/compiler-pipeline.svg" width="1200" height="400" loading="lazy" alt="file.hun goes through lexer, parser, checker (units, provenance) and HIR gate (effects, AI flow). Any failure is COMPILE_ERROR, exit 2. The checked HIR runs in the interpreter (CLI, Rust library, C ABI) or is transpiled with --compile to Rust and built with rustc. Run outcomes: OK 0, REJECT 3, TRAP 4.">
+    </figure>
+    <figure class="figure" style="margin-top:20px">
+      <img src="assets/reflex-think.svg" width="1200" height="500" loading="lazy" alt="main runs once; then each control round runs think (deadline 0.1s, may only propose) and then reflex (deadline 0.002s, sets motors through guard). Ten consecutive reflex overruns trap the program and the robot holds. Not hard real-time.">
+      <figcaption>Two clocks. Deadlines are measured on the wall clock of a general-purpose OS; overruns are counted, not prevented.</figcaption>
+    </figure>
+  </div>
+</section>
 
-<p>License: MIT. Contributions: see <code>CONTRIBUTING.md</code> on GitHub — including the
-rule that tests/expected outputs are never edited to make the checker pass.</p>
+<section id="evidence">
+  <div class="wrap">
+    <h2>Evidence, with the command behind it</h2>
+    <p class="intro">A number appears here only with the command that produced it. Re-run the command on the commit you care about before quoting one.</p>
+    <div class="scroll">
+    <table class="table">
+      <thead><tr><th scope="col">Area</th><th scope="col">Result</th><th scope="col">Reproduce</th></tr></thead>
+      <tbody>
+        <tr><td>Test suite</td><td>103 tests pass at <code>e946c61</code> (v0.8.0): 84 library including the C ABI, 1 binary, 1 author guide, 8 CLI, 9 interpreter-vs-transpiler</td><td>cargo test</td></tr>
+        <tr><td>Frozen safety suites</td><td>60 of 60 files match their expected outcome and exit code: 40 dangerous programs rejected, 20 safe programs accepted</td><td>scripts/gate.sh</td></tr>
+        <tr><td>Interpreter vs transpiler</td><td>Byte-identical <code>--json</code> on a 177-program corpus, on Linux, macOS and Windows in CI</td><td>cargo test --test m5_diff</td></tr>
+        <tr><td>Differential fuzz</td><td>150 generated programs per PR, interpreter against compiled binary. Its first runs found the bugs fixed as D55 and D57</td><td>scripts/diff_fuzz.py</td></tr>
+        <tr><td>Fuzz and properties</td><td>300 seeded fuzz cases end in controlled outcomes; 200 property cases with 0 failures</td><td>scripts/fuzz-smoke.py</td></tr>
+        <tr><td>AI-authoring exam</td><td>Unseen problems: HUN 20/20, Python 20/20 on each of sets 4, 7, 8 and 9. <span class="em">A tie, not evidence that HUN is better.</span></td><td>DECISIONS.md D30–D35</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <figure class="figure demo">
+      <img src="assets/pick2_sheet.png" loading="lazy" alt="MuJoCo pick demo storyboard: the arm descends under guard, pinches the cube and lifts it.">
+      <figcaption>MuJoCo pick demo (<code>demo/mujoco_pick2.py</code>): every waypoint passes through the guard. It defaults to a friction grasp, which is sensitive to its parameters; <code>GRASP=weld</code> is an opt-in comparison. Simulation results are not evidence of safety on hardware.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="status">
+  <div class="wrap">
+    <h2>What exists today</h2>
+    <p class="intro">HUN is alpha. This is the honest split between what is built and tested, what is experimental, what is known to be missing and what does not exist.</p>
+    <div class="status">
+      <div><h3><i style="background:var(--guard)"></i>Implemented and tested</h3><ul>
+        <li>Lexer, parser, unit and provenance checker, HIR effect gate, interpreter</li>
+        <li>CLI: <code>--json</code>, <code>--check</code>, <code>--fmt</code>, <code>--compile</code></li>
+        <li>Rust library with stateful <code>Session</code>, and a C ABI</li>
+        <li><code>AiProvider</code> seam for a host-supplied model</li>
+        <li>Release binaries for Windows, Linux and macOS (x86-64)</li>
+      </ul></div>
+      <div><h3><i style="background:var(--ai)"></i>Experimental</h3><ul>
+        <li><code>.hun → Rust</code> transpiler (M5 slice 1)</li>
+        <li>Multi-reflex programs mirror the interpreter's first-reflex-only runtime, a documented divergence</li>
+        <li>macOS arm64 builds, tested weekly but not released</li>
+      </ul></div>
+      <div><h3><i style="background:var(--reject)"></i>Known gaps</h3><ul>
+        <li>Index syntax <code>name[i]</code> is rejected</li>
+        <li>An AI value can still affect another joint by one bit per round through <code>present()</code>, <code>guarded_ok()</code> or <code>overruns()</code></li>
+        <li>In-process host code is trusted; HUN is not a sandbox</li>
+      </ul></div>
+      <div><h3><i style="background:var(--dim)"></i>Not available</h3><ul>
+        <li>Native machine code, calling C from HUN</li>
+        <li>Perception, memory and planning layers</li>
+        <li>Hard real-time guarantees</li>
+        <li>Any hardware support</li>
+      </ul></div>
+    </div>
+    <p class="note">Full lists: <a href="https://github.com/muf-finen/hun-lang/blob/main/KNOWN_ISSUES.md">KNOWN_ISSUES.md</a> and the non-guarantees in <a href="https://github.com/muf-finen/hun-lang/blob/main/SAFETY_CONTRACT.md">SAFETY_CONTRACT.md</a>.</p>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <h2>Install and run</h2>
+    <p class="intro">You need Rust stable. The crate has no dependencies, so building takes one command.</p>
+    <ol class="steps">
+      <li><div><h3>Clone and build</h3>
+        <div class="code"><pre><code>git clone https://github.com/muf-finen/hun-lang.git
+cd hun-lang
+cargo build --release</code></pre></div></div></li>
+      <li><div><h3>Run an example</h3>
+        <div class="code"><pre><code>./target/release/hun-interp examples/pick.hun --rounds 1 --ai shoulder=0.5</code></pre>
+<pre class="out">shoulder=0.5rad
+<span class="ok">OK</span>
+rejects=0 overruns=0</pre></div></div></li>
+      <li><div><h3>Check your own program without running it</h3>
+        <div class="code"><pre><code>./target/release/hun-interp my_robot.hun --check</code></pre></div>
+        <p>Exit codes: 0 OK, 2 compile error, 3 reject, 4 trap, 64 usage, 66 unreadable file.</p></div></li>
+    </ol>
+    <div class="opts">
+      <div><h3>Prebuilt binaries</h3><p>Windows, Linux and macOS (x86-64) on <a href="https://github.com/muf-finen/hun-lang/releases/latest">GitHub Releases</a>, each with a <code>.sha256</code> file. Assets are built only after the release gate passes.</p></div>
+      <div><h3>Windows quickstart</h3><p><code>scripts\quickstart.ps1</code> builds and runs every verified example. It does not install Rust or change <code>PATH</code>.</p></div>
+      <div><h3>Embed in Rust</h3><p><code>hun_interp::run_source</code> returns a structured <code>Outcome</code>. Use <code>Session</code> when motor state must persist between steps.</p></div>
+      <div><h3>Call from C or Python</h3><p><code>include/hun.h</code>: <code>hun_run_json</code> returns schema-v1 JSON. <code>examples/c_abi_consumer.py</code> exercises it in CI.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="roadmap">
+  <div class="wrap">
+    <h2>Roadmap</h2>
+    <p class="intro">Milestones and their exit criteria live in <a href="https://github.com/muf-finen/hun-lang/blob/main/ROADMAP.md">ROADMAP.md</a>. A milestone is not skipped until its criteria pass.</p>
+    <ol class="miles">
+      <li class="done"><b>M1 Language foundation.</b> <span>Passed at interpreter level.</span></li>
+      <li class="done"><b>M2 Safety and effect system.</b> <span>Passed at interpreter level.</span></li>
+      <li class="done"><b>M3 AI-native language.</b> <span>Passed: tied Python on unseen problems.</span></li>
+      <li class="part"><b>M4 Learning and evolution.</b> <span>First loop measured.</span></li>
+      <li class="part"><b>M5 Native compiler.</b> <span>Slice 1 passed: <code>.hun → Rust</code>, no LLVM.</span></li>
+      <li><b>M6 AI brain: perception, memory, planning.</b> <span>Measurement criteria approved; no code yet.</span></li>
+      <li class="part"><b>M7 Robotics simulation.</b> <span>Pick demo in MuJoCo.</span></li>
+      <li><b>M8 Advanced robotics.</b> <span>Not started.</span></li>
+      <li><b>M9 Self-evolving ecosystem.</b> <span>Not started.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section id="docs">
+  <div class="wrap">
+    <h2>Documentation</h2>
+    <p class="intro">The repository is the documentation. Start with the author guide; use the spec when you need the exact rule.</p>
+    <div class="docs">
+      <a href="https://github.com/muf-finen/hun-lang/blob/main/AUTHOR_GUIDE.md"><b>AUTHOR_GUIDE.md</b><span>How to write correct HUN. Every example in it is run by a test.</span></a>
+      <a href="https://github.com/muf-finen/hun-lang/blob/main/SPEC.md"><b>SPEC.md</b><span>The normative language specification.</span></a>
+      <a href="https://github.com/muf-finen/hun-lang/blob/main/SAFETY_CONTRACT.md"><b>SAFETY_CONTRACT.md</b><span>Each guaranteed property with its test, and what is not guaranteed.</span></a>
+      <a href="https://github.com/muf-finen/hun-lang/blob/main/KNOWN_ISSUES.md"><b>KNOWN_ISSUES.md</b><span>Confirmed gaps that are still open.</span></a>
+      <a href="https://github.com/muf-finen/hun-lang/blob/main/DECISIONS.md"><b>DECISIONS.md</b><span>Every design decision and the reason for it.</span></a>
+      <a href="https://github.com/muf-finen/hun-lang/blob/main/CHANGELOG.md"><b>CHANGELOG.md</b><span>What changed in each release.</span></a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <p class="limits"><b style="color:var(--text)">Simulation only.</b> HUN's guarantees are language-level properties, each backed by a named test. HUN is not hard real-time and does not replace a hardware e-stop, driver torque limits or an independent watchdog.</p>
+      <p>MIT licensed. Report a guard bypass privately, as described in <a href="https://github.com/muf-finen/hun-lang/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+    </div>
+    <ul>
+      <li><a href="https://github.com/muf-finen/hun-lang">Source on GitHub</a></li>
+      <li><a href="https://github.com/muf-finen/hun-lang/blob/main/CONTRIBUTING.md">Contributing</a></li>
+      <li><a href="https://github.com/muf-finen/hun-lang/releases">Releases</a></li>
+      <li><a href="https://github.com/muf-finen/hun-lang/actions/workflows/ci.yml">CI status</a></li>
+    </ul>
+  </div>
+</footer>
+
+<script>
+// Minimal HUN highlighter. Colors carry meaning: amber = AI/untrusted, cyan = the guarded motor path.
+(function(){
+  var esc=function(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')};
+  var rules=[
+    ['c',/\/\/[^\n]*/y],
+    ['s',/"[^"\n]*"/y],
+    ['a',/\b(?:ai|propose|unwrap_untrusted|proposal_[A-Za-z0-9_]+)\b/y],
+    ['g',/\b(?:guard|set)\b/y],
+    ['k',/\b(?:hun|robot|joints|sensors|limits|ratelimits|hold|reflex|think|main|deadline|let|if|else|for|in|return|fn|present|sense|print)\b/y],
+    ['n',/\b\d+(?:\.\d+)?(?:rad|deg|mm|m|s|N|J)?\b/y]
+  ];
+  document.querySelectorAll('code[data-hun]').forEach(function(el){
+    var src=el.textContent,out='',i=0;
+    outer: while(i<src.length){
+      for(var r=0;r<rules.length;r++){
+        var re=rules[r][1]; re.lastIndex=i; var m=re.exec(src);
+        if(m&&m[0].length){out+='<span class="'+rules[r][0]+'">'+esc(m[0])+'</span>';i+=m[0].length;continue outer;}
+      }
+      var w=/[A-Za-z_][A-Za-z0-9_]*|\s+|./y; w.lastIndex=i; var t=w.exec(src)[0]; out+=esc(t); i+=t.length;
+    }
+    el.innerHTML=out;
+  });
+})();
+</script>
 </body>
 </html>

@@ -1,36 +1,66 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" role="img" aria-label="HUN compiler pipeline">
-<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#22D3EE"/></marker></defs>
-<rect width="1200" height="320" fill="#0B1220"/>
-<text x="36" y="44" font-family="Segoe UI,Arial,sans-serif" font-size="26" font-weight="700" fill="#E6EDF3">Compiler pipeline (interpreter path)</text>
-<text x="36" y="70" font-family="Segoe UI,Arial,sans-serif" font-size="14" fill="#8B98A9">Std-only Rust. No LLVM. Every stage below is in src/.</text>
-<rect x="36" y="120" width="132" height="86" rx="10" fill="#0F1B2D" stroke="#2A3A52" stroke-width="2"/>
-<text x="102.0" y="154" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="15" font-weight="700" fill="#E6EDF3">Source</text>
-<text x="102.0" y="174" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="15" font-weight="700" fill="#E6EDF3">.hun</text>
-<text x="102.0" y="194" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#7DD3FC">lexer.rs</text>
-<line x1="168" y1="163.0" x2="186" y2="163.0" stroke="#22D3EE" stroke-width="2.5" marker-end="url(#a)"/>
-<rect x="188" y="120" width="132" height="86" rx="10" fill="#0F1B2D" stroke="#2A3A52" stroke-width="2"/>
-<text x="254.0" y="154" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="15" font-weight="700" fill="#E6EDF3">Lexer</text>
-<text x="254.0" y="194" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#7DD3FC">token stream</text>
-<line x1="320" y1="163.0" x2="338" y2="163.0" stroke="#22D3EE" stroke-width="2.5" marker-end="url(#a)"/>
-<rect x="340" y="120" width="132" height="86" rx="10" fill="#0F1B2D" stroke="#2A3A52" stroke-width="2"/>
-<text x="406.0" y="154" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="15" font-weight="700" fill="#E6EDF3">Parser</text>
-<text x="406.0" y="194" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#7DD3FC">parser.rs · AST</text>
-<line x1="472" y1="163.0" x2="490" y2="163.0" stroke="#22D3EE" stroke-width="2.5" marker-end="url(#a)"/>
-<rect x="492" y="120" width="132" height="86" rx="10" fill="#0F1B2D" stroke="#2A3A52" stroke-width="2"/>
-<text x="558.0" y="154" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="15" font-weight="700" fill="#E6EDF3">Checker</text>
-<text x="558.0" y="194" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#7DD3FC">checker.rs · units/provenance</text>
-<line x1="624" y1="163.0" x2="642" y2="163.0" stroke="#22D3EE" stroke-width="2.5" marker-end="url(#a)"/>
-<rect x="644" y="120" width="132" height="86" rx="10" fill="#102A36" stroke="#22D3EE" stroke-width="2"/>
-<text x="710.0" y="154" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="15" font-weight="700" fill="#E6EDF3">HIR gate</text>
-<text x="710.0" y="194" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#7DD3FC">hir.rs · effect check</text>
-<line x1="776" y1="163.0" x2="794" y2="163.0" stroke="#22D3EE" stroke-width="2.5" marker-end="url(#a)"/>
-<rect x="796" y="120" width="132" height="86" rx="10" fill="#102A36" stroke="#22D3EE" stroke-width="2"/>
-<text x="862.0" y="154" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="15" font-weight="700" fill="#E6EDF3">Interpreter</text>
-<text x="862.0" y="194" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#7DD3FC">checker.rs · Interp</text>
-<line x1="928" y1="163.0" x2="946" y2="163.0" stroke="#22D3EE" stroke-width="2.5" marker-end="url(#a)"/>
-<rect x="948" y="120" width="132" height="86" rx="10" fill="#0F1B2D" stroke="#2A3A52" stroke-width="2"/>
-<text x="1014.0" y="154" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="15" font-weight="700" fill="#E6EDF3">Outcome</text>
-<text x="1014.0" y="174" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="15" font-weight="700" fill="#E6EDF3">json / text</text>
-<text x="1014.0" y="194" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#7DD3FC">motors · rejects · hold</text>
-<text x="36" y="252" font-family="Segoe UI,Arial,sans-serif" font-size="13" fill="#8B98A9">Compile failure stops at the HIR gate — nothing executes. Exit codes: 0 ok · 2 compile_error · 3 reject · 4 trap · 64 usage · 66 cannot read.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" role="img" aria-labelledby="t d">
+  <title id="t">HUN toolchain pipeline</title>
+  <desc id="d">A .hun source file goes through the lexer, parser, unit and provenance checker and the HIR effect gate. A program that fails any of these is a compile error with exit code 2 and never runs. The gated HIR runs in the interpreter, or with --compile is transpiled to standalone Rust and built with rustc. A run ends OK (0), REJECT (3) or TRAP (4).</desc>
+  <defs>
+    <marker id="ac" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#3FD6E8"/></marker>
+    <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#F0565C"/></marker>
+    <marker id="am" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#8B97A6"/></marker>
+  </defs>
+  <style>
+    .h{font:600 24px 'Segoe UI',-apple-system,'Helvetica Neue',Arial,sans-serif;fill:#E6EBF1}
+    .s{font:15px 'Segoe UI',-apple-system,'Helvetica Neue',Arial,sans-serif;fill:#8B97A6}
+    .c{font:600 15px 'Cascadia Mono',SFMono-Regular,Consolas,Menlo,monospace;fill:#E6EBF1}
+    .n{font:13px 'Segoe UI',-apple-system,'Helvetica Neue',Arial,sans-serif;fill:#8B97A6}
+    .b{fill:#151A21;stroke:#273040;stroke-width:2}
+  </style>
+  <rect width="1200" height="400" fill="#0E1116"/>
+  <text x="40" y="52" class="h">Toolchain: nothing runs until the safety checks pass</text>
+  <text x="40" y="80" class="s">Rust, std only, no LLVM. The interpreter and the --compile transpiler share one checked HIR.</text>
+
+  <rect x="40" y="130" width="120" height="70" rx="8" class="b"/>
+  <text x="100" y="162" text-anchor="middle" class="c">file.hun</text>
+  <text x="100" y="184" text-anchor="middle" class="n">source</text>
+  <path d="M160 165 H186" stroke="#8B97A6" stroke-width="2" marker-end="url(#am)"/>
+
+  <rect x="190" y="130" width="120" height="70" rx="8" class="b"/>
+  <text x="250" y="162" text-anchor="middle" class="c">lexer</text>
+  <text x="250" y="184" text-anchor="middle" class="n">tokens</text>
+  <path d="M310 165 H336" stroke="#8B97A6" stroke-width="2" marker-end="url(#am)"/>
+
+  <rect x="340" y="130" width="120" height="70" rx="8" class="b"/>
+  <text x="400" y="162" text-anchor="middle" class="c">parser</text>
+  <text x="400" y="184" text-anchor="middle" class="n">AST</text>
+  <path d="M460 165 H486" stroke="#8B97A6" stroke-width="2" marker-end="url(#am)"/>
+
+  <rect x="490" y="130" width="160" height="70" rx="8" class="b" style="stroke:#3FD6E8"/>
+  <text x="570" y="162" text-anchor="middle" class="c">checker</text>
+  <text x="570" y="184" text-anchor="middle" class="n">units, provenance</text>
+  <path d="M650 165 H676" stroke="#3FD6E8" stroke-width="2" marker-end="url(#ac)"/>
+
+  <rect x="680" y="130" width="160" height="70" rx="8" class="b" style="stroke:#3FD6E8"/>
+  <text x="760" y="162" text-anchor="middle" class="c">HIR gate</text>
+  <text x="760" y="184" text-anchor="middle" class="n">effects, AI flow</text>
+
+  <!-- compile error -->
+  <path d="M570 200 V262 M760 200 V262 M400 200 V262 M250 200 V262 M250 262 H760" stroke="#F0565C" stroke-width="2" fill="none"/>
+  <path d="M505 262 V292" stroke="#F0565C" stroke-width="2" marker-end="url(#ar)"/>
+  <rect x="380" y="296" width="250" height="56" rx="8" fill="#151A21" stroke="#F0565C" stroke-width="2"/>
+  <text x="505" y="322" text-anchor="middle" class="c" style="fill:#F0565C">COMPILE_ERROR, exit 2</text>
+  <text x="505" y="342" text-anchor="middle" class="n">with line, column and a fix hint</text>
+
+  <!-- run paths -->
+  <path d="M840 150 H906" stroke="#3FD6E8" stroke-width="2" marker-end="url(#ac)"/>
+  <rect x="910" y="118" width="250" height="56" rx="8" class="b" style="stroke:#3FD6E8"/>
+  <text x="1035" y="143" text-anchor="middle" class="c">interpreter</text>
+  <text x="1035" y="163" text-anchor="middle" class="n">CLI, Rust library, C ABI</text>
+
+  <path d="M840 182 C 870 182, 880 222, 906 222" stroke="#3FD6E8" stroke-width="2" fill="none" marker-end="url(#ac)"/>
+  <rect x="910" y="196" width="250" height="56" rx="8" class="b"/>
+  <text x="1035" y="221" text-anchor="middle" class="c">--compile → .rs → rustc</text>
+  <text x="1035" y="241" text-anchor="middle" class="n">M5 slice 1, differential-tested</text>
+
+  <text x="910" y="300" class="c">OK 0</text>
+  <text x="990" y="300" class="c" style="fill:#F0565C">REJECT 3</text>
+  <text x="1100" y="300" class="c" style="fill:#F0565C">TRAP 4</text>
+  <text x="910" y="324" class="n">Run outcomes. REJECT and TRAP apply HOLD.</text>
 </svg>
