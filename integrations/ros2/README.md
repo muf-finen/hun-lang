@@ -129,6 +129,33 @@ HUN opens only after every joint has a fresh, finite position, and seeds its
 motor values from those positions. Until then, and whenever the bridge fails,
 the node publishes nothing, so the controller keeps its last command.
 
+### What must sit around HUN
+
+HUN checks every command that passes through this node. It does not make the
+rest of the system safe, and this integration has not been run on a real
+ROS 2 install in CI yet. Before you point it at anything that moves:
+
+1. Make this node the only publisher the controller listens to. Any node that
+   can publish to `command_topic` bypasses HUN. Use remapping or namespaces so
+   the planner can reach only `/hun/ai_proposal`, and SROS2 access control
+   where you can.
+2. Keep a hardware e-stop, driver torque and velocity limits, and a watchdog
+   that stops the arm when commands stop arriving. HOLD is a software hold;
+   on some machines holding the last command is not a safe state
+   (SAFETY_CONTRACT N4).
+3. Run the node at a fixed `rate_hz` and choose `ratelimits` for that rate.
+   The cap is per tick, not per second: if ticks come faster, the arm may
+   move faster with no reject (SAFETY_CONTRACT N9).
+4. Restart the node on a schedule in long runs. Memory grows with every
+   consumed proposal (SAFETY_CONTRACT N10).
+5. Freshness is decided here, in Python: readings and proposals are stamped
+   with the time the node receives them, and an AI target is re-sent on
+   every tick until `proposal_timeout`. A reply from the bridge is read with
+   no timeout. See KNOWN_ISSUES "ROS 2 integration".
+6. `arm3.hun` checks only that each sensor is present. Add a check that the
+   measured position is close to the last command if your arm can be pushed,
+   jam or report a wrong position.
+
 ## Bridge protocol
 
 The bridge prints one `ready` line, then answers one JSON line for each

@@ -286,7 +286,9 @@ pub struct StepReport {
     pub reject_reasons: Vec<String>,
     /// Trap reason when `verdict == Held`.
     pub trap: Option<String>,
-    /// HOLD evidence lines recorded on trap.
+    /// HOLD evidence lines recorded this round: for example a hold for a
+    /// missing sensor the program read, or the holds applied on a trap. A
+    /// round can be `Accepted` and still have entries here.
     pub hold_evidence: Vec<String>,
     /// Declared sensors with no finite reading this round, sorted.
     /// Whether that caused a hold depends on whether the program read

@@ -1,6 +1,6 @@
 # DECISIONS: design decisions and their reasons (stage 0)
 
-## Index (status as of 2026-12-13)
+## Index (status as of 2026-12-18)
 Each entry below records what was decided at the time and is not edited afterwards. Use this table for the current status.
 
 | Entry | Subject | Status |
@@ -24,6 +24,45 @@ Each entry below records what was decided at the time and is not edited afterwar
 | D23 | Scope of the public repo | In use |
 | D24 | AI values may be scaled by a dimensionless factor (K-02) | In use |
 | D25 | AiProvider only through the proposal path (ROADMAP #4) | In use |
+| D26 | A Missing sensor uses the robot's hold | In use |
+| D27–D29 | Units and run-level outcome fixes from M3 exam sets 1 to 3 | In use |
+| D30 | M3 passes the new-task exam | Record |
+| D31 | Exam sets 5 and 6, remaining print and quotient gaps | Record |
+| D32 | Multi-value print, `for A..<B`, rad/s2 lexer fix | In use |
+| D33 | Strict criterion passes 3 rounds | Record |
+| D34 | M5 native compiler: transpiler to Rust | In use (experimental) |
+| D35 | Writing correct HUN on the first try | In use |
+| D36 | codegen: builtin arguments into temporaries first | In use |
+| D37 | Parallel m5 corpus check, 16 workers | In use |
+| D38 | Per-round ratelimit, AI origin on values read back | In use |
+| D39 | `hold: zero` must not bypass ratelimit | In use |
+| D40 | Session API: safety state persists across rounds | In use |
+| D41 | `--json` full precision, reject reasons, multiple sets per round | In use |
+| D42 | Clearer reject messages, out-of-limits seeds refused, Cargo.lock check | In use |
+| D43 | Process debt after v0.6.2 | Record |
+| D44 | Measurement system v3 | In use |
+| D45 | M6 measurement criteria draft | Approved by D46 |
+| D46 | Owner approves `95f936f` and the M6 criteria | Record |
+| D47 | Model-capable HUN path criteria draft | Replaced by D49 |
+| D48 | Android cognitive architecture documents | Proposal only; no code |
+| D49 | MODEL_PATH_CRITERIA draft | Approved by D50 |
+| D50 | MODEL_PATH_CRITERIA approved with fixes | Criteria only; no code |
+| D51 | Release v0.7.0; macOS CI on `macos-15-intel` | Record |
+| D52 | Correction of the "M6 COMPLETE" claim | Not merged (PR #43), awaiting the owner |
+| D53 | An AI value must not steer another joint (implicit flow) | In use; remaining channels in KNOWN_ISSUES |
+| D54 | Nested `return` in a user fn stops at once | In use |
+| D55 | `--compile` accepts a fn that assigns to its parameters | In use |
+| D56 | Official gate on Linux and macOS (`scripts/gate.sh`) | In use |
+| D57 | First trap is the cause; nested i32 arithmetic in `--compile` | In use |
+| D58 | macOS arm64 evidence workflow | In use |
+| D59 | Hazard benchmark criteria, HUN versus Python + guard library | Approved; tooling in draft PR #70; no results yet |
+| D60 | Project language is English | In use |
+| D61 | Typed Rust safety API (`hun_interp::safety`) | In use (v0.9.0) |
+| D62 | ROS 2 safety node through a line-protocol bridge | In use (v0.9.0); offline and stub-tested only |
+| D63 | A Session step reports only its own HOLD events and reject reasons | In use (v0.9.0) |
+| D64 | Opaque C ABI session handles | In use (v0.9.0) |
+| D65 | A Session gives each step its own fuel budget | In use (v0.9.0) |
+| D66 | Dual license MIT OR Apache-2.0 | In use from the next release |
 
 The "Not yet decided" section below is out of date. For open work see `ROADMAP.md`.
 

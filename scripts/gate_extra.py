@@ -7,8 +7,15 @@ the version in ``Cargo.toml``. Local ``scripts/gate_extra.cmd`` is a
 thin wrapper around this file, and both GitHub workflows call it
 directly -- one check, three entry points, no divergent copies.
 
-Exit 0: versions match. Exit 1: mismatch or unparseable inputs
-(fail-closed: a lock that cannot be parsed is a stale lock).
+It then runs scripts/check_docs.py (without --count-tests): the docs must
+name the version in Cargo.toml, and README and the website must state the
+same test count. CI's gate-linux job also runs check_docs.py with
+--count-tests after the gate, to compare that count with cargo.
+
+Exit 0: the versions match and the docs check passes. Exit 1: the
+Cargo.lock version differs or cannot be parsed (fail-closed: a lock that
+cannot be parsed is a stale lock), or check_docs.py failed, for example
+because Cargo.toml was bumped and the docs still name the old version.
 """
 import re
 import sys
@@ -38,7 +45,14 @@ def main() -> int:
     if tv != lv:
         print("gate_extra FAIL: Cargo.lock stale -- run `cargo update -w` and commit Cargo.lock")
         return 1
-    print("gate_extra PASS: Cargo.lock matches Cargo.toml")
+    print("gate_extra: Cargo.lock matches Cargo.toml")
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import check_docs  # noqa: E402  (same directory, stdlib only)
+    if check_docs.main([]) != 0:
+        print("gate_extra FAIL: docs do not match the version or test count (see above)")
+        return 1
+    print("gate_extra PASS: Cargo.lock matches Cargo.toml and the docs match")
     return 0
 
 

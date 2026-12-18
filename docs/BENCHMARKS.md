@@ -1,6 +1,6 @@
 # Benchmarks (issue #53)
 
-These are measurements of HUN 0.8.0 on one machine. They say how much time
+These are measurements on one machine of the code released as HUN 0.9.0. They were first labelled 0.8.0 because they were taken before the version number was bumped; the code already contained the D63 to D65 Session changes. A rerun on the v0.9.0 commit on a different, shared machine gave the same order of numbers (Session step medians 33, 44 and 46 µs). They say how much time
 and memory the interpreter, the Session API and the C ABI take for three
 example programs. They are not real-time guarantees. HUN measures deadlines
 on the wall clock of a general-purpose OS and counts overruns; it does not
