@@ -948,15 +948,15 @@ impl<'a> Interp<'a> {
         self.eval(&call, &mut env, Mode::Reflex)
     }
 
-    /// D67: a session step came sooner than the robot's `min_period`
-    /// after the previous step HUN ran. The round does not run and the
+    /// D67/D75: a session step came sooner than the robot's `min_period`
+    /// after the previous step that ran released its commands. The round does not run and the
     /// reject is counted with its reason. The step carries no command, so
     /// every motor keeps its value whatever the hold policy: zeroing here
     /// would turn timer jitter into a jump to 0 and back on the next step.
     pub(crate) fn reject_step_too_early(&mut self, elapsed_s: f64, min_period_s: f64) {
         self.rejects += 1;
         let reason = format!(
-            "step too early: {:.3} ms after the previous step, min_period is {:.3} ms (D67); no joint was commanded",
+            "step too early: {:.3} ms after the previous step's commands were released, min_period is {:.3} ms (D67, D75); no joint was commanded",
             elapsed_s * 1e3, min_period_s * 1e3);
         for (n, _) in &self.robot.joints {
             self.joint_events.insert(n.clone(), JointEvent::Rejected(reason.clone()));

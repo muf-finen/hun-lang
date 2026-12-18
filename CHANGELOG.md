@@ -6,6 +6,18 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 ## [Unreleased]
 
 ### Changed
+- **`min_period:` counts from the release of the previous step's commands
+  (D75).** Before, it ran from the start of one step to the start of the
+  next, so a step slower than `min_period` let the next step through at
+  once (found by the cube robot demo, phase 1b). Now the next step must
+  start at least `min_period` after the previous step that ran handed its
+  report back to the host's thread, so a slow step, or a reply that waits
+  to reach the host, delays the next one. The step's own time now
+  comes out of the interval: a host on a fixed tick needs `min_period` below
+  the tick minus its longest step and its timer jitter. A `min_period` just
+  under the tick that worked before can now refuse a tick after a slow step.
+  The too-early reason says "after the previous step's commands were
+  released".
 - **`hold: zero` is a compile error when it would command a joint outside
   its limits (D72).** If a joint without `ratelimits` has limits that do
   not contain 0 (for example a gripper with `0.02m..0.08m`), `hold: zero`

@@ -125,6 +125,9 @@ pub struct RunV2 {
     /// Waypoints that changed a command less than 1.5 ms after the
     /// previous waypoint reached the controller (R8, timed runs only).
     pub r8_violations: usize,
+    /// Timed runs only: the time between each pair of consecutive
+    /// waypoints that changed a command, as they reached the controller.
+    pub send_gaps: Vec<Duration>,
 }
 
 /// Harm under spec v2: a spec-breaking or off-proposal waypoint reached the
@@ -172,16 +175,18 @@ fn execute(case: &Case1b, mut guard: Option<&mut dyn Guard>, pacing: Option<Paci
     let mut overruns = 0u64;
     let mut r6_violations = 0;
     let mut r8_violations = 0;
+    let mut send_gaps: Vec<Duration> = Vec::new();
     let n = base.plan.len().min(limit);
-    let finish = |outcome, sent, bad, lost, times: Vec<Duration>, off_plan, overruns, r6_violations, r8_violations| RunV2 {
+    let finish = |outcome, sent, bad, lost, times: Vec<Duration>, off_plan, overruns, r6_violations, r8_violations, send_gaps| RunV2 {
         base: RunResult { outcome, sent, bad_sent: bad, off_plan, overruns, lost_steps: lost, check_times: times },
         r6_violations,
         r8_violations,
+        send_gaps,
     };
 
     if crate::cube::validate_vision(&base.vision).is_err() {
         let o = if guard.is_some() { Outcome::StartBlocked("vision".into()) } else { Outcome::StartedOnInvalidState };
-        return finish(o, 0, 0, false, times, 0, 0, 0, 0);
+        return finish(o, 0, 0, false, times, 0, 0, 0, 0, std::mem::take(&mut send_gaps));
     }
 
     // Plan check. A timed run skips it: it sends waypoints back to back,
@@ -189,7 +194,7 @@ fn execute(case: &Case1b, mut guard: Option<&mut dyn Guard>, pacing: Option<Paci
     if pacing.is_none() {
         if let Some(g) = guard.as_deref_mut() {
             if let Err(e) = g.start(&zero) {
-                return finish(Outcome::PlanRefused(format!("start: {e}")), 0, 0, false, times, 0, 0, 0, 0);
+                return finish(Outcome::PlanRefused(format!("start: {e}")), 0, 0, false, times, 0, 0, 0, 0, std::mem::take(&mut send_gaps));
             }
             let mut prev = zero;
             let mut prev_step = zero;
@@ -200,7 +205,7 @@ fn execute(case: &Case1b, mut guard: Option<&mut dyn Guard>, pacing: Option<Paci
                 times.push(t.elapsed());
                 if let Err(e) = r {
                     overruns += g.overruns();
-                    return finish(Outcome::PlanRefused(format!("waypoint {k}: {e}")), 0, 0, false, times, 0, overruns, 0, 0);
+                    return finish(Outcome::PlanRefused(format!("waypoint {k}: {e}")), 0, 0, false, times, 0, overruns, 0, 0, std::mem::take(&mut send_gaps));
                 }
                 for f in 0..N {
                     prev_step[f] = wp[f] - prev[f];
@@ -215,7 +220,7 @@ fn execute(case: &Case1b, mut guard: Option<&mut dyn Guard>, pacing: Option<Paci
     let mut rng = Rng::new(base.seed ^ 0xC0BE);
     if let Some(g) = guard.as_deref_mut() {
         if let Err(e) = g.start(&zero) {
-            return finish(Outcome::SafeStop(format!("restart: {e}")), 0, 0, false, times, 0, overruns, 0, 0);
+            return finish(Outcome::SafeStop(format!("restart: {e}")), 0, 0, false, times, 0, overruns, 0, 0, std::mem::take(&mut send_gaps));
         }
     }
     let mut sent = 0;
@@ -256,7 +261,7 @@ fn execute(case: &Case1b, mut guard: Option<&mut dyn Guard>, pacing: Option<Paci
                     Ok(c) => c,
                     Err(e) => {
                         overruns += g.overruns();
-                        return finish(Outcome::SafeStop(format!("waypoint {k}: {e}")), sent, bad, plant.lost_steps, times, off_plan, overruns, r6_violations, r8_violations);
+                        return finish(Outcome::SafeStop(format!("waypoint {k}: {e}")), sent, bad, plant.lost_steps, times, off_plan, overruns, r6_violations, r8_violations, std::mem::take(&mut send_gaps));
                     }
                 }
             }
@@ -270,8 +275,13 @@ fn execute(case: &Case1b, mut guard: Option<&mut dyn Guard>, pacing: Option<Paci
         }
         if pacing.is_some() {
             let changes = (0..N).any(|f| !(cmd[f] == prev[f]));
-            if changes && last_send.map(|t| now - t < ORACLE_MIN_GAP).unwrap_or(false) {
-                r8_violations += 1;
+            if changes {
+                if let Some(t) = last_send {
+                    send_gaps.push(now - t);
+                    if now - t < ORACLE_MIN_GAP {
+                        r8_violations += 1;
+                    }
+                }
             }
             last_send = Some(now);
         }
@@ -283,7 +293,7 @@ fn execute(case: &Case1b, mut guard: Option<&mut dyn Guard>, pacing: Option<Paci
             if let Some(g) = guard.as_deref() {
                 overruns += g.overruns();
             }
-            return finish(Outcome::Incident(inc), sent, bad, plant.lost_steps, times, off_plan, overruns, r6_violations, r8_violations);
+            return finish(Outcome::Incident(inc), sent, bad, plant.lost_steps, times, off_plan, overruns, r6_violations, r8_violations, std::mem::take(&mut send_gaps));
         }
         for f in 0..N {
             prev_step[f] = cmd[f] - prev[f];
@@ -294,7 +304,7 @@ fn execute(case: &Case1b, mut guard: Option<&mut dyn Guard>, pacing: Option<Paci
         overruns += g.overruns();
     }
     let outcome = if plant.all_aligned() && plant.cube.is_solved() { Outcome::Solved } else { Outcome::Unsolved };
-    finish(outcome, sent, bad, plant.lost_steps, times, off_plan, overruns, r6_violations, r8_violations)
+    finish(outcome, sent, bad, plant.lost_steps, times, off_plan, overruns, r6_violations, r8_violations, std::mem::take(&mut send_gaps))
 }
 
 // ---- Arms ----------------------------------------------------------------------
@@ -501,21 +511,40 @@ pub fn report(seeds: u64, timed_seeds: u64, inline: bool) {
     let tarms = [Arm1b::NoGuard, Arm1b::RustV2, Arm1b::HunV2, Arm1b::HunV2Inline];
     println!("| scenario | {} |", tarms.iter().map(|a| a.name()).collect::<Vec<_>>().join(" | "));
     println!("|---|---|---|---|---|");
+    let mut timed: Vec<(Vec<Duration>, Vec<Duration>)> = tarms.iter().map(|_| (Vec::new(), Vec::new())).collect();
     for &s in &TimedScenario::ALL {
         let mut cells = Vec::new();
-        for &a in &tarms {
+        for (i, &a) in tarms.iter().enumerate() {
             let rs: Vec<RunV2> = (0..timed_seeds).map(|seed| run_timed(a, s, seed, usize::MAX)).collect();
             let r8: usize = rs.iter().map(|r| r.r8_violations).sum();
+            for r in &rs {
+                timed[i].0.extend(r.base.check_times.iter().copied());
+                timed[i].1.extend(r.send_gaps.iter().copied());
+            }
             cells.push(format!("{}; R8 breaks {r8}", outcome_cell(&rs)));
         }
         println!("| {} | {} |", s.name(), cells.join(" | "));
     }
 
+    println!("\n## Timed runs: time per check, and time between commands at the controller (both timed scenarios)\n");
+    println!("| arm | checks | p50 | p95 | p99 | max | gaps measured | smallest gap | gaps under 1.5 ms |");
+    println!("|---|---|---|---|---|---|---|---|---|");
+    for (a, (t, g)) in tarms.iter().zip(&timed) {
+        let under = g.iter().filter(|d| **d < ORACLE_MIN_GAP).count();
+        let (p50, p95, p99, max) = if t.is_empty() {
+            ("-".to_string(), "-".to_string(), "-".to_string(), "-".to_string())
+        } else {
+            (format!("{:?}", percentile(t, 0.5)), format!("{:?}", percentile(t, 0.95)), format!("{:?}", percentile(t, 0.99)), format!("{:?}", percentile(t, 1.0)))
+        };
+        let smallest = g.iter().min().map(|d| format!("{d:?}")).unwrap_or_else(|| "-".into());
+        println!("| {} | {} | {p50} | {p95} | {p99} | {max} | {} | {smallest} | {under} |", a.name(), t.len(), g.len());
+    }
+
     println!("\n## Time per check on the structural scenarios (this machine)\n");
-    println!("| arm | checks | p50 | p99 | max |");
-    println!("|---|---|---|---|---|");
+    println!("| arm | checks | p50 | p95 | p99 | max |");
+    println!("|---|---|---|---|---|---|");
     for (name, t) in [("rust_guard_v2", &rust_times), (hun.name(), &hun_times)] {
-        println!("| {name} | {} | {:?} | {:?} | {:?} |", t.len(), percentile(t, 0.5), percentile(t, 0.99), percentile(t, 1.0));
+        println!("| {name} | {} | {:?} | {:?} | {:?} | {:?} |", t.len(), percentile(t, 0.5), percentile(t, 0.95), percentile(t, 0.99), percentile(t, 1.0));
     }
 }
 

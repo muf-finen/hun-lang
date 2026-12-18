@@ -181,7 +181,7 @@ impl SafetyCore {
                     .map(|(n, u)| SensorSpec { name: n.clone(), unit: u.clone() })
                     .collect::<Vec<_>>();
                 let hold = if r.hold_zero { HoldPolicy::Zero } else { HoldPolicy::Keep };
-                let min_period = r.min_period_s.map(std::time::Duration::from_secs_f64);
+                let min_period = r.min_period_s.map(crate::min_period_duration);
                 (r.name.clone(), joints, sensors, hold, min_period)
             })
         });
@@ -477,7 +477,10 @@ impl SafetyController {
         // One trip to the session worker: the round, its joint events and
         // the motor state after it come back in the same reply.
         let (out, motors, events) = self.session.step_with_motors(&split.ai, &split.sensors);
-        finish_step(&self.joints, &mut self.held, out, &events, &motors, split)
+        let report = finish_step(&self.joints, &mut self.held, out, &events, &motors, split);
+        // D75: the release is when the report goes back to the host.
+        self.session.mark_delivered();
+        report
     }
 
 
@@ -521,7 +524,10 @@ impl InlineController<'_> {
     pub fn step(&mut self, input: &StepInput) -> StepReport {
         let split = split_input(&self.joints, &self.sensors, input);
         let (out, events) = self.session.step(&split.ai, &split.sensors, false);
-        finish_step(&self.joints, &mut self.held, out, &events, self.session.motors(), split)
+        let report = finish_step(&self.joints, &mut self.held, out, &events, self.session.motors(), split);
+        // D75: the release is when the report goes back to the host.
+        self.session.mark_delivered_now();
+        report
     }
 
     /// The current guarded motor state, in declaration order.
