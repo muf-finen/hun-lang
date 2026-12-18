@@ -594,3 +594,13 @@ Approved (2026-12-18): the owner approved it "as written", with no figure change
 - §8 as drafted: 20 tasks × 3 author samples per arm, at most 3 revisions, a cost margin of 10 percentage points, no Rust baseline, tools in `measure/hazard/` (Python stdlib only)
 - still open: **the author model** (§8 item 2). The document does not specify it, and the owner must choose before the program-writing step (§3). Preparation that needs no model (`guardlib.py`, `oracle.py` + self-test, runner) may start
 - document status: the "Status: draft" line in the document itself stays as it is in the approved blob; this entry is the approval record
+
+## D60 — The repo's documents are in English; the approved criteria documents are translated without changing any criterion (2026-12-18)
+Problem: most of the docs (SPEC, DECISIONS, AUTHOR_GUIDE, ROADMAP, the `docs/` criteria and architecture documents, the stack3 and open-task indexes) were written in Thai. The owner wants HUN to be usable by people anywhere, not only by Thai readers, and asked for the extra Thai to go.
+Decision: English is the project language for code, comments, docs, commit messages, issues and PRs. This round translates every tracked text file except the frozen ones. Section numbers, D/S/N/K/A/U/P/M/L/R IDs, figures, tolerances, file names and code blocks are unchanged; only the prose language changes. Thai stays where it explains the name (หุ่น means robot: D1, SPEC title, README, `docs/index.html`).
+The two sha256-pinned criteria documents:
+- `docs/M6_MEASUREMENT_CRITERIA.md`: approved Thai text is the blob at `efaa740` (sha256 `98844dbf…`, D46); the Thai file with the approval notes is at `12a4d75` (sha256 `b8e40cb3b9bf50d739540b4d9632809c188268d8a545c14b53c08d5883670da7`). The English file states at its top that it is a translation.
+- `docs/MODEL_PATH_CRITERIA.md`: approved Thai text is the blob at `afa9bdd` (sha256 `b0978f1d…`, D50). The English file states at its top that it is a translation.
+- If the English wording and the approved Thai text ever disagree, the Thai blob named above decides. The English files get new sha256 values; check any file against its approved blob with `git cat-file -p <commit>:<path> | sha256sum`. Any change to a criterion still needs its own D entry and owner approval, exactly as before.
+Not translated: `safety-tests/**` and `safety-tests-v2/**` (INDEX.md, TABLE.md, `table_v0*.json` and the Thai prompt strings inside a few `.hun` files) are frozen (`scripts/preflight.sh`, D43). Translating them needs the owner's word first; the `ai("…")` strings are program input and would also change what those programs send to a provider.
+Scope: docs and comments only. No change to the language, the runtime, tests, expected outputs or the gate.
