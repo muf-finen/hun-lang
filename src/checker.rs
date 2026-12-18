@@ -767,6 +767,13 @@ pub enum Val {
     I(i64),
     B(bool),
     Guarded(f64, String, String), // value, joint, unit
+    // The same, for a value that came from this joint's own AI proposal
+    // (guard passes an AI value only for its own joint). The origin travels
+    // with the value and reaches the motor only when `set` applies it (D69
+    // review): a value guarded but never set must not change what the joint
+    // reads back as. A separate variant keeps `Val` at 64 bytes; an extra
+    // field made it 72 and the compiled hot loop about 6 times slower.
+    GuardedAi(f64, String, String),
     UntrustedVal(f64, String, String), // value, source joint, unit
     Missing,
     Str(String),
@@ -1127,7 +1134,7 @@ impl<'a> Interp<'a> {
                 // re-command of the same value, and ratelimited joints
                 // (rate cap governs), are unaffected. Guarded-var binds
                 // do not count — only an actual set does.
-                if let Val::Guarded(x, gj, _) = &v {
+                if let Val::Guarded(x, gj, _) | Val::GuardedAi(x, gj, _) = &v {
                     let changed = self.motors.get(joint).is_none_or(|pv| pv.to_bits() != x.to_bits());
                     // D41 refined (existing-test-safe): a second CHANGED
                     // command rejects only when it would silently discard
@@ -1137,7 +1144,7 @@ impl<'a> Interp<'a> {
                     // guarded-var rebinds) keep today's last-wins
                     // behaviour but are recorded in reject_reasons as
                     // MULTI_SET so nothing is ever silent.
-                    let ai_second = matches!(&v, Val::Guarded(_, _, _)) && self.motor_origin.contains_key(joint.as_str());
+                    let ai_second = matches!(&v, Val::GuardedAi(..));
                     let first_ai = self.commanded_this_round.get(joint).copied().unwrap_or(false);
                     if self.commanded_this_round.contains_key(joint)
                         && ratelimit_of(self.robot, joint).is_none()
@@ -1161,9 +1168,11 @@ impl<'a> Interp<'a> {
                 match v {
                     // Rejected guard = NaN sentinel: motor keeps its last guarded value (HOLD, SPEC §11).
                     Val::Guarded(x, _, _) if x.is_nan() => {}
-                    Val::Guarded(x, gj, _) => { if gj != *joint { return Err(format!("line {ln}: runtime: guarded value for joint '{gj}' cannot set '{joint}'")); } self.motors.insert(joint.clone(), x);
-                        // D69: guard put the AI origin on the motor if the value came from a proposal.
-                        let from_ai = self.motor_origin.contains_key(joint.as_str());
+                    Val::Guarded(x, ref gj, _) | Val::GuardedAi(x, ref gj, _) => { let origin = matches!(&v, Val::GuardedAi(..)); let gj = gj.clone(); if gj != *joint { return Err(format!("line {ln}: runtime: guarded value for joint '{gj}' cannot set '{joint}'")); } self.motors.insert(joint.clone(), x);
+                        // D38.2: the joint now reads back with the origin of
+                        // the value it holds (D69 review: set, not guard).
+                        let from_ai = origin;
+                        if from_ai { self.motor_origin.insert(joint.clone(), joint.clone()); } else { self.motor_origin.remove(joint.as_str()); }
                         self.joint_events.insert(joint.clone(), JointEvent::Commanded { from_ai }); }
                     _ => return Err(format!("line {ln}: set motor received non-guarded value at runtime")),
                 }
@@ -1438,19 +1447,14 @@ impl<'a> Interp<'a> {
                     let step = match prev_motor { Some(p) => (x - p).abs(), None => 0.0 };
                     *self.rate_travel.entry(jt.clone()).or_insert(0.0) += step;
                 }
-                // D38.2: record provenance of the new command. An FJ value
-                // reaching here has origin == jt (origin_bad filtered the
-                // rest); a plain value clears any previous AI origin.
-                match &value_origin {
-                    Some(o) => {
-                        self.motor_origin.insert(jt.clone(), o.clone());
-                        if let Some(e) = value_episode {
-                            self.spent_fj.insert((o.clone(), e));
-                        }
-                    }
-                    None => { self.motor_origin.remove(&jt); }
+                // D38.2: an FJ value reaching here has origin == jt
+                // (origin_bad filtered the rest). Its episode is spent now,
+                // so it cannot pass guard twice. The origin goes with the
+                // value; `set` puts it on the joint (D69 review).
+                if let (Some(o), Some(e)) = (&value_origin, value_episode) {
+                    self.spent_fj.insert((o.clone(), e));
                 }
-                Ok(Val::Guarded(x, jt.clone(), ju))
+                Ok(if value_origin.is_some() { Val::GuardedAi(x, jt.clone(), ju) } else { Val::Guarded(x, jt.clone(), ju) })
             }
             "guarded_ok" => {
                 // B67: read-only — true iff the most recent guard evaluation
@@ -1718,7 +1722,7 @@ pub fn format_val(v: &Val) -> String {
         }
         Val::I(x) => format!("{x}"),
         Val::B(b) => if *b { "true".into() } else { "false".into() },
-        Val::Guarded(x, j, u) => format!("guarded({j}:{x:.2}{u})"),
+        Val::Guarded(x, j, u) | Val::GuardedAi(x, j, u) => format!("guarded({j}:{x:.2}{u})"),
         Val::UntrustedVal(x, j, u) => format!("untrusted({j}:{x:.2}{u})"),
         Val::Missing => "Missing".into(),
         Val::Str(s) => s.clone(),

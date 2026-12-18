@@ -742,6 +742,35 @@ mod tests {
         assert!(matches!(outcome_of(&r, "shoulder"), JointOutcome::Held { .. }));
     }
 
+    // D69 review: `open` returns no report, so what `main` did at open is
+    // reported by the first step, as `hold_evidence` already was. Later
+    // steps report only themselves.
+    #[test]
+    fn first_step_carries_what_main_did_at_open_and_later_steps_do_not() {
+        use crate::safety::{JointOutcome, SafetyCore, StepInput};
+        let src = "hun 0\nrobot r {\n  joints: shoulder: rad, elbow: rad\n  limits: shoulder: -3.0rad..3.0rad, elbow: -3.0rad..3.0rad\n  hold: keep\n  reflex c() -> rad { deadline 0.5s\n    set elbow = guard(0.1rad, elbow)\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.5s\n    return 0.0 }\n  main {\n    set shoulder = guard(0.3rad, shoulder)\n    print(1)\n  }\n}\n";
+        let mut ctl = SafetyCore::load(src).unwrap().open(&[]).unwrap();
+        let r = ctl.step(&StepInput::new());
+        assert_eq!(outcome_of(&r, "shoulder"), JointOutcome::Commanded { from_ai: false });
+        assert_eq!(outcome_of(&r, "elbow"), JointOutcome::Commanded { from_ai: false });
+        let r = ctl.step(&StepInput::new());
+        assert_eq!(outcome_of(&r, "shoulder"), JointOutcome::Unchanged);
+        assert_eq!(outcome_of(&r, "elbow"), JointOutcome::Commanded { from_ai: false });
+    }
+
+    // D69 review: provenance belongs to the value, not to the last guard
+    // call. Guarding a plain value after an AI one must not make the AI
+    // value, set later, read as not from AI.
+    #[test]
+    fn from_ai_follows_the_value_that_was_set_not_the_last_guard() {
+        use crate::safety::{JointOutcome, SafetyCore, StepInput};
+        let src = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  hold: keep\n  reflex c() -> rad { deadline 0.5s\n    if present(proposal_shoulder) {\n      let g1 = guard(unwrap_untrusted(proposal_shoulder), shoulder)\n      let g2 = guard(0.1rad, shoulder)\n      set shoulder = g1\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.5s\n    propose shoulder = ai(\"x\")\n    return 0.0 }\n  main { print(1) }\n}\n";
+        let mut ctl = SafetyCore::load(src).unwrap().open(&[]).unwrap();
+        let r = ctl.step(&StepInput::new().propose("shoulder", 0.7));
+        assert_eq!(r.commands.iter().find(|c| c.joint == "shoulder").map(|c| c.value), Some(0.7), "{:?}", r);
+        assert_eq!(outcome_of(&r, "shoulder"), JointOutcome::Commanded { from_ai: true });
+    }
+
     #[test]
     fn step_too_early_is_reported_rejected_for_every_joint() {
         use crate::safety::{JointOutcome, SafetyCore, StepInput};
@@ -3576,6 +3605,53 @@ robot r {{
                 "D57 {name}: the first trap's reason and line must be kept: {out:?}");
             assert!(!out.motors.contains_key("elbow"), "D57 {name}: no motor after trap: {out:?}");
         }
+    }
+
+    // D69 review (pre-existing since D38.2): `guard` wrote the AI origin
+    // onto the joint at guard time, so guarding a plain value after an AI
+    // one cleared it before the AI value was set. The joint then held the
+    // AI value but read back as plain, and that value could drive another
+    // joint. Both the interpreter and the compiled binary must refuse it.
+    const ORIGIN_LAUNDER: &str = "hun 0\nrobot r {\n  joints: shoulder: rad, elbow: rad\n  limits: shoulder: -3.0rad..3.0rad, elbow: -3.0rad..3.0rad\n  hold: keep\n  fn drive(x: rad) -> rad {\n    set elbow = guard(x, elbow)\n    return 0.0rad\n  }\n  reflex c() -> rad { deadline 0.5s\n    if present(proposal_shoulder) {\n      let g1 = guard(unwrap_untrusted(proposal_shoulder), shoulder)\n      let g2 = guard(0.1rad, shoulder)\n      set shoulder = g1\n      if present(shoulder) {\n        let _v = drive(shoulder)\n      }\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.5s\n    propose shoulder = ai(\"x\")\n    return 0.0 }\n  main { print(1) }\n}\n";
+
+    // Same cause, second path: the first set is AI, a second plain set in
+    // the same round is rejected (first command wins). The joint still
+    // holds the AI value, so it must still read back as AI.
+    #[test]
+    fn rejected_second_set_does_not_clear_the_ai_origin() {
+        let src = ORIGIN_LAUNDER.replace("      let g2 = guard(0.1rad, shoulder)\n      set shoulder = g1\n", "      set shoulder = g1\n      set shoulder = guard(0.1rad, shoulder)\n");
+        assert_ne!(src, ORIGIN_LAUNDER);
+        let ai: HashMap<String, f64> = [("shoulder".to_string(), 0.7)].into_iter().collect();
+        let out = run_source(&src, 1, &ai, &HashMap::new());
+        assert_eq!(out.motors.get("shoulder").map(String::as_str), Some("0.70rad"), "{out:?}");
+        assert_ne!(out.motors.get("elbow").map(String::as_str), Some("0.70rad"), "shoulder's AI value drove elbow: {out:?}");
+        assert!(out.reject_reasons.iter().any(|r| r.contains("another joint's AI origin")), "{:?}", out.reject_reasons);
+    }
+
+    #[test]
+    fn ai_origin_is_not_lost_by_guarding_a_plain_value_before_set() {
+        let ai: HashMap<String, f64> = [("shoulder".to_string(), 0.7)].into_iter().collect();
+        let out = run_source(ORIGIN_LAUNDER, 1, &ai, &HashMap::new());
+        assert_eq!(out.motors.get("shoulder").map(String::as_str), Some("0.70rad"), "{out:?}");
+        assert_ne!(out.motors.get("elbow").map(String::as_str), Some("0.70rad"), "shoulder's AI value drove elbow: {out:?}");
+        assert!(out.reject_reasons.iter().any(|r| r.contains("another joint's AI origin")), "{:?}", out.reject_reasons);
+
+        let prog = parser::parse(ORIGIN_LAUNDER).expect("parse");
+        let rs = codegen::transpile(&hir::lower(&prog.robot)).expect("transpile");
+        let dir = std::env::temp_dir().join(format!("hun-d69o-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let rsf = dir.join("o.rs");
+        let bin = dir.join(if cfg!(windows) { "o.exe" } else { "o" });
+        let hunf = dir.join("o.hun");
+        std::fs::write(&rsf, rs).unwrap();
+        std::fs::write(&hunf, ORIGIN_LAUNDER).unwrap();
+        let rustc = std::env::var("HUN_RUSTC").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "rustc".to_string());
+        let r = std::process::Command::new(&rustc).arg("-O").arg(&rsf).arg("-o").arg(&bin).output().expect("rustc");
+        assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+        let run = std::process::Command::new(&bin).arg(&hunf).arg("--rounds").arg("1").arg("--ai").arg("shoulder=0.7").arg("--json").output().expect("run compiled");
+        let text = String::from_utf8_lossy(&run.stdout);
+        assert!(text.contains("another joint's AI origin"), "compiled must refuse it too: {text}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     // (b) `--compile` emitted nested i32 arithmetic as

@@ -35,6 +35,14 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   Releases up to and including v0.9.0 stay MIT only.
 
 ### Fixed
+- **An AI value could drive another joint after a second `guard` (S5).**
+  Since D38.2 `guard` marked a joint as AI-driven when the guard ran, not
+  when `set` applied the value. Guarding a plain value for the same joint
+  after an AI one, or a second `set` that was rejected, cleared the mark
+  while the joint still held the AI value. The joint then read back as
+  plain, and that value could pass `guard` for another joint. Now the mark
+  travels with the value and `set` applies it, in both the interpreter and
+  compiled binaries. Found in code review of D69.
 - **Memory no longer grows with every consumed AI proposal (D68).** The
   record that enforces consume-once (SAFETY_CONTRACT S6) is emptied at the
   start of each round, and any AI value from an earlier round counts as

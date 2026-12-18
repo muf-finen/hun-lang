@@ -327,7 +327,8 @@ pub struct JointReport {
 pub struct StepReport {
     pub verdict: Verdict,
     /// One entry per declared joint, in declaration order: what this step
-    /// did to it (D69).
+    /// did to it (D69). `open` returns no report, so the first step also
+    /// reports what `main` did at open, as `hold_evidence` does.
     pub outcomes: Vec<JointReport>,
     /// The motor state to send, in declaration order. Only joints that
     /// have a guarded value appear.
