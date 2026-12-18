@@ -7,7 +7,7 @@
   <a href="https://github.com/muf-finen/hun-lang/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/muf-finen/hun-lang?color=3FD6E8&labelColor=151A21"></a>
   <img alt="Status: alpha, simulation only" src="https://img.shields.io/badge/status-alpha%2C%20simulation%20only-F2B544?labelColor=151A21">
   <img alt="Dependencies: none (Rust std only)" src="https://img.shields.io/badge/deps-none%20(std%20only)-8B97A6?labelColor=151A21">
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-8B97A6?labelColor=151A21"></a>
+  <a href="#license"><img alt="License: MIT or Apache-2.0" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-8B97A6?labelColor=151A21"></a>
 </p>
 
 <p align="center">
@@ -254,4 +254,17 @@ Report a safety or security bug privately as described in [`SECURITY.md`](SECURI
 
 ## License
 
-MIT. See [`LICENSE`](LICENSE).
+Licensed under either of
+
+- Apache License, Version 2.0 ([`LICENSE-APACHE`](LICENSE-APACHE) or <https://www.apache.org/licenses/LICENSE-2.0>)
+- MIT license ([`LICENSE-MIT`](LICENSE-MIT) or <https://opensource.org/licenses/MIT>)
+
+at your option.
+
+Releases up to and including v0.9.0 were published under the MIT license only, and they stay under it (D66).
+
+### Contribution
+
+Unless you explicitly state otherwise, any contribution intentionally submitted
+for inclusion in the work by you, as defined in the Apache-2.0 license, shall be
+dual licensed as above, without any additional terms or conditions.
