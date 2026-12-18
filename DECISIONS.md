@@ -63,7 +63,7 @@ Each entry below records what was decided at the time and is not edited afterwar
 | D64 | Opaque C ABI session handles | In use (v0.9.0) |
 | D65 | A Session gives each step its own fuel budget | In use (v0.9.0) |
 | D66 | Dual license MIT OR Apache-2.0 | In use from the next release |
-| D67 | Draft: step rate measured by HUN (`min_period`) | Proposed, awaiting the owner |
+| D67 | Step rate measured by HUN (`min_period`) | Approved 2026-12-18; implemented for the next release |
 | D68 | Bounded record of spent AI values | Approved 2026-12-18; implemented for the next release |
 | D69 | Draft: per-joint outcome in `StepReport` | Proposed, awaiting the owner |
 
@@ -706,16 +706,24 @@ Decision (owner approved 2026-12-18): from the next release, HUN is licensed und
 Rejected: AGPL and source-available licenses such as BSL. Both would make companies less willing to try HUN, and adoption is what the project lacks most right now. Keeping MIT only was also rejected, for the patent reason above.
 Scope: license files, package metadata and docs. No change to the language, the runtime, tests, expected outputs or the gate.
 
-## D67 — Draft: a step rate that HUN measures itself, so `ratelimits` cannot be outrun by a fast host loop (2026-12-18) — **proposed, awaiting the owner**
+## D67 — A step rate that HUN measures itself, so `ratelimits` cannot be outrun by a fast host loop (2026-12-18) — **approved by the owner 2026-12-18**
 Problem: `ratelimits:` caps travel per control round (SPEC §6, D38). HUN never sees the time between rounds, so the speed it allows is the cap times however often the host calls `step`. Measured on v0.9.0 with `integrations/ros2/arm3.hun` (cap 0.2 rad): 10 back-to-back steps moved `j1` from 0 to 2.0 rad in about 1 ms, every step accepted (`docs/audit/probes/bridge_probe.py` in PR #77; SAFETY_CONTRACT N9).
-Proposal (draft; nothing is implemented):
+Proposal (as drafted and approved; the Result below says what was built and where it differs):
 - A robot may declare `min_period: <duration>` (for example `min_period: 0.02s`). Programs without it behave exactly as now, so no valid program changes meaning.
 - In a `Session` (and so in the typed API, the C ABI session functions and the ROS 2 bridge), HUN reads its own monotonic clock (`std::time::Instant`) at each step. A step that starts sooner than `min_period` after the previous accepted step is rejected for every joint: nothing new is commanded, the hold policy applies, the reject is counted, and its reason says the step came too early. The host cannot pass the time in, so a host bug cannot fake it.
 - The first step after `open` is not checked. The stateless CLI and `run_source` simulate rounds and do not check it (N8 already says they are not a rate boundary).
 - So the highest speed becomes `cap / min_period`, a figure the policy file states.
 Options considered: (a) the host passes a timestamp per step: rejected as the default because a buggy host is the case being guarded against; (b) caps in units per second (`ratelimits: j1: 10rad/s`): more natural, but a larger change to the checker and to how travel is accumulated, and it still needs (c) the clock; kept as a later step; (c) a host-side setting at `open` only: keeps the language unchanged, but takes the limit out of the policy file.
 Cost: new syntax, a SPEC change and a MINOR version bump; the transpiler must mirror it (M5 parity). Tests written first, failing on main: a session stepped in a tight loop must reject with the new reason; one stepped at the period must not.
-Waiting for the owner: approve, change, or reject; and whether option (b) should replace this one.
+Decision: the owner approved this draft on 2026-12-18. Option (b) stays a possible later step.
+The owner then confirmed the change from the draft (2026-12-18): an early step keeps every motor, also under `hold: zero`. It is a timing fault, not a lost link, so zeroing would only make the arm jump to 0 and back on the next step. A host that stops sending steps is a different case that this decision does not cover (see KNOWN_ISSUES).
+Result:
+- Syntax: `min_period: <seconds>s`, after `ratelimits:` and before `hold:`, at most once. The value must be in seconds, greater than 0 and at most 3600 (one hour); a larger value is a typo and overflowed `Duration` in hosts that read it, so it is a compile error. Milliseconds are not accepted, because `20ms` does not lex as a time today; `0.02s` says the same thing.
+- The clock is measured from the previous step that ran, so a host that keeps sending early steps does not push the next accepted step further away. A step rejected as too early runs no code: no `think`, no `reflex`, no `main`, and no motor change. This differs from the draft, which said the hold policy applies: under `hold: zero` that drove uncapped joints to 0 on an early step and back to the target on the next, so timer jitter made the arm jump. The step carries no command, so keeping every motor where it is matches what happens between any two steps. Hold evidence reads `HOLD(keep) (step too early)` under either policy.
+- The interpreter's `Session` worker owns the clock, so the typed API, the C ABI session functions and the ROS 2 bridge all get the check. `SafetyCore::min_period()` exposes the declared value. The CLI, `run_source` and the transpiled binary ignore it; the transpiler only has to parse and print it, so M5 parity is unchanged.
+- Tests (the session and typed API ones failed before the check existed): `min_period_parses_and_formats`, `min_period_rejects_bad_values_and_placement`, `cli_runs_ignore_min_period`, `session_rejects_a_step_that_comes_too_early`, `session_without_min_period_accepts_back_to_back_steps`, `typed_api_reports_too_early_as_rejected_and_exposes_min_period`, and from review `huge_min_period_is_a_load_error_not_a_panic` and `too_early_step_moves_no_motor_even_with_hold_zero` (both red before the fix).
+- The ROS 2 bridge with `min_period: 0.01s` added to `arm3.hun`: 10 back-to-back steps in about 1.2 ms gave 1 accepted and 9 rejected (reason `step too early: 0.158 ms after the previous step, min_period is 10.000 ms (D67); no joint was commanded`); steps 12 ms apart were all accepted.
+- `integrations/ros2/arm3.hun` does not declare it, because its offline demo steps as fast as it can. Its README says how to add it for a real loop.
 
 ## D68 — Bound the record of spent AI values so a long session does not grow without limit (2026-12-18) — **approved by the owner 2026-12-18**
 Problem: consume-once (SAFETY_CONTRACT S6) is enforced with `spent_fj`, a set of `(joint, episode)` pairs that is never pruned (`src/checker.rs`, `src/codegen.rs`; KNOWN_ISSUES). Every unwrapped AI value gets a new episode number from a counter that only grows. Measured on v0.9.0: the ROS 2 bridge with 3 proposals per step grew from about 3 MB to 108 MB over 400,000 steps (SAFETY_CONTRACT N10).

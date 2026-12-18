@@ -8,8 +8,8 @@ Updated 2026-12-18 (v0.9.0). Open items only. For closed items see `CHANGELOG.md
 - The channels that D53 records (approved and merged in PR #45): an AI value can still affect another joint by one bit per round through `present(..)`/`guarded_ok(..)`, and through timing (`overruns()`). Comparing the AI value itself has been closed.
 
 - `hold: zero` logs `HOLD(zero) (missing sensor)` even for rate-limited joints, which it keeps (D39). The motor value is right; the log line overstates what happened.
-- `ratelimits` caps travel per control round, not per second (SAFETY_CONTRACT N9). With `integrations/ros2/arm3.hun` (0.2 rad per round), 10 steps sent back to back moved `j1` 2.0 rad in about 1 ms, all accepted. Measuring travel against time needs a design decision.
 - When a sensor the program reads is missing, HOLD applies but the step's verdict is `Accepted` (SAFETY_CONTRACT N11). A host that logs only the verdict records a held step as applied.
+- No watchdog for a host that stops stepping. A `Session` acts only when the host calls `step`, so if the host loop hangs, the last commands stay on the motors until the motor driver's own timeout acts. `min_period:` (D67) covers steps that come too fast, not steps that stop coming. Keep a command timeout in the driver or firmware.
 - A sensor key spelled `ai:<joint>` is read as that joint's AI proposal when no `AiProvider` is set (the legacy D17 channel). It still has to pass `guard`, but a host cannot use that name for a real sensor. Pinned by `gap_sensor_map_key_ai_prefix_acts_as_a_proposal_but_stays_guarded`.
 
 ## Performance and memory
@@ -18,6 +18,7 @@ Updated 2026-12-18 (v0.9.0). Open items only. For closed items see `CHANGELOG.md
 
 ## In v0.9.0, fixed on main for the next release
 These stay in the released v0.9.0 and are fixed on `main`. They move to `CHANGELOG.md` with the next release.
+- Step rate (D67): `ratelimits` caps travel per control round, not per second (SAFETY_CONTRACT N9). On v0.9.0, 10 steps sent back to back to `integrations/ros2/arm3.hun` (0.2 rad per round) moved `j1` 2.0 rad in about 1 ms, all accepted. Fixed on main for the next release (D67): a robot that declares `min_period:` gets early `Session` steps rejected. Programs that do not declare it behave as before.
 - Memory (D68): in v0.9.0 and earlier, every consumed AI proposal is remembered for the rest of the run or session (so it can never be used twice), and the record is never pruned. Memory grows with the number of consumed proposals: about 35 MiB after 100,000 rounds of `mujoco_pick3`, in both the interpreter and the compiled binary (`docs/BENCHMARKS.md`). The ROS 2 bridge with 3 AI proposals per step rose from about 3 MB to 108 MB over 400,000 steps. Fixed on `main` for the next release (D68): the record is emptied each round and any AI value from an earlier round counts as spent. The bridge then stayed at about 3 MB over 1,000,000 steps, and 100,000 rounds of `mujoco_pick3` peak at 11 MiB in both the interpreter and the compiled binary.
 
 ## Language limits
