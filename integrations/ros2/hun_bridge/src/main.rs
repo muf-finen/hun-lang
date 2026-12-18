@@ -29,9 +29,22 @@ fn main() {
     let mut out = stdout.lock();
     let _ = writeln!(out, "{}", bridge.ready_line());
     let _ = out.flush();
-    for line in std::io::stdin().lock().lines() {
-        let Ok(line) = line else { break };
-        match bridge.handle(&line) {
+    let mut input = std::io::stdin().lock();
+    let mut buf = Vec::new();
+    loop {
+        buf.clear();
+        match input.read_until(b'\n', &mut buf) {
+            Ok(0) | Err(_) => break,
+            Ok(_) => {}
+        }
+        // A line that is not UTF-8 is malformed like any other: it gets an
+        // `error` reply and runs no round. Stopping here would look to the
+        // host like a clean end of input.
+        let reply = match std::str::from_utf8(&buf) {
+            Ok(line) => bridge.handle(line.trim_end_matches(['\n', '\r'])),
+            Err(_) => Next::Continue(hun_ros2_bridge::error("request line is not valid UTF-8")),
+        };
+        match reply {
             Next::Continue(reply) => {
                 if writeln!(out, "{reply}").and_then(|_| out.flush()).is_err() {
                     break;
