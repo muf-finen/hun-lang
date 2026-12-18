@@ -5,6 +5,22 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ## [Unreleased]
 
+### Changed (language semantics, D53; approved by the owner 2026-12-18)
+- **An AI value can no longer steer another joint through control flow.**
+  A comparison on an unwrapped proposal yields a plain `bool` (D35.2),
+  and `if`/`for` could launder it: `for i in 0..<400 { if o > x { x = x +
+  0.01rad } }` copied the shoulder proposal onto elbow to 0.01rad with
+  outcome ok. The HIR compile gate now tracks implicit AI origins
+  (conditions, bools/counters derived from AI values, early
+  `return`/`break`, user-fn calls, joint readbacks across rounds) and
+  rejects `set B` that depends on joint A's proposal. Same-joint range
+  checks still compile. Residual channels documented: `present`,
+  `guarded_ok`, `overruns()`. Every `.hun` file in the repo keeps its
+  `--check` verdict. Test: `ai_value_cannot_steer_another_joint_through_control_flow`.
+  A program that used one joint's AI value to steer another no longer
+  compiles; the next release is a MINOR bump and its notes list this under
+  Breaking changes (docs/RELEASING.md).
+
 ### Fixed
 - **`return` nested inside `if`/`for` in a user fn now returns (D54).**
   The interpreter only honoured a top-level `return` in a fn body; a

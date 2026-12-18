@@ -5,6 +5,8 @@
 ## ความปลอดภัย
 - (K-01 ปิดแล้ว 2026-12-13 ดู `CHANGELOG.md`: `hold: zero` เซ็ตมอเตอร์เป็น 0 จริงเมื่อ reject และทั้งหมดเมื่อ trap; `keep` คงค่าเดิม)
 
+- ช่องข้อมูลที่ D53 บันทึกไว้ (branch `claude/implicit-flow-steering`, รออนุมัติ): ค่า AI ยังส่งผลต่อข้อต่ออื่นได้หนึ่งบิตต่อรอบผ่าน `present(..)`/`guarded_ok(..)` และผ่านเวลา (`overruns()`); การเทียบค่า AI เองถูกปิดแล้ว
+
 ## ข้อจำกัดของภาษา
 - **ดัชนี `name[i]` ยังใช้ไม่ได้**: lexer ไม่รับ `[` `]` (compile error `unexpected character '['` — fail-closed). ชั้น parser/checker/HIR/runtime มี AST `Index` อยู่แล้ว แต่ยังไม่มีเส้นทางจากซอร์ส และ runtime ที่มีอยู่อ่าน `joints[i]` โดยไม่ใช้ `name` จึงต้องตัดสินความหมายก่อนเปิด (SPEC §10)
 - (K-02 ปิดแล้ว 2026-12-13 ดู `DECISIONS.md` D24: ค่า AI สเกลด้วย dimensionless ได้และคง origin; proposal×proposal/หารด้วย proposal/สเกลด้วยหน่วยยัง compile error)
