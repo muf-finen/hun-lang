@@ -1,5 +1,41 @@
 # ROADMAP — HUN
 
+**English** · [ภาษาไทย](#ภาษาไทย)
+
+## English
+
+> This section translates the header, the current-status paragraph and the milestone table from the Thai text below. The Thai text is the original and the official work order; the numbered "next" list (items 1–13) and the Cognitive Stage A–H appendix are in Thai only.
+> Notes marked *Translator's note* are not in the Thai: they only point out where a status line is older than the code.
+
+Updated 2026-12-15 (v0.6.2). This file is the only place that sets the work order.
+Do not skip a milestone that has not met its exit criteria. The order may change when the reason is recorded in `DECISIONS.md`.
+
+**Current status (v0.6.2 released):** D43 has closed the process debt from v0.6.2 (see DECISIONS D43 items 1ก–1จ, i.e. 1a–1e): `683eaf7` is in `main` (PR #25), the Cargo.lock check is in `scripts/gate_extra.py`, a pre-commit preflight for frozen files exists, and `95f936f` (normalize only `overruns` in the differential) **has owner approval to merge together with the serial test (D46)** and is waiting to be merged into main this round. Measurement system v3 (item 2, D44) and the M6 measurement criteria (item 3, D45) **are owner-approved (D46)**. The next step is to plan M6 code one slice at a time. There is no M6 code yet.
+
+*Translator's note:* this paragraph is dated v0.6.2. Since then `95f936f` has been merged into `main` (`git merge-base --is-ancestor 95f936f origin/main` succeeds), and the latest release in `CHANGELOG.md` is 0.8.0.
+
+### Milestones
+
+| | Name | Status | Exit criteria |
+|---|---|---|---|
+| M1 | Language foundation | Passed at interpreter level | parser, type/unit checker and interpreter have tests and do not crash on malformed input |
+| M2 | Safety and effect system | Passed at interpreter level (K-01 closed) | every invariant in `AGENTS.md` has a test that proves it |
+| M3 | AI-native language | Passed (exam set 4: HUN 20/20 = Python 20/20 on new tasks, SPEC locked at 107bb2d2) | measured results from item 2 and a real provider from item 4 |
+| M4 | Learning and evolution | First cycle measured: 5/5 killed | a loop that proposes, measures, then accepts or discards, in which the judge cannot edit its own exam |
+| M5 | Native compiler | slice 1 passed (`.hun → Rust` transpiler, no LLVM) | output matches the interpreter on every test program |
+| M6 | AI brain | Measurement criteria approved by the owner (D46, `docs/M6_MEASUREMENT_CRITERIA.md` sha256 98844dbf…). No code yet; slice-by-slice planning may begin | perception, memory and planning work in simulation, with measurement criteria (P1–P5/M1–M4/L1–L4 and the pass values in §5 of the criteria document) |
+| M7 | Robotics simulation | Pick-up demo exists | a multi-step task in MuJoCo in which every waypoint passes through HUN |
+| M8 | Advanced robotics | Not started | balance and multi-joint coordination in simulation |
+| M9 | Self-evolving ecosystem | Not started | adapts the language and runtime by itself under a gate it cannot edit |
+
+*Translator's note on M6:* 98844dbf… is the sha256 of the approved draft, as recorded in `DECISIONS.md` D46. The file in the repo now also carries the approval notes, so its own sha256 differs.
+
+A robot like the ones in *Detroit: Become Human* is a long-term direction, not a capability that exists today. Simulation only.
+
+---
+
+## ภาษาไทย
+
 อัปเดต 2026-12-15 (v0.6.2) ลำดับงานมีที่เดียวคือไฟล์นี้
 ห้ามข้าม milestone ที่ยังไม่ผ่านเกณฑ์ ปรับลำดับได้เมื่อบันทึกเหตุผลใน `DECISIONS.md`
 
