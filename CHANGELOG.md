@@ -16,6 +16,17 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   unchanged. A program with this configuration fails to compile after
   upgrading: use `hold: keep`, or give the joint `ratelimits`.
 
+- **An AI proposal now lives for one round (D73).** Every round starts
+  with every proposal slot empty. Before, a proposal that the reflex did
+  not use stayed queued: with the ROS 2 demo's arm3 program, a target sent
+  in a step with a sensor missing was held, then applied in a later step
+  that had every sensor and no new target for that joint, even 100 steps
+  later. It still passed `guard`, but the AI had stopped sending it. A
+  program whose AI answers every round sees no difference. A program that
+  relied on a proposal waiting through rounds it was not used in now sees
+  Missing there. Applies to the CLI, the transpiled binary, `Session`, the
+  typed API, the C ABI and the bridge.
+
 ### Added
 - **The C ABI session step reports per joint what it did (D71).**
   `hun_session_step` JSON has an `outcomes` list in the same shape as the
@@ -35,8 +46,22 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   program and must agree with the predictions already frozen in the repo.
   It runs in `cargo test`, so in both gate scripts and every CI job. All
   110 programs get their expected outcome; none of the dangerous ones runs.
+- **Fault campaigns for the typed API and the ROS 2 bridge (#54).**
+  `tests/safety_api_faults.rs` and the bridge's `tests/bridge_faults.rs`
+  send seeded streams of hostile steps and malformed lines with the arm3
+  program and check every command. `scripts/diff_fuzz.py` also generates
+  the D69 shape (AI and plain values guarded, then set on different
+  joints) and checks that an AI value never drives another joint; it
+  catches the v0.9.0 S5 bug, which the older oracles did not.
 
 ### Fixed
+- **The ROS 2 bridge exited silently on a request line that was not valid
+  UTF-8.** It now answers that line with an error and keeps reading.
+- **The ROS 2 bridge took about 20 seconds to answer one line with 150,000
+  names.** The duplicate-name check compared every pair; it now uses a set.
+- **The ROS 2 bridge exited with status 0 when reading stdin failed.** A
+  read error now goes to stderr and the bridge exits with status 1, so a
+  host can tell it from a clean end of input.
 - **The C ABI error reply for a dead session handle had fewer keys.** A
   NULL, unknown or closed handle passed to `hun_session_step` now gets
   `motors_exact`, `reject_reasons` and `outcomes` like a live reply, and

@@ -136,6 +136,7 @@ impl Bridge {
 /// repeated entry is an error: a typo must not turn into a silent value.
 pub fn parse_kv(s: &str) -> Result<Vec<(String, f64)>, String> {
     let mut out: Vec<(String, f64)> = Vec::new();
+    let mut seen = std::collections::HashSet::new();
     for part in s.split(',') {
         let part = part.trim();
         if part.is_empty() {
@@ -149,7 +150,9 @@ pub fn parse_kv(s: &str) -> Result<Vec<(String, f64)>, String> {
             return Err(format!("bad name in '{part}'"));
         }
         let v: f64 = v.trim().parse().map_err(|_| format!("bad number in '{part}'"))?;
-        if out.iter().any(|(n, _)| n == k) {
+        // A set, not a scan of `out`: a line with many names must not
+        // take quadratic time while the host waits for a command.
+        if !seen.insert(k) {
             return Err(format!("'{k}' given twice"));
         }
         out.push((k.to_string(), v));
