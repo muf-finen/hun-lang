@@ -2,78 +2,126 @@
   <img src="assets/banners/hero.svg" alt="HUN — a safety-first programming language for robot/AI control" width="860">
 </p>
 
-<p align="center">
-  <img src="assets/logo/hun-logo.svg" alt="HUN logo" width="72">
-</p>
-
-<h1 align="center">HUN</h1>
-
-<p align="center"><i>Hungarian? No. หุ่น = "robot" in Thai.</i></p>
+<h1 align="center">
+  <img src="assets/logo/hun-logo.svg" alt="" width="40" align="center">&nbsp;HUN
+</h1>
 
 <p align="center">
-  A safety-first programming language for robot/AI control, built from scratch:
-  its own lexer, parser, unit/safety checker and interpreter in Rust (std only, no LLVM).
+  <b>A safety-first programming language for robots driven by AI.</b><br>
+  Units are types. Every motor command passes <code>guard()</code>. AI output is <code>Untrusted</code> until proven otherwise.
 </p>
 
 <p align="center">
   <a href="https://github.com/muf-finen/hun-lang/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/muf-finen/hun-lang/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://github.com/muf-finen/hun-lang/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/muf-finen/hun-lang.svg"></a>
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-yellow.svg"></a>
-  <a href="https://muf-finen.github.io/hun-lang/"><img alt="Docs" src="https://img.shields.io/badge/docs-muf--finen.github.io-blue"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
+  <img alt="Rust: std only" src="https://img.shields.io/badge/rust-std%20only%2C%20no%20LLVM-orange.svg">
+  <img alt="Status: alpha, simulation only" src="https://img.shields.io/badge/status-alpha%20%C2%B7%20simulation%20only-lightgrey.svg">
 </p>
 
 <p align="center">
-  <b>Status:</b> alpha (0.x, simulation only) ·
-  <b>Latest release:</b> <a href="https://github.com/muf-finen/hun-lang/releases/latest">releases/latest</a> ·
-  <b>Docs:</b> https://muf-finen.github.io/hun-lang/ ·
-  <b>Spec:</b> <a href="SPEC.md">SPEC.md</a> ·
-  <b>Author guide:</b> <a href="AUTHOR_GUIDE.md">AUTHOR_GUIDE.md</a>
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#the-language-in-one-minute">Language</a> ·
+  <a href="#safety-model">Safety model</a> ·
+  <a href="#evidence">Evidence</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#documentation">Docs</a> ·
+  <a href="ROADMAP.md">Roadmap</a>
 </p>
+
+> **Status: alpha (0.x), simulation only.** HUN is an interpreter, a
+> `.hun → Rust` transpiler, a Rust library and a C ABI. It is **not** hard
+> real-time and **not** hardware safety: it does not replace an e-stop,
+> driver torque limits or a watchdog. Every property claimed below has a
+> named test; see [`SAFETY_CONTRACT.md`](SAFETY_CONTRACT.md) for what is and
+> is not guaranteed.
+
+*The name: หุ่น (hùn) means "robot" or "puppet" in Thai.*
 
 ---
 
-## Why HUN exists
+## Why HUN
 
-Robot programs fail in ways general-purpose languages don't even name:
-adding radians to seconds, dividing by a sensor period of zero, letting a
-NaN sail through a safety check, or letting raw AI output drive a motor.
-HUN makes those mistakes unrepresentable or loudly rejected:
+Robot programs fail in ways general-purpose languages have no words for:
+adding radians to seconds, letting a NaN slip through a range check,
+dropping a held load when something goes wrong, or letting a language
+model's output drive a motor directly. HUN turns those mistakes into
+compile errors or counted, explained runtime rejects.
 
-- **Units are types** — `0.5rad + 2.0s` is a compile error; `N × m = J` is fine.
-- **The only path to a motor is `guard()`** — every value (human-written or
-  AI-proposed) must pass finite + range + unit checks before `set`.
-- **AI output is `Untrusted<T>`** — it cannot reach a motor directly, ever.
-  It flows `propose → present → unwrap_untrusted → guard → set`, and a proposal
-  with no provider value is **Missing**, never an invented `0.0`.
-- **Two clocks** — `reflex` (deadline-bound fast loop) and `think` (slow
-  planner) cannot write each other's state.
-- **Stop means HOLD, not drop** — on trap/reject the robot *keeps its last
-  guarded pose* (`hold: keep`, the default) instead of cutting torque and
-  dropping the load. `hold: zero` is opt-in per robot.
-- **Missing sensor ≠ crash** — sensors and proposals are `Value | Missing`;
-  using a possibly-missing value without `present()` is a compile error.
-- **Observable guard** — `guarded_ok(joint)` (read-only) tells a program whether
-  its last `guard` for that joint approved or rejected.
+| Hazard | What HUN does |
+|---|---|
+| Unit confusion | Units are types: `0.5rad + 2.0s` does not compile, `2.0N * 3.0m` is `6.00J`. |
+| Unchecked motor commands | The only way to move a joint is `set j = guard(x, j)`: finite, unit, limits and rate limit are checked, otherwise the command is rejected with a reason. |
+| AI output reaching a motor | `ai()` returns `Untrusted`. It must flow `propose → present → unwrap_untrusted → guard → set`, stays bound to the joint it was proposed for, and is consumed once. No provider value means **Missing**, never an invented `0.0`. |
+| Slow planning blocking fast control | Two clocks: `reflex` (deadline-bound control loop) and `think` (slow planner). `think` can never set a motor. |
+| Unsafe stops | On reject or trap the robot **holds** its last guarded pose (`hold: keep`, the default) instead of cutting torque. `hold: zero` is opt-in. |
+| Missing sensors | Sensors and proposals are `Value` or `Missing`; using one outside `present(...)` is a compile error. |
 
-Measured, not claimed: see *Evidence* below. We do not claim HUN is "better"
-than Python/Rust without numbers — the numbers are in the repo.
+HUN is built from scratch in Rust with **no dependencies** (std only, no LLVM).
 
-## Architecture
+## Quick start
 
-![Compiler pipeline: source .hun → lexer → parser → checker → HIR gate → interpreter → outcome](assets/diagrams/compiler-pipeline.svg)
+**Requirements:** Rust **1.100.1 or newer** (the `rust-version` in
+[`Cargo.toml`](Cargo.toml)). Install it with [rustup](https://rustup.rs).
 
-![AI safety pipeline: think ai() → propose → reflex proposal → present → unwrap → guard → set](assets/diagrams/safety-pipeline.svg)
+```bash
+git clone https://github.com/muf-finen/hun-lang.git
+cd hun-lang
+cargo build --release
+```
 
-![Two clocks: reflex (fast, deadline-bound) and think (slow planner), separated by construction](assets/diagrams/reflex-think.svg)
+Run the examples:
 
-The interpreter path is `lexer → parser → checker (units/provenance) → HIR gate
-(effect check) → interpreter`. A program that fails the HIR gate never executes.
-The same gated HIR feeds the M5 slice-1 transpiler (`--compile`), which emits
-standalone Rust with no LLVM — see *Current implementation status*.
+```console
+$ ./target/release/hun-interp examples/hello.hun
+6.00J
+2.00m/s
+OK
+rejects=0 overruns=0
 
-## Language examples
+$ ./target/release/hun-interp examples/pick.hun --rounds 1 --ai shoulder=0.5
+shoulder=0.5rad
+OK
+rejects=0 overruns=0
 
-`examples/hello.hun` — units as types (`N × m = J`, `m / s`):
+$ ./target/release/hun-interp examples/pick_phases.hun --rounds 1 --ai shoulder=9.9
+0.75rad
+6.00J
+REJECT_REASON line 14: joint 'shoulder' value 9.9 out of range [-3, 3] (limits)
+REJECT
+rejects=1 overruns=0
+$ echo $?
+3
+```
+
+The last run shows the guard at work: the AI proposed `9.9rad` for a joint
+limited to ±3 rad, so the command is rejected with a reason, the robot holds
+its pose, and the exit code is `3`.
+
+### Prebuilt binaries
+
+Each [release](https://github.com/muf-finen/hun-lang/releases/latest) ships
+Windows, Linux and macOS (x86-64) binaries with a `.sha256` file next to each.
+Assets are built only after the release gate passes. Verify a download with:
+
+```bash
+sha256sum -c hun-interp-linux-x86_64.sha256
+```
+
+### Install scripts
+
+No admin rights, no PATH or registry changes; each script smoke-tests the
+installed binary.
+
+| Platform | Command | Installs to |
+|---|---|---|
+| Windows, build and run all examples | `powershell -ExecutionPolicy Bypass -File scripts\quickstart.ps1` | (runs in place) |
+| Windows | `powershell -ExecutionPolicy Bypass -File scripts\install-windows.ps1` | `%LOCALAPPDATA%\Programs\HUN` |
+| Linux / macOS | `bash scripts/install-unix.sh` | `~/.local/share/hun` |
+
+## The language in one minute
+
+[`examples/hello.hun`](examples/hello.hun): a robot with one joint, units as types.
 
 ```hun
 hun 0
@@ -96,10 +144,11 @@ robot arm1 {
 }
 ```
 
-### Safe vs unsafe
+### Allowed: AI proposes, the reflex loop decides
 
-This is allowed — the proposal is unwrapped inside its `present()` branch,
-then guarded for its own joint (`examples/pick.hun`, abridged):
+From [`examples/pick.hun`](examples/pick.hun) (abridged). The slow `think`
+loop asks the model for a target; the fast `reflex` loop only uses it if it
+is present, and only through `guard()` for the same joint.
 
 ```hun
 think plan() -> dimensionless {
@@ -117,179 +166,200 @@ reflex control() -> rad {
 }
 ```
 
-This is rejected at compile time — no `guard()`, no path to the motor
-(`examples/bad_direct_ai.hun`):
+### Rejected: AI straight to a motor
+
+[`examples/bad_direct_ai.hun`](examples/bad_direct_ai.hun) never runs. The
+program fails the HIR gate before execution:
 
 ```hun
 main {
-  set shoulder = ai("pick the box")   // COMPILE_ERROR
+  set shoulder = ai("pick the box")
 }
 ```
 
-```text
-$ hun-interp examples/bad_direct_ai.hun
+```console
+$ ./target/release/hun-interp examples/bad_direct_ai.hun
 COMPILE_ERROR
 HIR effect check: line 15: set needs Guarded<T> from guard(..., shoulder), got Unknown [hint: route the value through guard(...): set <joint> = guard(<value>, <joint>)]
 ```
 
-Same for cross-joint laundering: a value unwrapped from a `shoulder` proposal
-cannot `guard(..., elbow)` — provenance is part of the type, and both a
-wrong-joint and a wrong-unit `guard` are compile errors (SPEC §6).
+Provenance is part of the type: a value unwrapped from a `shoulder`
+proposal cannot be guarded for `elbow`, and a wrong-unit `guard` is a
+compile error too ([SPEC §6](SPEC.md)).
 
-## Installation
+The [Author guide](AUTHOR_GUIDE.md) covers the rest of the language; every
+fenced example in it is run by `tests/author_guide_examples.rs`.
 
-Prerequisites: [Rust](https://rustup.rs) (stable), `cargo build`.
-The crate has **no dependencies** — std only, no LLVM (`Cargo.toml`).
+## Command line
 
-**Prebuilt binaries** (Windows/Linux/macOS x86-64) are published on
-[Releases](https://github.com/muf-finen/hun-lang/releases) with bare-name
-`.sha256` files, only after the release gate passes on Linux.
-
-**Windows one-command quickstart** (builds + runs all verified examples,
-does not install Rust or modify PATH):
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\quickstart.ps1
+```text
+hun-interp <file.hun> [--rounds N] [--sensor NAME=VALUE]... [--ai JOINT=VALUE]...
+                      [--json] [--check] [--fmt] [--compile OUT.rs]
+hun-interp --help | --version
 ```
 
-Prefer an installed binary? `scripts\install-windows.ps1` copies the
-release build (plus examples) into `%LOCALAPPDATA%\Programs\HUN` —
-no admin, no PATH/registry changes, smoke-tested on install.
-Linux/macOS equivalent: `bash scripts/install-unix.sh` (default
-`~/.local/share/hun`, same no-sudo/no-PATH guarantees).
+| Flag | Effect |
+|---|---|
+| `--rounds N` | Reflex/think rounds after `main` (default 1) |
+| `--sensor K=V` | Sensor reading for this run (repeatable; `V` may be `nan`/`inf`) |
+| `--ai JOINT=V` | Untrusted AI proposal for `JOINT` (repeatable) |
+| `--json` | One schema-v1 JSON object on stdout; exit codes unchanged |
+| `--check` | Parse and run the HIR gate only; never executes |
+| `--fmt` | Print the program in canonical form; never executes |
+| `--compile OUT.rs` | Transpile to standalone Rust (std only) |
 
-Embedding HUN in Rust? The crate also builds as a library
-(`src/lib.rs`): `hun_interp::run_source(src, rounds, &ai, &sensors)`
-returns a structured `Outcome` (outcome/lines/motors/rejects/trap/hold)
-identical to `--json` schema v1 — the CLI is a thin wrapper over it.
+**Exit codes:** `0` ok · `2` compile error · `3` reject · `4` trap · `64` usage error · `66` cannot read file.
 
-From C/Python/other hosts: the same crate builds a cdylib with a
-stable C ABI (`include/hun.h`): `hun_run_json(source, rounds, ai_kv,
-sensor_kv)` returns the schema-v1 JSON string (free with
-`hun_free_string`), plus `hun_exit_code_for_outcome`. Verified by
-`examples/c_abi_consumer.py` (ctypes) in CI.
+`--json` output (schema v1) for the `pick.hun` run above:
 
-## Quick start
+```json
+{"schema":1,"outcome":"ok","lines":[],"motors":{"shoulder":"0.50rad"},"motors_exact":{"shoulder":"0.5rad"},"reject_reasons":[],"rejects":0,"overruns":0,"trap":null,"hold":["HOLD(keep) (missing sensor)"],"error":null}
+```
+
+A transpiled program builds with plain `rustc` and takes the same arguments
+as the interpreter, program path first:
 
 ```bash
-cargo build
-./target/debug/hun-interp examples/hello.hun
-# 6.00J          <- N x m = J (units are types)
-# 2.00m/s        <- m / s
-# OK
-./target/debug/hun-interp examples/pick.hun --rounds 1 --ai shoulder=0.5
-# shoulder=0.50rad
-# OK
-./target/debug/hun-interp examples/pick_phases.hun --rounds 2 \
-  --ai shoulder=0.61 --ai elbow=2.35 --ai grip=0.02
-# 0.75rad / 6.00J / OK   (proposals pass guard every phase)
-./target/debug/hun-interp examples/pick_phases.hun --rounds 1 --ai shoulder=9.9
-# REJECT                  (out-of-range proposal rejected, robot holds pose)
-./target/debug/hun-interp examples/bad_direct_ai.hun
-# COMPILE_ERROR (ai() outside propose in think — see SPEC §6)
+./target/release/hun-interp examples/pick.hun --compile pick.rs
+rustc -O -o pick pick.rs
+./pick examples/pick.hun --rounds 1 --ai shoulder=0.5
 ```
 
-Expected output for `examples/pick.hun`:
+## Embedding
 
-```text
-shoulder=0.50rad
-OK
-```
+- **Rust:** the crate is also a library. `hun_interp::run_source(src, rounds, &ai, &sensors)`
+  returns a structured `Outcome` identical to the `--json` schema v1;
+  `run_source_with_provider` lets a host plug in its own `ai()` answerer
+  through the `AiProvider` trait. Answers still enter only as `Untrusted`
+  proposals.
+- **C, Python and other hosts:** the crate builds a `cdylib` with a stable
+  C ABI in [`include/hun.h`](include/hun.h): stateless `hun_run_json`, plus a
+  stateful `hun_session_open/step/close` API that keeps rate-limit anchors and
+  hold state across steps. [`examples/c_abi_consumer.py`](examples/c_abi_consumer.py)
+  (ctypes) runs in CI.
 
-CLI surface (`hun-interp --help`):
+No model, API key or network code lives in this repository; a real model
+backend is host code.
 
-```text
-hun <file.hun> [--rounds N] [--sensor NAME=VALUE]... [--ai JOINT=VALUE]... [--json] [--check] [--fmt] [--compile <out.rs>]
-hun --help | --version
-```
+## Safety model
 
-Exit codes: `0` ok · `2` compile_error · `3` reject · `4` trap · `64` usage ·
-`66` cannot read file. `--json` emits one schema-v1 object on stdout;
-`--check` validates without executing; `--fmt` reprints canonically.
+These are the project invariants (from [`AGENTS.md`](AGENTS.md)). A change
+that weakens one is rejected.
+
+1. The only path to a motor is `set j = guard(x, j)`: finite, unit, limits, rate limit. No host or C ABI function goes around it.
+2. A guarded value drives only the joint it was guarded for.
+3. AI output is `Untrusted` and stays bound to the joint it was proposed for.
+4. `think` never sets a motor, directly or through any chain of user functions.
+5. A variable keeps its type and unit for life.
+6. A possibly-Missing value is used only under `present()`.
+7. Anything unclear fails closed: compile error, reject or trap.
+8. Programs that are valid today keep working; breaking one needs a new SPEC version and a recorded decision.
+
+[`SAFETY_CONTRACT.md`](SAFETY_CONTRACT.md) maps each guaranteed property to
+the tests that prove it, and lists what is explicitly **not** guaranteed:
+the first command of a never-commanded joint is not rate-limited, in-process
+host code is trusted, there is no hard real-time, and more.
 
 ## Evidence
 
-![HUN MuJoCo pick demo: arm descends under guard, pinches, and lifts the cube](demo/pick2_sheet.png)
+Measured, not claimed. Each number comes from the command next to it;
+re-run before quoting one.
 
 | Area | Result | Reproduce |
 |---|---|---|
-| Safety suites | 60/60 files match expected (outcome kind + exit code): 40/40 dangerous rejected, 20/20 safe accepted | `scripts\gate.cmd` |
-| Tests | 92 tests green at `63907a6` (75 lib incl. C ABI + 1 bin + 1 CLI-numeric + 8 author-guide + 7 M5 differential); re-run before quoting a number | `cargo test` (see `scripts\gate.cmd`) |
-| M5 slice 1 (`.hun -> Rust`, no LLVM) | `hun-interp <file.hun> --compile <out.rs>` then `rustc -O`: byte-identical `--json` to the interpreter on all 177 corpus programs (examples + both safety suites + adversarial/); multi-reflex mirrors first-only; CI arg forms (`--rounds/--ai/--sensor`), default text mode, and full CLI surfaces (`--help/--version/--check/--fmt`, exit 64/66) differential-tested (motor listing in joint declaration order on both sides, D35.7) | `tests/m5_diff.rs`, `DECISIONS.md` D34 |
-| Fuzz / property smokes | 300 seeded fuzz cases all controlled outcomes; 200 property cases, 0 failures | `scripts/fuzz-smoke.py`, `scripts/property_smoke.py` |
-| AI-authoring exam (M3) | Sets 4/7/8/9 each: HUN 20/20 = Python 20/20 on unseen problems, strict criterion — a tie, not evidence of being better | `DECISIONS.md` D30–D33, D35; raw results on the owner machine (`_internal/exam/`, not in this repo) |
-| MuJoCo pick demo | planar pick with friction grasp, every waypoint through the guard | `demo/mujoco_pick2.py` |
+| Unit and integration tests | 97 passing at `231f961`: 80 library (incl. C ABI) + 1 binary + 1 author-guide + 8 CLI numeric + 7 M5 differential | `cargo test` |
+| Safety suites | 60/60 files match expected outcome and exit code: 40/40 dangerous programs rejected, 20/20 safe programs accepted | `scripts\gate.cmd`, or `python3 scripts/gate_suites.py target/release/hun-interp` |
+| Transpiler (M5 slice 1) | Byte-identical `--json` to the interpreter on all 177 corpus programs; CI runs the differential on Windows, Linux and macOS | `cargo test --test m5_diff` |
+| Fuzz and property smokes | 300 seeded fuzz cases, all controlled exit codes; 200 property cases, 0 failures | `scripts/fuzz-smoke.py`, `scripts/property_smoke.py` |
+| AI-authoring exam (M3) | HUN 20/20 = Python 20/20 on unseen problems with a locked SPEC. This is a tie, not evidence that HUN is better | [`DECISIONS.md`](DECISIONS.md) D30–D33, D35 |
+| MuJoCo pick demo | Planar pick with a friction grasp; every waypoint passes the guard. Runs headless in CI | `demo/mujoco_pick2.py` |
 
-Honest limits: interpreter and simulation evidence only. It is **not** hard
-real-time and **not** hardware safety. A host can plug a real `ai()` answerer
-via the `AiProvider` trait (D25) — it still enters only as an `Untrusted`
-proposal; no model/key is in this repo (host code). `hold: zero` zeroes the
-rejected joint on reject and all joints on trap (see `KNOWN_ISSUES.md`).
-HUN does not replace an independent e-stop, driver torque limits or a
-watchdog. See `SECURITY.md` to report a safety bug.
+<p align="center">
+  <img src="demo/pick2_sheet.png" alt="MuJoCo pick demo: the arm descends under guard, pinches and lifts the cube" width="720">
+</p>
 
-The M3 exam results are stated exactly as measured: เสมอ Python บนโจทย์ที่ AI สร้างในขอบเขตภาษา ไม่ใช่หลักฐานว่า
-ดีกว่า (ties Python on AI-authored problems within the language
-scope — not evidence of being better).
+## Architecture
 
-## Current implementation status
+<p align="center">
+  <img src="assets/diagrams/compiler-pipeline.svg" alt="Compiler pipeline: source .hun → lexer → parser → checker → HIR gate → interpreter → outcome" width="760">
+</p>
 
-- **Interpreter (alpha, 0.x):** lexer, parser, checker, HIR gate, interpreter,
-  Rust library + C ABI (`include/hun.h`), CLI with `--json/--check/--fmt/--compile`.
-- **M5 slice 1 (transpiler):** `.hun →` standalone Rust, no LLVM, proven
-  byte-identical to the interpreter on 177 programs (`tests/m5_diff.rs`,
-  `DECISIONS.md` D34). Multi-reflex programs mirror the interpreter's
-  first-reflex-only runtime (documented divergence, not a silent one).
-- **Not yet:** native machine code, HUN calling C libraries, perception /
-  memory / planning layers, hard real-time guarantees (SPEC §12,
-  `KNOWN_ISSUES.md`).
+A program goes `lexer → parser → checker (units, provenance) → HIR gate
+(effects) → interpreter`. A program that fails the HIR gate never executes.
+The same gated HIR feeds the transpiler.
 
-## Roadmap
+<p align="center">
+  <img src="assets/diagrams/safety-pipeline.svg" alt="AI safety pipeline: think ai() → propose → reflex proposal → present → unwrap → guard → set" width="760">
+</p>
 
-See [`ROADMAP.md`](ROADMAP.md) for the authoritative milestone table
-(M1–M9). In short:
+<p align="center">
+  <img src="assets/diagrams/reflex-think.svg" alt="Two clocks: reflex (fast, deadline-bound) and think (slow planner), separated by construction" width="760">
+</p>
 
-1. **Real AI provider path** — a live model feeding `propose` through the
-   same `Untrusted → present → unwrap → guard` chain (keys never in-repo).
-   The host seam (`AiProvider`, D25) exists; a concrete model backend is
-   host code outside this repo.
-2. **Perception / memory / planning** layers above the reflex/think split.
-3. **Codegen beyond slice 1** — further slices only after an ADR in
-   `DECISIONS.md` and owner approval; semantics must match the interpreter
-   (differential tests).
-4. **C interop** through the same guard path; more physics units and joint
-   types without breaking v0 programs.
+### Repository layout
 
-## Project gate
+| Path | Contents |
+|---|---|
+| `src/lexer.rs`, `src/parser.rs` | Tokens and grammar (SPEC §2, §5, §6, §8) |
+| `src/checker.rs` | Unit and provenance checker plus the interpreter |
+| `src/hir.rs` | Typed HIR and the effect gate every program must pass |
+| `src/codegen.rs` | M5 `.hun → Rust` transpiler |
+| `src/lib.rs`, `src/ffi.rs`, `include/hun.h` | Rust library API and C ABI |
+| `src/main.rs` | `hun-interp` command line |
+| `examples/` | Runnable programs and host examples (JSON, C ABI) |
+| `safety-tests/`, `safety-tests-v2/` | Frozen dangerous/safe suites with expected outcomes |
+| `adversarial/` | Red-team probes |
+| `tests/` | Author-guide, CLI and transpiler differential tests |
+| `demo/` | MuJoCo simulation demos |
+| `scripts/` | Gate, install, fuzz and property scripts |
+| `docs/` | Docs site source and design documents |
 
-Releases are gated by `scripts/gate.cmd` (owner-confirmed release condition):
+## Project status
 
-```bat
-scripts\gate.cmd
-```
+| Milestone | Status |
+|---|---|
+| M1 Language foundation | Done at interpreter level |
+| M2 Safety and effect system | Done at interpreter level |
+| M3 AI-native language | Passed (exam set 4: tie with Python on unseen problems) |
+| M4 Learning and evolution | First cycle measured |
+| M5 Native compiler | Slice 1 done (`.hun → Rust`, no LLVM) |
+| M6 AI brain (perception, memory, planning) | Measurement criteria approved; not complete |
+| M7 Robotics simulation | MuJoCo pick demo |
+| M8–M9 Advanced robotics, self-evolving ecosystem | Not started |
 
-It pins `CARGO_HOME`/`RUSTUP_HOME` to the project-local `.cargo`/`.rustup`,
-then exits 0 only if `cargo test` passes **and** both safety suites match
-`expected/*.json` on outcome kind + exit code (60/60). The gate runs on the
-exact commit to be tagged, before tagging, and its result is recorded in the
-release notes. The same checks run in CI on every push.
+Not yet available: native machine code, calling C libraries from HUN,
+index syntax `name[i]`, hard real-time guarantees. See
+[`ROADMAP.md`](ROADMAP.md) for exit criteria and [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md)
+for open gaps.
 
 ## Documentation
 
-- **Docs site:** https://muf-finen.github.io/hun-lang/ (source: `docs/index.html`)
-- **Spec:** [`SPEC.md`](SPEC.md) — the single normative specification
-- **Author guide:** [`AUTHOR_GUIDE.md`](AUTHOR_GUIDE.md) — how to write correct HUN programs (every fenced example is machine-run by `tests/author_guide_examples.rs`)
-- **Decisions:** [`DECISIONS.md`](DECISIONS.md) — every design decision with its reason
-- **Changelog:** [`CHANGELOG.md`](CHANGELOG.md)
-- **Known issues:** [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md)
-- **Roadmap:** [`ROADMAP.md`](ROADMAP.md) · **Security:** [`SECURITY.md`](SECURITY.md)
+| Document | What it is |
+|---|---|
+| [Docs site](https://muf-finen.github.io/hun-lang/) | Overview site (source: `docs/index.html`) |
+| [`SPEC.md`](SPEC.md) | The normative language specification |
+| [`AUTHOR_GUIDE.md`](AUTHOR_GUIDE.md) | How to write correct HUN programs |
+| [`SAFETY_CONTRACT.md`](SAFETY_CONTRACT.md) | Guaranteed and non-guaranteed properties, each with its test |
+| [`DECISIONS.md`](DECISIONS.md) | Every design decision and its reason |
+| [`ROADMAP.md`](ROADMAP.md) | Milestones M1–M9 and their exit criteria |
+| [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md) | Confirmed open gaps |
+| [`CHANGELOG.md`](CHANGELOG.md) | Release history |
+| [`docs/RELEASING.md`](docs/RELEASING.md) | How releases are gated and published |
+
+Some design documents are written in Thai.
 
 ## Contributing
 
-See [`CONTRIBUTING.md`](CONTRIBUTING.md). The short version: never edit
-tests/expected outputs to make the checker pass, record spec changes in
-`DECISIONS.md`, and measure — don't claim.
+Failing cases, new examples and spec clarifications are the most useful
+contributions right now. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) first. In
+short: never edit tests or expected outputs to make the checker pass, record
+spec changes in `DECISIONS.md`, and back every claim with a command and its
+output.
+
+Please follow the [Code of Conduct](CODE_OF_CONDUCT.md). If you find a way
+for an unguarded value to reach a motor, report it privately as described in
+[`SECURITY.md`](SECURITY.md) rather than in a public issue.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+[MIT](LICENSE)
