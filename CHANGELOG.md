@@ -5,6 +5,28 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ## [Unreleased]
 
+### Changed
+- **`hold: zero` is a compile error when it would command a joint outside
+  its limits (D72).** If a joint without `ratelimits` has limits that do
+  not contain 0 (for example a gripper with `0.02m..0.08m`), `hold: zero`
+  no longer compiles, and the error names the joint. Before, a reject,
+  trap or missing sensor set that joint to 0, outside its limits, and the
+  typed API's `StepReport::commands` told the host to send it. Limits
+  that reach 0 at an edge, joints with `ratelimits` and `hold: keep` are
+  unchanged. A program with this configuration fails to compile after
+  upgrading: use `hold: keep`, or give the joint `ratelimits`.
+
+- **An AI proposal now lives for one round (D73).** Every round starts
+  with every proposal slot empty. Before, a proposal that the reflex did
+  not use stayed queued: with the ROS 2 demo's arm3 program, a target sent
+  in a step with a sensor missing was held, then applied in a later step
+  that had every sensor and no new target for that joint, even 100 steps
+  later. It still passed `guard`, but the AI had stopped sending it. A
+  program whose AI answers every round sees no difference. A program that
+  relied on a proposal waiting through rounds it was not used in now sees
+  Missing there. Applies to the CLI, the transpiled binary, `Session`, the
+  typed API, the C ABI and the bridge.
+
 ### Added
 - **The C ABI session step reports per joint what it did (D71).**
   `hun_session_step` JSON has an `outcomes` list in the same shape as the
@@ -31,18 +53,6 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   the D69 shape (AI and plain values guarded, then set on different
   joints) and checks that an AI value never drives another joint; it
   catches the v0.9.0 S5 bug, which the older oracles did not.
-
-### Changed
-- **An AI proposal now lives for one round (D73).** Every round starts
-  with every proposal slot empty. Before, a proposal that the reflex did
-  not use stayed queued: with the ROS 2 demo's arm3 program, a target sent
-  in a step with a sensor missing was held, then applied in a later step
-  that had every sensor and no new target for that joint, even 100 steps
-  later. It still passed `guard`, but the AI had stopped sending it. A
-  program whose AI answers every round sees no difference. A program that
-  relied on a proposal waiting through rounds it was not used in now sees
-  Missing there. Applies to the CLI, the transpiled binary, `Session`, the
-  typed API, the C ABI and the bridge.
 
 ### Fixed
 - **The ROS 2 bridge exited silently on a request line that was not valid

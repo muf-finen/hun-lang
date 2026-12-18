@@ -689,6 +689,21 @@ fn inner_ty_of_present_target(name: &str, ctx: &Ctx) -> Option<Ty> {
     ctx.vars.get(name).cloned()
 }
 
+/// D72: under `hold: zero` a reject, trap or missing-sensor round sets
+/// every joint without `ratelimits` to 0 (D39). If 0 is outside such a
+/// joint's limits, that 0 would be a motor command outside the limits,
+/// so the configuration is refused at compile time. Ratelimited joints
+/// keep their last guarded value and are not affected. Shared by the AST
+/// checker and the HIR gate so both give the same verdict and message.
+pub fn hold_zero_violation(joint: &str, lo: f64, hi: f64, unit: &str, ratelimited: bool) -> Option<String> {
+    if ratelimited || (lo <= 0.0 && 0.0 <= hi) {
+        return None;
+    }
+    Some(format!(
+        "hold: zero would command joint '{joint}' to 0{unit} on a reject, trap or missing sensor, outside its limits {lo}{unit}..{hi}{unit} (D72); use hold: keep, or add ratelimits for '{joint}' so it keeps its last guarded value"
+    ))
+}
+
 pub fn check_program(prog: &Program) -> Result<(), CheckError> {
     let r = &prog.robot;
     if r.joints.is_empty() { return Err(CheckError("robot needs at least one joint (SPEC §2)".into())); }
@@ -725,6 +740,17 @@ pub fn check_program(prog: &Program) -> Result<(), CheckError> {
         if ru != ju && format!("{ju}/s") != *ru { return Err(CheckError(format!("ratelimit for joint '{n}': unit {ru:?} does not match joint unit {ju:?} (or {ju}/s)"))); }
         if !v.is_finite() || *v <= 0.0 { return Err(CheckError(format!("ratelimit for '{n}': must be > 0"))); }
         if r.ratelimits.iter().filter(|(m, _, _)| m == n).count() > 1 { return Err(CheckError(format!("duplicate ratelimit for joint '{n}'"))); }
+    }
+    // D72: hold: zero must never command a motor outside its limits.
+    if r.hold_zero {
+        for (n, _) in &r.joints {
+            if let Some((_, lo, hi, lu)) = r.limits.iter().find(|(m, _, _, _)| m == n) {
+                let ratelimited = r.ratelimits.iter().any(|(m, _, _)| m == n);
+                if let Some(msg) = hold_zero_violation(n, *lo, *hi, lu, ratelimited) {
+                    return Err(CheckError(msg));
+                }
+            }
+        }
     }
     // functions (no deadline required, but body checked in Fn mode)
     // B11: seed parameters with their DECLARED types (was: all Unknown,
