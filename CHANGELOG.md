@@ -5,12 +5,89 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ## [Unreleased]
 
+### Added
+- **The C ABI session step reports per joint what it did (D71).**
+  `hun_session_step` JSON has an `outcomes` list in the same shape as the
+  ROS 2 bridge's reply (`{"joint":"j1","outcome":"held","reason":"missing
+  sensor"}`), so a C host can see that a missing sensor held the joints
+  while `outcome` stayed `"ok"`. A new key in schema v1; nothing else in
+  the JSON changes, and `hun_run_json` does not change. Treat an outcome
+  kind you do not know as not commanded.
+
+### Fixed
+- **The C ABI error reply for a dead session handle had fewer keys.** A
+  NULL, unknown or closed handle passed to `hun_session_step` now gets
+  `motors_exact`, `reject_reasons` and `outcomes` like a live reply, and
+  its message is JSON-escaped (D71).
+
+## [0.10.0] - 2026-12-18
+Alpha (0.x): interpreter and simulation evidence only; not hard real-time,
+not hardware safety. MINOR bump: new syntax (`min_period:`, D67) and a
+new field in the typed API (D69). Programs that do not use `min_period:`
+behave as before; program files still start with `hun 0`. One change
+breaks a host at compile time: `StepReport` is now `#[non_exhaustive]`,
+so a host that built a `StepReport` value itself must stop doing so.
+This release fixes an S5 bug present in v0.9.0 and earlier (see Fixed).
+
+### Added
+- **`min_period:` lets HUN time session steps itself (D67).** A robot may
+  declare `min_period: 0.018s` after `ratelimits:` (at most 3600s). In a
+  `Session` (the typed API, the C ABI session functions and the ROS 2
+  bridge), a step that starts sooner than that after the previous step that
+  ran is rejected: the round does not run, no joint is commanded, every
+  motor keeps its value (also under `hold: zero`) and the reject is
+  counted. With it, the fastest a joint can move is its cap
+  divided by `min_period`, however fast the host loops (SAFETY_CONTRACT
+  S17, N9). `SafetyCore::min_period()` returns the declared value. The CLI
+  and compiled binaries ignore it. Programs without it behave as before.
+- **`StepReport::outcomes` says per joint what each step did (D69).** Each
+  declared joint gets `Commanded { from_ai }`, `Held { reason }`,
+  `Rejected { reason }` or `Unchanged`, so a hold for a missing sensor is
+  no longer read as an applied AI target from an `Accepted` verdict
+  (SAFETY_CONTRACT S18, N11). The ROS 2 bridge's `step` reply has the same
+  list as `outcomes`. `Verdict` does not change. `StepReport` and
+  `JointOutcome` are now `#[non_exhaustive]`: a host that built a
+  `StepReport` value itself no longer compiles, and later fields will not
+  break hosts again.
+- **Cube robot demo, `examples/cube_robot` (simulation).** A six-face cube
+  robot with 11 seeded fault scenarios runs the same faults through no
+  guard, a hand-written Rust guard with the same intent, and a HUN program
+  through `hun_interp::safety`, and reports what each lets through. No
+  hardware, no AI calls, no new dependency.
+- **Docs check in the gate.** `scripts/check_docs.py` (run by
+  `scripts/gate_extra.py` and CI) fails when README, the website, ROADMAP,
+  KNOWN_ISSUES or SAFETY_CONTRACT name another version than `Cargo.toml`,
+  or claim more tests than `cargo test` lists.
+
 ### Changed
-- **License: MIT OR Apache-2.0 (D66).** From the next release HUN is dual
+- **License: MIT OR Apache-2.0 (D66).** From this release HUN is dual
   licensed, as most Rust projects are: users pick either license. `LICENSE`
   is now `LICENSE-MIT` (same text, same copyright line) next to a new
   `LICENSE-APACHE`, and both crates declare `license = "MIT OR Apache-2.0"`.
   Releases up to and including v0.9.0 stay MIT only.
+- **A typed safety step goes to the session worker once, not twice.**
+  `SafetyController::step` now gets the round and the exact motor map in
+  one message and skips string formatting the typed API never reads; a
+  user fn call no longer clones the fn body. Results are the same
+  (`tests/safety_step_commands.rs`); see `docs/BENCHMARKS.md` for times.
+
+### Fixed
+- **An AI value could drive another joint after a second `guard` (S5).**
+  Since D38.2 `guard` marked a joint as AI-driven when the guard ran, not
+  when `set` applied the value. Guarding a plain value for the same joint
+  after an AI one, or a second `set` that was rejected, cleared the mark
+  while the joint still held the AI value. The joint then read back as
+  plain, and that value could pass `guard` for another joint. Now the mark
+  travels with the value and `set` applies it, in both the interpreter and
+  compiled binaries. Found in code review of D69.
+- **Memory no longer grows with every consumed AI proposal (D68).** The
+  record that enforces consume-once (SAFETY_CONTRACT S6) is emptied at the
+  start of each round, and any AI value from an earlier round counts as
+  spent. No program can carry one across rounds, so behaviour is
+  unchanged. The ROS 2 bridge with 3 proposals per step now stays at about
+  3 MB over 1,000,000 steps (it reached 108 MB at 400,000 steps on v0.9.0),
+  and 100,000 rounds of `mujoco_pick3` peak at 2.9 MiB instead of 34.6 MiB,
+  the same as `arm3_sensor`, which has no AI.
 
 ## [0.9.0] - 2026-12-18
 Alpha (0.x): interpreter and simulation evidence only; not hard real-time,

@@ -37,6 +37,7 @@ pub struct Robot {
     pub limits: Vec<(String, f64, f64, String)>,       // joint, lo, hi, shared limit unit
     pub ratelimits: Vec<(String, f64, String)>,         // joint, max |delta| per guard call, cap unit; absent = no cap
     pub hold_zero: bool,                               // SPEC §11, default keep=false
+    pub min_period_s: Option<f64>,                     // D67: shortest time between session steps, seconds; absent = not checked
     pub reflexes: Vec<Func>,
     pub thinks: Vec<Func>,
     pub main_body: Vec<Stmt>,
@@ -495,7 +496,7 @@ pub fn parse(src: &str) -> Result<Program, String> {
                 if !p.eat_sym(",") { break; }
             }
         } else if p.is_id("ratelimits") {
-            if stage != 3 { return Err(format!("line {}: `ratelimits` out of order (SPEC §2)", p.lc())); }
+            if stage != 3 || robot.min_period_s.is_some() { return Err(format!("line {}: `ratelimits` out of order (SPEC §2)", p.lc())); }
             p.bump(); p.expect_sym(":")?;
             loop {
                 let (n, _) = p.ident()?;
@@ -508,6 +509,24 @@ pub fn parse(src: &str) -> Result<Program, String> {
                 robot.ratelimits.push((n, v, u));
                 if !p.eat_sym(",") { break; }
             }
+        } else if p.is_id("min_period") {
+            // D67: optional, after limits/ratelimits and before hold.
+            if stage != 3 { return Err(format!("line {}: `min_period` out of order (SPEC §2)", p.lc())); }
+            if robot.min_period_s.is_some() { return Err(format!("line {}: `min_period` declared twice", p.lc())); }
+            p.bump(); p.expect_sym(":")?;
+            let secs = match p.cur().clone() {
+                Tok::Num(v, u, _) if u == "s" => { p.bump(); v }
+                t => return Err(format!("line {}: min_period needs seconds like 0.02s, found {:?}", p.lc(), t)),
+            };
+            if !(secs.is_finite() && secs > 0.0) {
+                return Err(format!("line {}: min_period must be a finite time greater than 0", p.lc()));
+            }
+            // A minimum step period above an hour is a typo, and a huge
+            // value would overflow `Duration` in hosts that read it.
+            if secs > 3600.0 {
+                return Err(format!("line {}: min_period must be at most 3600s (one hour)", p.lc()));
+            }
+            robot.min_period_s = Some(secs);
         } else if p.is_id("hold") {
             if stage > 3 { return Err(format!("line {}: `hold` out of order (SPEC §2)", p.lc())); }
             stage = 4; p.bump(); p.expect_sym(":")?;
@@ -699,6 +718,9 @@ pub fn format_program(p: &Program) -> String {
     if !r.ratelimits.is_empty() {
         let rs: Vec<String> = r.ratelimits.iter().map(|(n, v, u)| format!("{n}: {}", num(*v, u, false))).collect();
         out.push_str(&format!("  ratelimits: {}\n", rs.join(", ")));
+    }
+    if let Some(mp) = r.min_period_s {
+        out.push_str(&format!("  min_period: {}\n", num(mp, "s", false)));
     }
     out.push_str(if r.hold_zero { "  hold: zero\n" } else { "  hold: keep\n" });
     for f in &r.fns { func("fn", f, &mut out); }

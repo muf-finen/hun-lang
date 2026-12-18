@@ -65,7 +65,10 @@ CHECK PASS
 
 On a missing sensor the verdict is still `accepted`, because HUN holds the
 joints for that round rather than rejecting a proposal. The report lists the
-missing sensor, and the commands are unchanged.
+missing sensor, and the commands are unchanged. Since v0.10.0 each
+reply also has `outcomes`, one entry per joint saying whether it was
+commanded (and whether from AI), held, rejected or unchanged, so log from
+that list rather than from the verdict (D69).
 
 A target 3.0 rad away from a joint at 0.7 rad is reported as a rate cap
 violation, not as out of range. `guard` reports the first failed check, and
@@ -129,6 +132,39 @@ HUN opens only after every joint has a fresh, finite position, and seeds its
 motor values from those positions. Until then, and whenever the bridge fails,
 the node publishes nothing, so the controller keeps its last command.
 
+### What must sit around HUN
+
+HUN checks every command that passes through this node. It does not make the
+rest of the system safe, and this integration has not been run on a real
+ROS 2 install in CI yet. Before you point it at anything that moves:
+
+1. Make this node the only publisher the controller listens to. Any node that
+   can publish to `command_topic` bypasses HUN. Use remapping or namespaces so
+   the planner can reach only `/hun/ai_proposal`, and SROS2 access control
+   where you can.
+2. Keep a hardware e-stop, driver torque and velocity limits, and a watchdog
+   that stops the arm when commands stop arriving. HOLD is a software hold;
+   on some machines holding the last command is not a safe state
+   (SAFETY_CONTRACT N4).
+3. Run the node at a fixed `rate_hz` and choose `ratelimits` for that rate.
+   The cap is per tick, not per second: if ticks come faster, the arm may
+   move faster with no reject (SAFETY_CONTRACT N9). Since v0.10.0 you can
+   add `min_period:` after `ratelimits:` in your policy and HUN rejects any
+   tick that comes sooner (D67). Leave room for timer jitter: at the
+   default `rate_hz` of 50 (a 20 ms tick), `min_period: 0.018s` rejects a
+   runaway loop but not a tick that arrives a little early. The demo `arm3.hun` leaves it out because the offline demo steps as
+   fast as it can.
+4. On v0.9.0, restart the node on a schedule in long runs: memory grows
+   with every consumed proposal (SAFETY_CONTRACT N10). This is fixed in
+   v0.10.0 (D68).
+5. Freshness is decided here, in Python: readings and proposals are stamped
+   with the time the node receives them, and an AI target is re-sent on
+   every tick until `proposal_timeout`. A reply from the bridge is read with
+   no timeout. See KNOWN_ISSUES "ROS 2 integration".
+6. `arm3.hun` checks only that each sensor is present. Add a check that the
+   measured position is close to the last command if your arm can be pushed,
+   jam or report a wrong position.
+
 ## Bridge protocol
 
 The bridge prints one `ready` line, then answers one JSON line for each
@@ -140,9 +176,9 @@ $ hun-ros2-bridge integrations/ros2/arm3.hun
 open j1=0,j2=0,j3=0
 {"type":"opened"}
 step j1=0.1,j2=nan,j3=0;q1=0,q2=0,q3=0
-{"type":"step","verdict":"rejected","commands":[{"joint":"j1","value":0.1,...},{"joint":"j2","value":0.0,...},...],"reject_reasons":["line 22: joint 'j2' value is not finite"],...}
+{"type":"step","verdict":"rejected","outcomes":[{"joint":"j1","outcome":"commanded","from_ai":true},{"joint":"j2","outcome":"rejected","reason":"line 22: joint 'j2' value is not finite"},...],"commands":[{"joint":"j1","value":0.1,...},{"joint":"j2","value":0.0,...},...],"reject_reasons":["line 22: joint 'j2' value is not finite"],...}
 step j1=0.1;q1=0,q3=0
-{"type":"step","verdict":"accepted",...,"hold_evidence":["HOLD(keep) (missing sensor)"],"missing_sensors":["q2"],...}
+{"type":"step","verdict":"accepted","outcomes":[{"joint":"j1","outcome":"held","reason":"missing sensor"},...],...,"hold_evidence":["HOLD(keep) (missing sensor)"],"missing_sensors":["q2"],...}
 close
 {"type":"closed"}
 ```

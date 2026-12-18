@@ -767,6 +767,13 @@ pub enum Val {
     I(i64),
     B(bool),
     Guarded(f64, String, String), // value, joint, unit
+    // The same, for a value that came from this joint's own AI proposal
+    // (guard passes an AI value only for its own joint). The origin travels
+    // with the value and reaches the motor only when `set` applies it (D69
+    // review): a value guarded but never set must not change what the joint
+    // reads back as. A separate variant keeps `Val` at 64 bytes; an extra
+    // field made it 72 and the compiled hot loop about 6 times slower.
+    GuardedAi(f64, String, String),
     UntrustedVal(f64, String, String), // value, source joint, unit
     Missing,
     Str(String),
@@ -790,6 +797,16 @@ impl<F: FnMut(&str, &str) -> Option<f64>> AiProvider for F {
     fn propose(&mut self, joint: &str, prompt: &str) -> Option<f64> {
         self(joint, prompt)
     }
+}
+
+/// D69: what happened to one joint since the last session step report.
+/// The last event wins, except that a hold only marks joints it touched
+/// (see `mark_hold`).
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum JointEvent {
+    Commanded { from_ai: bool },
+    Held(String),
+    Rejected(String),
 }
 
 pub struct Interp<'a> {
@@ -828,6 +845,11 @@ pub struct Interp<'a> {
     consumed_untrusted: std::collections::HashSet<String>,
     // D38 B1b: monotonically increasing episode stamps for FJ values.
     fj_seq: u64,
+    // D68: the episode counter at the start of the current round. Any
+    // AI value with an episode at or below it comes from an earlier
+    // round and counts as spent, so `spent_fj` can be emptied each round
+    // and stays bounded by one round's work.
+    fj_round_base: u64,
     // B67: per-joint outcome of the most recent guard evaluation in this
     // run (true = approved, false = rejected). Read-only via guarded_ok().
     guard_last_ok: HashMap<String, bool>,
@@ -850,6 +872,8 @@ pub struct Interp<'a> {
     // SPEC §4/§11: set when reflex actually touches a Missing sensor in the
     // current round; applied as the robot's hold policy after reflex.
     sensor_missing_this_round: bool,
+    /// D69: per-joint events since the last session step report.
+    joint_events: HashMap<String, JointEvent>,
     /// User-function call depth guard (C-HUN-01): recursion past this limit
     /// is a controlled trap+HOLD, never a host stack overflow.
     call_depth: usize,
@@ -883,6 +907,38 @@ impl<'a> Interp<'a> {
         self.motors.insert(joint.to_string(), value);
     }
 
+    /// D68 test hooks: size of the spent-AI record and the episode
+    /// counter, and a `guard` on a value the test supplies (for example
+    /// an AI value kept from an earlier round, which no program can do).
+    #[cfg(test)]
+    pub fn spent_record_len_for_test(&self) -> usize { self.spent_fj.len() }
+    #[cfg(test)]
+    pub fn episode_counter_for_test(&self) -> u64 { self.fj_seq }
+    #[cfg(test)]
+    pub fn guard_value_for_test(&mut self, joint: &str, v: Val) -> Result<Val, String> {
+        let mut env: HashMap<String, Val> = HashMap::new();
+        env.insert("__d68_value".to_string(), v);
+        let call = Expr::Call("guard".into(), vec![Expr::Var("__d68_value".into(), 0), Expr::Var(joint.into(), 0)], 0);
+        self.eval(&call, &mut env, Mode::Reflex)
+    }
+
+    /// D67: a session step came sooner than the robot's `min_period`
+    /// after the previous step HUN ran. The round does not run and the
+    /// reject is counted with its reason. The step carries no command, so
+    /// every motor keeps its value whatever the hold policy: zeroing here
+    /// would turn timer jitter into a jump to 0 and back on the next step.
+    pub(crate) fn reject_step_too_early(&mut self, elapsed_s: f64, min_period_s: f64) {
+        self.rejects += 1;
+        let reason = format!(
+            "step too early: {:.3} ms after the previous step, min_period is {:.3} ms (D67); no joint was commanded",
+            elapsed_s * 1e3, min_period_s * 1e3);
+        for (n, _) in &self.robot.joints {
+            self.joint_events.insert(n.clone(), JointEvent::Rejected(reason.clone()));
+        }
+        self.reject_reasons.push(reason);
+        self.hold_log.push("HOLD(keep) (step too early)".into());
+    }
+
     /// D65: a `Session` gives each step a fresh fuel budget. Fuel bounds
     /// one runaway round (H-HUN-01); in a session that runs for the life
     /// of the robot a budget for the whole session would trap every
@@ -890,6 +946,24 @@ impl<'a> Interp<'a> {
     /// `run_source`) keep one budget for the whole run, unchanged.
     pub(crate) fn refuel_for_session_step(&mut self) {
         self.fuel = MAX_FUEL;
+    }
+
+    /// D69: the per-joint events since the last call, emptied for the
+    /// next step. Joints with no event were not touched.
+    pub(crate) fn take_joint_events(&mut self) -> HashMap<String, JointEvent> {
+        std::mem::take(&mut self.joint_events)
+    }
+
+    /// D69: a robot-wide hold applied for `why`. A joint the hold set to 0
+    /// is Held whatever happened before; any other joint is Held only if
+    /// nothing else happened to it this step (with `keep`, or a capped
+    /// joint under `zero`, a value commanded earlier in the step stays).
+    fn mark_hold(&mut self, why: &str, zeroed: bool) {
+        for (n, _) in &self.robot.joints {
+            if (zeroed && !has_ratelimit(self.robot, n)) || !self.joint_events.contains_key(n) {
+                self.joint_events.insert(n.clone(), JointEvent::Held(why.to_string()));
+            }
+        }
     }
 
     /// D40: install an initial motor value at session open (host-supplied
@@ -903,7 +977,7 @@ impl<'a> Interp<'a> {
 
     pub fn new(robot: &'a Robot) -> Self {
         Interp { robot, out: Vec::new(), rejects: 0, overruns: 0, reflex_overrun_streak: 0, proposals: HashMap::new(),
-                 motors: HashMap::new(), rate_anchor: HashMap::new(), rate_travel: HashMap::new(), motor_origin: HashMap::new(), spent_fj: std::collections::HashSet::new(), consumed_untrusted: std::collections::HashSet::new(), fj_seq: 0, guard_last_ok: HashMap::new(), reject_reasons: Vec::new(), commanded_this_round: std::collections::HashMap::new(), sensors: HashMap::new(), ai_provider: None, alive: true, trap_msg: None, hold_log: Vec::new(), rounds: 0, call_depth: 0, ret_val: None, fuel: MAX_FUEL, sensor_missing_this_round: false }
+                 motors: HashMap::new(), rate_anchor: HashMap::new(), rate_travel: HashMap::new(), motor_origin: HashMap::new(), spent_fj: std::collections::HashSet::new(), consumed_untrusted: std::collections::HashSet::new(), fj_seq: 0, fj_round_base: 0, guard_last_ok: HashMap::new(), reject_reasons: Vec::new(), commanded_this_round: std::collections::HashMap::new(), sensors: HashMap::new(), ai_provider: None, alive: true, trap_msg: None, hold_log: Vec::new(), rounds: 0, call_depth: 0, ret_val: None, fuel: MAX_FUEL, sensor_missing_this_round: false, joint_events: HashMap::new() }
     }
 
     /// Spend one unit of deterministic budget; trap+HOLD when exhausted.
@@ -931,6 +1005,9 @@ impl<'a> Interp<'a> {
             }).collect();
             let policy = if self.robot.hold_zero { "zero" } else { "keep" };
             self.hold_log.push(format!("HOLD({policy}) {}", held.join(" ")));
+            for (n, _) in &self.robot.joints {
+                self.joint_events.insert(n.clone(), JointEvent::Held(format!("trap: {msg}")));
+            }
         }
         // D57: the first trap is the cause. Once a trap fired, the caller
         // may still evaluate the placeholder value it left (e.g. a fn that
@@ -947,6 +1024,10 @@ impl<'a> Interp<'a> {
     /// Joints with no value yet stay unanchored (first command free).
     fn anchor_rates(&mut self) {
         self.commanded_this_round.clear();
+        // D68: values from earlier rounds are spent by episode, so the
+        // per-round record starts empty.
+        self.fj_round_base = self.fj_seq;
+        self.spent_fj.clear();
         self.rate_anchor.clear();
         self.rate_travel.clear();
         for (n, _, _) in &self.robot.ratelimits {
@@ -1005,6 +1086,7 @@ impl<'a> Interp<'a> {
                     } else {
                         self.hold_log.push("HOLD(keep) (missing sensor)".into());
                     }
+                    self.mark_hold("missing sensor", self.robot.hold_zero);
                 }
                 let el = start.elapsed().as_secs_f64();
                 if el > rf.deadline_s {
@@ -1052,7 +1134,7 @@ impl<'a> Interp<'a> {
                 // re-command of the same value, and ratelimited joints
                 // (rate cap governs), are unaffected. Guarded-var binds
                 // do not count — only an actual set does.
-                if let Val::Guarded(x, gj, _) = &v {
+                if let Val::Guarded(x, gj, _) | Val::GuardedAi(x, gj, _) = &v {
                     let changed = self.motors.get(joint).is_none_or(|pv| pv.to_bits() != x.to_bits());
                     // D41 refined (existing-test-safe): a second CHANGED
                     // command rejects only when it would silently discard
@@ -1062,7 +1144,7 @@ impl<'a> Interp<'a> {
                     // guarded-var rebinds) keep today's last-wins
                     // behaviour but are recorded in reject_reasons as
                     // MULTI_SET so nothing is ever silent.
-                    let ai_second = matches!(&v, Val::Guarded(_, _, _)) && self.motor_origin.contains_key(joint.as_str());
+                    let ai_second = matches!(&v, Val::GuardedAi(..));
                     let first_ai = self.commanded_this_round.get(joint).copied().unwrap_or(false);
                     if self.commanded_this_round.contains_key(joint)
                         && ratelimit_of(self.robot, joint).is_none()
@@ -1072,7 +1154,9 @@ impl<'a> Interp<'a> {
                         if first_ai || ai_second {
                             self.rejects += 1;
                             self.guard_last_ok.insert(joint.clone(), false);
-                            self.reject_reasons.push(format!("line {ln}: joint '{joint}' already commanded this round (second set in one round rejected; first command wins)"));
+                            let reason = format!("line {ln}: joint '{joint}' already commanded this round (second set in one round rejected; first command wins)");
+                            self.joint_events.insert(joint.clone(), JointEvent::Rejected(reason.clone()));
+                            self.reject_reasons.push(reason);
                             return Ok(Flow::Normal);
                         }
                         self.reject_reasons.push(format!("line {ln}: MULTI_SET joint '{joint}' commanded again this round (last command wins; recorded, not silent)"));
@@ -1084,7 +1168,12 @@ impl<'a> Interp<'a> {
                 match v {
                     // Rejected guard = NaN sentinel: motor keeps its last guarded value (HOLD, SPEC §11).
                     Val::Guarded(x, _, _) if x.is_nan() => {}
-                    Val::Guarded(x, gj, _) => { if gj != *joint { return Err(format!("line {ln}: runtime: guarded value for joint '{gj}' cannot set '{joint}'")); } self.motors.insert(joint.clone(), x); }
+                    Val::Guarded(x, ref gj, _) | Val::GuardedAi(x, ref gj, _) => { let origin = matches!(&v, Val::GuardedAi(..)); let gj = gj.clone(); if gj != *joint { return Err(format!("line {ln}: runtime: guarded value for joint '{gj}' cannot set '{joint}'")); } self.motors.insert(joint.clone(), x);
+                        // D38.2: the joint now reads back with the origin of
+                        // the value it holds (D69 review: set, not guard).
+                        let from_ai = origin;
+                        if from_ai { self.motor_origin.insert(joint.clone(), joint.clone()); } else { self.motor_origin.remove(joint.as_str()); }
+                        self.joint_events.insert(joint.clone(), JointEvent::Commanded { from_ai }); }
                     _ => return Err(format!("line {ln}: set motor received non-guarded value at runtime")),
                 }
                 Ok(Flow::Normal)
@@ -1281,7 +1370,8 @@ impl<'a> Interp<'a> {
                 // D42: cross-joint origin and spent episode are DIFFERENT
                 // mechanisms and must say so (v0.6.1 conflated them).
                 let cross_bad = value_origin.as_deref().is_some_and(|o| o != jt);
-                let spent_bad = value_episode.is_some_and(|e| self.spent_fj.contains(&(jt.clone(), e)));
+                // D68: an episode from an earlier round is spent as well.
+                let spent_bad = value_episode.is_some_and(|e| e <= self.fj_round_base || self.spent_fj.contains(&(jt.clone(), e)));
                 let origin_bad = cross_bad || spent_bad;
                 let (lo, hi) = limits_of(self.robot, &jt).unwrap_or((f64::MIN, f64::MAX));
                 // D38.1 (was R-ORI-3 per-set): opt-in rate cap vs the
@@ -1334,6 +1424,7 @@ impl<'a> Interp<'a> {
                     } else {
                         format!("line {ln}: joint '{jt}' already commanded this round (second set in one round rejected; first command wins)")
                     };
+                    self.joint_events.insert(jt.clone(), JointEvent::Rejected(reason.clone()));
                     self.reject_reasons.push(reason);
                     // reject (SPEC §6/§11): hold policy decides the motor —
                     // `keep` keeps the previous guarded value, `zero` sets 0.
@@ -1356,19 +1447,14 @@ impl<'a> Interp<'a> {
                     let step = match prev_motor { Some(p) => (x - p).abs(), None => 0.0 };
                     *self.rate_travel.entry(jt.clone()).or_insert(0.0) += step;
                 }
-                // D38.2: record provenance of the new command. An FJ value
-                // reaching here has origin == jt (origin_bad filtered the
-                // rest); a plain value clears any previous AI origin.
-                match &value_origin {
-                    Some(o) => {
-                        self.motor_origin.insert(jt.clone(), o.clone());
-                        if let Some(e) = value_episode {
-                            self.spent_fj.insert((o.clone(), e));
-                        }
-                    }
-                    None => { self.motor_origin.remove(&jt); }
+                // D38.2: an FJ value reaching here has origin == jt
+                // (origin_bad filtered the rest). Its episode is spent now,
+                // so it cannot pass guard twice. The origin goes with the
+                // value; `set` puts it on the joint (D69 review).
+                if let (Some(o), Some(e)) = (&value_origin, value_episode) {
+                    self.spent_fj.insert((o.clone(), e));
                 }
-                Ok(Val::Guarded(x, jt.clone(), ju))
+                Ok(if value_origin.is_some() { Val::GuardedAi(x, jt.clone(), ju) } else { Val::Guarded(x, jt.clone(), ju) })
             }
             "guarded_ok" => {
                 // B67: read-only — true iff the most recent guard evaluation
@@ -1641,7 +1727,7 @@ pub fn format_val(v: &Val) -> String {
         }
         Val::I(x) => format!("{x}"),
         Val::B(b) => if *b { "true".into() } else { "false".into() },
-        Val::Guarded(x, j, u) => format!("guarded({j}:{x:.2}{u})"),
+        Val::Guarded(x, j, u) | Val::GuardedAi(x, j, u) => format!("guarded({j}:{x:.2}{u})"),
         Val::UntrustedVal(x, j, u) => format!("untrusted({j}:{x:.2}{u})"),
         Val::Missing => "Missing".into(),
         Val::Str(s) => s.clone(),

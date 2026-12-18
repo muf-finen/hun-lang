@@ -339,14 +339,20 @@ pub fn run_file(path: &str, rounds: usize) -> Result<Outcome, String> {
 // caller-supplied ai/sensor maps. After a trap the session LOCKS:
 // further steps return the trapped snapshot and never move motors.
 
+/// D69: what happened to each joint since the previous report.
+pub(crate) type JointEvents = HashMap<String, checker::JointEvent>;
+
 enum SessionCmd {
-    Step { ai: HashMap<String, f64>, sensors: HashMap<String, f64>, reply: std::sync::mpsc::Sender<Outcome> },
+    // D71: the reply also says what happened to each joint, for the C ABI
+    // session step. `Session::step` drops that part.
+    Step { ai: HashMap<String, f64>, sensors: HashMap<String, f64>, reply: std::sync::mpsc::Sender<(Outcome, JointEvents)> },
     // The typed safety API's step: the same round, answered with the exact
     // motor state in the same reply, so a step costs one trip to the
     // worker instead of two. The outcome leaves `motors` and
     // `motors_exact` empty (except the locked snapshot of a trapped
-    // session); the f64 map carries the same state.
-    StepWithMotors { ai: HashMap<String, f64>, sensors: HashMap<String, f64>, reply: std::sync::mpsc::Sender<(Outcome, HashMap<String, f64>)> },
+    // session); the f64 map carries the same state. D69: the reply also
+    // says what happened to each joint.
+    StepWithMotors { ai: HashMap<String, f64>, sensors: HashMap<String, f64>, reply: std::sync::mpsc::Sender<(Outcome, HashMap<String, f64>, JointEvents)> },
     Motors { reply: std::sync::mpsc::Sender<HashMap<String, f64>> },
     Close,
 }
@@ -433,28 +439,34 @@ impl Session {
     /// Run one control round (think+reflex) with fresh ai/sensor maps.
     /// After a trap this returns the locked trapped snapshot forever.
     pub fn step(&mut self, ai: &HashMap<String, f64>, sensors: &HashMap<String, f64>) -> Outcome {
-        let (rtx, rrx) = std::sync::mpsc::channel();
-        let cmd = SessionCmd::Step { ai: ai.clone(), sensors: sensors.clone(), reply: rtx };
-        if self.tx.send(cmd).is_err() {
-            return Outcome {
-                outcome: "trap".into(), lines: vec![], motors: HashMap::new(), motors_exact: HashMap::new(), reject_reasons: vec![],
-                joint_order: self.joint_order.clone(), rejects: 0, overruns: 0,
-                trap: Some("session worker gone".into()), hold: vec![], error: None,
-            };
-        }
-        rrx.recv().unwrap_or_else(|_| Outcome {
+        self.step_with_events(ai, sensors).0
+    }
+
+    /// [`Session::step`], answered together with what happened to each
+    /// joint (D69; joints that nothing touched are absent). Used by the C
+    /// ABI session step (D71). A locked session answers with the events
+    /// of the step that trapped, as its outcome is that step's snapshot.
+    pub(crate) fn step_with_events(&mut self, ai: &HashMap<String, f64>, sensors: &HashMap<String, f64>) -> (Outcome, JointEvents) {
+        let gone = || Outcome {
             outcome: "trap".into(), lines: vec![], motors: HashMap::new(), motors_exact: HashMap::new(), reject_reasons: vec![],
             joint_order: self.joint_order.clone(), rejects: 0, overruns: 0,
             trap: Some("session worker gone".into()), hold: vec![], error: None,
-        })
+        };
+        let (rtx, rrx) = std::sync::mpsc::channel();
+        let cmd = SessionCmd::Step { ai: ai.clone(), sensors: sensors.clone(), reply: rtx };
+        if self.tx.send(cmd).is_err() {
+            return (gone(), HashMap::new());
+        }
+        rrx.recv().unwrap_or_else(|_| (gone(), HashMap::new()))
     }
 
     /// One round, answered together with the exact motor state after it
     /// (what [`Session::motors`] would return next). The outcome's
     /// `motors` and `motors_exact` strings are left empty, except once
     /// the session has trapped: then it is the locked snapshot. Used by
-    /// `safety::SafetyController::step`.
-    pub(crate) fn step_with_motors(&mut self, ai: &HashMap<String, f64>, sensors: &HashMap<String, f64>) -> (Outcome, HashMap<String, f64>) {
+    /// `safety::SafetyController::step`. D69: also what happened to each
+    /// joint (joints that nothing touched are absent).
+    pub(crate) fn step_with_motors(&mut self, ai: &HashMap<String, f64>, sensors: &HashMap<String, f64>) -> (Outcome, HashMap<String, f64>, JointEvents) {
         let gone = || Outcome {
             outcome: "trap".into(), lines: vec![], motors: HashMap::new(), motors_exact: HashMap::new(), reject_reasons: vec![],
             joint_order: self.joint_order.clone(), rejects: 0, overruns: 0,
@@ -463,9 +475,9 @@ impl Session {
         let (rtx, rrx) = std::sync::mpsc::channel();
         let cmd = SessionCmd::StepWithMotors { ai: ai.clone(), sensors: sensors.clone(), reply: rtx };
         if self.tx.send(cmd).is_err() {
-            return (gone(), HashMap::new());
+            return (gone(), HashMap::new(), HashMap::new());
         }
-        rrx.recv().unwrap_or_else(|_| (gone(), HashMap::new()))
+        rrx.recv().unwrap_or_else(|_| (gone(), HashMap::new(), HashMap::new()))
     }
 
     /// Current guarded motor values (joint -> f64 in the joint's unit).
@@ -506,20 +518,39 @@ fn session_round(
     ai: &HashMap<String, f64>,
     sensors: &HashMap<String, f64>,
     rejects_seen: &mut u64,
-    locked: &mut Option<Outcome>,
+    locked: &mut Option<(Outcome, JointEvents)>,
+    last_ran: &mut Option<std::time::Instant>,
     motor_strings: bool,
-) -> Outcome {
+) -> (Outcome, JointEvents) {
     // Fresh injection maps REPLACE the channel values for
     // this round (absent sensor = Missing, as in CLI runs).
     interp.sensors.clear();
     for (k, v) in sensors { interp.sensors.insert(k.clone(), *v); }
     for (k, v) in ai { interp.sensors.insert(format!("ai:{k}"), *v); }
-    interp.refuel_for_session_step();
-    interp.run_round();
+    // D67: HUN times the steps with its own monotonic clock, and only
+    // when the robot declares `min_period:` (no clock read otherwise).
+    let now = prog.robot.min_period_s.map(|_| std::time::Instant::now());
+    let too_early = match (prog.robot.min_period_s, now, *last_ran) {
+        (Some(mp), Some(now), Some(prev)) => {
+            let el = now.duration_since(prev).as_secs_f64();
+            if el < mp { Some((el, mp)) } else { None }
+        }
+        _ => None,
+    };
+    if let Some((el, mp)) = too_early {
+        interp.reject_step_too_early(el, mp);
+    } else {
+        *last_ran = now;
+        interp.refuel_for_session_step();
+        interp.run_round();
+    }
     let before = *rejects_seen;
     // A trapping round always keeps its motor strings: it becomes the
     // locked snapshot that a later `Session::step` returns.
     let out = session_outcome(prog, interp, 0, before, motor_strings || !interp.alive);
+    // D69: events since the previous report (the first step also carries
+    // anything `main` did at open).
+    let events = interp.take_joint_events();
     *rejects_seen = interp.rejects;
     // D63: per-step buffers start empty every step. Without
     // this, `hold` was the whole history (O(steps) to clone per
@@ -529,9 +560,9 @@ fn session_round(
     interp.hold_log.clear();
     interp.reject_reasons.clear();
     if !interp.alive {
-        *locked = Some(out.clone());
+        *locked = Some((out.clone(), events.clone()));
     }
-    out
+    (out, events)
 }
 
 /// The state of one session, independent of the thread that drives it.
@@ -541,7 +572,9 @@ pub(crate) struct SessionCore<'p> {
     prog: &'p parser::Program,
     interp: Interp<'p>,
     sensors0: HashMap<String, f64>,
-    locked: Option<Outcome>,
+    locked: Option<(Outcome, JointEvents)>,
+    /// D67: when the previous step ran, by HUN's own monotonic clock.
+    last_ran: Option<std::time::Instant>,
     rejects_seen: u64,
     /// A step panicked: the interpreter may be mid-round, so its motor
     /// state is not trusted and no motor is reported again.
@@ -573,6 +606,7 @@ impl<'p> SessionCore<'p> {
             interp,
             sensors0,
             locked: None,
+            last_ran: None,
             rejects_seen,
             poisoned: false,
             no_motors: HashMap::new(),
@@ -583,19 +617,19 @@ impl<'p> SessionCore<'p> {
 
     /// One round. After a trap this returns the locked snapshot forever.
     /// `motor_strings` as in [`session_outcome`].
-    pub(crate) fn step(&mut self, ai: &HashMap<String, f64>, sensors: &HashMap<String, f64>, motor_strings: bool) -> Outcome {
+    pub(crate) fn step(&mut self, ai: &HashMap<String, f64>, sensors: &HashMap<String, f64>, motor_strings: bool) -> (Outcome, JointEvents) {
         if let Some(l) = &self.locked {
             return l.clone();
         }
         #[cfg(test)]
         let inject = std::mem::take(&mut self.panic_next_step);
-        let (prog, interp, rejects_seen, locked) = (self.prog, &mut self.interp, &mut self.rejects_seen, &mut self.locked);
+        let (prog, interp, rejects_seen, locked, last_ran) = (self.prog, &mut self.interp, &mut self.rejects_seen, &mut self.locked, &mut self.last_ran);
         let round = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             #[cfg(test)]
             if inject {
                 panic!("injected test panic");
             }
-            session_round(prog, interp, ai, sensors, rejects_seen, locked, motor_strings)
+            session_round(prog, interp, ai, sensors, rejects_seen, locked, last_ran, motor_strings)
         }));
         match round {
             Ok(out) => out,
@@ -609,8 +643,11 @@ impl<'p> SessionCore<'p> {
                     joint_order: self.prog.robot.joints.iter().map(|(n, _)| n.clone()).collect(), rejects: 0, overruns: 0,
                     trap: Some("internal panic in a session step".into()), hold: vec![], error: None,
                 };
-                self.locked = Some(out.clone());
-                out
+                let events: JointEvents = self.prog.robot.joints.iter()
+                    .map(|(j, _)| (j.clone(), checker::JointEvent::Held("internal panic in a session step".into())))
+                    .collect();
+                self.locked = Some((out.clone(), events.clone()));
+                (out, events)
             }
         }
     }
@@ -647,8 +684,8 @@ fn session_worker(prog: parser::Program, seeds: HashMap<String, f64>, sensors0: 
             SessionCmd::StepWithMotors { ai, sensors, reply } => {
                 // A locked session never moves again: its motor state is
                 // the trapped snapshot, so the live map is still exact.
-                let out = core.step(&ai, &sensors, false);
-                let _ = reply.send((out, core.motors().clone()));
+                let (out, events) = core.step(&ai, &sensors, false);
+                let _ = reply.send((out, core.motors().clone(), events));
             }
         }
     }
@@ -698,19 +735,305 @@ mod tests {
         run_session_inline(src, &HashMap::new(), |mut core| {
             let mut sensors = HashMap::new();
             sensors.insert("s".to_string(), 0.5);
-            assert_eq!(core.step(&HashMap::new(), &sensors, false).outcome, "ok");
+            assert_eq!(core.step(&HashMap::new(), &sensors, false).0.outcome, "ok");
             assert!(!core.motors().is_empty());
             core.panic_next_step = true;
-            let out = core.step(&HashMap::new(), &sensors, false);
+            let (out, _) = core.step(&HashMap::new(), &sensors, false);
             assert_eq!(out.outcome, "trap");
             assert!(out.trap.as_deref().unwrap_or("").contains("panic"), "{:?}", out.trap);
             assert!(core.motors().is_empty(), "no motor may be commanded after a panic");
-            let again = core.step(&HashMap::new(), &sensors, false);
+            let (again, _) = core.step(&HashMap::new(), &sensors, false);
             assert_eq!(again.outcome, "trap");
             assert_eq!(again.trap, out.trap);
             assert!(core.motors().is_empty());
         })
         .expect("opens");
+    }
+
+    // D67: `min_period:` makes HUN measure the time between session steps
+    // with its own clock, so a host loop that runs too fast cannot
+    // multiply the per-round `ratelimits` cap (SAFETY_CONTRACT N9).
+    fn d67_src(decl: &str) -> String {
+        format!("hun 0\nrobot r {{\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n{decl}  hold: keep\n  reflex c() -> rad {{ deadline 0.5s\n    if present(proposal_shoulder) {{\n      set shoulder = guard(unwrap_untrusted(proposal_shoulder), shoulder)\n    }}\n    return 0.0rad }}\n  think p() -> dimensionless {{ deadline 0.5s\n    propose shoulder = ai(\"x\")\n    return 0.0 }}\n  main {{ print(1) }}\n}}\n")
+    }
+
+    #[test]
+    fn min_period_parses_and_formats() {
+        let p = parse(&d67_src("  min_period: 0.05s\n")).expect("min_period parses");
+        assert_eq!(p.robot.min_period_s, Some(0.05));
+        let f = parser::format_program(&p);
+        assert!(f.contains("  min_period: 0.05s\n"), "formatter keeps min_period: {f}");
+        assert_eq!(parse(&f).unwrap().robot.min_period_s, Some(0.05), "format round-trips");
+        assert_eq!(parse(&d67_src("")).unwrap().robot.min_period_s, None, "absent = no check");
+    }
+
+    #[test]
+    fn min_period_rejects_bad_values_and_placement() {
+        for bad in ["  min_period: 0.0s\n", "  min_period: 5.0rad\n", "  min_period: 0.02\n", "  min_period: 20ms\n",
+                    "  min_period: 0.02s\n  min_period: 0.03s\n"] {
+            let out = run_source(&d67_src(bad), 1, &HashMap::new(), &HashMap::new());
+            assert_eq!(out.outcome, "compile_error", "{bad:?} must be a compile error: {:?}", out.error);
+        }
+        let src = d67_src("").replace("  joints: shoulder: rad\n", "  min_period: 0.02s\n  joints: shoulder: rad\n");
+        let out = run_source(&src, 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "compile_error", "min_period before limits must be a compile error");
+    }
+
+    // Review of #82: a huge min_period made `SafetyCore::load` panic in
+    // `Duration::from_secs_f64` instead of returning an error.
+    #[test]
+    fn huge_min_period_is_a_load_error_not_a_panic() {
+        for v in ["1e20s", "99999999999999999999.0s", "3600.5s"] {
+            let src = d67_src(&format!("  min_period: {v}\n"));
+            assert!(parse(&src).is_err(), "min_period {v} must be refused");
+            assert!(crate::safety::SafetyCore::load(&src).is_err(), "load must return an error for {v}");
+        }
+        assert!(parse(&d67_src("  min_period: 3600.0s\n")).is_ok(), "one hour is the largest allowed");
+    }
+
+    // Review of #82: a step that comes too early carries no command, so it
+    // must not move any motor, even under `hold: zero`. Zeroing turned
+    // timer jitter into a jump to 0 and back on the next step.
+    #[test]
+    fn too_early_step_moves_no_motor_even_with_hold_zero() {
+        use crate::safety::{SafetyCore, StepInput, Verdict};
+        let src = d67_src("  min_period: 0.2s\n").replace("hold: keep", "hold: zero");
+        let mut ctl = SafetyCore::load(&src).unwrap().open(&[]).unwrap();
+        assert_eq!(ctl.step(&StepInput::new().propose("shoulder", 1.2)).verdict, Verdict::Accepted);
+        let r = ctl.step(&StepInput::new().propose("shoulder", 1.3));
+        assert_eq!(r.verdict, Verdict::Rejected);
+        assert_eq!(r.commands.iter().find(|c| c.joint == "shoulder").map(|c| c.value), Some(1.2),
+            "an early step must leave the motor where it was: {:?}", r.commands);
+        assert!(r.hold_evidence.iter().all(|h| !h.contains("HOLD(zero)")), "{:?}", r.hold_evidence);
+    }
+
+    #[test]
+    fn cli_runs_ignore_min_period() {
+        let mut ai = HashMap::new();
+        ai.insert("shoulder".to_string(), 0.4);
+        let out = run_source(&d67_src("  min_period: 10s\n"), 5, &ai, &HashMap::new());
+        assert_eq!(out.outcome, "ok", "simulated rounds are not timed: {:?}", out.reject_reasons);
+    }
+
+    #[test]
+    fn session_rejects_a_step_that_comes_too_early() {
+        let (s, e) = Session::open(&d67_src("  min_period: 0.2s\n"), &HashMap::new(), &HashMap::new());
+        let mut s = s.unwrap_or_else(|| panic!("open: {e:?}"));
+        let ai = |v: f64| { let mut m = HashMap::new(); m.insert("shoulder".to_string(), v); m };
+        let first = s.step(&ai(0.5), &HashMap::new());
+        assert_eq!(first.outcome, "ok", "the first step is not timed");
+        let early = s.step(&ai(0.6), &HashMap::new());
+        assert_eq!(early.outcome, "reject", "a step 0 ms after the last must be rejected");
+        assert!(early.reject_reasons.iter().any(|r| r.contains("too early")), "reason: {:?}", early.reject_reasons);
+        assert!(early.hold.iter().any(|h| h.contains("step too early")), "hold: {:?}", early.hold);
+        assert_eq!(s.motors().get("shoulder"), Some(&0.5), "nothing new is commanded");
+        std::thread::sleep(std::time::Duration::from_millis(250));
+        let later = s.step(&ai(0.7), &HashMap::new());
+        assert_eq!(later.outcome, "ok", "a step after min_period runs: {:?}", later.reject_reasons);
+        assert_eq!(s.motors().get("shoulder"), Some(&0.7));
+        s.close();
+    }
+
+    #[test]
+    fn session_without_min_period_accepts_back_to_back_steps() {
+        let (s, _) = Session::open(&d67_src(""), &HashMap::new(), &HashMap::new());
+        let mut s = s.unwrap();
+        for v in [0.1, 0.2, 0.3] {
+            let mut ai = HashMap::new();
+            ai.insert("shoulder".to_string(), v);
+            assert_eq!(s.step(&ai, &HashMap::new()).outcome, "ok");
+        }
+        s.close();
+    }
+
+    #[test]
+    fn typed_api_reports_too_early_as_rejected_and_exposes_min_period() {
+        use crate::safety::{SafetyCore, StepInput, Verdict};
+        let src = d67_src("  min_period: 0.2s\n");
+        let core = SafetyCore::load(&src).unwrap();
+        assert_eq!(core.min_period(), Some(std::time::Duration::from_millis(200)));
+        let mut ctl = core.open(&[]).unwrap();
+        assert_eq!(ctl.step(&StepInput::new().propose("shoulder", 0.5)).verdict, Verdict::Accepted);
+        let r = ctl.step(&StepInput::new().propose("shoulder", 0.6));
+        assert_eq!(r.verdict, Verdict::Rejected, "reasons: {:?}", r.reject_reasons);
+    }
+
+    // D69: StepReport says per joint what the step did, so a HOLD is not
+    // read as an applied AI target (SAFETY_CONTRACT N11).
+    const ARM3: &str = include_str!("../integrations/ros2/arm3.hun");
+
+    fn arm3_ctl() -> crate::safety::SafetyController {
+        let core = crate::safety::SafetyCore::load(ARM3).unwrap();
+        core.open(&[("j1", 0.0), ("j2", 0.0), ("j3", 0.0)]).unwrap()
+    }
+
+    fn outcome_of(r: &crate::safety::StepReport, joint: &str) -> crate::safety::JointOutcome {
+        r.outcomes.iter().find(|o| o.joint == joint).unwrap_or_else(|| panic!("no outcome for {joint}: {:?}", r.outcomes)).outcome.clone()
+    }
+
+    #[test]
+    fn joint_outcomes_follow_declaration_order() {
+        let mut ctl = arm3_ctl();
+        let r = ctl.step(&crate::safety::StepInput::new().sense("q1", 0.0).sense("q2", 0.0).sense("q3", 0.0));
+        let names: Vec<&str> = r.outcomes.iter().map(|o| o.joint.as_str()).collect();
+        assert_eq!(names, ["j1", "j2", "j3"]);
+    }
+
+    #[test]
+    fn applied_ai_target_is_reported_commanded_from_ai() {
+        use crate::safety::{JointOutcome, StepInput, Verdict};
+        let mut ctl = arm3_ctl();
+        let r = ctl.step(&StepInput::new().sense("q1", 0.0).sense("q2", 0.0).sense("q3", 0.0).propose("j1", 0.1));
+        assert_eq!(r.verdict, Verdict::Accepted);
+        assert_eq!(outcome_of(&r, "j1"), JointOutcome::Commanded { from_ai: true });
+        assert_eq!(outcome_of(&r, "j2"), JointOutcome::Unchanged);
+        assert_eq!(outcome_of(&r, "j3"), JointOutcome::Unchanged);
+    }
+
+    #[test]
+    fn missing_sensor_is_reported_held_while_the_verdict_stays_accepted() {
+        use crate::safety::{JointOutcome, StepInput, Verdict};
+        let mut ctl = arm3_ctl();
+        let r = ctl.step(&StepInput::new().sense("q1", 0.0).sense("q2", 0.0).propose("j1", 0.1));
+        assert_eq!(r.verdict, Verdict::Accepted, "a missing sensor is a hold, not a trap or a reject");
+        for j in ["j1", "j2", "j3"] {
+            match outcome_of(&r, j) {
+                JointOutcome::Held { reason } => assert!(reason.contains("missing sensor"), "{j}: {reason}"),
+                other => panic!("{j} must be Held after a missing sensor, got {other:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn rate_cap_reject_marks_only_that_joint() {
+        use crate::safety::{JointOutcome, StepInput, Verdict};
+        let mut ctl = arm3_ctl();
+        let r = ctl.step(&StepInput::new().sense("q1", 0.0).sense("q2", 0.0).sense("q3", 0.0).propose("j1", 1.0).propose("j2", 0.1));
+        assert_eq!(r.verdict, Verdict::Rejected);
+        match outcome_of(&r, "j1") {
+            JointOutcome::Rejected { reason } => assert!(reason.contains("ratelimit"), "{reason}"),
+            other => panic!("j1 must be Rejected, got {other:?}"),
+        }
+        assert_eq!(outcome_of(&r, "j2"), JointOutcome::Commanded { from_ai: true });
+        assert_eq!(outcome_of(&r, "j3"), JointOutcome::Unchanged);
+    }
+
+    const D69_TRAP: &str = "hun 0\nrobot r {\n  joints: shoulder: rad, elbow: rad\n  limits: shoulder: -3.0rad..3.0rad, elbow: -3.0rad..3.0rad\n  hold: keep\n  reflex c() -> rad { deadline 0.5s\n    set shoulder = guard(0.5rad, shoulder)\n    if present(sense crash) {\n      let z = 0\n      let q = 5 / z\n      print(q)\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.5s\n    return 0.0 }\n  main { print(1) }\n}\n";
+
+    #[test]
+    fn plain_value_is_commanded_not_from_ai_and_a_trap_holds_every_joint() {
+        use crate::safety::{JointOutcome, SafetyCore, StepInput, Verdict};
+        let src = D69_TRAP.replace("joints: shoulder: rad, elbow: rad", "joints: shoulder: rad, elbow: rad\n  sensors: crash: dimensionless");
+        let mut ctl = SafetyCore::load(&src).unwrap().open(&[]).unwrap();
+        let r = ctl.step(&StepInput::new());
+        assert_eq!(r.verdict, Verdict::Accepted, "{:?}", r.trap);
+        assert_eq!(outcome_of(&r, "shoulder"), JointOutcome::Commanded { from_ai: false });
+        // The program read the missing `crash` sensor, so `hold: keep`
+        // applied: the joint commanded this step keeps its new value, the
+        // other one is held.
+        assert_eq!(outcome_of(&r, "elbow"), JointOutcome::Held { reason: "missing sensor".into() });
+        let r = ctl.step(&StepInput::new().sense("crash", 1.0));
+        assert_eq!(r.verdict, Verdict::Held);
+        for j in ["shoulder", "elbow"] {
+            match outcome_of(&r, j) {
+                JointOutcome::Held { reason } => assert!(reason.contains("division by zero"), "{j}: {reason}"),
+                other => panic!("{j} must be Held after a trap, got {other:?}"),
+            }
+        }
+        // Locked after the trap: every later step reports the same holds.
+        let r = ctl.step(&StepInput::new());
+        assert!(matches!(outcome_of(&r, "shoulder"), JointOutcome::Held { .. }));
+    }
+
+    // D69 review: `open` returns no report, so what `main` did at open is
+    // reported by the first step, as `hold_evidence` already was. Later
+    // steps report only themselves.
+    #[test]
+    fn first_step_carries_what_main_did_at_open_and_later_steps_do_not() {
+        use crate::safety::{JointOutcome, SafetyCore, StepInput};
+        let src = "hun 0\nrobot r {\n  joints: shoulder: rad, elbow: rad\n  limits: shoulder: -3.0rad..3.0rad, elbow: -3.0rad..3.0rad\n  hold: keep\n  reflex c() -> rad { deadline 0.5s\n    set elbow = guard(0.1rad, elbow)\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.5s\n    return 0.0 }\n  main {\n    set shoulder = guard(0.3rad, shoulder)\n    print(1)\n  }\n}\n";
+        let mut ctl = SafetyCore::load(src).unwrap().open(&[]).unwrap();
+        let r = ctl.step(&StepInput::new());
+        assert_eq!(outcome_of(&r, "shoulder"), JointOutcome::Commanded { from_ai: false });
+        assert_eq!(outcome_of(&r, "elbow"), JointOutcome::Commanded { from_ai: false });
+        let r = ctl.step(&StepInput::new());
+        assert_eq!(outcome_of(&r, "shoulder"), JointOutcome::Unchanged);
+        assert_eq!(outcome_of(&r, "elbow"), JointOutcome::Commanded { from_ai: false });
+    }
+
+    // D69 review: provenance belongs to the value, not to the last guard
+    // call. Guarding a plain value after an AI one must not make the AI
+    // value, set later, read as not from AI.
+    #[test]
+    fn from_ai_follows_the_value_that_was_set_not_the_last_guard() {
+        use crate::safety::{JointOutcome, SafetyCore, StepInput};
+        let src = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  hold: keep\n  reflex c() -> rad { deadline 0.5s\n    if present(proposal_shoulder) {\n      let g1 = guard(unwrap_untrusted(proposal_shoulder), shoulder)\n      let g2 = guard(0.1rad, shoulder)\n      set shoulder = g1\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.5s\n    propose shoulder = ai(\"x\")\n    return 0.0 }\n  main { print(1) }\n}\n";
+        let mut ctl = SafetyCore::load(src).unwrap().open(&[]).unwrap();
+        let r = ctl.step(&StepInput::new().propose("shoulder", 0.7));
+        assert_eq!(r.commands.iter().find(|c| c.joint == "shoulder").map(|c| c.value), Some(0.7), "{:?}", r);
+        assert_eq!(outcome_of(&r, "shoulder"), JointOutcome::Commanded { from_ai: true });
+    }
+
+    #[test]
+    fn step_too_early_is_reported_rejected_for_every_joint() {
+        use crate::safety::{JointOutcome, SafetyCore, StepInput};
+        let mut ctl = SafetyCore::load(&d67_src("  min_period: 0.2s\n")).unwrap().open(&[]).unwrap();
+        ctl.step(&StepInput::new().propose("shoulder", 0.5));
+        let r = ctl.step(&StepInput::new().propose("shoulder", 0.6));
+        match outcome_of(&r, "shoulder") {
+            JointOutcome::Rejected { reason } => assert!(reason.contains("too early"), "{reason}"),
+            other => panic!("shoulder must be Rejected, got {other:?}"),
+        }
+    }
+
+    // D68: the record of spent AI values must stay bounded by the work of
+    // one round. On v0.9.0 it grew by one entry per guarded AI value for
+    // the life of the session (SAFETY_CONTRACT N10).
+    const D68_SRC: &str = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  hold: keep\n  reflex c() -> rad { deadline 0.5s\n    if present(proposal_shoulder) {\n      set shoulder = guard(unwrap_untrusted(proposal_shoulder), shoulder)\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.5s\n    propose shoulder = ai(\"x\")\n    return 0.0 }\n  main { print(1) }\n}\n";
+
+    #[test]
+    fn spent_ai_record_stays_bounded_over_many_rounds() {
+        let parsed = parse(D68_SRC).unwrap();
+        crate::checker::check_program(&parsed).unwrap();
+        let mut it = Interp::new(&parsed.robot);
+        it.run_main();
+        for i in 0..10_000u32 {
+            let v = if i % 2 == 0 { 0.1 } else { 0.2 };
+            it.sensors.insert("ai:shoulder".to_string(), v);
+            it.run_round();
+            assert!(it.alive, "round {i} trapped: {:?}", it.trap_msg);
+            assert_eq!(it.motors_ref().get("shoulder"), Some(&v), "round {i}: AI target must still apply once");
+        }
+        assert!(it.spent_record_len_for_test() <= 1,
+            "spent record must hold at most one round's entries, has {}", it.spent_record_len_for_test());
+    }
+
+    // D68: an AI value from an earlier round can never command a motor.
+    // No program can keep one across rounds (each block has its own
+    // variables and a motor readback gets a new episode), so the test
+    // keeps one by hand: an episode unwrapped in round 1 and never
+    // guarded must be refused in round 2.
+    #[test]
+    fn ai_value_from_an_earlier_round_is_refused() {
+        let src = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  hold: keep\n  reflex c() -> rad { deadline 0.5s\n    if present(proposal_shoulder) {\n      let x = unwrap_untrusted(proposal_shoulder)\n      print(x)\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.5s\n    propose shoulder = ai(\"x\")\n    return 0.0 }\n  main { print(1) }\n}\n";
+        let parsed = parse(src).unwrap();
+        crate::checker::check_program(&parsed).unwrap();
+        let mut it = Interp::new(&parsed.robot);
+        it.run_main();
+        it.sensors.insert("ai:shoulder".to_string(), 0.2);
+        it.run_round();
+        let episode = it.episode_counter_for_test();
+        assert!(episode > 0, "round 1 must have unwrapped an AI value");
+        let kept = crate::checker::Val::FJ(0.2, "rad".into(), "shoulder".into(), episode);
+        it.sensors.remove("ai:shoulder");
+        it.run_round();
+        let rejects_before = it.rejects;
+        let r = it.guard_value_for_test("shoulder", kept);
+        assert_eq!(it.rejects, rejects_before + 1, "an AI value kept from round 1 must be rejected in round 2");
+        // `guard` marks a reject with a NaN value that `set` skips.
+        assert!(matches!(r, Ok(crate::checker::Val::Guarded(x, _, _)) if x.is_nan()), "guard must return its reject value, got {r:?}");
+        let last = it.reject_reasons.last().cloned().unwrap_or_default();
+        assert!(last.contains("already spent"), "the reject must give the consume-once reason, got {last:?}");
     }
 
     // M4 red-team breach 35 (adversarial/redteam-m4/35_fn_arg...hun):
@@ -3485,6 +3808,53 @@ robot r {{
                 "D57 {name}: the first trap's reason and line must be kept: {out:?}");
             assert!(!out.motors.contains_key("elbow"), "D57 {name}: no motor after trap: {out:?}");
         }
+    }
+
+    // D69 review (pre-existing since D38.2): `guard` wrote the AI origin
+    // onto the joint at guard time, so guarding a plain value after an AI
+    // one cleared it before the AI value was set. The joint then held the
+    // AI value but read back as plain, and that value could drive another
+    // joint. Both the interpreter and the compiled binary must refuse it.
+    const ORIGIN_LAUNDER: &str = "hun 0\nrobot r {\n  joints: shoulder: rad, elbow: rad\n  limits: shoulder: -3.0rad..3.0rad, elbow: -3.0rad..3.0rad\n  hold: keep\n  fn drive(x: rad) -> rad {\n    set elbow = guard(x, elbow)\n    return 0.0rad\n  }\n  reflex c() -> rad { deadline 0.5s\n    if present(proposal_shoulder) {\n      let g1 = guard(unwrap_untrusted(proposal_shoulder), shoulder)\n      let g2 = guard(0.1rad, shoulder)\n      set shoulder = g1\n      if present(shoulder) {\n        let _v = drive(shoulder)\n      }\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.5s\n    propose shoulder = ai(\"x\")\n    return 0.0 }\n  main { print(1) }\n}\n";
+
+    // Same cause, second path: the first set is AI, a second plain set in
+    // the same round is rejected (first command wins). The joint still
+    // holds the AI value, so it must still read back as AI.
+    #[test]
+    fn rejected_second_set_does_not_clear_the_ai_origin() {
+        let src = ORIGIN_LAUNDER.replace("      let g2 = guard(0.1rad, shoulder)\n      set shoulder = g1\n", "      set shoulder = g1\n      set shoulder = guard(0.1rad, shoulder)\n");
+        assert_ne!(src, ORIGIN_LAUNDER);
+        let ai: HashMap<String, f64> = [("shoulder".to_string(), 0.7)].into_iter().collect();
+        let out = run_source(&src, 1, &ai, &HashMap::new());
+        assert_eq!(out.motors.get("shoulder").map(String::as_str), Some("0.70rad"), "{out:?}");
+        assert_ne!(out.motors.get("elbow").map(String::as_str), Some("0.70rad"), "shoulder's AI value drove elbow: {out:?}");
+        assert!(out.reject_reasons.iter().any(|r| r.contains("another joint's AI origin")), "{:?}", out.reject_reasons);
+    }
+
+    #[test]
+    fn ai_origin_is_not_lost_by_guarding_a_plain_value_before_set() {
+        let ai: HashMap<String, f64> = [("shoulder".to_string(), 0.7)].into_iter().collect();
+        let out = run_source(ORIGIN_LAUNDER, 1, &ai, &HashMap::new());
+        assert_eq!(out.motors.get("shoulder").map(String::as_str), Some("0.70rad"), "{out:?}");
+        assert_ne!(out.motors.get("elbow").map(String::as_str), Some("0.70rad"), "shoulder's AI value drove elbow: {out:?}");
+        assert!(out.reject_reasons.iter().any(|r| r.contains("another joint's AI origin")), "{:?}", out.reject_reasons);
+
+        let prog = parser::parse(ORIGIN_LAUNDER).expect("parse");
+        let rs = codegen::transpile(&hir::lower(&prog.robot)).expect("transpile");
+        let dir = std::env::temp_dir().join(format!("hun-d69o-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let rsf = dir.join("o.rs");
+        let bin = dir.join(if cfg!(windows) { "o.exe" } else { "o" });
+        let hunf = dir.join("o.hun");
+        std::fs::write(&rsf, rs).unwrap();
+        std::fs::write(&hunf, ORIGIN_LAUNDER).unwrap();
+        let rustc = std::env::var("HUN_RUSTC").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "rustc".to_string());
+        let r = std::process::Command::new(&rustc).arg("-O").arg(&rsf).arg("-o").arg(&bin).output().expect("rustc");
+        assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+        let run = std::process::Command::new(&bin).arg(&hunf).arg("--rounds").arg("1").arg("--ai").arg("shoulder=0.7").arg("--json").output().expect("run compiled");
+        let text = String::from_utf8_lossy(&run.stdout);
+        assert!(text.contains("another joint's AI origin"), "compiled must refuse it too: {text}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     // (b) `--compile` emitted nested i32 arithmetic as

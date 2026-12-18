@@ -15,14 +15,14 @@ use std::collections::HashMap;
 const RUNTIME: &str = r#"
 use std::collections::HashMap;
 #[derive(Clone, Debug)]
-pub enum Val { F(f64, String), FJ(f64, String, String, u64), I(i64), B(bool), Guarded(f64, String, String), UntrustedVal(f64, String, String), Missing, Str(String) }
+pub enum Val { F(f64, String), FJ(f64, String, String, u64), I(i64), B(bool), Guarded(f64, String, String), GuardedAi(f64, String, String), UntrustedVal(f64, String, String), Missing, Str(String) }
 pub fn format_val(v: &Val) -> String {
     match v {
         Val::F(x, u) => if u.is_empty() { format!("{x:.2}") } else { format!("{x:.2}{u}") },
         Val::FJ(x, u, _, _) => if u.is_empty() { format!("{x:.2}") } else { format!("{x:.2}{u}") },
         Val::I(x) => format!("{x}"),
         Val::B(b) => if *b { "true".into() } else { "false".into() },
-        Val::Guarded(x, j, u) => format!("guarded({j}:{x:.2}{u})"),
+        Val::Guarded(x, j, u) | Val::GuardedAi(x, j, u) => format!("guarded({j}:{x:.2}{u})"),
         Val::UntrustedVal(x, j, u) => format!("untrusted({j}:{x:.2}{u})"),
         Val::Missing => "Missing".into(),
         Val::Str(s) => s.clone(),
@@ -35,13 +35,13 @@ pub struct Ctx {
     pub guard_ok: HashMap<String, bool>, pub fuel: u64, pub depth: usize,
     pub rate_anchor: HashMap<String, f64>, pub motor_origin: HashMap<String, String>,
     pub reject_reasons: Vec<String>, pub commanded_round: std::collections::HashMap<String, bool>,
-    pub fj_seq: u64, pub spent_fj: std::collections::HashSet<(String, u64)>,
+    pub fj_seq: u64, pub fj_round_base: u64, pub spent_fj: std::collections::HashSet<(String, u64)>,
     pub consumed_untrusted: std::collections::HashSet<String>,
     pub rate_travel: HashMap<String, f64>,
     pub sensor_missing_round: bool,
 }
 impl Ctx {
-    pub fn new() -> Self { Ctx { out: Vec::new(), holds: Vec::new(), rejects: 0, overruns: 0, alive: true, trap: None, motors: HashMap::new(), proposals: HashMap::new(), sensors: HashMap::new(), guard_ok: HashMap::new(), fuel: 10_000_000, depth: 0, sensor_missing_round: false, rate_anchor: HashMap::new(), motor_origin: HashMap::new(), reject_reasons: Vec::new(), commanded_round: std::collections::HashMap::new(), fj_seq: 0, spent_fj: std::collections::HashSet::new(), consumed_untrusted: std::collections::HashSet::new(), rate_travel: HashMap::new() } }
+    pub fn new() -> Self { Ctx { out: Vec::new(), holds: Vec::new(), rejects: 0, overruns: 0, alive: true, trap: None, motors: HashMap::new(), proposals: HashMap::new(), sensors: HashMap::new(), guard_ok: HashMap::new(), fuel: 10_000_000, depth: 0, sensor_missing_round: false, rate_anchor: HashMap::new(), motor_origin: HashMap::new(), reject_reasons: Vec::new(), commanded_round: std::collections::HashMap::new(), fj_seq: 0, fj_round_base: 0, spent_fj: std::collections::HashSet::new(), consumed_untrusted: std::collections::HashSet::new(), rate_travel: HashMap::new() } }
     pub fn has_ratelimit(&self, joint: &str) -> bool { RATELIMITS.iter().any(|(n, _)| *n == joint) }
     pub fn apply_hold_zero(&mut self, only: Option<&str>) {
         // D39 mirror: ratelimited joints keep their last value.
@@ -55,6 +55,9 @@ impl Ctx {
     pub fn anchor_rates(&mut self) {
         // D38.1 mirror: snapshot capped joints' round-start motor values.
         self.commanded_round.clear();
+        // D68 mirror: earlier rounds' episodes are spent by number.
+        self.fj_round_base = self.fj_seq;
+        self.spent_fj.clear();
         self.rate_anchor.clear();
         self.rate_travel.clear();
         for (n, _) in RATELIMITS {
@@ -147,7 +150,7 @@ impl Ctx {
         let x = match x { Val::F(v, _) => v, Val::FJ(v, _, _, _) => v, Val::I(v) => v as f64, _ => return Val::Missing };
         // D42 mirror: cross-joint origin vs spent-episode say different things.
         let cross_bad = value_origin.as_deref().is_some_and(|o| o != joint);
-        let spent_bad = value_episode.is_some_and(|e| self.spent_fj.contains(&(joint.to_string(), e)));
+        let spent_bad = value_episode.is_some_and(|e| e <= self.fj_round_base || self.spent_fj.contains(&(joint.to_string(), e)));
         let origin_bad = cross_bad || spent_bad;
         let (lo, hi) = LIMITS.iter().find(|(n, _, _)| *n == joint).map(|(_, lo, hi)| (*lo, *hi)).unwrap_or((f64::MIN, f64::MAX));
         // D38.1 mirror: cap vs round-start anchor (+ first-in-round pin).
@@ -191,29 +194,25 @@ impl Ctx {
         if !self.rate_anchor.contains_key(joint) && RATELIMITS.iter().any(|(n, _)| *n == joint) {
             self.rate_anchor.insert(joint.to_string(), anchor.unwrap_or(0.0));
         }
-        match &value_origin {
-            Some(o) => {
-                self.motor_origin.insert(joint.to_string(), o.clone());
-                if let Some(e) = value_episode { self.spent_fj.insert((o.clone(), e)); }
-            }
-            None => { self.motor_origin.remove(joint); }
-        }
+        // The origin goes with the value; set_motor puts it on the joint.
+        if let (Some(o), Some(e)) = (&value_origin, value_episode) { self.spent_fj.insert((o.clone(), e)); }
         if RATELIMITS.iter().any(|(n, _)| *n == joint) {
             let step = match prev_motor { Some(pv) => (x - pv).abs(), None => 0.0 };
             *self.rate_travel.entry(joint.to_string()).or_insert(0.0) += step;
         }
-        Val::Guarded(x, joint.to_string(), ju.to_string())
+        if value_origin.is_some() { Val::GuardedAi(x, joint.to_string(), ju.to_string()) } else { Val::Guarded(x, joint.to_string(), ju.to_string()) }
     }
     pub fn set_motor(&mut self, joint: &str, line: usize, v: Val) -> Result<(), String> {
+        let origin = matches!(&v, Val::GuardedAi(..));
         match v {
             Val::Guarded(x, _, _) if x.is_nan() => Ok(()),
-            Val::Guarded(x, gj, _) => {
+            Val::Guarded(x, gj, _) | Val::GuardedAi(x, gj, _) => {
                 if gj != joint { return Err(format!("line {line}: runtime: guarded value for joint {} cannot set {}", gj, joint)); }
                 // D41 mirror: second CHANGED command to an unratelimited
                 // joint in one round rejects (first wins, loudly).
                 let changed = self.motors.get(joint).is_none_or(|pv| pv.to_bits() != x.to_bits());
                 let first_ai = self.commanded_round.get(joint).copied().unwrap_or(false);
-                let ai_second = self.motor_origin.contains_key(joint);
+                let ai_second = origin;
                 if self.commanded_round.contains_key(joint)
                     && !RATELIMITS.iter().any(|(n, _)| *n == joint)
                     && changed
@@ -227,6 +226,7 @@ impl Ctx {
                     self.reject_reasons.push(format!("line {line}: MULTI_SET joint '{joint}' commanded again this round (last command wins; recorded, not silent)"));
                 }
                 self.commanded_round.entry(joint.to_string()).or_insert(ai_second);
+                if origin { self.motor_origin.insert(joint.to_string(), joint.to_string()); } else { self.motor_origin.remove(joint); }
                 self.motors.insert(joint.to_string(), x); Ok(())
             }
             _ => Err(format!("line {line}: set motor received non-guarded value at runtime")),
@@ -856,4 +856,18 @@ pub fn transpile(p: &HProgram) -> Result<String, String> {
     src.push_str(TAIL);
     Ok(src)
 
+}
+
+#[cfg(test)]
+mod tests {
+    // D68: the transpiled runtime must mirror the interpreter's round base.
+    // No program can carry an AI value across rounds, so the M5 corpus
+    // and diff_fuzz never reach this path; this pins the mirrored code.
+    #[test]
+    fn runtime_mirrors_the_d68_round_base() {
+        let rt = super::RUNTIME;
+        assert!(rt.contains("self.fj_round_base = self.fj_seq;"), "anchor_rates must record the round base");
+        assert!(rt.contains("self.spent_fj.clear();"), "anchor_rates must empty the spent record");
+        assert!(rt.contains("e <= self.fj_round_base || self.spent_fj.contains("), "guard must refuse earlier-round episodes");
+    }
 }

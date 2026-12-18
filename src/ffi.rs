@@ -49,23 +49,49 @@ fn parse_kv(s: Option<&str>) -> HashMap<String, f64> {
     out
 }
 
-fn outcome_to_json(o: &crate::Outcome) -> String {
-    // Reuse the CLI's schema-v1 shape; motors already carry unit suffixes.
-    let esc = |s: &str| {
-        let mut out = String::new();
-        for c in s.chars() {
-            match c {
-                '"' => out.push_str("\\\""),
-                '\\' => out.push_str("\\\\"),
-                '\n' => out.push_str("\\n"),
-                '\r' => out.push_str("\\r"),
-                '\t' => out.push_str("\\t"),
-                c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
-                c => out.push(c),
-            }
+/// JSON-escape a string's contents (no surrounding quotes).
+fn esc(s: &str) -> String {
+    let mut out = String::new();
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
         }
-        out
-    };
+    }
+    out
+}
+
+/// D71: a session step's per-joint outcomes (D69) as a JSON array, in the
+/// ROS 2 bridge's shape: `{"joint":"j1","outcome":"commanded","from_ai":true}`,
+/// `"held"` and `"rejected"` with a `"reason"`, or `"unchanged"`. The
+/// match is exhaustive inside this crate, so a new `JointOutcome` variant
+/// does not compile until it has a name here.
+fn joint_outcomes_json(reports: &[crate::safety::JointReport]) -> String {
+    use crate::safety::JointOutcome;
+    let items: Vec<String> = reports
+        .iter()
+        .map(|r| {
+            let rest = match &r.outcome {
+                JointOutcome::Commanded { from_ai } => format!("\"outcome\":\"commanded\",\"from_ai\":{from_ai}"),
+                JointOutcome::Held { reason } => format!("\"outcome\":\"held\",\"reason\":\"{}\"", esc(reason)),
+                JointOutcome::Rejected { reason } => format!("\"outcome\":\"rejected\",\"reason\":\"{}\"", esc(reason)),
+                JointOutcome::Unchanged => "\"outcome\":\"unchanged\"".to_string(),
+            };
+            format!("{{\"joint\":\"{}\",{rest}}}", esc(&r.joint))
+        })
+        .collect();
+    format!("[{}]", items.join(","))
+}
+
+/// The schema-v1 JSON for an outcome (the CLI's `--json` shape; motors
+/// already carry unit suffixes). `joint_outcomes` adds the D71
+/// `"outcomes"` array, which only a session step has.
+fn outcome_to_json(o: &crate::Outcome, joint_outcomes: Option<&[crate::safety::JointReport]>) -> String {
     let lines: Vec<String> = o.lines.iter().map(|l| format!("\"{}\"", esc(l))).collect();
     let hold: Vec<String> = o.hold.iter().map(|l| format!("\"{}\"", esc(l))).collect();
     let mut mkeys: Vec<&String> = o.motors.keys().collect();
@@ -89,7 +115,7 @@ fn outcome_to_json(o: &crate::Outcome) -> String {
     let motors_exact: Vec<String> = ekeys.iter().map(|k| format!("\"{}\":\"{}\"", esc(k), esc(&o.motors_exact[*k]))).collect();
     let reasons: Vec<String> = o.reject_reasons.iter().map(|l| format!("\"{}\"", esc(l))).collect();
     format!(
-        "{{\"schema\":1,\"outcome\":\"{}\",\"lines\":[{}],\"motors\":{{{}}},\"motors_exact\":{{{}}},\"reject_reasons\":[{}],\"rejects\":{},\"overruns\":{},\"trap\":{},\"hold\":[{}],\"error\":{}}}",
+        "{{\"schema\":1,\"outcome\":\"{}\",\"lines\":[{}],\"motors\":{{{}}},\"motors_exact\":{{{}}},\"reject_reasons\":[{}],\"rejects\":{},\"overruns\":{},\"trap\":{},\"hold\":[{}],{}\"error\":{}}}",
         o.outcome,
         lines.join(","),
         motors.join(","),
@@ -99,6 +125,7 @@ fn outcome_to_json(o: &crate::Outcome) -> String {
         o.overruns,
         trap,
         hold.join(","),
+        joint_outcomes.map(|r| format!("\"outcomes\":{},", joint_outcomes_json(r))).unwrap_or_default(),
         err
     )
 }
@@ -144,7 +171,7 @@ pub extern "C" fn hun_run_json(
         crate::run_source(&src, rounds, &parse_kv(ai_s.as_deref()), &parse_kv(sen_s.as_deref()))
     }));
     let json = match result {
-        Ok(outcome) => outcome_to_json(&outcome),
+        Ok(outcome) => outcome_to_json(&outcome, None),
         Err(_) => {
             return fallback("internal panic caught at C ABI boundary");
         }
@@ -174,12 +201,10 @@ fn to_cstring(json: String) -> *mut c_char {
     CString::new(json).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut())
 }
 
-fn outcome_json(o: &crate::Outcome) -> String {
-    outcome_to_json(o)
-}
-
 fn trap_json(msg: &str) -> String {
-    format!("{{\"schema\":1,\"outcome\":\"trap\",\"lines\":[],\"motors\":{{}},\"rejects\":0,\"overruns\":0,\"trap\":\"{}\",\"hold\":[],\"error\":null}}", msg)
+    // Same keys as a live session step reply (schema v1 + D71), so a host
+    // reads every reply the same way. No joints are known here.
+    format!("{{\"schema\":1,\"outcome\":\"trap\",\"lines\":[],\"motors\":{{}},\"motors_exact\":{{}},\"reject_reasons\":[],\"rejects\":0,\"overruns\":0,\"trap\":\"{}\",\"hold\":[],\"outcomes\":[],\"error\":null}}", esc(msg))
 }
 
 // D40 red-team fix: handles are (slot << 32) | generation validated
@@ -295,10 +320,14 @@ pub extern "C" fn hun_session_step(
     };
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
         let mut sess = sess_arc.lock().unwrap_or_else(|e| e.into_inner());
-        sess.step(&ai, &sensors)
+        let (out, events) = sess.step_with_events(&ai, &sensors);
+        // D71: the same per-joint report as `SafetyController::step`.
+        let verdict = crate::safety::verdict_of(&out.outcome);
+        let reports = crate::safety::joint_reports(out.joint_order.iter().map(String::as_str), &events, verdict, out.trap.as_deref());
+        outcome_to_json(&out, Some(&reports))
     }));
     match result {
-        Ok(outcome) => to_cstring(outcome_json(&outcome)),
+        Ok(json) => to_cstring(json),
         Err(_) => to_cstring(trap_json("internal panic caught at session boundary")),
     }
 }

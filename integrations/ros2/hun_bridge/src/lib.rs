@@ -19,7 +19,7 @@
 //! so no motor value changes. The bridge never invents a motor value:
 //! `commands` in a `step` reply are exactly the guarded values from HUN.
 
-use hun_interp::safety::{SafetyController, SafetyCore, StepInput, StepReport, Verdict};
+use hun_interp::safety::{JointOutcome, SafetyController, SafetyCore, StepInput, StepReport, Verdict};
 
 /// Bridge state: the loaded program, and a controller once opened.
 pub struct Bridge {
@@ -172,9 +172,26 @@ pub fn step_json(r: &StepReport) -> String {
         .iter()
         .map(|c| format!("{{\"joint\":{},\"value\":{},\"unit\":{}}}", json_str(&c.joint), json_num(c.value), json_str(&c.unit)))
         .collect();
+    // D69: what the step did to each joint, in declaration order.
+    let outcomes: Vec<String> = r
+        .outcomes
+        .iter()
+        .map(|o| {
+            let rest = match &o.outcome {
+                JointOutcome::Commanded { from_ai } => format!("\"outcome\":\"commanded\",\"from_ai\":{from_ai}"),
+                JointOutcome::Held { reason } => format!("\"outcome\":\"held\",\"reason\":{}", json_str(reason)),
+                JointOutcome::Rejected { reason } => format!("\"outcome\":\"rejected\",\"reason\":{}", json_str(reason)),
+                JointOutcome::Unchanged => "\"outcome\":\"unchanged\"".to_string(),
+                // A variant added in a later hun-interp version.
+                _ => "\"outcome\":\"unknown\"".to_string(),
+            };
+            format!("{{\"joint\":{},{rest}}}", json_str(&o.joint))
+        })
+        .collect();
     format!(
-        "{{\"type\":\"step\",\"verdict\":\"{}\",\"commands\":[{}],\"reject_reasons\":{},\"trap\":{},\"hold_evidence\":{},\"missing_sensors\":{},\"nonfinite_sensors\":{},\"unknown_inputs\":{},\"lines\":{},\"rejects_total\":{},\"overruns_total\":{}}}",
+        "{{\"type\":\"step\",\"verdict\":\"{}\",\"outcomes\":[{}],\"commands\":[{}],\"reject_reasons\":{},\"trap\":{},\"hold_evidence\":{},\"missing_sensors\":{},\"nonfinite_sensors\":{},\"unknown_inputs\":{},\"lines\":{},\"rejects_total\":{},\"overruns_total\":{}}}",
         verdict_str(r.verdict),
+        outcomes.join(","),
         commands.join(","),
         json_list(&r.reject_reasons),
         r.trap.as_deref().map(json_str).unwrap_or_else(|| "null".into()),
@@ -261,6 +278,52 @@ mod tests {
         let r = reply(&mut b, "step j1=0.1;q1=0,q2=0,q3=0");
         assert!(r.contains("\"verdict\":\"accepted\""), "{r}");
         assert!(r.contains("{\"joint\":\"j1\",\"value\":0.1,\"unit\":\"rad\"}"), "{r}");
+    }
+
+    // D69: the reply says per joint what the step did, so a hold is not
+    // read as an applied target.
+    #[test]
+    fn step_reply_lists_per_joint_outcomes() {
+        let mut b = bridge();
+        reply(&mut b, "open j1=0,j2=0,j3=0");
+        let r = reply(&mut b, "step j1=0.1,j2=nan;q1=0,q2=0,q3=0");
+        assert!(r.contains("\"outcomes\":[{\"joint\":\"j1\",\"outcome\":\"commanded\",\"from_ai\":true},{\"joint\":\"j2\",\"outcome\":\"rejected\",\"reason\":"), "{r}");
+        assert!(r.contains("{\"joint\":\"j3\",\"outcome\":\"unchanged\"}]"), "{r}");
+        let r = reply(&mut b, "step j1=0.2;q1=0,q3=0");
+        assert!(r.contains("\"verdict\":\"accepted\""), "{r}");
+        assert!(r.contains("{\"joint\":\"j1\",\"outcome\":\"held\",\"reason\":\"missing sensor\"}"), "{r}");
+    }
+
+    /// The `"outcomes":[...]` text of a reply (no reason in these steps
+    /// holds a `]`).
+    fn outcomes_text(r: &str) -> &str {
+        let start = r.find("\"outcomes\":[").unwrap_or_else(|| panic!("no outcomes: {r}"));
+        let end = r[start..].find(']').unwrap() + start + 1;
+        &r[start..end]
+    }
+
+    // D71: the bridge and the C ABI session step each write the per-joint
+    // list with their own encoder. They must write the same text.
+    #[test]
+    fn step_outcomes_match_the_c_abi() {
+        use hun_interp::ffi::{hun_free_string, hun_session_close, hun_session_open, hun_session_step};
+        use std::ffi::{CStr, CString};
+        let mut b = bridge();
+        reply(&mut b, "open j1=0,j2=0,j3=0");
+        let src = CString::new(ARM3).unwrap();
+        let seeds = CString::new("j1=0,j2=0,j3=0").unwrap();
+        let h = hun_session_open(src.as_ptr(), seeds.as_ptr(), std::ptr::null());
+        assert!(!h.is_null());
+        // AI applied; missing sensor; one joint over its rate cap.
+        for (ai, sensors) in [("j1=0.1", "q1=0,q2=0,q3=0"), ("j1=0.2", "q1=0,q3=0"), ("j1=1.0,j2=0.1", "q1=0,q2=0,q3=0")] {
+            let from_bridge = reply(&mut b, &format!("step {ai};{sensors}"));
+            let (ai_c, sen_c) = (CString::new(ai).unwrap(), CString::new(sensors).unwrap());
+            let p = hun_session_step(h, ai_c.as_ptr(), sen_c.as_ptr());
+            let from_c = unsafe { CStr::from_ptr(p) }.to_str().unwrap().to_string();
+            hun_free_string(p);
+            assert_eq!(outcomes_text(&from_bridge), outcomes_text(&from_c), "step {ai};{sensors}");
+        }
+        hun_session_close(h);
     }
 
     #[test]

@@ -1,6 +1,6 @@
 # Benchmarks (issue #53)
 
-These are measurements of HUN 0.8.0 on one machine. They say how much time
+These are measurements on one machine of the code released as HUN 0.9.0. They were first labelled 0.8.0 because they were taken before the version number was bumped; the code already contained the D63 to D65 Session changes. A rerun on the v0.9.0 commit on a different, shared machine gave the same order of numbers (Session step medians 33, 44 and 46 µs). A rerun on the v0.10.0 release commit, on a third shared machine (4 vCPU), also gave the same order: Session step medians 32, 43 and 44 µs, C ABI step medians 34, 43 and 43 µs. They say how much time
 and memory the interpreter, the Session API and the C ABI take for three
 example programs. They are not real-time guarantees. HUN measures deadlines
 on the wall clock of a general-purpose OS and counts overruns; it does not
@@ -149,7 +149,9 @@ Peak RSS is VmHWM of the child, sampled from `/proc` (Linux only).
   (no AI) stays at 2.9 MiB. The interpreter keeps one entry per consumed
   proposal so a proposal can never be used twice, and never drops them. The
   compiled binary does the same. A long-lived `Session` with an AI provider
-  grows the same way. See KNOWN_ISSUES.
+  grows the same way. This is v0.9.0 and earlier only: fixed in v0.10.0
+  (D68), where 100,000 rounds of `mujoco_pick3` peak at 2.9 MiB in
+  the interpreter and 2.3 MiB compiled, the same as `arm3_sensor`.
 - Session overhead. The worker thread and channel cost about 25 to
   40 µs per step. That is fine at 1 kHz and too much for a 20 kHz loop.
 - The one-shot fuel budget is per run. `hun-interp --rounds N` and
