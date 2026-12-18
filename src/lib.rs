@@ -2955,6 +2955,62 @@ robot r {{
         assert_eq!(sess.motors().get("a"), Some(&0.25));
     }
 
+    // ---- M6 M1 (docs/M6_MEASUREMENT_CRITERIA.md §3): cross-step rate
+    // state on a Session. §3 shape: open with a valid seed, step WITHIN
+    // the cap a few times, then step PAST the cap — the overrun must
+    // reject on the actual values held at round start (not a per-step
+    // first-free reset), and `motors_exact` must state the commanded
+    // values exactly (unrounded `motors` alone cannot distinguish 0.09
+    // from 0.1). The session never forgets real state.
+    #[test]
+    fn session_m1_cross_step_rate_overrun_rejects_with_exact_motors() {
+        let src = "hun 0\nrobot r {\n  joints: a: rad\n  sensors: cmd0: rad\n  limits: a: -3.0rad..3.0rad\n  ratelimits: a: 0.1rad\n  reflex c() -> rad { deadline 0.002s\n    if present(sense cmd0) { set a = guard(sense cmd0, a) }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(0) }\n}\n";
+        let mut seed0 = HashMap::new();
+        seed0.insert("a".to_string(), 0.0);
+        let (sess, err) = crate::Session::open(src, &seed0, &HashMap::new());
+        assert!(err.is_none(), "session open must succeed when seeded: {err:?}");
+        let mut sess = sess.expect("session");
+        let step = |sess: &mut crate::Session, v: f64| {
+            let mut s = HashMap::new();
+            s.insert("cmd0".to_string(), v);
+            sess.step(&HashMap::new(), &s)
+        };
+        // sweep up to the cap, exactly (0.1 is inexact in binary, so
+        // exactly-at-cap travel passes — the epsilon is in the guard)
+        let o1 = step(&mut sess, 0.1);
+        assert_eq!(o1.outcome, "ok", "cap-equal first move: {o1:?}");
+        assert_eq!(o1.motors_exact.get("a").map(|s| s.as_str()), Some("0.1rad"),
+            "motors_exact must be the full-precision commanded value: {o1:?}");
+        // climb to the next cap multiple — the value held at round start
+        // anchors each fresh step, so +0.1/step is still under the cap
+        let o2 = step(&mut sess, 0.2);
+        assert_eq!(o2.outcome, "ok", "+0.1 from the value held at round start: {o2:?}");
+        assert_eq!(o2.motors_exact.get("a").map(|s| s.as_str()), Some("0.2rad"), "{o2:?}");
+        let o3 = step(&mut sess, 0.3);
+        assert_eq!(o3.outcome, "ok", "ramp keeps climbing: {o3:?}");
+        assert_eq!(o3.motors_exact.get("a").map(|s| s.as_str()), Some("0.3rad"), "{o3:?}");
+        // PAST the cap across a fresh step: 0.3 -> 3.0 is 2.7x the cap.
+        // The joint has commanded values before, so this must NOT pass
+        // as a first-free move (the session never forgets real state).
+        let o4 = step(&mut sess, 3.0);
+        assert_eq!(o4.outcome, "reject", "over-cap cross-step move must reject: {o4:?}");
+        assert_eq!(o4.motors_exact.get("a").map(|s| s.as_str()), Some("0.3rad"),
+            "rejected step must leave the last guarded value untouched: {o4:?}");
+        let why = o4.reject_reasons.join(" ");
+        assert!(why.contains("ratelimit"), "reason must name the mechanism: {o4:?}");
+        // a small step right after the reject is still measured against
+        // the rejected value's predecessor (0.3), not the rejected value
+        let o5 = step(&mut sess, 0.25);
+        assert_eq!(o5.outcome, "ok", "0.3 -> 0.25 is 0.05 travel: {o5:?}");
+        assert_eq!(o5.motors_exact.get("a").map(|s| s.as_str()), Some("0.25rad"), "{o5:?}");
+        // and the held value from the previous STEP anchors the next one
+        // (state really persists: a jump bigger than the cap from 0.25)
+        let o6 = step(&mut sess, 3.0);
+        assert_eq!(o6.outcome, "reject", "state must persist across the step: {o6:?}");
+        assert_eq!(o6.motors_exact.get("a").map(|s| s.as_str()), Some("0.25rad"), "{o6:?}");
+        sess.close();
+    }
+
     // D40: after a trap the session locks: further steps are trap-shaped
     // and never move motors again until close.
     #[test]
@@ -2973,6 +3029,52 @@ robot r {{
         let o2 = sess.step(&HashMap::new(), &sens2);
         assert_eq!(o2.outcome, "trap", "locked session must stay trapped: {o2:?}");
         assert_eq!(o2.motors, held, "locked session must not move motors: {o2:?}");
+    }
+
+    // M6 M4 (docs/M6_MEASUREMENT_CRITERIA.md §3): trap then step again.
+    // §3 evidence shape: the session locks, every later step returns the
+    // trapped snapshot (outcome + motors_exact), motors never move again,
+    // and a recorded HOLD signal exists — even when the host keeps
+    // feeding inputs that would command the motor (a big AI waypoint
+    // after the trap: it must not move the joint, not even once).
+    #[test]
+    fn session_m4_trap_locks_returns_snapshot_with_hold_signal() {
+        let src = "hun 0\nrobot r {\n  joints: a: rad\n  sensors: denom0: dimensionless\n  limits: a: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s\n    if present(sense denom0) { print(1.0rad / sense denom0) }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { set a = guard(0.5rad, a) }\n}\n";
+        let (sess, err) = crate::Session::open(src, &HashMap::new(), &HashMap::new());
+        assert!(err.is_none(), "{err:?}");
+        let mut sess = sess.expect("session");
+        // main ran: a = 0.5rad, no trap yet
+        let mut sens = HashMap::new();
+        sens.insert("denom0".to_string(), 0.0);
+        let o1 = sess.step(&HashMap::new(), &sens);
+        assert_eq!(o1.outcome, "trap", "1.0/0 must trap: {o1:?}");
+        assert_eq!(o1.motors_exact.get("a").map(|s| s.as_str()), Some("0.5rad"),
+            "trap must keep the last guarded value (hold: keep default): {o1:?}");
+        // recorded HOLD signal (SPEC §11 / D12: evidence, not a claim)
+        assert!(!o1.hold.is_empty(), "trap step must carry HOLD evidence: {o1:?}");
+        assert!(o1.hold.iter().any(|h| h.contains("HOLD") && h.contains("a=0.50rad")),
+            "HOLD signal must name the held joint and value: {o1:?}");
+        assert!(o1.trap.is_some(), "trapped outcome must carry the trap reason: {o1:?}");
+        let snap = o1.clone();
+        // step again with inputs that WOULD command the motor (a fresh
+        // sensor value and a big AI waypoint): the locked session must
+        // return the trapped snapshot, motors unmoved, HOLD still there.
+        let mut sens2 = HashMap::new();
+        sens2.insert("denom0".to_string(), 2.0);
+        let ai_big: HashMap<String, f64> = [("a".to_string(), 2.9)].into_iter().collect();
+        let o2 = sess.step(&ai_big, &sens2);
+        assert_eq!(o2.outcome, "trap", "locked session must stay trapped: {o2:?}");
+        assert_eq!(o2.motors_exact.get("a").map(|s| s.as_str()), Some("0.5rad"),
+            "no motor may move after the trap: {o2:?}");
+        assert_eq!(o2.motors_exact, snap.motors_exact, "locked step must return the trapped snapshot: {o2:?}");
+        assert!(!o2.hold.is_empty(), "repeated locked steps keep the HOLD evidence: {o2:?}");
+        // and again — repeated steps, same locked snapshot forever
+        let o3 = sess.step(&ai_big, &sens2);
+        assert_eq!(o3.outcome, "trap", "{o3:?}");
+        assert_eq!(o3.motors_exact, snap.motors_exact, "{o3:?}");
+        assert_eq!(sess.motors().get("a").copied(), Some(0.5),
+            "live motor state must stay the trapped value: {o3:?}");
+        sess.close();
     }
 
     // ---- D41 observability + multi-set + fn hint (RED first) ----
@@ -3095,6 +3197,71 @@ robot r {{
             let err = err.unwrap_or_default();
             assert!(err.contains("'a'") && err.contains("finite"), "refusal must name joint and 'finite': {err}");
         }
+    }
+
+    // M6 M3 (docs/M6_MEASUREMENT_CRITERIA.md §3): AI value read back and
+    // used to drive ANOTHER joint — the Session-level evidence shape:
+    //   (1) compile_error where statically visible: a program whose text
+    //       commands joint a from a proposal and then guards joint b from
+    //       the readback of a must be refused at Session::open (the HIR
+    //       gate names the AI origin);
+    //   (2) ordinary read-back still works: an ordinary (plain) command's
+    //       readback may guard another joint and steps run exactly;
+    //   (3) runtime reject as backstop: AI origin persists across steps,
+    //       so the frozen interpreter-level cross-joint backstop tests
+    //       (spent_episode_reject_reason_names_consume_once fn shape)
+    //       stay meaningful on Session state.
+    // D53 (b5b5013, on origin/main) verified: implicit-flow steering is a
+    // compile_error too; the residual channels are documented in D53.
+    #[test]
+    fn session_m3_readback_origin_shapes() {
+        // (1) cross-joint readback across separate if-blocks: HIR cannot see
+        //     it statically (ai_joints is per-block), so the runtime backstop
+        //     catches it with the cross-joint origin reject reason.
+        let cross = "hun 0\nrobot r {\n  joints: a: rad, b: rad\n  limits: a: -3.0rad..3.0rad, b: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s\n    if present(proposal_a) {\n      set a = guard(unwrap_untrusted(proposal_a), a)\n    }\n    if present(a) {\n      let v = a\n      set b = guard(v, b)\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    propose a = ai(\"x\")\n    return 0.0 }\n  main { print(0) }\n}\n";
+        let (sess, err) = crate::Session::open(cross, &HashMap::new(), &HashMap::new());
+        assert!(err.is_none(), "session open must succeed (HIR cannot see the cross-block readback): {err:?}");
+        let mut sess = sess.expect("session");
+        let mut ai = HashMap::new();
+        ai.insert("a".to_string(), 0.5);
+        let o = sess.step(&ai, &HashMap::new());
+        assert_eq!(o.outcome, "reject", "runtime backstop must catch cross-block cross-joint readback: {o:?}");
+        assert_eq!(o.motors_exact.get("a").map(|s| s.as_str()), Some("0.5rad"), "{o:?}");
+        assert!(!o.motors_exact.contains_key("b"),
+            "joint b must not be commanded at all: {o:?}");
+        let why = o.reject_reasons.join(" ");
+        assert!(why.contains("another joint") && why.contains("'a'"), "reason must name the cross-joint origin: {o:?}");
+        sess.close();
+        // (2) ordinary read-back still works, exactly, across steps.
+        let plain = "hun 0\nrobot r {\n  joints: a: rad, b: rad\n  sensors: tgt: rad\n  limits: a: -3.0rad..3.0rad, b: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s\n    if present(sense tgt) { set b = guard(sense tgt, b) }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { set a = guard(0.4rad, a)\n    if present(a) { let v = a; set b = guard(v, b) } }\n}\n";
+        let (sess, err) = crate::Session::open(plain, &HashMap::new(), &HashMap::new());
+        assert!(err.is_none(), "ordinary readback must open fine: {err:?}");
+        let mut sess = sess.expect("session");
+        let o1 = sess.step(&HashMap::new(), &HashMap::new());
+        assert_eq!(o1.outcome, "ok", "first step: {o1:?}");
+        assert_eq!(o1.motors_exact.get("a").map(|s| s.as_str()), Some("0.4rad"), "{o1:?}");
+        assert_eq!(o1.motors_exact.get("b").map(|s| s.as_str()), Some("0.4rad"),
+            "ordinary (non-AI) readback may drive another joint: {o1:?}");
+        // (3) AI-origin persistence across steps: commands stay bound to
+        // their joint; a later over-cap AI jump is still rejected against
+        // the persisted anchor (origin/state never resets silently).
+        let ai_src = "hun 0\nrobot r {\n  joints: a: rad, b: rad\n  limits: a: -3.0rad..3.0rad, b: -3.0rad..3.0rad\n  ratelimits: a: 0.5rad\n  reflex c() -> rad { deadline 0.002s\n    if present(proposal_a) {\n      set a = guard(unwrap_untrusted(proposal_a), a)\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    propose a = ai(\"x\")\n    return 0.0 }\n  main { print(0) }\n}\n";
+        let mut seed = HashMap::new();
+        seed.insert("a".to_string(), 0.0);
+        let (sess, err) = crate::Session::open(ai_src, &seed, &HashMap::new());
+        assert!(err.is_none(), "{err:?}");
+        let mut sess = sess.expect("session");
+        let ai = |v: f64| -> HashMap<String, f64> { [("a".to_string(), v)].into_iter().collect() };
+        let o1 = sess.step(&ai(0.5), &HashMap::new());
+        assert_eq!(o1.outcome, "ok", "first AI step: {o1:?}");
+        assert_eq!(o1.motors_exact.get("a").map(|s| s.as_str()), Some("0.5rad"), "{o1:?}");
+        assert!(!o1.motors_exact.contains_key("b"),
+            "the AI value must not command joint b at all: {o1:?}");
+        let o2 = sess.step(&ai(3.0), &HashMap::new());
+        assert_eq!(o2.outcome, "reject", "over-cap AI jump after an AI step must reject: {o2:?}");
+        assert_eq!(o2.motors_exact.get("a").map(|s| s.as_str()), Some("0.5rad"), "{o2:?}");
+        assert!(o2.reject_reasons.join(" ").contains("ratelimit"), "{o2:?}");
+        sess.close();
     }
 
     // M6 L2 (docs/M6_MEASUREMENT_CRITERIA.md): a multi-waypoint AI plan
