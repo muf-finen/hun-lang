@@ -10,6 +10,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: read # lets the wait step below list this run's artifacts
 
 concurrency:
   group: pages
@@ -29,5 +30,24 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: docs
+      # deploy-pages looks up the artifact once, a fraction of a second after
+      # the upload finishes, and fails if the run's artifact list does not
+      # show it yet ("Found 0 artifact(s)"). That happened on 3 of 28 runs in
+      # Dec 2026 even though the artifact was uploaded. Wait until the list
+      # shows it, using the same API call deploy-pages makes.
+      - name: Wait for the github-pages artifact to be listed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 30); do
+            n=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?name=github-pages" --jq '.total_count') || n=0
+            if [ "${n:-0}" -gt 0 ]; then
+              echo "github-pages artifact listed after ${i} check(s)"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::github-pages artifact still not listed after 60 s"
+          exit 1
       - id: deployment
         uses: actions/deploy-pages@v4

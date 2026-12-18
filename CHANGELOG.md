@@ -13,12 +13,29 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   while `outcome` stayed `"ok"`. A new key in schema v1; nothing else in
   the JSON changes, and `hun_run_json` does not change. Treat an outcome
   kind you do not know as not commanded.
+- **The gate now checks that every `adversarial/` program still gets its
+  expected outcome (#54).** Before, the 110 red-team programs were only
+  used to check that the interpreter and the compiled binary agree, so a
+  change that made both accept a dangerous program would have passed.
+  `tests/adversarial_expected.rs` runs each program twice, plain and with a
+  sensor value and AI proposals, and compares the outcome kind, the exit
+  code and the reason (or, for a legal control, its motor values) with the
+  new `adversarial/expected-outcomes.txt`. The manifest must list every
+  program and must agree with the predictions already frozen in the repo.
+  It runs in `cargo test`, so in both gate scripts and every CI job. All
+  110 programs get their expected outcome; none of the dangerous ones runs.
 
 ### Fixed
 - **The C ABI error reply for a dead session handle had fewer keys.** A
   NULL, unknown or closed handle passed to `hun_session_step` now gets
   `motors_exact`, `reject_reasons` and `outcomes` like a live reply, and
   its message is JSON-escaped (D71).
+- **`include/hun.h` declared the session functions outside `extern "C"`.**
+  `hun_session_open`, `hun_session_step` and `hun_session_close` sat after
+  the include guard, so a C++ program that included the header looked for
+  C++-mangled names the library does not export, and including the header
+  twice repeated them. They are now inside the guard and the `extern "C"`
+  block. `tests/c_header.rs` compiles the header as C++ and as C.
 
 ## [0.10.0] - 2026-12-18
 Alpha (0.x): interpreter and simulation evidence only; not hard real-time,

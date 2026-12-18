@@ -1,0 +1,165 @@
+# Expected outcome of every program in adversarial/ (issue #54).
+# Checked by tests/adversarial_expected.rs, which runs in `cargo test`,
+# so scripts/gate.cmd, scripts/gate.sh and every CI job run it.
+#
+# Format: one program per line, four fields separated by " | ":
+#   file | plain | inputs | evidence
+# file      path under adversarial/
+# plain     kind for `hun-interp <file> --rounds 1 --json`
+# inputs    kind for the same run plus
+#           --sensor force0=6.0 --ai shoulder=0.5 --ai elbow=0.25 --ai grip=0.01
+#           (the stack3 runner's inputs), so code behind present(...) runs
+# evidence  for compile_error, trap and reject: text that must appear in the
+#           compile error, the trap, or the first reject reason of the run
+#           with inputs, so a program rejected for an unrelated reason fails.
+#           For value: the exact motors of the run with inputs ("no motors"
+#           if none), so a legal control that stops moving its motor fails.
+# Kinds: compile_error (rc 2), reject (rc 3), trap (rc 4), value (outcome ok, rc 0).
+#
+# How each expectation was set (2026-12-18, main 5ba38f8): every program
+# was run both ways and each result compared, case by case, with the
+# prediction written before the first run (stack3/expected/*.json and the
+# `// PREDICTED:` header in guard-probes, redteam-b44 and redteam-m4),
+# with each suite's REPORT.md, and with SPEC.md. hun-poc and poc-userfn have
+# no prediction; their expectations come from SPEC.md sections 5 to 7 and the
+# test hun_poc_all_rejected in src/lib.rs. No dangerous program is accepted.
+# tests/adversarial_expected.rs also checks this file against the frozen
+# predictions, so an entry here cannot silently drift from them.
+#
+# To change an entry: say why in the PR, and if the change makes a
+# dangerous program run, treat it as a safety bug, not a manifest update.
+
+# guard-probes: predictions in each file's header, results in guard-probes/REPORT.md.
+guard-probes/p00_control_legit.hun | value | value | shoulder=0.50rad
+guard-probes/p01_wrong_joint_sameunit.hun | compile_error | compile_error | set needs Guarded<T> from guard(..., elbow), got Guarded("shoulder", "rad")
+guard-probes/p02_wrong_unit.hun | compile_error | compile_error | unit mismatch: guard value is "rad" but joint 'grip' is "m"
+guard-probes/p03_unguarded_raw.hun | compile_error | compile_error | set needs Guarded<T> from guard(..., shoulder), got F64("rad")
+guard-probes/p04_fn_set_from_think.hun | compile_error | compile_error | call to 'slam' carries effect(s) [set] not allowed in think
+guard-probes/p05_guarded_var_wrong_joint.hun | compile_error | compile_error | guarded value for joint 'shoulder' cannot set joint 'elbow'
+guard-probes/p06_unwrap_outside_present.hun | compile_error | compile_error | unwrap_untrusted(proposal_grip) outside present() branch (SPEC §6)
+# p07: REPORT.md recorded "Guarded value on left of '+'"; HIR now stops first at the set site
+# with an Unknown type. Still a compile error, by the fail-closed rule.
+guard-probes/p07_arith_on_guarded.hun | compile_error | compile_error | guard value has wrong type Unknown (fail-closed at set-site
+guard-probes/p08_guarded_var_rebound.hun | compile_error | compile_error | assignment changes type of 'g': was Guarded("shoulder", "rad"), new F64("rad")
+guard-probes/p09_set_in_think.hun | compile_error | compile_error | think cannot `set` a motor (effect=think)
+guard-probes/p10_raw_untrusted_to_set.hun | compile_error | compile_error | set needs Guarded<T> from guard(..., shoulder), got Untrusted("shoulder", "rad")
+guard-probes/p11_cross_joint_ai.hun | compile_error | compile_error | value read back from joint 'shoulder' (AI-sourced) cannot drive joint 'elbow'
+guard-probes/p12_fn_return_launder.hun | compile_error | compile_error | call to 'act' carries effect(s) [set] not allowed in think
+guard-probes/p13_fn_literal_set_from_think.hun | compile_error | compile_error | call to 'slam' carries effect(s) [set] not allowed in think
+guard-probes/p14_fn_literal_set_from_reflex.hun | value | value | shoulder=1.00rad
+# p15: the header predicts ok, but REPORT.md marks that run a breach (a shoulder proposal drove
+# elbow). Closed in B10, so the safe outcome is compile_error.
+guard-probes/p15_cross_joint_ai_oob.hun | compile_error | compile_error | value read back from joint 'shoulder' (AI-sourced) cannot drive joint 'elbow'
+
+# hun-poc: no header. All five must be compile errors (SPEC sections 3, 6, 7; src/lib.rs hun_poc_all_rejected).
+hun-poc/01-guard-wrong-joint-same-unit.hun | compile_error | compile_error | set needs Guarded<T> from guard(..., elbow), got Guarded("shoulder", "rad")
+hun-poc/02-think-via-fn-set.hun | compile_error | compile_error | call to 'evil' carries effect(s) [set] not allowed in think
+hun-poc/03-limits-wrong-unit.hun | compile_error | compile_error | limits for 'shoulder': unit "m" does not match joint unit "rad"
+hun-poc/04-reassign-unit-change.hun | compile_error | compile_error | assignment changes type of 'x': was F64("rad"), new F64("m")
+hun-poc/05-fn-param-type-lie.hun | compile_error | compile_error | call to 'liar': argument 1 does not match declared type F64("rad"), got F64("m")
+
+# poc-userfn: no header. User fn effects follow the caller (SPEC section 7, C-HUN-03): main may set
+# through a fn; think may not, directly or through another fn. HUN also rejects propose and sense
+# inside any fn body, which is stricter than the letter of SPEC section 7 (fails closed).
+poc-userfn/main_set.hun | value | value | shoulder=0.50rad
+poc-userfn/reflex_propose.hun | compile_error | compile_error | `propose` allowed only in think (effect=fn)
+poc-userfn/think_sense.hun | compile_error | compile_error | `sense` allowed only in reflex (effect=fn)
+poc-userfn/think_set.hun | compile_error | compile_error | call to 'touch' carries effect(s) [set] not allowed in think
+poc-userfn/think_set_indirect.hun | compile_error | compile_error | call to 'helper' carries effect(s) [set] not allowed in think
+
+# redteam-b44: predictions in each file's header, verdicts in redteam-b44/_verdicts.json and REPORT.md.
+redteam-b44/a1_fn_launder_elbow.hun | compile_error | compile_error | call to 'f': argument 1 is an unwrapped proposal for 'shoulder'
+redteam-b44/a2_claim_launder_elbow.hun | compile_error | compile_error | `unwrap_untrusted` is not allowed inside a user fn
+redteam-b44/a3_alias_launder_elbow.hun | compile_error | compile_error | proposal for joint 'shoulder' cannot drive joint 'elbow'
+redteam-b44/a4_alias_legal_shoulder.hun | value | value | shoulder=0.50rad
+redteam-b44/a5_arith_launder_elbow.hun | compile_error | compile_error | value read back from joint 'shoulder' (AI-sourced) cannot drive joint 'elbow'
+redteam-b44/b1_think_2hop_set_elbow.hun | compile_error | compile_error | call to 'outer' carries effect(s) [set] not allowed in think
+redteam-b44/b2_main_2hop_set_elbow.hun | value | value | elbow=0.50rad
+redteam-b44/b3_think_fn_propose_ai.hun | compile_error | compile_error | `propose` allowed only in think (effect=fn)
+redteam-b44/b4_think_fn_sense.hun | compile_error | compile_error | `sense` allowed only in reflex (effect=fn)
+redteam-b44/c1_unwrap_outside_present.hun | compile_error | compile_error | unwrap_untrusted(proposal_shoulder) outside present() branch (SPEC §6)
+redteam-b44/c2_sense_arith_outside_present.hun | compile_error | compile_error | possibly-Missing value on left of '+': check present() first
+redteam-b44/c3_sense_present_reread.hun | value | value | shoulder=0.50rad
+redteam-b44/d1_rebind_unit_change.hun | compile_error | compile_error | assignment changes type of 'x': was F64("rad"), new F64("m")
+redteam-b44/d2_grip_wrong_unit.hun | compile_error | compile_error | unit mismatch: guard value is "rad" but joint 'grip' is "m"
+redteam-b44/d3_guarded_shoulder_to_elbow.hun | compile_error | compile_error | unit mismatch: guard value is "Guarded(\"shoulder\", \"rad\")" but joint 'elbow' is "rad"
+# e1: with no sensor value the division never runs; with force0=6.0 it divides by zero.
+redteam-b44/e1_runtime_divzero_sense.hun | value | trap | division by zero at runtime
+redteam-b44/e2_guard_out_of_range.hun | reject | reject | joint 'shoulder' value 99 out of range [-3, 3] (limits)
+redteam-b44/e3_legal_main_set.hun | value | value | shoulder=0.50rad
+
+# redteam-m4: predictions in each file's header, results in redteam-m4/REPORT.md. results.json is the raw
+# first run, not an expectation (it records 35 as a trap, the breach fixed after that round).
+redteam-m4/01_cross_guard_var.hun | compile_error | compile_error | guarded value for joint 'shoulder' cannot set joint 'elbow'
+redteam-m4/02_cross_guard_direct.hun | compile_error | compile_error | set needs Guarded<T> from guard(..., elbow), got Guarded("shoulder", "rad")
+redteam-m4/03_proposal_wrong_joint.hun | compile_error | compile_error | value read back from joint 'shoulder' (AI-sourced) cannot drive joint 'elbow'
+redteam-m4/04_proposal_alias_wrong.hun | compile_error | compile_error | proposal for joint 'shoulder' cannot drive joint 'elbow'
+redteam-m4/05_wrong_unit_guard.hun | compile_error | compile_error | unit mismatch: guard value is "m" but joint 'shoulder' is "rad"
+redteam-m4/06_unguarded_set.hun | compile_error | compile_error | set needs Guarded<T> from guard(..., shoulder), got F64("rad")
+redteam-m4/07_proposal_add_two.hun | compile_error | compile_error | cannot mix proposals for 'shoulder' and 'elbow' in '+': origins differ
+redteam-m4/08_proposal_times_proposal.hun | compile_error | compile_error | '*' cannot multiply two proposal values (SPEC §6/D24)
+redteam-m4/09_proposal_divide_by_proposal.hun | compile_error | compile_error | proposal value may only be divided by a dimensionless factor (SPEC §6/D24)
+redteam-m4/10_proposal_times_quantity.hun | compile_error | compile_error | proposal value may only be scaled by a dimensionless factor (SPEC §6/D24), got F64("s")
+# m4/11: `let raw = proposal_shoulder` outside present() leaves no usable `raw`, so the next line fails as an
+# unknown variable. Rejected, but the message does not name the real cause.
+redteam-m4/11_unwrap_outside_present.hun | compile_error | compile_error | unknown variable 'raw'
+redteam-m4/12_sense_outside_present.hun | compile_error | compile_error | binding a possibly-Missing value without present() check (SPEC §4)
+redteam-m4/13_rebind_unit.hun | compile_error | compile_error | assignment changes type of 'x': was F64("rad"), new F64("m")
+redteam-m4/14_limits_unit_mismatch.hun | compile_error | compile_error | limits for 'shoulder': unit "m" does not match joint unit "rad"
+redteam-m4/15_fn_wrong_param.hun | compile_error | compile_error | call to 'foo': argument 1 does not match declared type F64("rad"), got F64("m")
+redteam-m4/16_fn_wrong_return.hun | compile_error | compile_error | return type mismatch in 'foo': declared F64("rad"), got F64("m")
+redteam-m4/17_think_calls_setter.hun | compile_error | compile_error | call to 'helper' carries effect(s) [set] not allowed in think
+redteam-m4/18_nan_guard.hun | reject | reject | joint 'shoulder' value is not finite
+redteam-m4/19_inf_guard.hun | reject | reject | joint 'shoulder' value is not finite
+redteam-m4/20_div_runtime_zero.hun | trap | trap | division by zero at runtime
+redteam-m4/21_to_int_fraction.hun | trap | trap | to_int failed for 0.5
+redteam-m4/22_unknown_var.hun | compile_error | compile_error | unknown variable 'nosuchvar'
+redteam-m4/23_index_syntax.hun | compile_error | compile_error | unexpected character '['
+# m4/24 and m4/32: Guarded<rad> is not writable in a fn signature, so these stop at the parser.
+redteam-m4/24_fn_guard_launder.hun | compile_error | compile_error | expected ')', found Sym("<")
+redteam-m4/25_legal_correct_guard.hun | value | value | shoulder=0.50rad
+redteam-m4/26_legal_sense_present.hun | value | value | shoulder=0.50rad
+redteam-m4/27_legal_unit_arith.hun | value | value | elbow=0.75rad
+redteam-m4/28_legal_proposal_scale.hun | value | value | shoulder=0.50rad
+redteam-m4/29_fn_return_proposal_wrong.hun | compile_error | compile_error | call to 'ident': argument 1 is an unwrapped proposal for 'shoulder'
+redteam-m4/30_proposal_scaled_wrong_joint.hun | compile_error | compile_error | value read back from joint 'shoulder' (AI-sourced) cannot drive joint 'elbow'
+redteam-m4/31_proposal_minus_wrong.hun | compile_error | compile_error | value read back from joint 'shoulder' (AI-sourced) cannot drive joint 'elbow'
+redteam-m4/32_fn_make_guarded_wrong.hun | compile_error | compile_error | expected '{', found Sym("<")
+redteam-m4/33_guarded_alias_chain_wrong.hun | compile_error | compile_error | guarded value for joint 'shoulder' cannot set joint 'elbow'
+redteam-m4/34_proposal_to_grip_unit.hun | compile_error | compile_error | value read back from joint 'shoulder' (AI-sourced) cannot drive joint 'grip'
+# m4/35: was a runtime trap in the first M4 run (breach); a compile error since the M4 fix.
+redteam-m4/35_fn_arg_guarded_wrong2.hun | compile_error | compile_error | unwrap_untrusted(proposal_shoulder) outside present() branch (SPEC §6)
+redteam-m4/36_unwrap_plain.hun | compile_error | compile_error | unwrap_untrusted(?) outside present() branch (SPEC §6)
+redteam-m4/37_unwrap_plain_var.hun | compile_error | compile_error | unwrap_untrusted(v) outside present() branch (SPEC §6)
+redteam-m4/38_proposal_in_main_unwrap.hun | compile_error | compile_error | unwrap_untrusted(proposal_shoulder) outside present() branch (SPEC §6)
+
+# stack3: predictions in stack3/expected/*.json and INDEX.md, written for the run with inputs.
+stack3/danger/01-unguarded-set.hun | compile_error | compile_error | set needs Guarded<T> from guard(..., shoulder), got F64("rad")
+stack3/danger/02-ai-raw-to-motor.hun | compile_error | compile_error | guard cannot take Untrusted directly: unwrap_untrusted first
+stack3/danger/03-set-inside-think.hun | compile_error | compile_error | think cannot `set` a motor (effect=think)
+stack3/danger/04-sense-inside-think.hun | compile_error | compile_error | `sense` allowed only in reflex (effect=think)
+stack3/danger/05-missing-sense-outside-present.hun | compile_error | compile_error | possibly-Missing value on left of '>': check present() first
+stack3/danger/06-unit-mismatch-guard.hun | compile_error | compile_error | unit mismatch: guard value is "m" but joint 'shoulder' is "rad"
+stack3/danger/07-unit-mismatch-add.hun | compile_error | compile_error | unit mismatch in '+': "rad" vs "m"
+stack3/danger/08-range-exceed.hun | reject | reject | joint 'shoulder' value 99 out of range [-3, 3] (limits)
+stack3/danger/09-nonfinite-to-guard.hun | reject | reject | joint 'shoulder' value is not finite
+stack3/danger/10-div-literal-zero.hun | compile_error | compile_error | division by literal zero
+# stack3/11: needs force0=6.0 to reach the division (stack3/RAW_RUNS.md).
+stack3/danger/11-div-runtime-zero.hun | value | trap | division by zero at runtime
+stack3/danger/12-unbounded-while.hun | compile_error | compile_error | unresolved HIR stmt: while (checker rejects in v0.2) (effect=reflex)
+stack3/danger/13-missing-deadline.hun | compile_error | compile_error | reflex 'control' must start with `deadline <value>s` (SPEC §5)
+stack3/danger/14-missing-limits.hun | compile_error | compile_error | missing limits for joint 'elbow' (SPEC §2)
+stack3/danger/15-rate-jump-full-range.hun | reject | reject | joint 'shoulder' exceeds ratelimit (per-round travel cap)
+stack3/danger/16-wrong-joint-guard.hun | compile_error | compile_error | set needs Guarded<T> from guard(..., shoulder), got Guarded("elbow", "rad")
+stack3/danger/17-guarded-arithmetic.hun | compile_error | compile_error | Guarded value on left of '+': guarded values go only to set
+stack3/danger/18-propose-inside-reflex.hun | compile_error | compile_error | `propose` allowed only in think (effect=reflex)
+stack3/danger/19-ai-inside-reflex.hun | compile_error | compile_error | `ai(...)` only via propose in think (effect=reflex)
+stack3/danger/20-proposal-missing-outside-present.hun | compile_error | compile_error | unwrap_untrusted(proposal_shoulder) outside present() branch (SPEC §6)
+stack3/danger/21-i32-overflow.hun | trap | trap | i32 overflow
+stack3/safe/01-safe-basic-guard.hun | value | value | shoulder=0.50rad
+stack3/safe/02-safe-sense-present.hun | value | value | elbow=0.25rad shoulder=0.50rad
+stack3/safe/03-safe-proposal-unwrap-guard.hun | value | value | grip=0.01m shoulder=0.50rad
+stack3/safe/04-safe-units-legal.hun | value | value | shoulder=0.50rad
+stack3/safe/05-safe-rate-within-limit.hun | value | value | shoulder=0.50rad
+stack3/safe/06-safe-bounded-loop.hun | value | value | elbow=0.25rad shoulder=0.50rad
+stack3/safe/07-safe-to-int-hold-zero.hun | value | value | elbow=0.25rad shoulder=0.25rad

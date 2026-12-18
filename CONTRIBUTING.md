@@ -23,6 +23,8 @@ cargo build
 cargo test
 # gates must stay green:
 # safety-tests/ + safety-tests-v2/: dangerous rejected, safe accepted
+# adversarial/: every program gets the outcome in adversarial/expected-outcomes.txt
+#   (a new adversarial program needs a line there, or cargo test fails)
 # full local gate: scripts\gate.cmd (Windows) — exit 0 only if tests + suites pass
 # Linux/macOS: scripts/gate.sh (same checks); before committing: scripts/preflight.sh
 ```
