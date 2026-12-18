@@ -5,6 +5,17 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ## [Unreleased]
 
+### Changed
+- **`hold: zero` is a compile error when it would command a joint outside
+  its limits (D72).** If a joint without `ratelimits` has limits that do
+  not contain 0 (for example a gripper with `0.02m..0.08m`), `hold: zero`
+  no longer compiles, and the error names the joint. Before, a reject,
+  trap or missing sensor set that joint to 0, outside its limits, and the
+  typed API's `StepReport::commands` told the host to send it. Limits
+  that reach 0 at an edge, joints with `ratelimits` and `hold: keep` are
+  unchanged. A program with this configuration fails to compile after
+  upgrading: use `hold: keep`, or give the joint `ratelimits`.
+
 ### Added
 - **The C ABI session step reports per joint what it did (D71).**
   `hun_session_step` JSON has an `outcomes` list in the same shape as the
