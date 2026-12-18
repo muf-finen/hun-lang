@@ -29,6 +29,22 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   Breaking changes (docs/RELEASING.md).
 
 ### Fixed
+- **A trap inside a user fn keeps its own reason and line (D57).** When
+  `to_int`, i32 overflow or a runtime division by zero trapped inside a fn
+  called from an expression (`guard(f(x), j)`, `f(x) + 0.0rad`, `f(x) >
+  ...`), the follow-on error from the caller replaced the trap reason
+  (`guard received non-numeric value` instead of `line 7: to_int failed
+  for 0.5`). Outcome, exit code, motors and HOLD were already right; the
+  trap evidence now names the first cause, in the interpreter and in
+  compiled binaries alike. Test: `trap_inside_fn_keeps_its_own_reason_in_any_expression`.
+- **`--compile` builds nested i32 arithmetic (D57).** `(0 - (2 + n))`
+  transpiled to two nested `&mut ctx` borrows and rustc refused it
+  (E0499). Operands are now bound first. Test: `compiled_nested_i32_arithmetic_builds`.
+- **Wider differential fuzz (`scripts/diff_fuzz.py`).** The generator now
+  also emits i32 arithmetic, runtime division, `to_int`, `isfinite`, `||`,
+  `==`/`!=`, unit products, `to_rad`, joint read-backs, `guarded_ok`,
+  multi-value `print`, `hold: zero` and `ratelimits`; both bugs above came
+  from its first run.
 - **`return` nested inside `if`/`for` in a user fn now returns (D54).**
   The interpreter only honoured a top-level `return` in a fn body; a
   nested one evaluated its value, dropped it, and execution fell through
