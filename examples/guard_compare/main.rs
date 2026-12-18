@@ -337,9 +337,6 @@ fn main() {
 
     // 1. Correctness.
     println!("## Correctness\n");
-    println!("Signature = outcome, waypoints sent, waypoint index where the guard stopped.\n");
-    println!("| | no_guard | rust_guard | hun | python | hun_from_python |");
-    println!("|---|---|---|---|---|---|");
     println!("Outcome per scenario (count of runs):\n");
     println!("| scenario | no_guard | rust_guard | hun | python | hun_from_python |");
     println!("|---|---|---|---|---|---|");
@@ -354,6 +351,9 @@ fn main() {
         println!("| {} | {} |", s.name(), cells.join(" | "));
     }
     println!();
+    println!("Signature = outcome, waypoints sent, waypoint index where the guard stopped.\n");
+    println!("| | no_guard | rust_guard | hun | python | hun_from_python |");
+    println!("|---|---|---|---|---|---|");
     let reference = &results["rust_guard"].0.signatures;
     let row = |label: &str, f: &dyn Fn(&str) -> String| {
         let v: Vec<String> = ARMS.iter().map(|a| f(a)).collect();
