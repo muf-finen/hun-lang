@@ -482,6 +482,9 @@ fn session_worker(prog: parser::Program, seeds: HashMap<String, f64>, sensors0: 
     interp.reject_reasons.clear();
     let mut locked: Option<Outcome> = None;
     let mut rejects_seen: u64 = interp.rejects;
+    // D67: when the previous step ran, by HUN's own monotonic clock. The
+    // host cannot pass a time in, so a host bug cannot fake the spacing.
+    let mut last_ran: Option<std::time::Instant> = None;
     for cmd in rx {
         match cmd {
             SessionCmd::Close => break,
@@ -498,8 +501,21 @@ fn session_worker(prog: parser::Program, seeds: HashMap<String, f64>, sensors0: 
                 interp.sensors.clear();
                 for (k, v) in &sensors { interp.sensors.insert(k.clone(), *v); }
                 for (k, v) in &ai { interp.sensors.insert(format!("ai:{k}"), *v); }
-                interp.refuel_for_session_step();
-                interp.run_round();
+                let now = std::time::Instant::now();
+                let too_early = match (prog.robot.min_period_s, last_ran) {
+                    (Some(mp), Some(prev)) => {
+                        let el = now.duration_since(prev).as_secs_f64();
+                        if el < mp { Some((el, mp)) } else { None }
+                    }
+                    _ => None,
+                };
+                if let Some((el, mp)) = too_early {
+                    interp.reject_step_too_early(el, mp);
+                } else {
+                    last_ran = Some(now);
+                    interp.refuel_for_session_step();
+                    interp.run_round();
+                }
                 let out = session_outcome(&prog, &interp, 0, rejects_seen);
                 rejects_seen = interp.rejects;
                 // D63: per-step buffers start empty every step. Without
@@ -521,6 +537,86 @@ fn session_worker(prog: parser::Program, seeds: HashMap<String, f64>, sensors0: 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // D67: `min_period:` makes HUN measure the time between session steps
+    // with its own clock, so a host loop that runs too fast cannot
+    // multiply the per-round `ratelimits` cap (SAFETY_CONTRACT N9).
+    fn d67_src(decl: &str) -> String {
+        format!("hun 0\nrobot r {{\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n{decl}  hold: keep\n  reflex c() -> rad {{ deadline 0.5s\n    if present(proposal_shoulder) {{\n      set shoulder = guard(unwrap_untrusted(proposal_shoulder), shoulder)\n    }}\n    return 0.0rad }}\n  think p() -> dimensionless {{ deadline 0.5s\n    propose shoulder = ai(\"x\")\n    return 0.0 }}\n  main {{ print(1) }}\n}}\n")
+    }
+
+    #[test]
+    fn min_period_parses_and_formats() {
+        let p = parse(&d67_src("  min_period: 0.05s\n")).expect("min_period parses");
+        assert_eq!(p.robot.min_period_s, Some(0.05));
+        let f = parser::format_program(&p);
+        assert!(f.contains("  min_period: 0.05s\n"), "formatter keeps min_period: {f}");
+        assert_eq!(parse(&f).unwrap().robot.min_period_s, Some(0.05), "format round-trips");
+        assert_eq!(parse(&d67_src("")).unwrap().robot.min_period_s, None, "absent = no check");
+    }
+
+    #[test]
+    fn min_period_rejects_bad_values_and_placement() {
+        for bad in ["  min_period: 0.0s\n", "  min_period: 5.0rad\n", "  min_period: 0.02\n", "  min_period: 20ms\n",
+                    "  min_period: 0.02s\n  min_period: 0.03s\n"] {
+            let out = run_source(&d67_src(bad), 1, &HashMap::new(), &HashMap::new());
+            assert_eq!(out.outcome, "compile_error", "{bad:?} must be a compile error: {:?}", out.error);
+        }
+        let src = d67_src("").replace("  joints: shoulder: rad\n", "  min_period: 0.02s\n  joints: shoulder: rad\n");
+        let out = run_source(&src, 1, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "compile_error", "min_period before limits must be a compile error");
+    }
+
+    #[test]
+    fn cli_runs_ignore_min_period() {
+        let mut ai = HashMap::new();
+        ai.insert("shoulder".to_string(), 0.4);
+        let out = run_source(&d67_src("  min_period: 10s\n"), 5, &ai, &HashMap::new());
+        assert_eq!(out.outcome, "ok", "simulated rounds are not timed: {:?}", out.reject_reasons);
+    }
+
+    #[test]
+    fn session_rejects_a_step_that_comes_too_early() {
+        let (s, e) = Session::open(&d67_src("  min_period: 0.2s\n"), &HashMap::new(), &HashMap::new());
+        let mut s = s.unwrap_or_else(|| panic!("open: {e:?}"));
+        let ai = |v: f64| { let mut m = HashMap::new(); m.insert("shoulder".to_string(), v); m };
+        let first = s.step(&ai(0.5), &HashMap::new());
+        assert_eq!(first.outcome, "ok", "the first step is not timed");
+        let early = s.step(&ai(0.6), &HashMap::new());
+        assert_eq!(early.outcome, "reject", "a step 0 ms after the last must be rejected");
+        assert!(early.reject_reasons.iter().any(|r| r.contains("too early")), "reason: {:?}", early.reject_reasons);
+        assert!(early.hold.iter().any(|h| h.contains("step too early")), "hold: {:?}", early.hold);
+        assert_eq!(s.motors().get("shoulder"), Some(&0.5), "nothing new is commanded");
+        std::thread::sleep(std::time::Duration::from_millis(250));
+        let later = s.step(&ai(0.7), &HashMap::new());
+        assert_eq!(later.outcome, "ok", "a step after min_period runs: {:?}", later.reject_reasons);
+        assert_eq!(s.motors().get("shoulder"), Some(&0.7));
+        s.close();
+    }
+
+    #[test]
+    fn session_without_min_period_accepts_back_to_back_steps() {
+        let (s, _) = Session::open(&d67_src(""), &HashMap::new(), &HashMap::new());
+        let mut s = s.unwrap();
+        for v in [0.1, 0.2, 0.3] {
+            let mut ai = HashMap::new();
+            ai.insert("shoulder".to_string(), v);
+            assert_eq!(s.step(&ai, &HashMap::new()).outcome, "ok");
+        }
+        s.close();
+    }
+
+    #[test]
+    fn typed_api_reports_too_early_as_rejected_and_exposes_min_period() {
+        use crate::safety::{SafetyCore, StepInput, Verdict};
+        let src = d67_src("  min_period: 0.2s\n");
+        let core = SafetyCore::load(&src).unwrap();
+        assert_eq!(core.min_period(), Some(std::time::Duration::from_millis(200)));
+        let mut ctl = core.open(&[]).unwrap();
+        assert_eq!(ctl.step(&StepInput::new().propose("shoulder", 0.5)).verdict, Verdict::Accepted);
+        let r = ctl.step(&StepInput::new().propose("shoulder", 0.6));
+        assert_eq!(r.verdict, Verdict::Rejected, "reasons: {:?}", r.reject_reasons);
+    }
 
     // D68: the record of spent AI values must stay bounded by the work of
     // one round. On v0.9.0 it grew by one entry per guarded AI value for

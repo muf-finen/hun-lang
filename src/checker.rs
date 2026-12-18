@@ -903,6 +903,23 @@ impl<'a> Interp<'a> {
         self.eval(&call, &mut env, Mode::Reflex)
     }
 
+    /// D67: a session step came sooner than the robot's `min_period`
+    /// after the previous step HUN ran. The round does not run, so no
+    /// motor gets a new command; the hold policy applies and the reject
+    /// is counted with its reason, as for a guard reject.
+    pub(crate) fn reject_step_too_early(&mut self, elapsed_s: f64, min_period_s: f64) {
+        self.rejects += 1;
+        self.reject_reasons.push(format!(
+            "step too early: {:.3} ms after the previous step, min_period is {:.3} ms (D67); no joint was commanded",
+            elapsed_s * 1e3, min_period_s * 1e3));
+        if self.robot.hold_zero {
+            apply_hold_zero(self.robot, &mut self.motors, None, &mut self.motor_origin);
+            self.hold_log.push("HOLD(zero) (step too early)".into());
+        } else {
+            self.hold_log.push("HOLD(keep) (step too early)".into());
+        }
+    }
+
     /// D65: a `Session` gives each step a fresh fuel budget. Fuel bounds
     /// one runaway round (H-HUN-01); in a session that runs for the life
     /// of the robot a budget for the whole session would trap every

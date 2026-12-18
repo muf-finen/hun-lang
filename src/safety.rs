@@ -107,6 +107,7 @@ pub struct SafetyCore {
     joints: Vec<JointSpec>,
     sensors: Vec<SensorSpec>,
     hold: HoldPolicy,
+    min_period: Option<std::time::Duration>,
 }
 
 impl SafetyCore {
@@ -139,12 +140,13 @@ impl SafetyCore {
                     .map(|(n, u)| SensorSpec { name: n.clone(), unit: u.clone() })
                     .collect::<Vec<_>>();
                 let hold = if r.hold_zero { HoldPolicy::Zero } else { HoldPolicy::Keep };
-                (r.name.clone(), joints, sensors, hold)
+                let min_period = r.min_period_s.map(std::time::Duration::from_secs_f64);
+                (r.name.clone(), joints, sensors, hold, min_period)
             })
         });
         match meta {
-            Ok((robot_name, joints, sensors, hold)) => {
-                Ok(SafetyCore { src: src.to_owned(), robot_name, joints, sensors, hold })
+            Ok((robot_name, joints, sensors, hold, min_period)) => {
+                Ok(SafetyCore { src: src.to_owned(), robot_name, joints, sensors, hold, min_period })
             }
             Err(message) => Err(LoadError { message }),
         }
@@ -178,6 +180,14 @@ impl SafetyCore {
 
     pub fn hold_policy(&self) -> HoldPolicy {
         self.hold
+    }
+
+    /// The program's `min_period:` (D67): the shortest time HUN allows
+    /// between two steps of a controller. A step that comes sooner is
+    /// `Rejected` and nothing new is commanded. `None` means the program
+    /// sets no minimum and steps are not timed.
+    pub fn min_period(&self) -> Option<std::time::Duration> {
+        self.min_period
     }
 
     /// The program source this core was loaded from.
