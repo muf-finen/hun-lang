@@ -18,23 +18,25 @@ mod hun_guard;
 mod rust_guard;
 mod sim;
 
-use experiment::{mistake_pairs, percentile, run_all, run_hun_mutant, run_rust_mutant, Arm, MutantResult};
+use experiment::{floor_busy, floor_round_trip, mistake_pairs, percentile, run_all, run_hun_mutant, run_rust_mutant, Arm, MutantResult};
 use sim::Scenario;
 
 fn main() {
     let mut seeds: u64 = 20;
+    let mut inline = false;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
             "--seeds" => seeds = args.next().and_then(|v| v.parse().ok()).expect("--seeds N"),
+            "--inline" => inline = true,
             other => {
-                eprintln!("unknown argument {other}; usage: cube_robot [--seeds N]");
+                eprintln!("unknown argument {other}; usage: cube_robot [--seeds N] [--inline]");
                 std::process::exit(64);
             }
         }
     }
 
-    let res = run_all(seeds);
+    let res = run_all(seeds, inline);
     println!("# Cube robot demo: {} scenarios x {seeds} seeds x 3 arms\n", Scenario::ALL.len());
     println!("## Outcome per scenario (count of runs)\n");
     println!("| scenario | no_guard | rust_guard | hun |");
@@ -83,19 +85,32 @@ fn main() {
     let _ = clean_runs;
 
     println!("\n## Time inside the guard per waypoint check (this machine, wall clock)\n");
-    println!("| arm | checks | p50 | p99 | max |");
-    println!("|---|---|---|---|---|");
+    println!("| arm | checks | p50 | p99 | p99.9 | max | over 2 ms |");
+    println!("|---|---|---|---|---|---|---|");
+    let time_row = |name: &str, t: &[std::time::Duration]| {
+        let over = t.iter().filter(|d| **d > std::time::Duration::from_millis(2)).count();
+        println!(
+            "| {name} | {} | {:?} | {:?} | {:?} | {:?} | {over} |",
+            t.len(),
+            percentile(t, 0.5),
+            percentile(t, 0.99),
+            percentile(t, 0.999),
+            percentile(t, 1.0)
+        );
+    };
+    let mut hun_checks = 0;
     for &a in &[Arm::RustGuard, Arm::Hun] {
         let t: Vec<_> = Scenario::ALL.iter().flat_map(|s| res[&(a, *s)].times.iter().copied()).collect();
-        println!(
-            "| {} | {} | {:?} | {:?} | {:?} |",
-            a.name(),
-            t.len(),
-            percentile(&t, 0.5),
-            percentile(&t, 0.99),
-            percentile(&t, 1.0)
-        );
+        let name = if a == Arm::Hun && inline { "hun (inline)".to_string() } else { a.name().to_string() };
+        time_row(&name, &t);
+        if a == Arm::Hun {
+            hun_checks = t.len();
+        }
     }
+    // The same number of samples with no HUN work, measured right after,
+    // so the table separates this machine's jitter from the guard's cost.
+    time_row("floor: thread round trip, no work", &floor_round_trip(hun_checks));
+    time_row("floor: fixed busy loop, one thread", &floor_busy(hun_checks));
     let waypoints: usize = Scenario::ALL.iter().map(|s| res[&(Arm::Hun, *s)].plan_len).sum();
     let plans: usize = Scenario::ALL.iter().map(|s| res[&(Arm::Hun, *s)].runs).sum();
     let hun_overruns: u64 = Scenario::ALL.iter().map(|s| res[&(Arm::Hun, *s)].overruns).sum();

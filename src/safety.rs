@@ -36,8 +36,42 @@
 //!
 //! HUN is one layer. It does not replace an e-stop, driver torque
 //! limits or a watchdog (SAFETY_CONTRACT).
+//!
+//! # Inline mode
+//!
+//! A [`SafetyController`] runs the program on its own worker thread, so
+//! every step is a round trip to that thread: a wake-up the OS scheduler
+//! has to grant. [`SafetyCore::run_inline`] instead runs your control
+//! loop and the program on one thread, and [`InlineController::step`] is
+//! a plain call. Every round decides the same in both modes, and an
+//! internal panic in a step fails closed in both: a `Held` report with no
+//! commands, every step after it. Put the loop inside the closure:
+//!
+//! ```no_run
+//! use hun_interp::safety::{SafetyCore, StepInput};
+//!
+//! let core = SafetyCore::load(&std::fs::read_to_string("arm3.hun").unwrap()).unwrap();
+//! let steps = core.run_inline(&[("j1", 0.0), ("j2", 0.0), ("j3", 0.0)], |ctl| {
+//!     let mut n = 0;
+//!     while n < 1000 {
+//!         let report = ctl.step(&StepInput::new().sense("q1", 0.0).sense("q2", 0.0).sense("q3", 0.0));
+//!         // send report.commands, wait for the next cycle
+//!         if report.trap.is_some() {
+//!             // reopen from the robot's real pose to go on
+//!             ctl.reopen(&[("j1", 0.0), ("j2", 0.0), ("j3", 0.0)]).unwrap();
+//!         }
+//!         n += 1;
+//!     }
+//!     n
+//! });
+//! assert_eq!(steps.unwrap(), 1000);
+//! ```
+//!
+//! The closure runs on a 64 MiB thread that `run_inline` starts and
+//! joins, because the interpreter needs that stack. Set that thread's
+//! scheduling priority from inside the closure if your loop needs one.
 
-use crate::{compile_gate, on_big_stack, Outcome, Session};
+use crate::{compile_gate, on_big_stack, run_session_inline, Outcome, Session, SessionCore};
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 
@@ -190,12 +224,7 @@ impl SafetyCore {
     /// seed; every seed must name a declared joint, be finite and lie
     /// inside that joint's limits. Nothing is ever assumed to be 0.
     pub fn open(&self, seeds: &[(&str, f64)]) -> Result<SafetyController, OpenError> {
-        let mut map = HashMap::new();
-        for (k, v) in seeds {
-            if map.insert((*k).to_string(), *v).is_some() {
-                return Err(OpenError { message: format!("seed for joint '{k}' given twice") });
-            }
-        }
+        let map = seed_map(seeds)?;
         match Session::open(&self.src, &map, &HashMap::new()) {
             (Some(session), None) => Ok(SafetyController {
                 session,
@@ -206,6 +235,43 @@ impl SafetyCore {
             (_, err) => Err(OpenError { message: err.unwrap_or_else(|| "session refused to open".into()) }),
         }
     }
+
+    /// Inline mode: open a controller and run `body` with it on one HUN
+    /// thread, so every [`InlineController::step`] is a plain function
+    /// call, with no hop to a worker thread and no wake-up to wait for.
+    /// Put the control loop inside `body`.
+    ///
+    /// `body` runs on a 64 MiB thread that this call starts and joins
+    /// (the interpreter needs that stack; a host thread's may be smaller).
+    /// It may borrow the caller's data. Its return value is returned
+    /// here, and a panic in it is re-raised here. Opening refuses the same
+    /// seeds as [`SafetyCore::open`], with the same message, and then
+    /// `body` does not run. Decisions are the same as [`SafetyController`]'s
+    /// for the same inputs.
+    pub fn run_inline<R, F>(&self, seeds: &[(&str, f64)], body: F) -> Result<R, OpenError>
+    where
+        R: Send,
+        F: FnOnce(&mut InlineController<'_>) -> R + Send,
+    {
+        let map = seed_map(seeds)?;
+        let joints = self.joints.clone();
+        let sensors: Vec<String> = self.sensors.iter().map(|s| s.name.clone()).collect();
+        run_session_inline(&self.src, &map, move |session| {
+            let mut ctl = InlineController { session, joints, sensors, held: false };
+            body(&mut ctl)
+        })
+        .map_err(|message| OpenError { message })
+    }
+}
+
+fn seed_map(seeds: &[(&str, f64)]) -> Result<HashMap<String, f64>, OpenError> {
+    let mut map = HashMap::new();
+    for (k, v) in seeds {
+        if map.insert((*k).to_string(), *v).is_some() {
+            return Err(OpenError { message: format!("seed for joint '{k}' given twice") });
+        }
+    }
+    Ok(map)
 }
 
 /// Inputs for one control round. Anything not given is Missing: an AI
@@ -317,69 +383,11 @@ pub struct SafetyController {
 impl SafetyController {
     /// Run one control round (think, then reflex) with these inputs.
     pub fn step(&mut self, input: &StepInput) -> StepReport {
-        let mut unknown = Vec::new();
-        let mut ai = HashMap::new();
-        for (j, v) in &input.proposals {
-            if self.joints.iter().any(|s| &s.name == j) {
-                ai.insert(j.clone(), *v);
-            } else {
-                unknown.push(format!("proposal:{j}"));
-            }
-        }
-        let mut sensors = HashMap::new();
-        let mut nonfinite = Vec::new();
-        for (s, v) in &input.sensors {
-            if !self.sensors.iter().any(|d| d == s) {
-                unknown.push(format!("sensor:{s}"));
-            } else if v.is_finite() {
-                sensors.insert(s.clone(), *v);
-            } else {
-                // Fail closed at the boundary: a NaN or infinite reading
-                // is not a reading. The program sees Missing.
-                nonfinite.push(s.clone());
-            }
-        }
-        let mut missing: Vec<String> = self.sensors.iter().filter(|s| !sensors.contains_key(*s)).cloned().collect();
-        missing.sort();
-        nonfinite.sort();
-
+        let split = split_input(&self.joints, &self.sensors, input);
         // One trip to the session worker: the round and the motor state
         // after it come back in the same reply.
-        let (out, motors) = self.session.step_with_motors(&ai, &sensors);
-        let verdict = match out.outcome.as_str() {
-            "ok" => Verdict::Accepted,
-            "reject" => Verdict::Rejected,
-            // "trap", and anything unexpected, is treated as a trap.
-            _ => Verdict::Held,
-        };
-        if verdict == Verdict::Held {
-            self.held = true;
-        }
-        self.report(out, &motors, verdict, missing, nonfinite, unknown)
-    }
-
-    fn report(
-        &self,
-        out: Outcome,
-        motors: &HashMap<String, f64>,
-        verdict: Verdict,
-        missing_sensors: Vec<String>,
-        nonfinite_sensors: Vec<String>,
-        unknown_inputs: Vec<String>,
-    ) -> StepReport {
-        StepReport {
-            verdict,
-            commands: self.commands_from(motors),
-            reject_reasons: out.reject_reasons,
-            trap: out.trap,
-            hold_evidence: out.hold,
-            missing_sensors,
-            nonfinite_sensors,
-            unknown_inputs,
-            lines: out.lines,
-            rejects_total: out.rejects,
-            overruns_total: out.overruns,
-        }
+        let (out, motors) = self.session.step_with_motors(&split.ai, &split.sensors);
+        finish_step(&self.joints, &mut self.held, out, &motors, split)
     }
 
     /// The current guarded motor state, in declaration order.
@@ -388,12 +396,7 @@ impl SafetyController {
     }
 
     fn commands_from(&self, motors: &HashMap<String, f64>) -> Vec<MotorCommand> {
-        self.joints
-            .iter()
-            .filter_map(|j| {
-                motors.get(&j.name).map(|v| MotorCommand { joint: j.name.clone(), value: *v, unit: j.unit.clone() })
-            })
-            .collect()
+        commands_from(&self.joints, motors)
     }
 
     /// True once the program has trapped. A held controller never moves
@@ -410,4 +413,128 @@ impl SafetyController {
     pub fn close(self) {
         self.session.close();
     }
+}
+
+/// A controller whose rounds run on the calling thread. Only
+/// [`SafetyCore::run_inline`] makes one. Same decisions as
+/// [`SafetyController`]; no worker thread behind it.
+pub struct InlineController<'p> {
+    session: SessionCore<'p>,
+    joints: Vec<JointSpec>,
+    sensors: Vec<String>,
+    held: bool,
+}
+
+impl InlineController<'_> {
+    /// Run one control round (think, then reflex) with these inputs.
+    pub fn step(&mut self, input: &StepInput) -> StepReport {
+        let split = split_input(&self.joints, &self.sensors, input);
+        let out = self.session.step(&split.ai, &split.sensors, false);
+        finish_step(&self.joints, &mut self.held, out, self.session.motors(), split)
+    }
+
+    /// The current guarded motor state, in declaration order.
+    pub fn commands(&self) -> Vec<MotorCommand> {
+        commands_from(&self.joints, self.session.motors())
+    }
+
+    /// True once the program has trapped. A held controller never moves
+    /// a motor again until [`InlineController::reopen`].
+    pub fn is_held(&self) -> bool {
+        self.held
+    }
+
+    /// The robot's joints, in declaration order.
+    pub fn joints(&self) -> &[JointSpec] {
+        &self.joints
+    }
+
+    /// Start again from the robot's real joint positions, as
+    /// [`SafetyCore::open`] would, without leaving the inline loop. All
+    /// safety state, a trap lock included, is replaced. Refuses the same
+    /// seeds as `open`, with the same message, and then changes nothing.
+    pub fn reopen(&mut self, seeds: &[(&str, f64)]) -> Result<(), OpenError> {
+        let map = seed_map(seeds)?;
+        self.session.reopen(&map).map_err(|message| OpenError { message })?;
+        self.held = false;
+        Ok(())
+    }
+}
+
+/// A step's inputs, sorted into what the program sees and what the
+/// report lists.
+struct SplitInput {
+    ai: HashMap<String, f64>,
+    sensors: HashMap<String, f64>,
+    missing: Vec<String>,
+    nonfinite: Vec<String>,
+    unknown: Vec<String>,
+}
+
+fn split_input(joints: &[JointSpec], declared_sensors: &[String], input: &StepInput) -> SplitInput {
+    let mut unknown = Vec::new();
+    let mut ai = HashMap::new();
+    for (j, v) in &input.proposals {
+        if joints.iter().any(|s| &s.name == j) {
+            ai.insert(j.clone(), *v);
+        } else {
+            unknown.push(format!("proposal:{j}"));
+        }
+    }
+    let mut sensors = HashMap::new();
+    let mut nonfinite = Vec::new();
+    for (s, v) in &input.sensors {
+        if !declared_sensors.iter().any(|d| d == s) {
+            unknown.push(format!("sensor:{s}"));
+        } else if v.is_finite() {
+            sensors.insert(s.clone(), *v);
+        } else {
+            // Fail closed at the boundary: a NaN or infinite reading
+            // is not a reading. The program sees Missing.
+            nonfinite.push(s.clone());
+        }
+    }
+    let mut missing: Vec<String> = declared_sensors.iter().filter(|s| !sensors.contains_key(*s)).cloned().collect();
+    missing.sort();
+    nonfinite.sort();
+    SplitInput { ai, sensors, missing, nonfinite, unknown }
+}
+
+/// Turn a round's outcome into the report, and latch `held` on a trap.
+fn finish_step(
+    joints: &[JointSpec],
+    held: &mut bool,
+    out: Outcome,
+    motors: &HashMap<String, f64>,
+    split: SplitInput,
+) -> StepReport {
+    let verdict = match out.outcome.as_str() {
+        "ok" => Verdict::Accepted,
+        "reject" => Verdict::Rejected,
+        // "trap", and anything unexpected, is treated as a trap.
+        _ => Verdict::Held,
+    };
+    if verdict == Verdict::Held {
+        *held = true;
+    }
+    StepReport {
+        verdict,
+        commands: commands_from(joints, motors),
+        reject_reasons: out.reject_reasons,
+        trap: out.trap,
+        hold_evidence: out.hold,
+        missing_sensors: split.missing,
+        nonfinite_sensors: split.nonfinite,
+        unknown_inputs: split.unknown,
+        lines: out.lines,
+        rejects_total: out.rejects,
+        overruns_total: out.overruns,
+    }
+}
+
+fn commands_from(joints: &[JointSpec], motors: &HashMap<String, f64>) -> Vec<MotorCommand> {
+    joints
+        .iter()
+        .filter_map(|j| motors.get(&j.name).map(|v| MotorCommand { joint: j.name.clone(), value: *v, unit: j.unit.clone() }))
+        .collect()
 }

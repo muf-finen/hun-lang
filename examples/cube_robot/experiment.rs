@@ -1,7 +1,7 @@
 //! The comparison itself: arms, mutants and the summary numbers.
 
 use crate::cube::FACES;
-use crate::hun_guard::{HunGuard, CUBE6};
+use crate::hun_guard::{HunGuard, InlineHunGuard, CUBE6};
 use crate::rust_guard::{RustGuard, Variant};
 use crate::sim::{build_case, run, Guard, Outcome, RunResult, Scenario};
 
@@ -78,8 +78,10 @@ pub fn run_arm(arm: Arm, scenario: Scenario, seed: u64) -> RunResult {
     }
 }
 
-/// Run every scenario with seeds 0..seeds through every arm.
-pub fn run_all(seeds: u64) -> BTreeMap<(Arm, Scenario), Cell> {
+/// Run every scenario with seeds 0..seeds through every arm. With
+/// `inline`, the HUN arm runs each case inside `SafetyCore::run_inline`
+/// (one thread, no hop); otherwise through the worker controller.
+pub fn run_all(seeds: u64, inline: bool) -> BTreeMap<(Arm, Scenario), Cell> {
     let mut out: BTreeMap<(Arm, Scenario), Cell> = BTreeMap::new();
     let core = hun_interp::safety::SafetyCore::load(CUBE6).expect("cube6.hun passes the gate");
     for &scenario in &Scenario::ALL {
@@ -92,6 +94,14 @@ pub fn run_all(seeds: u64) -> BTreeMap<(Arm, Scenario), Cell> {
                     Arm::RustGuard => {
                         let mut g = RustGuard::new(Variant::Correct);
                         run(&case, Some(&mut g as &mut dyn Guard))
+                    }
+                    Arm::Hun if inline => {
+                        let zero: Vec<(&str, f64)> = FACES.iter().map(|f| (*f, 0.0)).collect();
+                        core.run_inline(&zero, |ctl| {
+                            let mut g = InlineHunGuard::new(ctl);
+                            run(&case, Some(&mut g as &mut dyn Guard))
+                        })
+                        .expect("cube6.hun opens at the zero pose")
                     }
                     Arm::Hun => {
                         let mut g = HunGuard::new("hun", core.clone());
@@ -230,4 +240,46 @@ pub fn percentile(times: &[Duration], p: f64) -> Duration {
     t.sort();
     let i = ((t.len() as f64 - 1.0) * p).round() as usize;
     t[i]
+}
+
+// ---- Machine floors: what the clock shows with no HUN work at all ----------
+
+/// `n` round trips to a waiting thread over a channel, with no work on
+/// the other side: the cost of one wake-up and reply on this machine. The
+/// worker controller pays this once per check; inline mode does not.
+pub fn floor_round_trip(n: usize) -> Vec<Duration> {
+    let (tx, rx) = std::sync::mpsc::channel::<std::sync::mpsc::Sender<()>>();
+    let echo = std::thread::spawn(move || {
+        for reply in rx {
+            let _ = reply.send(());
+        }
+    });
+    let mut times = Vec::with_capacity(n);
+    for _ in 0..n {
+        let (rtx, rrx) = std::sync::mpsc::channel();
+        let t = std::time::Instant::now();
+        tx.send(rtx).expect("echo thread alive");
+        rrx.recv().expect("echo reply");
+        times.push(t.elapsed());
+    }
+    drop(tx);
+    let _ = echo.join();
+    times
+}
+
+/// `n` timings of the same fixed arithmetic on this thread. Its spread is
+/// the machine's own jitter (preemption, frequency changes), with no
+/// thread hand-off and no allocation.
+pub fn floor_busy(n: usize) -> Vec<Duration> {
+    let mut times = Vec::with_capacity(n);
+    for i in 0..n {
+        let t = std::time::Instant::now();
+        let mut acc = 0.0f64;
+        for k in 0..2000 {
+            acc += std::hint::black_box((k + i) as f64).sqrt();
+        }
+        std::hint::black_box(acc);
+        times.push(t.elapsed());
+    }
+    times
 }

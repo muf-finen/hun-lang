@@ -534,53 +534,184 @@ fn session_round(
     out
 }
 
-fn session_worker(prog: parser::Program, seeds: HashMap<String, f64>, sensors0: HashMap<String, f64>, rx: std::sync::mpsc::Receiver<SessionCmd>) {
-    let mut interp = Interp::new(&prog.robot);
-    interp.sensors = sensors0;
-    // Seed capped joints from real state; uncapped joints may also be
-    // seeded when the host provides a value (initial pose).
-    for (j, v) in &seeds {
-        interp.seed_motor_for_session(j, *v);
+/// The state of one session, independent of the thread that drives it.
+/// The worker (`Session`) and inline mode (`run_session_inline`) both
+/// step through this, so the two cannot drift apart.
+pub(crate) struct SessionCore<'p> {
+    prog: &'p parser::Program,
+    interp: Interp<'p>,
+    sensors0: HashMap<String, f64>,
+    locked: Option<Outcome>,
+    rejects_seen: u64,
+    /// A step panicked: the interpreter may be mid-round, so its motor
+    /// state is not trusted and no motor is reported again.
+    poisoned: bool,
+    no_motors: HashMap<String, f64>,
+    #[cfg(test)]
+    pub(crate) panic_next_step: bool,
+}
+
+impl<'p> SessionCore<'p> {
+    /// Seed, run `main`, and start with empty per-step buffers.
+    fn new(prog: &'p parser::Program, seeds: &HashMap<String, f64>, sensors0: HashMap<String, f64>) -> SessionCore<'p> {
+        let mut interp = Interp::new(&prog.robot);
+        interp.sensors = sensors0.clone();
+        // Seed capped joints from real state; uncapped joints may also be
+        // seeded when the host provides a value (initial pose).
+        for (j, v) in seeds {
+            interp.seed_motor_for_session(j, *v);
+        }
+        interp.run_main();
+        // Steps report only what they add (D40/D63). `main`'s printed lines
+        // and reject reasons were never part of a step's report; drop them
+        // now. Its HOLD events stay and are reported by the first step.
+        interp.out.clear();
+        interp.reject_reasons.clear();
+        let rejects_seen = interp.rejects;
+        SessionCore {
+            prog,
+            interp,
+            sensors0,
+            locked: None,
+            rejects_seen,
+            poisoned: false,
+            no_motors: HashMap::new(),
+            #[cfg(test)]
+            panic_next_step: false,
+        }
     }
-    interp.run_main();
-    // Steps report only what they add (D40/D63). `main`'s printed lines
-    // and reject reasons were never part of a step's report; drop them
-    // now. Its HOLD events stay and are reported by the first step.
-    interp.out.clear();
-    interp.reject_reasons.clear();
-    let mut locked: Option<Outcome> = None;
-    let mut rejects_seen: u64 = interp.rejects;
+
+    /// One round. After a trap this returns the locked snapshot forever.
+    /// `motor_strings` as in [`session_outcome`].
+    pub(crate) fn step(&mut self, ai: &HashMap<String, f64>, sensors: &HashMap<String, f64>, motor_strings: bool) -> Outcome {
+        if let Some(l) = &self.locked {
+            return l.clone();
+        }
+        #[cfg(test)]
+        let inject = std::mem::take(&mut self.panic_next_step);
+        let (prog, interp, rejects_seen, locked) = (self.prog, &mut self.interp, &mut self.rejects_seen, &mut self.locked);
+        let round = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            #[cfg(test)]
+            if inject {
+                panic!("injected test panic");
+            }
+            session_round(prog, interp, ai, sensors, rejects_seen, locked, motor_strings)
+        }));
+        match round {
+            Ok(out) => out,
+            Err(_) => {
+                // Fail closed, as a dead worker does in worker mode
+                // ("session worker gone"): a trap, no motor commanded, and
+                // the same locked outcome from now on.
+                self.poisoned = true;
+                let out = Outcome {
+                    outcome: "trap".into(), lines: vec![], motors: HashMap::new(), motors_exact: HashMap::new(), reject_reasons: vec![],
+                    joint_order: self.prog.robot.joints.iter().map(|(n, _)| n.clone()).collect(), rejects: 0, overruns: 0,
+                    trap: Some("internal panic in a session step".into()), hold: vec![], error: None,
+                };
+                self.locked = Some(out.clone());
+                out
+            }
+        }
+    }
+
+    /// Start over from `seeds` on the same program and initial sensors, as
+    /// a new session would. Clears a trap lock and a poisoned state.
+    /// Refuses the same seeds as [`Session::open`] and then changes nothing.
+    pub(crate) fn reopen(&mut self, seeds: &HashMap<String, f64>) -> Result<(), String> {
+        if let Some(e) = check_session_seeds(&self.prog.robot, seeds) {
+            return Err(e);
+        }
+        let sensors0 = std::mem::take(&mut self.sensors0);
+        *self = SessionCore::new(self.prog, seeds, sensors0);
+        Ok(())
+    }
+
+    /// Current guarded motor values (joint -> f64 in the joint's unit).
+    pub(crate) fn motors(&self) -> &HashMap<String, f64> {
+        if self.poisoned { &self.no_motors } else { self.interp.motors_ref() }
+    }
+}
+
+fn session_worker(prog: parser::Program, seeds: HashMap<String, f64>, sensors0: HashMap<String, f64>, rx: std::sync::mpsc::Receiver<SessionCmd>) {
+    let mut core = SessionCore::new(&prog, &seeds, sensors0);
     for cmd in rx {
         match cmd {
             SessionCmd::Close => break,
             SessionCmd::Motors { reply } => {
-                let _ = reply.send(interp.motors_ref().clone());
+                let _ = reply.send(core.motors().clone());
             }
             SessionCmd::Step { ai, sensors, reply } => {
-                if let Some(l) = &locked {
-                    let _ = reply.send(l.clone());
-                    continue;
-                }
-                let out = session_round(&prog, &mut interp, &ai, &sensors, &mut rejects_seen, &mut locked, true);
-                let _ = reply.send(out);
+                let _ = reply.send(core.step(&ai, &sensors, true));
             }
             SessionCmd::StepWithMotors { ai, sensors, reply } => {
                 // A locked session never moves again: its motor state is
                 // the trapped snapshot, so the live map is still exact.
-                if let Some(l) = &locked {
-                    let _ = reply.send((l.clone(), interp.motors_ref().clone()));
-                    continue;
-                }
-                let out = session_round(&prog, &mut interp, &ai, &sensors, &mut rejects_seen, &mut locked, false);
-                let _ = reply.send((out, interp.motors_ref().clone()));
+                let out = core.step(&ai, &sensors, false);
+                let _ = reply.send((out, core.motors().clone()));
             }
         }
     }
 }
 
+/// Inline mode: gate `src`, open a session and hand it to `body`, all on
+/// one 64 MiB thread, so `body`'s control loop steps the interpreter with
+/// plain calls and no thread hop. The thread is scoped: `body` may borrow
+/// the caller's data, and its result (or panic) comes back to the caller.
+/// Opening refuses the same programs and seeds as [`Session::open`].
+pub(crate) fn run_session_inline<R, F>(src: &str, seeds: &HashMap<String, f64>, body: F) -> Result<R, String>
+where
+    R: Send,
+    F: for<'p> FnOnce(SessionCore<'p>) -> R + Send,
+{
+    std::thread::scope(|scope| {
+        let worker = std::thread::Builder::new()
+            .name("hun-inline".into())
+            .stack_size(64 * 1024 * 1024)
+            .spawn_scoped(scope, move || {
+                ON_HUN_WORKER.with(|f| f.set(true));
+                let prog = compile_gate(src)?;
+                if let Some(e) = check_session_seeds(&prog.robot, seeds) {
+                    return Err(e);
+                }
+                let core = SessionCore::new(&prog, seeds, HashMap::new());
+                Ok(body(core))
+            })
+            .map_err(|e| format!("spawn inline worker: {e}"))?;
+        match worker.join() {
+            Ok(r) => r,
+            Err(panic) => std::panic::resume_unwind(panic),
+        }
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // D70: a panic inside an inline step must fail closed the way a dead
+    // worker does in worker mode: a trap outcome, no motor commanded, and
+    // the same locked trap on every later step.
+    #[test]
+    fn inline_step_panic_locks_the_session_with_no_motors() {
+        let src = "hun 0\nrobot r {\n  joints: a: rad\n  sensors: s: rad\n  limits: a: -1.0rad..1.0rad\n  hold: keep\n  reflex c() -> rad { deadline 0.002s\n    if present(sense s) { set a = guard(sense s, a) }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(1) }\n}\n";
+        run_session_inline(src, &HashMap::new(), |mut core| {
+            let mut sensors = HashMap::new();
+            sensors.insert("s".to_string(), 0.5);
+            assert_eq!(core.step(&HashMap::new(), &sensors, false).outcome, "ok");
+            assert!(!core.motors().is_empty());
+            core.panic_next_step = true;
+            let out = core.step(&HashMap::new(), &sensors, false);
+            assert_eq!(out.outcome, "trap");
+            assert!(out.trap.as_deref().unwrap_or("").contains("panic"), "{:?}", out.trap);
+            assert!(core.motors().is_empty(), "no motor may be commanded after a panic");
+            let again = core.step(&HashMap::new(), &sensors, false);
+            assert_eq!(again.outcome, "trap");
+            assert_eq!(again.trap, out.trap);
+            assert!(core.motors().is_empty());
+        })
+        .expect("opens");
+    }
 
     // M4 red-team breach 35 (adversarial/redteam-m4/35_fn_arg...hun):
     // unwrap_untrusted(proposal_shoulder) in MAIN, outside any
