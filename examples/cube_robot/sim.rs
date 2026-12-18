@@ -40,6 +40,9 @@ pub const PLAN_A: f64 = 0.038;
 
 pub type Waypoint = [f64; N];
 
+/// Time between two planned waypoints.
+pub const PERIOD: Duration = Duration::from_millis(2);
+
 /// Small deterministic RNG (xorshift64*), so every run is repeatable.
 #[derive(Clone)]
 pub struct Rng(u64);
@@ -480,6 +483,11 @@ pub struct GuardInput<'a> {
     pub encoders: Waypoint,
     /// The step the motion controller executed last round (its status).
     pub last_steps: Waypoint,
+    /// The host marks this waypoint as an online correction (phase 1b).
+    pub corr: bool,
+    /// The waypoint's planned time from the start of the plan, as the host
+    /// would put it in its message (waypoint index x 2 ms; phase 1b).
+    pub planned: Duration,
 }
 
 pub trait Guard {
@@ -618,7 +626,7 @@ pub fn run(case: &Case, mut guard: Option<&mut dyn Guard>) -> RunResult {
         let mut prev = zero;
         let mut prev_step = zero;
         for (k, wp) in case.plan.iter().enumerate() {
-            let input = GuardInput { proposal: wp, encoders: prev, last_steps: prev_step };
+            let input = GuardInput { proposal: wp, encoders: prev, last_steps: prev_step, corr: false, planned: PERIOD * k as u32 };
             let t = Instant::now();
             let r = g.check(&input);
             times.push(t.elapsed());
@@ -658,7 +666,7 @@ pub fn run(case: &Case, mut guard: Option<&mut dyn Guard>) -> RunResult {
         let cmd = match guard.as_deref_mut() {
             None => *wp,
             Some(g) => {
-                let input = GuardInput { proposal: wp, encoders: enc, last_steps: prev_step };
+                let input = GuardInput { proposal: wp, encoders: enc, last_steps: prev_step, corr: false, planned: PERIOD * k as u32 };
                 let t = Instant::now();
                 let r = g.check(&input);
                 times.push(t.elapsed());

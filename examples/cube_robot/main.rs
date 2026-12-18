@@ -15,7 +15,9 @@
 mod cube;
 mod experiment;
 mod hun_guard;
+mod phase1b;
 mod rust_guard;
+mod rust_guard_v2;
 mod sim;
 
 use experiment::{floor_busy, floor_round_trip, mistake_pairs, percentile, run_all, run_hun_mutant, run_rust_mutant, Arm, MutantResult};
@@ -24,16 +26,44 @@ use sim::Scenario;
 fn main() {
     let mut seeds: u64 = 20;
     let mut inline = false;
+    let mut phase1b = false;
+    let mut timed_seeds: u64 = 10;
+    let mut eval: Option<String> = None;
+    let mut hun_src: Option<String> = None;
+    let mut timed = false;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
             "--seeds" => seeds = args.next().and_then(|v| v.parse().ok()).expect("--seeds N"),
             "--inline" => inline = true,
+            "--phase1b" => phase1b = true,
+            "--timed-seeds" => timed_seeds = args.next().and_then(|v| v.parse().ok()).expect("--timed-seeds N"),
+            "--phase1b-eval" => eval = Some(args.next().expect("--phase1b-eval rust|hun")),
+            "--hun-src" => hun_src = Some(args.next().expect("--hun-src FILE")),
+            "--timed" => timed = true,
             other => {
-                eprintln!("unknown argument {other}; usage: cube_robot [--seeds N] [--inline]");
+                eprintln!(
+                    "unknown argument {other}; usage: cube_robot [--seeds N] [--inline] | --phase1b [--seeds N] [--timed-seeds N] [--inline] | --phase1b-eval rust|hun [--hun-src FILE] [--timed] [--seeds N]"
+                );
                 std::process::exit(64);
             }
         }
+    }
+    if let Some(which) = eval {
+        let g = match which.as_str() {
+            "rust" => phase1b::EvalGuard::Rust,
+            "hun" => {
+                let path = hun_src.expect("--phase1b-eval hun needs --hun-src FILE");
+                phase1b::EvalGuard::Hun(std::fs::read_to_string(&path).expect("readable --hun-src"))
+            }
+            other => panic!("--phase1b-eval {other}: expected rust or hun"),
+        };
+        phase1b::eval(g, seeds, timed);
+        return;
+    }
+    if phase1b {
+        phase1b::report(seeds, timed_seeds, inline);
+        return;
     }
 
     let res = run_all(seeds, inline);
