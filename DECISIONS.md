@@ -532,8 +532,23 @@ red-team เจอ 3 root cause (7 ไฟล์ breach, 51 หยุดถูก
 ขอบเขต: ไม่แก้ tag/release เก่า, ไม่ย้าย tag, ไม่ force-push; ไม่มีการเปลี่ยนพฤติกรรมภาษา
 
 ## D54 — `return` ซ้อนใน if/for ภายใน user fn ต้องคืนค่าและหยุดทันที (2026-12-18)
-(เลข D52 อยู่บน branch `chief/d52-correction` ที่ยังไม่ merge, D53 จองไว้ให้ branch `claude/implicit-flow-steering`)
+(เลข D52 อยู่บน branch `chief/d52-correction` ที่ยังไม่ merge, D53 อยู่บน branch `claude/implicit-flow-steering`)
 ปัญหา (รันจริงบน main 231f961, v0.7.0): interpreter รับเฉพาะ `return` ระดับบนสุดของ body ใน fn; `return` ที่อยู่ใน `if`/`for` คำนวณค่าแล้วทิ้ง และรันคำสั่งถัดไปต่อ รวมถึง `set` — `pick(true)` ได้ `0.00rad` แทน `1.00rad`, `safe_move(1.5rad)` ที่ตั้งใจ return ก่อนถึง `set elbow` ยังสั่ง elbow=2rad. binary จาก `--compile` คืนค่าถูก (`1.00rad`) จึงต่างกับ interpreter โดยไม่มีเทสจับ (S14 corpus ไม่มีรูปนี้)
 ตัดสิน: แก้ interpreter ให้ตรง SPEC และ codegen — `Flow::Return` พกค่าออกจาก body ของ fn ไม่ว่าซ้อนลึกแค่ไหน (`Interp.ret_val`). `return` ระดับบนสุดคงเส้นทางเดิม (ไม่เผา fuel เพิ่ม) จึงไม่เปลี่ยน fuel ของโปรแกรมที่ไม่เคย return จากในบล็อก
 ผลต่อโปรแกรมเดิม: พฤติกรรมเปลี่ยนเฉพาะโปรแกรมที่มี return ซ้อนใน fn ซึ่งก่อนหน้านี้ให้ผลผิดอยู่แล้ว; `--check` ทุกไฟล์ `.hun` ใน repo (178 ไฟล์) ให้ผลเท่าเดิม, gate 60/60, m5 differential เดิมผ่าน
 หลักฐาน: test `nested_return_in_user_fn_returns_and_stops` (RED บน main: lines `["0.00rad","0.00rad","99","99","1.00rad"]`, elbow=2.00rad) และ `compiled_matches_interpreter_nested_fn_return` (RED บน main, GREEN หลังแก้)
+
+## D53 — ค่า AI ห้ามบังคับข้อต่ออื่นผ่านเงื่อนไข/ลูป/return/break (implicit flow) (2026-12-18) — **รอเจ้าของอนุมัติ**
+ปัญหา (รันจริงบน main 231f961, v0.7.0): D35.2 อนุญาตให้เทียบค่าที่ unwrap แล้วกับค่าปกติ โดยให้เหตุผลว่า "ผล bool ไม่พก origin จึงไม่มีทางหลุด" — พิสูจน์แล้วว่าหลุดได้ เพราะ `if`/`for` ส่งข้อมูลโดยไม่ต้องพก origin:
+```
+let o = unwrap_untrusted(proposal_shoulder)
+let x = -2.0rad
+for i in 0..<400 { if o > x { x = x + 0.01rad } }
+set elbow = guard(x, elbow)
+```
+`--ai shoulder=-1.3` → elbow = `-1.2999999999999994rad` (outcome ok, ไม่มี reject) คือข้อเสนอของ shoulder ถูกคัดลอกไป elbow ละเอียด 0.01rad — ผิด invariant 3 (ค่า AI ผูกกับข้อต่อของมัน). probe แรก 15 ไฟล์ บันทึกก่อนแก้: รูปแบบ if/else assign, bool var, `&&`, early return, break นับรอบ, ค่าพาข้ามรอบลูป, ส่ง bool เข้า fn, set ใต้เงื่อนไขใน fn, อ่านค่าข้อต่อกลับรอบถัดไป, fn อ่านข้อต่อ, break ในลูปซ้อน — ทุกไฟล์ outcome ok และ elbow ขยับตามค่า AI ของ shoulder
+ตัดสิน (ไม่ทำให้การเทียบ strict — D35.2 ยังเทียบได้): เพิ่มการตรวจ implicit flow ใน HIR (`implicit_flow_violations` ใน `src/hir.rs`, ทางเดียวกันกับ compile gate D15 จึงครอบคลุม interpreter, `--check`, `--compile` และ FFI) ติดตามต้นทาง AI สองชุดต่อค่า: explicit (data flow ที่กฎเดิม + runtime origin ตรวจอยู่แล้ว) และ implicit (เงื่อนไขที่คุมทางไป, bool/i32 ที่คำนวณจากค่า AI, `return`/`break` ที่เกิดใต้เงื่อนไขดังกล่าว). `set J` ที่ทำใต้เงื่อนไข หรือด้วยค่าที่ implicit ขึ้นกับข้อเสนอของข้อต่อ ≠ J = compile error; บังคับข้อต่อเดียวกัน (เช็กช่วงก่อน guard ตาม D35.2) ยังทำได้. fn ผู้ใช้ถูกวิเคราะห์ที่จุดเรียกแต่ละจุด; ลูปหา fixed point; ค่าข้อต่อที่เคยถูกสั่งจากค่าที่ขึ้นกับ AI ถือว่าขึ้นกับ AI ทุกที่ที่อ่านกลับ (ข้ามรอบ); ไม่ลู่เข้า = compile error (fail-closed)
+ช่องที่เหลือ (บันทึกไว้ ไม่ปิด): `present(..)`/`guarded_ok(..)` (บิตเดียวว่ามีข้อเสนอ/guard อนุมัติ — AI เลือกบิตนี้ได้อยู่แล้วโดย propose หรือไม่ propose จึงไม่เพิ่มอำนาจบังคับ; frozen test `spent_episode_reject_reason_names_consume_once` อาศัยพฤติกรรมนี้ด้วย) และ `overruns()` (เวลา). ค่าข้อต่อที่ไม่ได้มาจาก AI และเซ็นเซอร์ (N5) ไม่นับเป็นต้นทาง
+ผลต่อโปรแกรมเดิม: เป็นการเปลี่ยนความหมายภาษา (โปรแกรมที่ใช้ค่า AI ของข้อต่อหนึ่งบังคับอีกข้อต่อหนึ่งผ่าน if/for เคย compile ได้ ตอนนี้ไม่ได้) — โปรแกรมแบบนี้ผิด invariant 3 อยู่แล้ว แต่ตาม AGENTS.md ข้อ 8 การทำให้โปรแกรมที่เคยรันได้หยุดรันต้องได้รับอนุมัติจากเจ้าของ จึงยังไม่ merge. ตรวจแล้ว: `--check` ทุกไฟล์ `.hun` ใน repo 177 ไฟล์ (ไม่นับ `tmp-fuzz/` ที่ git-ignore) ให้ผลเท่ากับ main ทุกไฟล์ (62 ok, 115 compile_error), 62 ไฟล์ที่รันได้ให้ `--rounds 3 --json` เหมือน main ทุกไบต์
+หลักฐาน: test `ai_value_cannot_steer_another_joint_through_control_flow` (RED บน main: ทุกเคส bad outcome ok); gate: cargo test 82+1+1+8+8 ok, release build ok, gate suites 60/60, gate_extra PASS, fuzz-smoke 300 + grammar 120 controlled, property 200 failures=0; nesting 60 ชั้น `for`+`if` ตรวจเสร็จใน 0.014s
+
