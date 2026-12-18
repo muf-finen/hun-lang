@@ -923,7 +923,13 @@ impl<'a> Interp<'a> {
             let policy = if self.robot.hold_zero { "zero" } else { "keep" };
             self.hold_log.push(format!("HOLD({policy}) {}", held.join(" ")));
         }
-        self.alive = false; self.trap_msg = Some(msg);
+        // D57: the first trap is the cause. Once a trap fired, the caller
+        // may still evaluate the placeholder value it left (e.g. a fn that
+        // trapped returns Missing into `guard(..)` or `+`) and raise a
+        // follow-on runtime error; that must not overwrite the reason/line
+        // already recorded in the trap evidence (SPEC §11).
+        self.alive = false;
+        if self.trap_msg.is_none() { self.trap_msg = Some(msg); }
     }
 
     /// D38.1: snapshot the ratelimit anchor = current motor value of

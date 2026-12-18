@@ -37,8 +37,17 @@ def find_exe():
             return p
     raise SystemExit("hun-interp not built; run: cargo build --release")
 
+TY_NAME = {"rad": "rad", "bool": "bool", "i32": "i32", "dl": "dimensionless"}
+
 class Gen:
-    """Typed generator. Types: 'rad', 'bool', 'i32'."""
+    """Typed generator. Types: 'rad', 'bool', 'i32', 'dl' (dimensionless f64).
+
+    Shapes covered (D54/D55 round): user fns, nested return/break, AI value
+    in conditions. Wider round: i32 arithmetic (checked overflow -> trap),
+    runtime division (zero divisor -> trap), to_int (fraction -> trap),
+    isfinite, ||, ==/!=, rad/s * s, to_rad(deg), present(joint) reads,
+    guarded_ok, multi-value print, hold: zero and ratelimits headers.
+    """
     def __init__(self, rng):
         self.rng = rng
         self.fns = []  # (name, [(param, ty)], ret_ty)
@@ -54,6 +63,10 @@ class Gen:
             return f"{r.choice([-1.2, -0.4, 0.0, 0.3, 0.75, 1.1])}rad"
         if ty == "bool":
             return r.choice(["true", "false"])
+        if ty == "dl":
+            return r.choice(["0.5", "2.0", "1.0", "-1.5", "3.0"])
+        if r.random() < 0.08:
+            return r.choice(["2147483000", "1000000", "65536"])  # overflow bait
         return str(r.randrange(0, 4))
 
     def expr(self, ty, scope, depth):
@@ -62,23 +75,46 @@ class Gen:
         opts = ["lit"]
         if vs: opts += ["var", "var"]
         if depth > 0:
-            if ty == "rad": opts += ["add", "sub", "scale"]
-            if ty == "bool": opts += ["cmp", "cmp", "and"]
+            if ty == "rad": opts += ["add", "sub", "scale", "scale_dl", "vel", "deg"]
+            if ty == "bool": opts += ["cmp", "cmp", "and", "or", "eq", "fin"]
+            if ty == "i32": opts += ["iadd", "imul", "isub", "toint"]
+            if ty == "dl": opts += ["ratio", "dadd", "dmul"]
             cands = [f for f in self.fns if f[2] == ty]
             if cands: opts += ["call"]
         k = r.choice(opts)
+        e = lambda t: self.expr(t, scope, depth - 1)
         if k == "lit": return self.lit(ty)
         if k == "var": return r.choice(vs)
-        if k == "add": return f"({self.expr('rad', scope, depth-1)} + {self.expr('rad', scope, depth-1)})"
-        if k == "sub": return f"({self.expr('rad', scope, depth-1)} - {self.expr('rad', scope, depth-1)})"
-        if k == "scale": return f"({self.expr('rad', scope, depth-1)} * {r.choice(['0.5', '2.0', '-1.0'])})"
+        if k == "add": return f"({e('rad')} + {e('rad')})"
+        if k == "sub": return f"({e('rad')} - {e('rad')})"
+        if k == "scale": return f"({e('rad')} * {r.choice(['0.5', '2.0', '-1.0'])})"
+        if k == "scale_dl": return f"({e('rad')} * {e('dl')})"
+        if k == "vel": return f"({r.choice(['1.5rad/s', '-0.5rad/s', '4.0rad/s'])} * {r.choice(['0.1s', '0.25s', '1.0s'])})"
+        if k == "deg": return f"to_rad({r.choice(['30.0deg', '-45.0deg', '90.0deg'])})"
+        if k == "ratio":
+            # Divisor is a variable when one exists, so a zero divisor is a
+            # runtime trap (SPEC section 3), not a literal compile error.
+            rv = [n for n, t in scope.items() if t == "rad"]
+            den = r.choice(rv) if rv and r.random() < 0.7 else r.choice(["0.5rad", "-1.2rad"])
+            return f"({e('rad')} / {den})"
+        if k == "dadd": return f"({e('dl')} + {e('dl')})"
+        if k == "dmul": return f"({e('dl')} * {e('dl')})"
+        if k == "iadd": return f"({e('i32')} + {e('i32')})"
+        if k == "isub": return f"({e('i32')} - {e('i32')})"
+        if k == "imul": return f"({e('i32')} * {e('i32')})"
+        if k == "toint": return f"to_int({e('dl')})"
         if k == "cmp":
-            t = r.choice(["rad", "rad", "i32"]) if any(v == "i32" for v in scope.values()) else "rad"
+            t = r.choice(["rad", "rad", "i32", "dl"])
             op = r.choice([">", "<", ">=", "<="])
-            return f"{self.expr(t, scope, depth-1)} {op} {self.expr(t, scope, depth-1)}"
-        if k == "and": return f"{self.expr('bool', scope, depth-1)} && {self.expr('bool', scope, depth-1)}"
+            return f"{e(t)} {op} {e(t)}"
+        if k == "and": return f"{e('bool')} && {e('bool')}"
+        if k == "or": return f"({e('bool')} || {e('bool')})"
+        if k == "eq":
+            t = r.choice(["i32", "bool"])
+            return f"({e(t)} {r.choice(['==', '!='])} {e(t)})"
+        if k == "fin": return f"isfinite({e(r.choice(['rad', 'dl']))})"
         name, params, _ = r.choice([f for f in self.fns if f[2] == ty])
-        args = ", ".join(self.expr(pt, scope, depth-1) for _, pt in params)
+        args = ", ".join(e(pt) for _, pt in params)
         return f"{name}({args})"
 
     def block(self, scope, depth, in_fn, ret_ty, in_loop, ind, extra=None):
@@ -89,13 +125,13 @@ class Gen:
         for _ in range(r.randrange(1, 4)):
             k = r.random()
             if k < 0.25:
-                t = r.choice(["rad", "rad", "bool"])
+                t = r.choice(["rad", "rad", "bool", "i32", "dl"])
                 v = self.fresh("v")
                 out.append(f"{ind}let {v} = {self.expr(t, scope, 2)}")
                 scope[v] = t
-            elif k < 0.4 and any(t == "rad" and not n.startswith("i") for n, t in scope.items()):
-                v = r.choice([n for n, t in scope.items() if t == "rad"])
-                out.append(f"{ind}{v} = {self.expr('rad', scope, 2)}")
+            elif k < 0.4 and any(not n.startswith("i") for n in scope):
+                v = r.choice([n for n in scope if not n.startswith("i")])
+                out.append(f"{ind}{v} = {self.expr(scope[v], scope, 2)}")
             elif k < 0.6 and depth > 0:
                 c = self.expr("bool", scope, 2)
                 a = self.block(scope, depth-1, in_fn, ret_ty, in_loop, ind + "  ", extra)
@@ -117,26 +153,37 @@ class Gen:
                 break
             elif extra and k < 0.95:
                 out.append(extra(scope, ind))
+            elif r.random() < 0.3:
+                ts = [r.choice(["rad", "bool", "i32", "dl"]) for _ in range(r.randrange(2, 4))]
+                out.append(f"{ind}print({', '.join(self.expr(t, scope, 1) for t in ts)})")
             else:
-                t = r.choice(["rad", "bool"])
+                t = r.choice(["rad", "bool", "i32", "dl"])
                 out.append(f"{ind}print({self.expr(t, scope, 1)})")
         return "\n".join(out)
 
     def fn(self):
         r = self.rng
         name = self.fresh("f")
-        params = [(self.fresh("p"), r.choice(["rad", "rad", "bool"])) for _ in range(r.randrange(0, 3))]
-        ret = r.choice(["rad", "rad", "bool"])
+        params = [(self.fresh("p"), r.choice(["rad", "rad", "bool", "i32", "dl"])) for _ in range(r.randrange(0, 3))]
+        ret = r.choice(["rad", "rad", "bool", "i32", "dl"])
         scope = dict(params)
         body = self.block(scope, 2, True, ret, False, "    ")
-        ps = ", ".join(f"{p}: {t}" for p, t in params)
-        text = f"  fn {name}({ps}) -> {ret} {{\n{body}\n    return {self.expr(ret, scope, 1)}\n  }}"
+        ps = ", ".join(f"{p}: {TY_NAME[t]}" for p, t in params)
+        text = f"  fn {name}({ps}) -> {TY_NAME[ret]} {{\n{body}\n    return {self.expr(ret, scope, 1)}\n  }}"
         self.fns.append((name, params, ret))  # callable by later fns only: no cycles
         return text
 
 HEADER = ("hun 0\nrobot r {\n  joints: shoulder: rad, elbow: rad\n  sensors: f: N\n"
           "  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad\n")
 THINK = '  think plan() -> dimensionless {\n    deadline 0.1s\n    propose shoulder = ai("x")\n    return 0.0\n  }\n  main { print(0) }\n}\n'
+
+def gen_header(rng):
+    h = HEADER
+    if rng.random() < 0.3:
+        h += f"  ratelimits: shoulder: {rng.choice(['0.2rad', '1.0rad'])}\n"
+    if rng.random() < 0.4:
+        h += f"  hold: {rng.choice(['keep', 'zero'])}\n"
+    return h
 
 def gen_program(rng):
     g = Gen(rng)
@@ -152,8 +199,17 @@ def gen_program(rng):
         ai = ("    if present(proposal_shoulder) {\n      let o = unwrap_untrusted(proposal_shoulder)\n"
               + (f"      if {chk} {{ {setline} }}\n" if chk else f"      {setline}\n") + "    }\n")
     sense = "    if present(sense f) { if sense f > 8.0N { print(1) } }\n" if rng.random() < 0.4 else ""
-    body = (pre + "\n" if pre else "") + sense + f"    set elbow = guard({cmd}, elbow)\n" + ai
-    return (HEADER + "\n".join(fns) + "\n  reflex control() -> rad {\n    deadline 0.002s\n"
+    ok = ""
+    if rng.random() < 0.4:
+        ok = "    if guarded_ok(elbow) { print(1) } else { print(0) }\n"
+    cur = ""
+    if rng.random() < 0.4:
+        # Current joint value (D35.5): only readable under present(<joint>);
+        # it is the last guard-approved command, so it differs per round.
+        cur = (f"    if present(shoulder) {{\n      let c = shoulder + {g.lit('rad')}\n      print(c)\n"
+               f"      set shoulder = guard(c, shoulder)\n    }}\n")
+    body = (pre + "\n" if pre else "") + sense + cur + f"    set elbow = guard({cmd}, elbow)\n" + ok + ai
+    return (gen_header(rng) + "\n".join(fns) + "\n  reflex control() -> rad {\n    deadline 0.002s\n"
             + body + "    return 0.0rad\n  }\n" + THINK)
 
 STEER = [

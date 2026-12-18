@@ -74,7 +74,9 @@ impl Ctx {
             let policy = if HOLD_ZERO { "zero" } else { "keep" };
             self.holds.push(format!("HOLD({policy}) {}", held.join(" ")));
         }
-        self.alive = false; self.trap = Some(msg);
+        // D57: first trap wins (same rule as the interpreter).
+        self.alive = false;
+        if self.trap.is_none() { self.trap = Some(msg); }
     }
     pub fn prop(&mut self, joint: &str, prompt: &str) {
         let _ = prompt;
@@ -411,7 +413,11 @@ impl<'a> Gen<'a> {
             "+" | "-" | "*" | "/" => {
                 let wants_i32 = matches!(l.ty, Ty::I32) && matches!(r.ty, Ty::I32);
                 if wants_i32 {
-                    return format!("ctx.i32_op({}, {:?}, {}, {})", e.line, op, ls, rs);
+                    // D57: bind both operands first. Emitting them inline as
+                    // `ctx.i32_op(.., ctx.i32_op(..))` held two &mut borrows of
+                    // ctx at once (rustc E0499) for any nested i32 expression.
+                    // Left-then-right order matches the interpreter.
+                    return format!("{{ let a = {}; let b = {}; ctx.i32_op({}, {:?}, a, b) }}", ls, rs, e.line, op);
                 }
                 let lu = ty_unit(&l.ty).or_else(|| ty_unit(&r.ty)).unwrap_or_default();
                 let ru = ty_unit(&r.ty).unwrap_or_else(|| lu.clone());
