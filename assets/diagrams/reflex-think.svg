@@ -1,25 +1,65 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" role="img" aria-label="Reflex think two clocks">
-<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#22D3EE"/></marker></defs>
-<rect width="1200" height="360" fill="#0B1220"/>
-<text x="36" y="44" font-family="Segoe UI,Arial,sans-serif" font-size="26" font-weight="700" fill="#E6EDF3">Two clocks — reflex / think, separated by construction</text>
-<text x="36" y="70" font-family="Segoe UI,Arial,sans-serif" font-size="14" fill="#8B98A9">SPEC §5. Runtime order per round: think (only with a fresh proposal) then reflex. Neither clock writes the other’s state.</text>
-<rect x="36" y="100" width="360" height="170" rx="12" fill="#0F1B2D" stroke="#22D3EE" stroke-width="2"/>
-<text x="216" y="134" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="20" font-weight="700" fill="#22D3EE">reflex</text>
-<text x="216" y="158" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" fill="#8B98A9">deadline-bound fast loop · every round</text>
-<text x="56" y="186" font-family="Segoe UI,Arial,sans-serif" font-size="13.5" fill="#E6EDF3">sense &lt;sensor&gt;  (present-gated)</text>
-<text x="56" y="208" font-family="Segoe UI,Arial,sans-serif" font-size="13.5" fill="#E6EDF3">consume proposal_&lt;joint&gt;</text>
-<text x="56" y="230" font-family="Segoe UI,Arial,sans-serif" font-size="13.5" fill="#E6EDF3">guard(...) → set &lt;joint&gt;  (only motor write)</text>
-<text x="56" y="252" font-family="Segoe UI,Arial,sans-serif" font-size="13.5" fill="#E6EDF3">for i in A..&lt;B only · no ai()</text>
-<rect x="804" y="100" width="360" height="170" rx="12" fill="#0F1B2D" stroke="#FBBF24" stroke-width="2"/>
-<text x="984" y="134" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="20" font-weight="700" fill="#FBBF24">think</text>
-<text x="984" y="158" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" fill="#8B98A9">slow planner · only when a proposal is fresh</text>
-<text x="824" y="186" font-family="Segoe UI,Arial,sans-serif" font-size="13.5" fill="#E6EDF3">propose &lt;joint&gt; = ai(“…”)  (only ai() site)</text>
-<text x="824" y="208" font-family="Segoe UI,Arial,sans-serif" font-size="13.5" fill="#E6EDF3">deadline 0.1s typical</text>
-<text x="824" y="230" font-family="Segoe UI,Arial,sans-serif" font-size="13.5" fill="#E6EDF3">no sense · no set</text>
-<text x="824" y="252" font-family="Segoe UI,Arial,sans-serif" font-size="13.5" fill="#E6EDF3">return value is not a motor command</text>
-<line x1="396" y1="150" x2="470" y2="150" stroke="#22D3EE" stroke-width="2.5" marker-end="url(#a)"/>
-<text x="433" y="138" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12" fill="#7DD3FC">fresh proposal</text>
-<line x1="804" y1="210" x2="730" y2="210" stroke="#22D3EE" stroke-width="2.5" marker-end="url(#a)"/>
-<text x="767" y="232" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="12" fill="#7DD3FC">next round</text>
-<text x="600" y="310" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="13" fill="#8B98A9">main runs once before the loop · deadline overrun 10× consecutive = trap + HOLD (SPEC §5/§11)</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 500" role="img" aria-labelledby="t d">
+  <title id="t">Two clocks: reflex and think</title>
+  <desc id="d">main runs once. Then each control round runs think, which plans and may only propose, followed by reflex, the deadline-bound loop that may set motors through guard. Ten consecutive reflex deadline overruns trap the program and the robot holds.</desc>
+  <defs>
+    <marker id="aa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#F2B544"/></marker>
+    <marker id="am" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#8B97A6"/></marker>
+  </defs>
+  <style>
+    .h{font:600 24px 'Segoe UI',-apple-system,'Helvetica Neue',Arial,sans-serif;fill:#E6EBF1}
+    .s{font:15px 'Segoe UI',-apple-system,'Helvetica Neue',Arial,sans-serif;fill:#8B97A6}
+    .l{font:600 17px 'Segoe UI',-apple-system,'Helvetica Neue',Arial,sans-serif;fill:#E6EBF1}
+    .c{font:600 14px 'Cascadia Mono',SFMono-Regular,Consolas,Menlo,monospace}
+    .n{font:13.5px 'Segoe UI',-apple-system,'Helvetica Neue',Arial,sans-serif;fill:#8B97A6}
+  </style>
+  <rect width="1200" height="500" fill="#0E1116"/>
+  <text x="40" y="52" class="h">Two clocks: a slow planner cannot move a motor</text>
+  <text x="40" y="80" class="s">SPEC §5. main runs once, then every control round runs think, then reflex. Each block declares its deadline.</text>
+
+  <!-- lane labels -->
+  <text x="40" y="160" class="l">think</text>
+  <text x="40" y="182" class="c" fill="#8B97A6" style="fill:#8B97A6">deadline 0.1s</text>
+  <text x="40" y="300" class="l">reflex</text>
+  <text x="40" y="322" class="c" fill="#8B97A6" style="fill:#8B97A6">deadline 0.002s</text>
+
+  <!-- main -->
+  <rect x="200" y="128" width="96" height="214" rx="8" fill="#151A21" stroke="#273040"/>
+  <text x="248" y="232" text-anchor="middle" class="c" style="fill:#E6EBF1">main</text>
+  <text x="248" y="254" text-anchor="middle" class="n">once</text>
+
+  <!-- rounds -->
+  <g>
+    <!-- round 1 -->
+    <rect x="320" y="136" width="200" height="56" rx="6" fill="#151A21" stroke="#F2B544" stroke-opacity="0.7"/>
+    <text x="336" y="170" class="c" style="fill:#F2B544">propose j = ai()</text>
+    <rect x="320" y="276" width="200" height="56" rx="6" fill="#151A21" stroke="#3FD6E8"/>
+    <text x="336" y="310" class="c" style="fill:#3FD6E8">set j = guard(x, j)</text>
+    <path d="M420 192 V270" stroke="#F2B544" stroke-width="2" stroke-dasharray="5 5" marker-end="url(#aa)"/>
+    <text x="428" y="238" class="n">proposal</text>
+
+    <!-- round 2 -->
+    <rect x="550" y="136" width="200" height="56" rx="6" fill="#151A21" stroke="#F2B544" stroke-opacity="0.7"/>
+    <text x="566" y="170" class="c" style="fill:#F2B544">propose j = ai()</text>
+    <rect x="550" y="276" width="200" height="56" rx="6" fill="#151A21" stroke="#3FD6E8"/>
+    <text x="566" y="310" class="c" style="fill:#3FD6E8">set j = guard(x, j)</text>
+    <path d="M650 192 V270" stroke="#F2B544" stroke-width="2" stroke-dasharray="5 5" marker-end="url(#aa)"/>
+
+    <!-- round n -->
+    <text x="790" y="240" class="l" style="fill:#8B97A6">…</text>
+    <rect x="840" y="136" width="200" height="56" rx="6" fill="#151A21" stroke="#F2B544" stroke-opacity="0.7"/>
+    <text x="856" y="170" class="c" style="fill:#F2B544">propose j = ai()</text>
+    <rect x="840" y="276" width="200" height="56" rx="6" fill="#151A21" stroke="#3FD6E8"/>
+    <text x="856" y="310" class="c" style="fill:#3FD6E8">set j = guard(x, j)</text>
+    <path d="M940 192 V270" stroke="#F2B544" stroke-width="2" stroke-dasharray="5 5" marker-end="url(#aa)"/>
+  </g>
+  <path d="M320 360 H1090" stroke="#8B97A6" stroke-width="1.5" marker-end="url(#am)"/>
+  <text x="1100" y="365" class="n">rounds</text>
+
+  <!-- rules -->
+  <text x="40" y="410" class="l" style="fill:#F2B544">think may</text>
+  <text x="160" y="410" class="n">plan and propose. It cannot set a motor, directly or through any chain of user functions.</text>
+  <text x="40" y="440" class="l" style="fill:#3FD6E8">reflex may</text>
+  <text x="160" y="440" class="n">read sensors and set motors through guard(). No ai(), no unbounded loops: for i in A..&lt;B with constant bounds only.</text>
+  <text x="40" y="470" class="l" style="fill:#F0565C">overruns</text>
+  <text x="160" y="470" class="n">are measured on the wall clock and counted. Ten consecutive reflex overruns: trap, then HOLD. Not hard real-time.</text>
 </svg>

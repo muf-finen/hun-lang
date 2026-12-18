@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" role="img" aria-labelledby="t d">
+  <title id="t">The AI trust boundary in HUN</title>
+  <desc id="d">An AI answer enters as propose j = ai(...) and is Untrusted, or Missing when the provider gave no value. It can be read only inside present(proposal_j), unwrapped with unwrap_untrusted, which keeps it bound to joint j, and must pass guard(x, j) before set j. A failed guard is a REJECT and the robot holds. Any other route to set is a compile error.</desc>
+  <defs>
+    <marker id="aa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#F2B544"/></marker>
+    <marker id="ac" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#3FD6E8"/></marker>
+    <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#F0565C"/></marker>
+    <marker id="am" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#8B97A6"/></marker>
+  </defs>
+  <style>
+    .h{font:600 24px 'Segoe UI',-apple-system,'Helvetica Neue',Arial,sans-serif;fill:#E6EBF1}
+    .s{font:15px 'Segoe UI',-apple-system,'Helvetica Neue',Arial,sans-serif;fill:#8B97A6}
+    .z{font:600 14px 'Segoe UI',-apple-system,'Helvetica Neue',Arial,sans-serif}
+    .c{font:600 15px 'Cascadia Mono',SFMono-Regular,Consolas,Menlo,monospace;fill:#E6EBF1}
+    .n{font:13px 'Segoe UI',-apple-system,'Helvetica Neue',Arial,sans-serif;fill:#8B97A6}
+    .box{fill:#151A21;stroke-width:2}
+  </style>
+  <rect width="1200" height="560" fill="#0E1116"/>
+  <text x="40" y="52" class="h">The trust boundary: the only path from AI output to a motor</text>
+  <text x="40" y="80" class="s">SPEC §6. Every step is checked at compile time except guard(), which checks the value at runtime.</text>
+
+  <!-- zones -->
+  <rect x="24" y="112" width="768" height="250" rx="10" fill="#F2B544" fill-opacity="0.05" stroke="#F2B544" stroke-opacity="0.35" stroke-dasharray="6 6"/>
+  <rect x="808" y="112" width="368" height="250" rx="10" fill="#3FD6E8" fill-opacity="0.06" stroke="#3FD6E8" stroke-opacity="0.45"/>
+  <text x="40" y="138" class="z" fill="#F2B544">Untrusted: an AI value, bound to the joint it was proposed for</text>
+  <text x="824" y="138" class="z" fill="#3FD6E8">Guarded: may drive that joint</text>
+
+  <!-- 1 AI output -->
+  <rect x="44" y="168" width="150" height="92" rx="8" class="box" stroke="#F2B544"/>
+  <text x="119" y="200" text-anchor="middle" class="c">AI output</text>
+  <text x="119" y="224" text-anchor="middle" class="n">host AiProvider</text>
+  <text x="119" y="242" text-anchor="middle" class="n">answers ai("…")</text>
+  <path d="M194 214 H222" stroke="#F2B544" stroke-width="2.5" marker-end="url(#aa)"/>
+
+  <!-- 2 propose -->
+  <rect x="226" y="168" width="170" height="92" rx="8" class="box" stroke="#F2B544"/>
+  <text x="311" y="200" text-anchor="middle" class="c">propose j = ai()</text>
+  <text x="311" y="224" text-anchor="middle" class="n">in think only</text>
+  <text x="311" y="242" text-anchor="middle" class="n">Untrusted&lt;T&gt; | Missing</text>
+  <path d="M396 214 H424" stroke="#F2B544" stroke-width="2.5" marker-end="url(#aa)"/>
+
+  <!-- 3 present -->
+  <rect x="428" y="168" width="160" height="92" rx="8" class="box" stroke="#F2B544"/>
+  <text x="508" y="200" text-anchor="middle" class="c">present()</text>
+  <text x="508" y="224" text-anchor="middle" class="n">required by the</text>
+  <text x="508" y="242" text-anchor="middle" class="n">checker, in reflex</text>
+  <path d="M588 214 H616" stroke="#F2B544" stroke-width="2.5" marker-end="url(#aa)"/>
+
+  <!-- 4 unwrap -->
+  <rect x="620" y="168" width="160" height="92" rx="8" class="box" stroke="#F2B544"/>
+  <text x="700" y="200" text-anchor="middle" class="c">unwrap_untrusted</text>
+  <text x="700" y="224" text-anchor="middle" class="n">keeps origin = j</text>
+  <text x="700" y="242" text-anchor="middle" class="n">consumed once</text>
+  <path d="M780 214 H826" stroke="#F2B544" stroke-width="2.5" stroke-dasharray="6 5"/>
+
+  <!-- 5 guard valve -->
+  <path d="M826 190 L870 214 L826 238 Z M914 190 L870 214 L914 238 Z" fill="#3FD6E8"/>
+  <path d="M870 214 V176 M858 176 H882" stroke="#3FD6E8" stroke-width="3" stroke-linecap="round"/>
+  <text x="870" y="164" text-anchor="middle" class="c" fill="#3FD6E8" style="fill:#3FD6E8">guard(x, j)</text>
+  <text x="870" y="268" text-anchor="middle" class="n">finite, unit, limits,</text>
+  <text x="870" y="286" text-anchor="middle" class="n">rate cap, one command</text>
+  <path d="M914 214 H1000" stroke="#3FD6E8" stroke-width="3" marker-end="url(#ac)"/>
+
+  <!-- 6 set -->
+  <rect x="1004" y="168" width="150" height="92" rx="8" class="box" stroke="#3FD6E8"/>
+  <text x="1079" y="200" text-anchor="middle" class="c">set j</text>
+  <text x="1079" y="224" text-anchor="middle" class="n">motor command</text>
+  <text x="1079" y="242" text-anchor="middle" class="n">for joint j only</text>
+
+  <!-- branches -->
+  <path d="M508 260 V318 H460" stroke="#8B97A6" stroke-width="2" fill="none" marker-end="url(#am)"/>
+  <text x="300" y="314" class="n">Missing: branch skipped,</text>
+  <text x="300" y="332" class="n">no value is invented</text>
+
+  <path d="M870 296 V420" stroke="#F0565C" stroke-width="2.5" fill="none" marker-end="url(#ar)"/>
+  <rect x="770" y="424" width="200" height="62" rx="8" class="box" stroke="#F0565C"/>
+  <text x="870" y="450" text-anchor="middle" class="c" style="fill:#F0565C">REJECT, exit 3</text>
+  <text x="870" y="472" text-anchor="middle" class="n">command skipped, HOLD applies</text>
+  <text x="990" y="446" class="n">hold: keep (default) keeps the</text>
+  <text x="990" y="464" class="n">last guarded pose</text>
+
+  <!-- compile-time wall -->
+  <rect x="44" y="384" width="690" height="112" rx="8" fill="#151A21" stroke="#273040"/>
+  <text x="64" y="412" class="c" style="fill:#F0565C">set j = ai("…")</text>
+  <text x="64" y="436" class="c" style="fill:#F0565C">set elbow = guard(value_from_proposal_shoulder, elbow)</text>
+  <text x="64" y="464" class="n">Any other route to set, including a value proposed for another joint, is a COMPILE_ERROR</text>
+  <text x="64" y="482" class="n">(exit 2). The program never runs.</text>
+
+  <text x="40" y="532" class="n">Simulation-only alpha. guard() is a language-level check: it does not replace a hardware e-stop, driver torque limits or an independent watchdog.</text>
+</svg>

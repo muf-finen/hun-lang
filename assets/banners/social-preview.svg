@@ -1,20 +1,40 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" role="img" aria-label="HUN social preview">
-  <title>HUN — safety-first language for robot/AI control</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-labelledby="t">
+  <title id="t">HUN: a safety-first programming language for robot control</title>
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#0B1220"/><stop offset="1" stop-color="#0E1E33"/>
-    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0 H0 V32" fill="none" stroke="#1A2029" stroke-width="1"/></pattern>
+    <marker id="ac" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#3FD6E8"/></marker>
+    <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#F0565C"/></marker>
   </defs>
-  <rect width="1280" height="640" fill="url(#bg)"/>
-  <rect x="0" y="632" width="1280" height="8" fill="#22D3EE"/>
-  <g stroke="#22D3EE" stroke-width="3" fill="none" stroke-linecap="round">
-    <circle cx="950" cy="360" r="16" fill="#0B1220"/><circle cx="1090" cy="250" r="13" fill="#0B1220"/><circle cx="1180" cy="400" r="11" fill="#0B1220"/>
-    <path d="M950 360 L1090 250 L1180 400"/><path d="M950 360 L950 520"/>
+  <rect width="1280" height="640" fill="#0E1116"/>
+  <rect y="360" width="1280" height="280" fill="url(#grid)"/>
+  <g transform="translate(80 80) scale(2)">
+    <rect x="9" y="8" width="9" height="48" rx="1.5" fill="#E6EBF1"/>
+    <rect x="46" y="8" width="9" height="48" rx="1.5" fill="#E6EBF1"/>
+    <path d="M18 23 L32 32 L18 41 Z M46 23 L32 32 L46 41 Z" fill="#3FD6E8"/>
+    <path d="M32 32 V19 M27 19 H37" stroke="#3FD6E8" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+    <g fill="#E6EBF1">
+      <rect x="88" y="12" width="8" height="40"/><rect x="116" y="12" width="8" height="40"/><rect x="96" y="28.5" width="20" height="7"/>
+      <path d="M142 12 h8 v26 a8 8 0 0 0 16 0 v-26 h8 v26 a16 16 0 0 1 -32 0 Z"/>
+      <path d="M194 12 h8 l20 26.5 V12 h8 v40 h-8 l-20 -26.5 V52 h-8 Z"/>
+    </g>
   </g>
-  <g font-family="Segoe UI, Arial, Helvetica, sans-serif">
-    <text x="80" y="230" font-size="150" font-weight="800" fill="#E6EDF3" letter-spacing="4">HUN</text>
-    <text x="82" y="292" font-size="34" fill="#7DD3FC">a safety-first programming language for robot/AI control</text>
-    <text x="82" y="350" font-size="22" fill="#8B98A9">Units as types · guard() before every motor · AI output is Untrusted</text>
-    <text x="82" y="520" font-size="20" fill="#64748B">github.com/muf-finen/hun-lang · Rust std only · no LLVM</text>
+  <g font-family="Segoe UI, -apple-system, Helvetica Neue, Arial, sans-serif">
+    <text x="84" y="268" font-size="44" font-weight="600" fill="#E6EBF1">A programming language for robot control</text>
+    <text x="84" y="320" font-size="26" fill="#8B97A6">AI output is Untrusted. The only path to a motor is guard().</text>
   </g>
+  <g font-family="Cascadia Mono, SFMono-Regular, Consolas, Menlo, monospace" font-size="20">
+    <circle cx="140" cy="470" r="8" fill="#F2B544"/>
+    <text x="118" y="440" fill="#F2B544">ai()</text>
+    <path d="M148 470 H520" stroke="#F2B544" stroke-width="3" stroke-dasharray="10 8"/>
+    <text x="156" y="506" font-size="17" fill="#8B97A6">propose → present → unwrap_untrusted</text>
+    <path d="M530 446 L580 470 L530 494 Z M630 446 L580 470 L630 494 Z" fill="#3FD6E8"/>
+    <path d="M580 470 V428 M566 428 H594" stroke="#3FD6E8" stroke-width="3" stroke-linecap="round"/>
+    <text x="540" y="412" fill="#3FD6E8">guard()</text>
+    <path d="M630 470 H860" stroke="#3FD6E8" stroke-width="3" marker-end="url(#ac)"/>
+    <text x="880" y="477" fill="#E6EBF1">set joint</text>
+    <path d="M580 494 V570 H860" stroke="#F0565C" stroke-width="2.5" fill="none" marker-end="url(#ar)"/>
+    <text x="600" y="558" fill="#F0565C">REJECT</text>
+    <text x="880" y="577" fill="#E6EBF1">HOLD</text>
+  </g>
+  <text x="1196" y="600" text-anchor="end" font-family="Segoe UI, Arial, sans-serif" font-size="18" fill="#8B97A6">github.com/muf-finen/hun-lang</text>
 </svg>
