@@ -16,6 +16,15 @@ shapes and checks two oracles:
   2. D53 property: a program whose elbow command depends on the
      shoulder AI proposal through control flow must be a compile error;
      the same program steering shoulder itself must not be rejected by D53.
+  3. Origin property (S5, the D69 shape): a reflex guards the shoulder AI
+     proposal and plain values for shoulder in a random order, sets
+     shoulder from some of them, then reads shoulder back and passes it
+     to a fn that sets elbow. The AI value (0.7) must never reach elbow,
+     whatever the order of guards and sets, and both engines must agree.
+     v0.9.0 failed this when a plain guard came after the AI guard (D69
+     review). So the check cannot pass by doing nothing, the run also
+     fails unless some cases refuse elbow for the AI origin and some
+     drive elbow with a plain value.
 
 Deterministic (fixed seed), no network. Needs `rustc` on PATH (or
 HUN_RUSTC). Failing programs are saved under tmp-fuzz/diff/.
@@ -226,6 +235,59 @@ def gen_steer(rng, target):
             f"      let x = 0.0rad\n      {s}\n      set {target} = guard(x, {target})\n    }}\n"
             "    return 0.0rad\n  }\n" + THINK)
 
+# Origin property (oracle 3). The AI proposal is always ORIGIN_AI. The
+# plain literals differ from it, and every readback keeps the value, so an
+# elbow motor equal to ORIGIN_AI can only have come from the AI proposal.
+ORIGIN_AI = "0.7"
+ORIGIN_PLAIN = ["0.10rad", "-0.40rad", "1.20rad", "-2.05rad"]
+ORIGIN_AI_EXPR = ["o", "(o + 0.0rad)", "(o * 1.0)"]
+ORIGIN_READ = ["shoulder", "(shoulder + 0.0rad)", "(shoulder * 1.0)"]
+
+def gen_origin(rng):
+    """A reflex that mixes AI and plain guards and sets for shoulder,
+    then reads shoulder back into a fn that sets elbow."""
+    stmts, guards, sets = [], [], 0
+    pick = lambda ai: rng.choice(ORIGIN_AI_EXPR) if ai else rng.choice(ORIGIN_PLAIN)
+    for _ in range(rng.randrange(2, 6)):
+        k = rng.random()
+        if k < 0.45:
+            g = f"g{len(guards) + 1}"
+            stmts.append(f"      let {g} = guard({pick(rng.random() < 0.5)}, shoulder)")
+            guards.append(g)
+        elif k < 0.75 and guards:
+            stmts.append(f"      set shoulder = {rng.choice(guards)}")
+            sets += 1
+        else:
+            stmts.append(f"      set shoulder = guard({pick(rng.random() < 0.5)}, shoulder)")
+            sets += 1
+    if not sets:
+        stmts.append(f"      set shoulder = guard({pick(rng.random() < 0.5)}, shoulder)")
+    return ("hun 0\nrobot r {\n  joints: shoulder: rad, elbow: rad\n"
+            "  limits: shoulder: -3.0rad..3.0rad, elbow: -3.0rad..3.0rad\n"
+            f"  hold: {rng.choice(['keep', 'zero'])}\n"
+            "  fn drive(x: rad) -> rad {\n    set elbow = guard(x, elbow)\n    return 0.0rad\n  }\n"
+            "  reflex c() -> rad {\n    deadline 0.5s\n"
+            "    if present(proposal_shoulder) {\n      let o = unwrap_untrusted(proposal_shoulder)\n"
+            + "\n".join(stmts) + "\n"
+            f"      if present(shoulder) {{\n        let _v = drive({rng.choice(ORIGIN_READ)})\n      }}\n"
+            "    }\n    return 0.0rad\n  }\n"
+            "  think p() -> dimensionless {\n    deadline 0.5s\n    propose shoulder = ai(\"x\")\n    return 0.0\n  }\n"
+            "  main { print(1) }\n}\n")
+
+def origin_result(out):
+    """('BAD', why) if the AI value reached elbow, else the kind of case:
+    'refused' (elbow rejected for the AI origin), 'plain' (elbow moved to
+    a plain value) or 'other'."""
+    d = json.loads(out)
+    elbow = d.get("motors", {}).get("elbow")
+    if elbow == f"{float(ORIGIN_AI):.2f}rad":
+        return ("BAD", f"shoulder's AI value drove elbow to {elbow}")
+    if any("another joint's AI origin" in r for r in d.get("reject_reasons", [])):
+        return ("refused", None)
+    if elbow is not None and elbow != "0.00rad":
+        return ("plain", None)
+    return ("other", None)
+
 def norm(js):
     try:
         d = json.loads(js)
@@ -261,24 +323,60 @@ def check_diff(exe, rustc, src, idx, tmp, ai):
         return ("FAIL", f"interp rc={irc} {iout}\n  compiled rc={grc} {gout}")
     return (a.get("outcome", "?"), None)
 
+def check_origin(exe, rustc, src, idx, tmp):
+    """(kind, why): kind is 'FAIL' or what origin_result found."""
+    f = os.path.join(tmp, f"o{idx}.hun")
+    open(f, "w", encoding="utf-8").write(src)
+    args = ["--rounds", "1", "--ai", f"shoulder={ORIGIN_AI}", "--json"]
+    irc, iout, _ = run([exe, f] + args)
+    if irc == 2:
+        return ("FAIL", f"interp compile_error: {iout}")
+    kind, why = origin_result(iout)
+    if why:
+        return ("FAIL", f"interp: {why}\n  {iout}")
+    rs = os.path.join(tmp, f"o{idx}.rs")
+    crc, cout, cerr = run([exe, f, "--compile", rs])
+    if crc != 0:
+        return ("FAIL", f"--compile rc={crc}: {cout} {cerr}")
+    binp = os.path.join(tmp, f"o{idx}.bin")
+    r = subprocess.run([rustc, "-O", rs, "-o", binp], capture_output=True, text=True)
+    if r.returncode != 0:
+        return ("FAIL", f"rustc failed: {r.stderr[:400]}")
+    grc, gout, _ = run([binp, f] + args)
+    a, b = norm(iout), norm(gout)
+    if a is None or b is None or a != b or irc != grc:
+        return ("FAIL", f"engines differ: interp rc={irc} {iout}\n  compiled rc={grc} {gout}")
+    return (kind, None)
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cases", type=int, default=60)
     ap.add_argument("--seed", type=int, default=20261218)
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--steer", type=int, default=16)
+    ap.add_argument("--origin", type=int, default=24)
     args = ap.parse_args()
     exe = find_exe()
     rustc = os.environ.get("HUN_RUSTC") or "rustc"
     rng = random.Random(args.seed)
     progs = [(gen_program(rng), rng.choice(["0.5", "-1.3", "2.9", "nan"])) for _ in range(args.cases)]
     steer = [(gen_steer(rng, "elbow"), gen_steer(rng, "shoulder")) for _ in range(args.steer)]
+    origin = [gen_origin(rng) for _ in range(args.origin)]
     save = os.path.join(ROOT, "tmp-fuzz", "diff")
     os.makedirs(save, exist_ok=True)
-    bad, stats = [], {}
+    bad, stats, ostats = [], {}, {}
     with tempfile.TemporaryDirectory() as tmp:
         with cf.ThreadPoolExecutor(max_workers=args.jobs) as ex:
             futs = {ex.submit(check_diff, exe, rustc, s, i, tmp, ai): (i, s) for i, (s, ai) in enumerate(progs)}
+            ofuts = {ex.submit(check_origin, exe, rustc, s, i, tmp): (i, s) for i, s in enumerate(origin)}
+            for fu in cf.as_completed(ofuts):
+                i, s = ofuts[fu]
+                kind, why = fu.result()
+                ostats[kind] = ostats.get(kind, 0) + 1
+                if kind == "FAIL":
+                    p = os.path.join(save, f"origin-o{i}-seed{args.seed}.hun")
+                    open(p, "w", encoding="utf-8").write(s)
+                    bad.append(f"origin {i}: {why}\n  saved={p}")
             for fu in cf.as_completed(futs):
                 i, s = futs[fu]
                 kind, why = fu.result()
@@ -297,13 +395,15 @@ def main():
                     p = os.path.join(save, f"steer-{label}-s{k}-seed{args.seed}.hun")
                     open(p, "w", encoding="utf-8").write(src)
                     bad.append(f"steer {k} {label}: rc={rc} D53={'yes' if hit else 'no'} (want {'yes' if want_d53 else 'no'}) saved={p}")
-    print(f"diff cases={args.cases} seed={args.seed} outcomes={dict(sorted(stats.items()))} steer_pairs={args.steer}")
+    if args.origin and not (ostats.get("refused") and ostats.get("plain")):
+        bad.append(f"origin cases did not cover both a refused and a plain elbow: {ostats}")
+    print(f"diff cases={args.cases} seed={args.seed} outcomes={dict(sorted(stats.items()))} steer_pairs={args.steer} origin={dict(sorted(ostats.items()))}")
     if bad:
         for b in bad[:10]:
             print("BAD " + b)
         print(f"DIFF FUZZ FAIL: {len(bad)}")
         sys.exit(1)
-    print("DIFF FUZZ OK (interpreter == compiled; D53 property holds)")
+    print("DIFF FUZZ OK (interpreter == compiled; D53 and origin properties hold)")
 
 if __name__ == "__main__":
     main()
