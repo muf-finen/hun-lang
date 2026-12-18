@@ -65,7 +65,7 @@ Each entry below records what was decided at the time and is not edited afterwar
 | D66 | Dual license MIT OR Apache-2.0 | In use from the next release |
 | D67 | Step rate measured by HUN (`min_period`) | Approved 2026-12-18; implemented for the next release |
 | D68 | Bounded record of spent AI values | Approved 2026-12-18; implemented for the next release |
-| D69 | Draft: per-joint outcome in `StepReport` | Proposed, awaiting the owner |
+| D69 | Per-joint outcome in `StepReport` | Approved 2026-12-18; implemented for the next release |
 
 The "Not yet decided" section below is out of date. For open work see `ROADMAP.md`.
 
@@ -742,13 +742,20 @@ Result:
 - All 142 tests, both safety suites (60/60), the M5 differential tests and `scripts/diff_fuzz.py` pass. The ROS 2 bridge with 3 proposals per step stayed at about 3 MB resident over 1,000,000 steps (3,068 kB to 3,144 kB; 108 MB at 400,000 steps on v0.9.0). `mujoco_pick3` with 4 AI proposals per round, 100,000 rounds: peak RSS 11.0 MiB in the interpreter and 11.0 MiB compiled, against 34.5 MiB and 33.9 MiB on v0.9.0 code.
 - Hosts see no difference: no program could reach the new reject path.
 
-## D69 — Draft: report per joint what each step did, so a HOLD is not read as an applied AI target (2026-12-18) — **proposed, awaiting the owner**
+## D69 — Report per joint what each step did, so a HOLD is not read as an applied AI target (2026-12-18) — **approved by the owner 2026-12-18**
 Problem: when a sensor the program reads is missing, HOLD applies and the AI target is not used, but `StepReport::verdict` is `Accepted` (`Held` means a trap). A host that logs on the verdict alone records the held step as applied (SAFETY_CONTRACT N11; `integrations/ros2/README.md`).
-Proposal (draft; nothing is implemented):
+Proposal (as drafted and approved; the Result below says what was built):
 - Add `outcomes` to `StepReport`, one entry per declared joint in declaration order: `Commanded` (a value passed `guard` this step, with whether it came from an AI proposal), `Held` (with the reason, for example missing sensor), `Rejected` (with the guard's reason) or `Unchanged` (nothing commanded this step).
 - The bridge's `step` reply gets the same list as a JSON field. The `Verdict` enum does not change.
 - To compute `Held` per joint, the runtime must record which joints each HOLD applied to; today the hold lines do not name joints (for example `HOLD(keep) (missing sensor)`). That is the main work.
 Options considered: a new `Verdict` variant such as `AcceptedWithHold`: rejected, because every host that matches on `Verdict` would break, and it still would not say which joint held.
 Cost: adding a public field to `StepReport` breaks a host that builds `StepReport` values itself (rare). Mark the struct `#[non_exhaustive]` at the same time so later fields do not break anyone. A MINOR version bump.
 Tests written first: a missing sensor gives `Held` for the joints it held and an `Accepted` verdict; a rate-cap reject gives `Rejected` for that joint only; an applied AI target gives `Commanded` from AI.
-Waiting for the owner: approve or reject.
+Decision: the owner approved this draft on 2026-12-18.
+Result:
+- `StepReport::outcomes` has one `JointReport { joint, outcome }` per declared joint, in declaration order. `JointOutcome` is `Commanded { from_ai }`, `Held { reason }`, `Rejected { reason }` or `Unchanged`. Both `StepReport` and `JointOutcome` are `#[non_exhaustive]`.
+- The interpreter records an event per joint as it happens: a successful `set` (AI or not, read from the value that was set), a guard reject or second-set reject, a hold, a trap. The last event wins, with one rule for holds: a hold marks a joint it set to 0, and otherwise only a joint nothing else happened to this step. So with `hold: keep` a joint commanded earlier in the step stays `Commanded`, which is what the motor shows. A trap marks every joint `Held`. A step rejected as too early (D67) marks every joint `Rejected`.
+- The ROS 2 bridge's `step` reply has an `outcomes` list (`{"joint":"j1","outcome":"held","reason":"missing sensor"}`), and the example node names the held joints in its missing-sensor warning. The C ABI and the stateless JSON are unchanged.
+- Tests (they did not compile before the field existed): `joint_outcomes_follow_declaration_order`, `applied_ai_target_is_reported_commanded_from_ai`, `missing_sensor_is_reported_held_while_the_verdict_stays_accepted`, `rate_cap_reject_marks_only_that_joint`, `plain_value_is_commanded_not_from_ai_and_a_trap_holds_every_joint`, `step_too_early_is_reported_rejected_for_every_joint`, and the bridge test `step_reply_lists_per_joint_outcomes` (red before the JSON change).
+- `open` returns no report, so the first step also reports what `main` did at open, as `hold_evidence` already did. Later steps report only themselves (`first_step_carries_what_main_did_at_open_and_later_steps_do_not`).
+- Code review found a bug from D38.2 that v0.9.0 has: `guard` wrote the AI origin onto the joint when the guard ran, not when `set` applied the value. Guarding a plain value for the same joint after an AI one (`let g1 = guard(ai, j)`, `let g2 = guard(0.1rad, j)`, `set j = g1`), or a second plain `set` that was rejected, cleared the origin while the joint held the AI value. The joint then read back as plain, and that value passed `guard` for another joint (SAFETY_CONTRACT S5). Now the value carries its origin (`Val::GuardedAi`) and `set` puts it on the joint, in the interpreter and the transpiled runtime. A separate variant keeps `Val` at 64 bytes: an extra field made it 72, and the compiled hot loop in `serial_deadline_differential_overruns_match_exactly` became about 6 times slower. Tests, red before the fix: `from_ai_follows_the_value_that_was_set_not_the_last_guard`, `ai_origin_is_not_lost_by_guarding_a_plain_value_before_set` (interpreter and compiled binary), `rejected_second_set_does_not_clear_the_ai_origin`.

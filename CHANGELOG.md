@@ -17,6 +17,15 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   S17, N9). `SafetyCore::min_period()` returns the declared value. The CLI
   and compiled binaries ignore it. New syntax, so the next release is a
   MINOR version (0.10.0); programs without it behave as before.
+- **`StepReport::outcomes` says per joint what each step did (D69).** Each
+  declared joint gets `Commanded { from_ai }`, `Held { reason }`,
+  `Rejected { reason }` or `Unchanged`, so a hold for a missing sensor is
+  no longer read as an applied AI target from an `Accepted` verdict
+  (SAFETY_CONTRACT S18, N11). The ROS 2 bridge's `step` reply has the same
+  list as `outcomes`. `Verdict` does not change. `StepReport` and
+  `JointOutcome` are now `#[non_exhaustive]`: a host that built a
+  `StepReport` value itself no longer compiles, and later fields will not
+  break hosts again.
 
 ### Changed
 - **License: MIT OR Apache-2.0 (D66).** From the next release HUN is dual
@@ -26,6 +35,14 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   Releases up to and including v0.9.0 stay MIT only.
 
 ### Fixed
+- **An AI value could drive another joint after a second `guard` (S5).**
+  Since D38.2 `guard` marked a joint as AI-driven when the guard ran, not
+  when `set` applied the value. Guarding a plain value for the same joint
+  after an AI one, or a second `set` that was rejected, cleared the mark
+  while the joint still held the AI value. The joint then read back as
+  plain, and that value could pass `guard` for another joint. Now the mark
+  travels with the value and `set` applies it, in both the interpreter and
+  compiled binaries. Found in code review of D69.
 - **Memory no longer grows with every consumed AI proposal (D68).** The
   record that enforces consume-once (SAFETY_CONTRACT S6) is emptied at the
   start of each round, and any AI value from an earlier round counts as

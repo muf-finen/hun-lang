@@ -25,6 +25,9 @@
 //! if report.verdict == Verdict::Held {
 //!     // trapped: the controller is locked; keep sending report.commands
 //! }
+//! for o in &report.outcomes {
+//!     // log o.joint as Commanded, Held, Rejected or Unchanged (D69)
+//! }
 //! ```
 //!
 //! What the host must do with a [`StepReport`]:
@@ -33,10 +36,14 @@
 //!   the host never makes up a value of its own (invariant 7).
 //! - treat [`Verdict::Held`] as final: the program trapped, HOLD has
 //!   been applied, and every later step returns the same snapshot.
+//! - log what happened to each joint from `outcomes`, not from the
+//!   verdict alone: a hold for a missing sensor leaves the verdict
+//!   `Accepted` (D69).
 //!
 //! HUN is one layer. It does not replace an e-stop, driver torque
 //! limits or a watchdog (SAFETY_CONTRACT).
 
+use crate::checker::JointEvent;
 use crate::{compile_gate, on_big_stack, Outcome, Session};
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
@@ -285,10 +292,44 @@ pub struct MotorCommand {
     pub unit: String,
 }
 
-/// What one control round decided.
+/// What one step did to one joint (D69). Read this, not the verdict
+/// alone, to know whether an AI target was applied: a hold for a missing
+/// sensor leaves the verdict `Accepted`.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub enum JointOutcome {
+    /// A value passed `guard` and was set this step. `from_ai` is true
+    /// when it came from an AI proposal.
+    Commanded { from_ai: bool },
+    /// A hold applied to this joint this step and nothing new was
+    /// commanded: for example a missing sensor the program read, or a
+    /// trap. The value in [`StepReport::commands`] is what HOLD left.
+    Held { reason: String },
+    /// The last attempt to command this joint this step was rejected
+    /// (a guard reject, or the whole step came too early, D67). The hold
+    /// policy decided the motor.
+    Rejected { reason: String },
+    /// Nothing touched this joint this step.
+    Unchanged,
+}
+
+/// One joint's outcome, see [`StepReport::outcomes`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct JointReport {
+    pub joint: String,
+    pub outcome: JointOutcome,
+}
+
+/// What one control round decided. New fields may be added in later
+/// minor versions, so hosts read it and do not build it.
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct StepReport {
     pub verdict: Verdict,
+    /// One entry per declared joint, in declaration order: what this step
+    /// did to it (D69). `open` returns no report, so the first step also
+    /// reports what `main` did at open, as `hold_evidence` does.
+    pub outcomes: Vec<JointReport>,
     /// The motor state to send, in declaration order. Only joints that
     /// have a guarded value appear.
     pub commands: Vec<MotorCommand>,
@@ -355,9 +396,9 @@ impl SafetyController {
         missing.sort();
         nonfinite.sort();
 
-        // One trip to the session worker: the round and the motor state
-        // after it come back in the same reply.
-        let (out, motors) = self.session.step_with_motors(&ai, &sensors);
+        // One trip to the session worker: the round, the motor state after
+        // it and what happened to each joint (D69) come back in one reply.
+        let (out, motors, events) = self.session.step_with_motors(&ai, &sensors);
         let verdict = match out.outcome.as_str() {
             "ok" => Verdict::Accepted,
             "reject" => Verdict::Rejected,
@@ -367,7 +408,8 @@ impl SafetyController {
         if verdict == Verdict::Held {
             self.held = true;
         }
-        self.report(out, &motors, verdict, missing, nonfinite, unknown)
+        let outcomes = self.outcomes(&events, verdict, out.trap.as_deref());
+        self.report(out, &motors, verdict, outcomes, missing, nonfinite, unknown)
     }
 
     fn report(
@@ -375,12 +417,14 @@ impl SafetyController {
         out: Outcome,
         motors: &HashMap<String, f64>,
         verdict: Verdict,
+        outcomes: Vec<JointReport>,
         missing_sensors: Vec<String>,
         nonfinite_sensors: Vec<String>,
         unknown_inputs: Vec<String>,
     ) -> StepReport {
         StepReport {
             verdict,
+            outcomes,
             commands: self.commands_from(motors),
             reject_reasons: out.reject_reasons,
             trap: out.trap,
@@ -392,6 +436,26 @@ impl SafetyController {
             rejects_total: out.rejects,
             overruns_total: out.overruns,
         }
+    }
+
+    fn outcomes(&self, events: &HashMap<String, JointEvent>, verdict: Verdict, trap: Option<&str>) -> Vec<JointReport> {
+        self.joints
+            .iter()
+            .map(|j| {
+                let outcome = match events.get(&j.name) {
+                    Some(JointEvent::Commanded { from_ai }) => JointOutcome::Commanded { from_ai: *from_ai },
+                    Some(JointEvent::Held(r)) => JointOutcome::Held { reason: r.clone() },
+                    Some(JointEvent::Rejected(r)) => JointOutcome::Rejected { reason: r.clone() },
+                    // A held controller with no recorded event (for
+                    // example a lost worker) still held every joint.
+                    None if verdict == Verdict::Held => {
+                        JointOutcome::Held { reason: format!("trap: {}", trap.unwrap_or("session stopped")) }
+                    }
+                    None => JointOutcome::Unchanged,
+                };
+                JointReport { joint: j.name.clone(), outcome }
+            })
+            .collect()
     }
 
     /// The current guarded motor state, in declaration order.
