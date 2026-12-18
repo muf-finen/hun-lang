@@ -7,11 +7,12 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ### Added
 - **`min_period:` lets HUN time session steps itself (D67).** A robot may
-  declare `min_period: 0.02s` after `ratelimits:`. In a `Session` (the
-  typed API, the C ABI session functions and the ROS 2 bridge), a step that
-  starts sooner than that after the previous step that ran is rejected:
-  the round does not run, no joint is commanded, hold applies and the
-  reject is counted. With it, the fastest a joint can move is its cap
+  declare `min_period: 0.018s` after `ratelimits:` (at most 3600s). In a
+  `Session` (the typed API, the C ABI session functions and the ROS 2
+  bridge), a step that starts sooner than that after the previous step that
+  ran is rejected: the round does not run, no joint is commanded, every
+  motor keeps its value (also under `hold: zero`) and the reject is
+  counted. With it, the fastest a joint can move is its cap
   divided by `min_period`, however fast the host loops (SAFETY_CONTRACT
   S17, N9). `SafetyCore::min_period()` returns the declared value. The CLI
   and compiled binaries ignore it. New syntax, so the next release is a

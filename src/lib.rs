@@ -567,6 +567,34 @@ mod tests {
         assert_eq!(out.outcome, "compile_error", "min_period before limits must be a compile error");
     }
 
+    // Review of #82: a huge min_period made `SafetyCore::load` panic in
+    // `Duration::from_secs_f64` instead of returning an error.
+    #[test]
+    fn huge_min_period_is_a_load_error_not_a_panic() {
+        for v in ["1e20s", "99999999999999999999.0s", "3600.5s"] {
+            let src = d67_src(&format!("  min_period: {v}\n"));
+            assert!(parse(&src).is_err(), "min_period {v} must be refused");
+            assert!(crate::safety::SafetyCore::load(&src).is_err(), "load must return an error for {v}");
+        }
+        assert!(parse(&d67_src("  min_period: 3600.0s\n")).is_ok(), "one hour is the largest allowed");
+    }
+
+    // Review of #82: a step that comes too early carries no command, so it
+    // must not move any motor, even under `hold: zero`. Zeroing turned
+    // timer jitter into a jump to 0 and back on the next step.
+    #[test]
+    fn too_early_step_moves_no_motor_even_with_hold_zero() {
+        use crate::safety::{SafetyCore, StepInput, Verdict};
+        let src = d67_src("  min_period: 0.2s\n").replace("hold: keep", "hold: zero");
+        let mut ctl = SafetyCore::load(&src).unwrap().open(&[]).unwrap();
+        assert_eq!(ctl.step(&StepInput::new().propose("shoulder", 1.2)).verdict, Verdict::Accepted);
+        let r = ctl.step(&StepInput::new().propose("shoulder", 1.3));
+        assert_eq!(r.verdict, Verdict::Rejected);
+        assert_eq!(r.commands.iter().find(|c| c.joint == "shoulder").map(|c| c.value), Some(1.2),
+            "an early step must leave the motor where it was: {:?}", r.commands);
+        assert!(r.hold_evidence.iter().all(|h| !h.contains("HOLD(zero)")), "{:?}", r.hold_evidence);
+    }
+
     #[test]
     fn cli_runs_ignore_min_period() {
         let mut ai = HashMap::new();
