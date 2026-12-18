@@ -28,6 +28,22 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   typed API, the C ABI and the bridge.
 
 ### Added
+- **An audit log and a replay tool in the ROS 2 bridge (#58, D74).**
+  `hun-ros2-bridge --audit-log run.jsonl arm3.hun` appends one JSON line
+  per request: the exact inputs, an optional source label (a third
+  `;`-separated field of `step`), monotonic and wall-clock times, and the
+  reply the host got, word for word, so the verdict, each joint's outcome
+  with its reason and the commands are all there. Each record carries the
+  SHA-256 of the line before it. The record is written and flushed before
+  the reply goes out; if that fails, the bridge sends an `error` instead
+  and exits with code 3, so no command leaves without its record.
+  `hun-ros2-bridge --replay arm3.hun run.jsonl` checks the chain, reruns
+  every step and lists the steps whose verdict, per-joint outcome or
+  commands differ, so a log can also be replayed against a changed program.
+  The log is off unless asked for. It added about 10 µs per step at p50
+  and wrote 769 bytes per step in our measurement. `run_demo.py
+  --audit-log`, and the node's `audit_log` and `ai_source` parameters,
+  pass it through.
 - **The C ABI session step reports per joint what it did (D71).**
   `hun_session_step` JSON has an `outcomes` list in the same shape as the
   ROS 2 bridge's reply (`{"joint":"j1","outcome":"held","reason":"missing
@@ -55,6 +71,12 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   catches the v0.9.0 S5 bug, which the older oracles did not.
 
 ### Fixed
+- **The `hold: zero` missing-sensor line said every joint was zeroed.**
+  Rate-limited joints keep their value under `hold: zero` (D39), but the
+  line read `HOLD(zero) (missing sensor)` for them too. It now names both
+  groups, for example `HOLD(zero) (missing sensor) zeroed wrist; kept
+  shoulder (ratelimits, D39)`. A robot without rate-limited joints logs the
+  same text as before. The motor values were already right.
 - **The ROS 2 bridge exited silently on a request line that was not valid
   UTF-8.** It now answers that line with an error and keeps reading.
 - **The ROS 2 bridge took about 20 seconds to answer one line with 150,000
