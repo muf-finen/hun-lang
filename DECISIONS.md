@@ -530,3 +530,11 @@ red-team เจอ 3 root cause (7 ไฟล์ breach, 51 หยุดถูก
 สาเหตุ macOS cancel (ไม่ใช่โค้ด): annotation ของ GitHub บนทุก job ที่ถูก cancel = arm64 hosted pool ไม่มี runner (4/20 job ใน ci.yml); แก้ ci.yml ใน PR #39 (`macos-15-intel`, `timeout-minutes: 30`, ไม่เพิ่ม retry) และ release.yml ใน PR #40; x86_64 ตรงกับ artifact ที่ส่งจริง (v0.6.2 macOS = Mach-O x86_64). ข้อจำกัด: macos-15-intel เป็น image x86_64 ตัวสุดท้าย (เลิก ส.ค. 2027) → ต้องวางแผน arm64/universal ก่อน
 บทเรียน gate: รัน gate.cmd ใน worktree พัง (CARGO_HOME/RUSTUP_HOME ผูกกับ root ของ checkout หลัก) และ `cmd //c` จาก git-bash ให้ rc=0 โดยไม่ได้รันอะไร → นับเฉพาะ log ที่มี `GATE PASS`
 ขอบเขต: ไม่แก้ tag/release เก่า, ไม่ย้าย tag, ไม่ force-push; ไม่มีการเปลี่ยนพฤติกรรมภาษา
+
+## D55 — `--compile` ต้องรับ fn ที่กำหนดค่าให้พารามิเตอร์ใหม่ (2026-12-18)
+(D52 อยู่บน `chief/d52-correction`, D53/D54 อยู่บน PR #45/#44 ที่ยังไม่ merge)
+ปัญหา (รันจริงบน main 231f961): interpreter ถือว่าพารามิเตอร์ของ fn เป็นตัวแปรธรรมดา (SPEC §7: กำหนดค่าใหม่ได้ถ้าชนิดและหน่วยเดิม) แต่ codegen ประกาศพารามิเตอร์ใน Rust แบบ immutable — `--compile` ตอบ 0 แล้ว rustc ล้มด้วย E0594 จึงเป็นโปรแกรมที่ interpreter รันได้แต่ compiler (M5) ใช้ไม่ได้ ไม่มีเทสจับเพราะ corpus ไม่มีรูปนี้
+ตัดสิน: ประกาศพารามิเตอร์เป็น `mut` (พร้อม `#[allow(unused_mut)]`) ไม่เปลี่ยนภาษา ไม่เปลี่ยนพฤติกรรม interpreter
+พบโดย: differential fuzzer ที่สร้างโปรแกรมมี user fn, return/break ซ้อน และเทียบ interpreter กับ binary ที่ compile (40 เคสแรก ล้ม 17 เคส ด้วยสาเหตุนี้สาเหตุเดียว)
+หลักฐาน: test `compiled_matches_interpreter_fn_param_assign` (RED บน main: rustc E0594; GREEN หลังแก้); cargo test 80+1+1+8+8 ok, gate suites 60/60, gate_extra PASS, fuzz 300 + grammar 120 controlled, property 200 failures=0
+

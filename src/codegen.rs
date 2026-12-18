@@ -609,7 +609,9 @@ impl<'a> Gen<'a> {
         let params: Vec<String> = f.params.iter().map(|(n, _)| {
             rust_ident(n).unwrap_or_else(|_| "x".into())
         }).collect();
-        out.push(format!("fn {}_fn(ctx: &mut Ctx, {}) -> Result<Val, String> {{ let __reflex__ = {}; if ctx.depth >= 64 {{ ctx.trap(format!(\"call depth limit (64) exceeded\")); return Ok(Val::Missing); }} ctx.depth += 1; let __r = (|| -> Result<Val, String> {{", gen_name, params.iter().map(|p| format!("{}: Val", p)).collect::<Vec<_>>().join(", "), is_reflex));
+        // D55: parameters are ordinary HUN variables (SPEC section 7) and may
+        // be reassigned, so bind them `mut` like the interpreter allows.
+        out.push(format!("#[allow(unused_mut)]\nfn {}_fn(ctx: &mut Ctx, {}) -> Result<Val, String> {{ let __reflex__ = {}; if ctx.depth >= 64 {{ ctx.trap(format!(\"call depth limit (64) exceeded\")); return Ok(Val::Missing); }} ctx.depth += 1; let __r = (|| -> Result<Val, String> {{", gen_name, params.iter().map(|p| format!("mut {}: Val", p)).collect::<Vec<_>>().join(", "), is_reflex));
         // bind params to hun names
         for (i, (n, _)) in f.params.iter().enumerate() {
             self.bind(out, n, &params[i]);
