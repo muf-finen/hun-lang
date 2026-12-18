@@ -5,7 +5,7 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ## [Unreleased]
 
-### Changed (needs owner approval: language semantics, D53)
+### Changed (language semantics, D53; approved by the owner 2026-12-18)
 - **An AI value can no longer steer another joint through control flow.**
   A comparison on an unwrapped proposal yields a plain `bool` (D35.2),
   and `if`/`for` could launder it: `for i in 0..<400 { if o > x { x = x +
@@ -17,6 +17,9 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   checks still compile. Residual channels documented: `present`,
   `guarded_ok`, `overruns()`. Every `.hun` file in the repo keeps its
   `--check` verdict. Test: `ai_value_cannot_steer_another_joint_through_control_flow`.
+  A program that used one joint's AI value to steer another no longer
+  compiles; the next release is a MINOR bump and its notes list this under
+  Breaking changes (docs/RELEASING.md).
 
 ### Fixed
 - **`return` nested inside `if`/`for` in a user fn now returns (D54).**
