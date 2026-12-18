@@ -1,0 +1,96 @@
+name: macOS arm64 evidence
+
+# Roadmap item 11 / D51: CI and release build macOS on macos-15-intel,
+# GitHub's last x86_64 image (retires Aug 2027). Before moving the shipped
+# artifact to arm64 or universal we need evidence, collected here without
+# touching the PR gate (ci.yml) or the release (release.yml):
+#   1. cross-build: on the intel runner, build aarch64-apple-darwin and a
+#      universal (x86_64 + arm64) binary with the release toolchain pin.
+#      Needs no arm64 runner, so it is not hit by the arm64 capacity
+#      cancellations recorded in D51.
+#   2. arm64-native: on an arm64 runner, run the full test suite, the M5
+#      differential, the safety suites and the differential fuzz natively,
+#      then run the safety suites again with the binaries cross-built in 1.
+#      If this job is cancelled with "not acquired by Runner", that is the
+#      capacity evidence itself; it does not block any PR.
+# Runs weekly, on demand, and on PRs that change this file.
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/macos-arm64.yml
+
+permissions:
+  contents: read
+
+jobs:
+  cross-build:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust (pinned like release.yml)
+        uses: dtolnay/rust-toolchain@1.100.1
+        with:
+          targets: x86_64-apple-darwin,aarch64-apple-darwin
+      - name: Build x86_64 and aarch64
+        run: |
+          cargo build --release --target x86_64-apple-darwin
+          cargo build --release --target aarch64-apple-darwin
+      - name: Universal binary (lipo) and architecture check
+        run: |
+          mkdir -p dist
+          cp target/aarch64-apple-darwin/release/hun-interp dist/hun-interp-macos-arm64
+          lipo -create -output dist/hun-interp-macos-universal \
+            target/x86_64-apple-darwin/release/hun-interp \
+            target/aarch64-apple-darwin/release/hun-interp
+          lipo -archs dist/hun-interp-macos-arm64
+          lipo -archs dist/hun-interp-macos-universal
+          test "$(lipo -archs dist/hun-interp-macos-arm64)" = "arm64"
+          archs="$(lipo -archs dist/hun-interp-macos-universal)"
+          case "$archs" in *x86_64*arm64*|*arm64*x86_64*) ;; *) echo "bad archs: $archs"; exit 1;; esac
+          # The universal binary's x86_64 slice runs natively here.
+          dist/hun-interp-macos-universal --version
+          (cd dist && shasum -a 256 hun-interp-macos-arm64 hun-interp-macos-universal)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-cross-built
+          path: dist/*
+          retention-days: 14
+
+  arm64-native:
+    needs: cross-build
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Runner architecture
+        run: |
+          uname -m
+          test "$(uname -m)" = "arm64"
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cargo.lock version must match Cargo.toml
+        run: python3 scripts/gate_extra.py
+      - name: Library and integration tests (native arm64)
+        run: cargo test --release
+      - name: M5 differential (transpiled vs interpreter, all corpus)
+        run: cargo test --release --test m5_diff -- --nocapture
+      - name: Safety suites vs expected (native arm64 build)
+        run: python3 scripts/gate_suites.py target/release/hun-interp
+      - name: Differential fuzz (generated programs, interpreter vs compiled)
+        run: python3 scripts/diff_fuzz.py --cases 150 --jobs 3
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-cross-built
+          path: cross
+      - name: Safety suites vs expected (binaries cross-built on intel)
+        run: |
+          chmod +x cross/hun-interp-macos-arm64 cross/hun-interp-macos-universal
+          cross/hun-interp-macos-arm64 --version
+          cross/hun-interp-macos-universal --version
+          python3 scripts/gate_suites.py cross/hun-interp-macos-arm64
+          python3 scripts/gate_suites.py cross/hun-interp-macos-universal
