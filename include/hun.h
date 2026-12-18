@@ -53,8 +53,10 @@ void *hun_session_open(const char *source, const char *seeds_kv,
  * Read it, not "outcome" alone, before logging an AI target as applied:
  * a hold for a missing sensor leaves "outcome" at "ok". Later versions
  * may add outcome kinds and keys. Treat a kind you do not know, and a
- * joint missing from the list, as not commanded. A dead or closed handle
- * gives an empty list. hun_run_json has no "outcomes".
+ * joint missing from the list, as not commanded. A NULL, unknown or
+ * closed handle gives an empty list; a session that trapped, or whose
+ * worker stopped, lists every joint as "held" with the trap reason.
+ * hun_run_json has no "outcomes".
  * Threading: calls on the same handle may come from any thread; they
  * are serialized internally. close during an in-flight step is safe
  * (the step completes, later steps trap). */

@@ -1,4 +1,4 @@
-//! D70: the C ABI session step reports per joint what the step did (D69),
+//! D71: the C ABI session step reports per joint what the step did (D69),
 //! in the same JSON shape as the ROS 2 bridge's `step` reply. Without it a
 //! C host sees `"outcome":"ok"` for a step where a missing sensor held
 //! every joint and the AI target was not applied (SAFETY_CONTRACT N11).
@@ -30,23 +30,48 @@ fn step(h: *mut std::ffi::c_void, ai: &str, sensors: &str) -> String {
     take(hun_session_step(h, c(ai).as_ptr(), c(sensors).as_ptr()))
 }
 
-/// The `"outcomes"` array of a step reply, as text.
-fn outcomes(json: &str) -> &str {
-    let start = json.find("\"outcomes\":[").unwrap_or_else(|| panic!("no \"outcomes\" in {json}"));
-    let rest = &json[start..];
-    // Reasons never contain "}]", so the array ends at the first "}]" or
-    // is empty ("[]").
-    let end = if rest.starts_with("\"outcomes\":[]") { "\"outcomes\":[]".len() } else { rest.find("}]").unwrap() + 2 };
-    &rest[..end]
+/// The text from `from` (an opening `[` or `{`) to its matching closing
+/// bracket, skipping brackets inside JSON strings.
+fn balanced(s: &str, from: usize) -> &str {
+    let (mut depth, mut in_str, mut escaped) = (0usize, false, false);
+    for (i, ch) in s[from..].char_indices() {
+        if in_str {
+            match ch {
+                _ if escaped => escaped = false,
+                '\\' => escaped = true,
+                '"' => in_str = false,
+                _ => {}
+            }
+            continue;
+        }
+        match ch {
+            '"' => in_str = true,
+            '[' | '{' => depth += 1,
+            ']' | '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return &s[from..from + i + 1];
+                }
+            }
+            _ => {}
+        }
+    }
+    panic!("unbalanced JSON from byte {from}: {s}");
+}
+
+/// The `"outcomes"` array of a step reply, as text, key included.
+fn outcomes(json: &str) -> String {
+    let key = "\"outcomes\":";
+    let start = json.find(key).unwrap_or_else(|| panic!("no \"outcomes\" in {json}"));
+    format!("{key}{}", balanced(json, start + key.len()))
 }
 
 /// One joint's entry in the `"outcomes"` array.
-fn entry<'a>(json: &'a str, joint: &str) -> &'a str {
+fn entry(json: &str, joint: &str) -> String {
     let arr = outcomes(json);
     let key = format!("{{\"joint\":\"{joint}\",");
     let start = arr.find(&key).unwrap_or_else(|| panic!("no entry for {joint} in {arr}"));
-    let end = arr[start..].find('}').unwrap() + start + 1;
-    &arr[start..end]
+    balanced(&arr, start).to_string()
 }
 
 #[test]
@@ -119,5 +144,18 @@ fn c_abi_dead_handle_reports_no_joint_outcomes() {
 #[test]
 fn stateless_hun_run_json_is_unchanged() {
     let j = take(hun_run_json(c(ARM3).as_ptr(), 1, c("j1=0.1").as_ptr(), c("q1=0,q2=0,q3=0").as_ptr()));
-    assert!(!j.contains("\"outcomes\""), "hun_run_json keeps no per-joint report (D70): {j}");
+    assert!(!j.contains("\"outcomes\""), "hun_run_json keeps no per-joint report (D71): {j}");
+}
+
+#[test]
+fn c_abi_dead_handle_reply_has_the_keys_of_a_live_reply() {
+    let h = open(ARM3, "j1=0,j2=0,j3=0");
+    let live = step(h, "", "q1=0,q2=0,q3=0");
+    hun_session_close(h);
+    let dead = step(h, "", "");
+    for key in ["\"schema\":", "\"outcome\":", "\"lines\":", "\"motors\":", "\"motors_exact\":", "\"reject_reasons\":", "\"rejects\":",
+                "\"overruns\":", "\"trap\":", "\"hold\":", "\"outcomes\":", "\"error\":"] {
+        assert!(live.contains(key), "live reply lacks {key}: {live}");
+        assert!(dead.contains(key), "dead-handle reply lacks {key}: {dead}");
+    }
 }

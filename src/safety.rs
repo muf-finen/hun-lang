@@ -379,7 +379,7 @@ pub(crate) fn verdict_of(outcome: &str) -> Verdict {
 
 /// One report per joint, in the order given (declaration order), from a
 /// step's joint events (D69). Shared by [`SafetyController::step`] and the
-/// C ABI session step (D70), so both say the same thing about a step.
+/// C ABI session step (D71), so both say the same thing about a step.
 pub(crate) fn joint_reports<'a>(
     joints: impl Iterator<Item = &'a str>,
     events: &HashMap<String, JointEvent>,

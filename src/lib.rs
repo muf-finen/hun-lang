@@ -343,7 +343,7 @@ pub fn run_file(path: &str, rounds: usize) -> Result<Outcome, String> {
 pub(crate) type JointEvents = HashMap<String, checker::JointEvent>;
 
 enum SessionCmd {
-    // D70: the reply also says what happened to each joint, for the C ABI
+    // D71: the reply also says what happened to each joint, for the C ABI
     // session step. `Session::step` drops that part.
     Step { ai: HashMap<String, f64>, sensors: HashMap<String, f64>, reply: std::sync::mpsc::Sender<(Outcome, JointEvents)> },
     // The typed safety API's step: the same round, answered with the exact
@@ -444,7 +444,7 @@ impl Session {
 
     /// [`Session::step`], answered together with what happened to each
     /// joint (D69; joints that nothing touched are absent). Used by the C
-    /// ABI session step (D70). A locked session answers with the events
+    /// ABI session step (D71). A locked session answers with the events
     /// of the step that trapped, as its outcome is that step's snapshot.
     pub(crate) fn step_with_events(&mut self, ai: &HashMap<String, f64>, sensors: &HashMap<String, f64>) -> (Outcome, JointEvents) {
         let gone = || Outcome {

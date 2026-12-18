@@ -66,7 +66,7 @@ fn esc(s: &str) -> String {
     out
 }
 
-/// D70: a session step's per-joint outcomes (D69) as a JSON array, in the
+/// D71: a session step's per-joint outcomes (D69) as a JSON array, in the
 /// ROS 2 bridge's shape: `{"joint":"j1","outcome":"commanded","from_ai":true}`,
 /// `"held"` and `"rejected"` with a `"reason"`, or `"unchanged"`. The
 /// match is exhaustive inside this crate, so a new `JointOutcome` variant
@@ -89,7 +89,7 @@ fn joint_outcomes_json(reports: &[crate::safety::JointReport]) -> String {
 }
 
 /// The schema-v1 JSON for an outcome (the CLI's `--json` shape; motors
-/// already carry unit suffixes). `joint_outcomes` adds the D70
+/// already carry unit suffixes). `joint_outcomes` adds the D71
 /// `"outcomes"` array, which only a session step has.
 fn outcome_to_json(o: &crate::Outcome, joint_outcomes: Option<&[crate::safety::JointReport]>) -> String {
     let lines: Vec<String> = o.lines.iter().map(|l| format!("\"{}\"", esc(l))).collect();
@@ -202,7 +202,9 @@ fn to_cstring(json: String) -> *mut c_char {
 }
 
 fn trap_json(msg: &str) -> String {
-    format!("{{\"schema\":1,\"outcome\":\"trap\",\"lines\":[],\"motors\":{{}},\"rejects\":0,\"overruns\":0,\"trap\":\"{}\",\"hold\":[],\"outcomes\":[],\"error\":null}}", msg)
+    // Same keys as a live session step reply (schema v1 + D71), so a host
+    // reads every reply the same way. No joints are known here.
+    format!("{{\"schema\":1,\"outcome\":\"trap\",\"lines\":[],\"motors\":{{}},\"motors_exact\":{{}},\"reject_reasons\":[],\"rejects\":0,\"overruns\":0,\"trap\":\"{}\",\"hold\":[],\"outcomes\":[],\"error\":null}}", esc(msg))
 }
 
 // D40 red-team fix: handles are (slot << 32) | generation validated
@@ -319,7 +321,7 @@ pub extern "C" fn hun_session_step(
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
         let mut sess = sess_arc.lock().unwrap_or_else(|e| e.into_inner());
         let (out, events) = sess.step_with_events(&ai, &sensors);
-        // D70: the same per-joint report as `SafetyController::step`.
+        // D71: the same per-joint report as `SafetyController::step`.
         let verdict = crate::safety::verdict_of(&out.outcome);
         let reports = crate::safety::joint_reports(out.joint_order.iter().map(String::as_str), &events, verdict, out.trap.as_deref());
         outcome_to_json(&out, Some(&reports))

@@ -42,6 +42,10 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   Releases up to and including v0.9.0 stay MIT only.
 
 ### Fixed
+- **The C ABI error reply for a dead session handle had fewer keys.** A
+  NULL, unknown or closed handle passed to `hun_session_step` now gets
+  `motors_exact`, `reject_reasons` and `outcomes` like a live reply, and
+  its message is JSON-escaped (D71).
 - **An AI value could drive another joint after a second `guard` (S5).**
   Since D38.2 `guard` marked a joint as AI-driven when the guard ran, not
   when `set` applied the value. Guarding a plain value for the same joint
