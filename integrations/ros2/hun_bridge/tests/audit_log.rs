@@ -372,3 +372,24 @@ fn usage_errors_exit_64() {
         assert_eq!(code, 64, "{args:?}");
     }
 }
+
+#[test]
+fn replay_paces_a_min_period_program_at_the_logged_times() {
+    // D67: steps closer than min_period are rejected. The live run waits
+    // 30 ms between steps; an unpaced replay would send them back to back.
+    let timed = ARM3.replace("  hold: keep\n", "  min_period: 0.02s\n  hold: keep\n");
+    assert_ne!(timed, ARM3);
+    let sink = Shared::default();
+    let core = SafetyCore::load(&timed).unwrap();
+    let mut b = Bridge::with_audit(core, "timed.hun", AuditLog::new(Box::new(sink.clone()))).unwrap();
+    reply(&mut b, "open j1=0,j2=0,j3=0");
+    for i in 1..=5 {
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        let r = reply(&mut b, &format!("step j1={};q1=0,q2=0,q3=0", 0.05 * i as f64));
+        assert!(r.contains("\"verdict\":\"accepted\""), "live step {i}: {r}");
+    }
+    let paced = replay(&timed, &sink.text(), true);
+    assert_eq!((paced.exit_code(), paced.differ), (0, 0), "{}", paced.text);
+    let rushed = replay(&timed, &sink.text(), false);
+    assert_eq!(rushed.exit_code(), 1, "without pacing the steps come too early: {}", rushed.text);
+}

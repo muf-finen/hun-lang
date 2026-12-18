@@ -79,6 +79,10 @@ class _Publisher:
         GRAPH.publish(self.topic, msg)
 
 
+# Parameter values a test sets in place of the defaults (test_audit_log.py).
+PARAMS = {}
+
+
 class Node:
     def __init__(self, name):
         self._name = name
@@ -86,7 +90,7 @@ class Node:
         self.timers = []
 
     def declare_parameter(self, name, default):
-        return _Param(default)
+        return _Param(PARAMS.get(name, default))
 
     def create_publisher(self, _type, topic, _qos):
         return _Publisher(topic)

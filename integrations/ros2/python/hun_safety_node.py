@@ -46,7 +46,11 @@ class HunSafetyNode(Node):
         sensors = list(param("sensors", ["q1", "q2", "q3"]))
         command_topic = param("command_topic", "/forward_position_controller/commands")
 
-        self.bridge = HunBridge(program, bridge_path)
+        # D74: an audit log path makes the bridge record every step; the
+        # label names the AI in each record.
+        audit_log = param("audit_log", "") or None
+        ai_source = param("ai_source", "") or None
+        self.bridge = HunBridge(program, bridge_path, audit_log)
         if joints != self.bridge.joints:
             raise RuntimeError(f"joints parameter {joints} must match the HUN program's joint order {self.bridge.joints}")
         self.loop = SafetyLoop(
@@ -54,6 +58,7 @@ class HunSafetyNode(Node):
             dict(zip(joints, sensors)),
             float(param("sensor_timeout", 0.1)),
             float(param("proposal_timeout", 0.5)),
+            ai_source,
         )
         self.cmd_pub = self.create_publisher(Float64MultiArray, command_topic, 10)
         self.event_pub = self.create_publisher(String, "/hun/safety_events", 10)

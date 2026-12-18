@@ -50,15 +50,19 @@ class BridgeError(RuntimeError):
 class HunBridge:
     """One `hun-ros2-bridge` process for one HUN program."""
 
-    def __init__(self, program=DEFAULT_PROGRAM, bridge=None):
+    def __init__(self, program=DEFAULT_PROGRAM, bridge=None, audit_log=None):
+        """audit_log: path of a JSON Lines audit log the bridge appends to
+        (D74). With a log, the bridge refuses to start when it cannot open
+        the file, and stops (no more commands) when a write fails."""
         bridge = bridge or default_bridge_path()
         if not bridge or not os.path.exists(bridge):
             raise BridgeError(
                 "hun-ros2-bridge not built: run "
                 "cargo build --release --manifest-path integrations/ros2/hun_bridge/Cargo.toml"
             )
+        args = [bridge] + (["--audit-log", audit_log] if audit_log else []) + [program]
         self.proc = subprocess.Popen(
-            [bridge, program],
+            args,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             text=True,
@@ -88,8 +92,13 @@ class HunBridge:
     def open(self, seeds):
         return self._ask("open " + _kv(seeds))
 
-    def step(self, proposals, sensors):
-        return self._ask("step " + _kv(proposals) + ";" + _kv(sensors))
+    def step(self, proposals, sensors, source=None):
+        """source: optional label for where the proposals came from; the
+        audit log records it (1 to 64 of A-Z a-z 0-9 _ . : / -)."""
+        line = "step " + _kv(proposals) + ";" + _kv(sensors)
+        if source:
+            line += ";" + source
+        return self._ask(line)
 
     def close(self):
         try:
@@ -114,8 +123,11 @@ class SafetyLoop:
     an AI proposal older than proposal_timeout seconds is dropped.
     """
 
-    def __init__(self, bridge, joint_to_sensor, sensor_timeout=0.1, proposal_timeout=0.5):
+    def __init__(self, bridge, joint_to_sensor, sensor_timeout=0.1, proposal_timeout=0.5, source=None):
         self.bridge = bridge
+        # Label sent with every step that carries proposals, for the
+        # bridge's audit log (D74). HUN itself does not use it.
+        self.source = source
         self.joint_to_sensor = dict(joint_to_sensor)
         self.sensor_timeout = sensor_timeout
         self.proposal_timeout = proposal_timeout
@@ -164,7 +176,7 @@ class SafetyLoop:
             j: v for j, (v, ts) in self.proposals.items() if t - ts <= self.proposal_timeout
         }
         try:
-            reply = self.bridge.step(proposals, sensors)
+            reply = self.bridge.step(proposals, sensors, self.source if proposals else None)
         except BridgeError as e:
             self.last_error = {"type": "error", "message": str(e)}
             return None, self.last_error
