@@ -730,6 +730,8 @@ fn main() {
     for _ in 0..rounds {
         if !ctx.alive { break; }
         ctx.anchor_rates();
+        // D73 mirror: a proposal lives for one round.
+        ctx.proposals.clear();
         // think
         if let Err(e) = hun_think(&mut ctx) { ctx.trap(format!("runtime error in think: {e}")); }
         if ctx.alive {

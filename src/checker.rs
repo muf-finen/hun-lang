@@ -1057,6 +1057,12 @@ impl<'a> Interp<'a> {
         self.rounds += 1;
         // D38.1: new control round -> new ratelimit anchor.
         self.anchor_rates();
+        // D73: a proposal lives for one round (SPEC section 6: "kept for
+        // the next reflex round"). One that this round's reflex did not
+        // use, because a sensor was missing or a branch skipped it, must
+        // not reach a motor in a later round when the AI has stopped
+        // sending it. think re-proposes below if the AI still answers.
+        self.proposals.clear();
         // think
         if let Some(t) = self.robot.thinks.first() {
             let start = std::time::Instant::now();
