@@ -9,6 +9,7 @@ Updated 2026-12-18 (v0.9.0). Open items only. For closed items see `CHANGELOG.md
 
 - `hold: zero` logs `HOLD(zero) (missing sensor)` even for rate-limited joints, which it keeps (D39). The motor value is right; the log line overstates what happened.
 - When a sensor the program reads is missing, HOLD applies but the step's verdict is `Accepted` (SAFETY_CONTRACT N11). A host that logs only the verdict records a held step as applied.
+- No watchdog for a host that stops stepping. A `Session` acts only when the host calls `step`, so if the host loop hangs, the last commands stay on the motors until the motor driver's own timeout acts. `min_period:` (D67) covers steps that come too fast, not steps that stop coming. Keep a command timeout in the driver or firmware.
 - A sensor key spelled `ai:<joint>` is read as that joint's AI proposal when no `AiProvider` is set (the legacy D17 channel). It still has to pass `guard`, but a host cannot use that name for a real sensor. Pinned by `gap_sensor_map_key_ai_prefix_acts_as_a_proposal_but_stays_guarded`.
 
 ## Performance and memory
