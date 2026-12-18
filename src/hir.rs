@@ -1310,7 +1310,277 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
         walk_stmts(&t.body, &mut out, &eff_of, p, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new(), Some((t.name.as_str(), &t.ret)), &mut var_tys, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new());
     }
     walk_stmts(&p.main_body, &mut out, &eff_of, p, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new(), None, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new());
+    // D53: implicit flow runs last so every program that an earlier rule
+    // already rejected keeps its first (reported) message unchanged.
+    out.extend(implicit_flow_violations(p));
     out
+}
+
+/// D53 — AI value steering another joint through control flow.
+///
+/// The explicit rules above (plus the runtime origin backstop, S4/S5)
+/// bind an unwrapped proposal to its source joint through let/assign/
+/// arithmetic and joint readbacks. A comparison, however, yields a plain
+/// `bool` (D35.2) and a branch carries no value at all, so before D53 an
+/// AI value could be laundered through control flow:
+/// `for i in 0..<400 { if o > x { x = x + 0.01rad } }` copied the
+/// shoulder proposal onto elbow to within 0.01rad, invisible to both
+/// the explicit checks and the runtime.
+///
+/// This pass tracks, for every variable and joint readback, two sets of
+/// AI origins: `e` (explicit data flow, already enforced elsewhere) and
+/// `i` (implicit: the value depends on an origin through a condition, a
+/// bool/i32 derived from it, or a `return`/`break` taken under such a
+/// condition, which makes every later statement conditional). Any
+/// value whose type is not a unit-carrying number (bool, i32, unknown)
+/// folds `e` into `i`, because the runtime keeps no origin on it.
+/// A `set J` under a control context, or with a guarded value, whose
+/// implicit origins include a joint other than `J` is a compile error.
+/// User fns are analysed at each call site with the caller's context
+/// and argument origins. Same-joint steering stays legal.
+///
+/// Deliberately NOT taint sources (documented residual channels, D53):
+/// `present(..)` and `guarded_ok(..)` (one fixed bit: whether a proposal
+/// exists or a guard accepted; the AI can already choose that bit by
+/// proposing or not, so testing it adds no steering power) and
+/// `overruns()` (wall-clock timing). A comparison on the value itself is
+/// a source: that is where the program, not the AI, picks the question. Sensors are host inputs
+/// (N5), not AI values. The analysis is conservative: branches join by
+/// union, loops iterate to a fixed point, and a joint ever commanded from
+/// an AI-dependent value anywhere is AI-dependent wherever it is read
+/// back (motor state persists across rounds).
+pub fn implicit_flow_violations(p: &HProgram) -> Vec<String> {
+    use std::collections::{BTreeMap, BTreeSet};
+    type Set = BTreeSet<String>;
+
+    #[derive(Clone, PartialEq, Default, Debug)]
+    struct T { e: Set, i: Set }
+    impl T {
+        fn join(&mut self, o: &T) { self.e.extend(o.e.iter().cloned()); self.i.extend(o.i.iter().cloned()); }
+        fn all(&self) -> Set { self.e.union(&self.i).cloned().collect() }
+        fn under(mut self, pc: &Set) -> T { self.i.extend(pc.iter().cloned()); self }
+        // bool / i32 / unknown carry no runtime origin: explicit -> implicit
+        fn fold(mut self, ty: &crate::checker::Ty) -> T {
+            use crate::checker::Ty;
+            if !matches!(ty, Ty::F64(_) | Ty::F64P(_, _) | Ty::Untrusted(_, _) | Ty::Value(_) | Ty::Guarded(_, _)) {
+                let e = std::mem::take(&mut self.e);
+                self.i.extend(e);
+            }
+            self
+        }
+    }
+    #[derive(Clone, PartialEq, Default)]
+    struct Env { vars: BTreeMap<String, T>, joints: BTreeMap<String, T> }
+    impl Env {
+        fn join(&mut self, o: &Env) {
+            for (k, v) in &o.vars { self.vars.entry(k.clone()).or_default().join(v); }
+            for (k, v) in &o.joints { self.joints.entry(k.clone()).or_default().join(v); }
+        }
+    }
+    struct Cx<'a> {
+        p: &'a HProgram,
+        global: &'a BTreeMap<String, T>, // joint -> origins, whole program, all rounds
+        sets_seen: BTreeMap<String, T>,  // collected for the next global
+        out: Vec<String>,
+        report: bool,
+        // inside an enclosing loop's fixed point: nested loops take one
+        // pass per outer iteration (the outer fixed point only stops when
+        // a full pass changes nothing, so inner loops are stable too).
+        // Keeps the cost linear in nesting depth, not exponential.
+        in_fix: bool,
+        rets: Vec<T>,     // return-value origins of the fn being walked
+        depth: usize,     // call depth of the interprocedural walk
+    }
+    fn is_joint(p: &HProgram, n: &str) -> bool { p.joints.iter().any(|(j, _)| j == n) }
+    fn origin_of_ty(t: &crate::checker::Ty) -> Option<String> {
+        match t {
+            crate::checker::Ty::F64P(_, o) if !o.is_empty() && o != "*" => Some(o.clone()),
+            crate::checker::Ty::Untrusted(j, _) if !j.is_empty() && j != "*" => Some(j.clone()),
+            _ => None,
+        }
+    }
+    fn joint_t(j: &str, env: &Env, cx: &Cx) -> T {
+        let mut t = T::default();
+        if let Some(v) = env.joints.get(j) { t.join(v); }
+        if let Some(v) = cx.global.get(j) { t.join(v); }
+        t
+    }
+    fn expr(e: &HExpr, env: &mut Env, pc: &Set, cx: &mut Cx) -> T {
+        let mut t = T::default();
+        if let Some(o) = origin_of_ty(&e.ty) { t.e.insert(o); }
+        match &e.kind {
+            HExprKind::Var(n) => {
+                if let Some(v) = env.vars.get(n) { t.join(v); }
+                if is_joint(cx.p, n) { let jt = joint_t(n, env, cx); t.join(&jt); }
+                if let Some(o) = n.strip_prefix("proposal_") {
+                    if is_joint(cx.p, o) { t.e.insert(o.to_string()); }
+                }
+            }
+            HExprKind::Call(n, args) => match n.as_str() {
+                // presence bits and timing: documented residual channels
+                "present" | "guarded_ok" | "overruns" => {}
+                "guard" => { if let Some(a) = args.first() { t.join(&expr(a, env, pc, cx)); } }
+                _ => {
+                    let ats: Vec<T> = args.iter().map(|a| expr(a, env, pc, cx)).collect();
+                    match cx.p.fns.iter().find(|f| &f.name == n) {
+                        Some(f) => {
+                            let r = call(f, &ats, env, pc, e.line, cx);
+                            t.join(&r);
+                        }
+                        None => { for a in &ats { t.join(a); } }
+                    }
+                }
+            },
+            HExprKind::Bin(_, l, r) => {
+                let lt = expr(l, env, pc, cx);
+                let rt = expr(r, env, pc, cx);
+                t.join(&lt); t.join(&rt);
+            }
+            HExprKind::Index(_, i) => { let it = expr(i, env, pc, cx); t.join(&it); }
+            HExprKind::Num(..) | HExprKind::StrLit(_) => {}
+        }
+        t.fold(&e.ty)
+    }
+    fn call(f: &HFunc, ats: &[T], env: &mut Env, pc: &Set, line: usize, cx: &mut Cx) -> T {
+        if cx.depth >= 32 {
+            // call cycles are rejected by the effect check; never loop here
+            let mut t = T::default();
+            for a in ats { t.i.extend(a.all()); }
+            return t.under(pc);
+        }
+        let mut fenv = Env { vars: BTreeMap::new(), joints: env.joints.clone() };
+        for ((pn, pty), a) in f.params.iter().zip(ats.iter()) {
+            fenv.vars.insert(pn.clone(), a.clone().fold(pty));
+        }
+        let saved_rets = std::mem::take(&mut cx.rets);
+        cx.depth += 1;
+        let n0 = cx.out.len();
+        let _ = walk(&f.body, &mut fenv, pc, cx);
+        cx.depth -= 1;
+        // name the call site on messages raised inside the callee
+        for m in cx.out[n0..].iter_mut() {
+            if !m.contains(" (in fn '") { *m = format!("{m} (in fn '{}' called at line {line})", f.name); }
+        }
+        let rets = std::mem::replace(&mut cx.rets, saved_rets);
+        env.joints = fenv.joints;
+        let mut r = T::default();
+        for x in &rets { r.join(x); }
+        r.fold(&f.ret)
+    }
+    /// Walk a block; returns the origins under which control may leave it
+    /// early (return/break), which make every later statement conditional.
+    fn walk(body: &[HStmt], env: &mut Env, pc: &Set, cx: &mut Cx) -> Set {
+        let mut pc = pc.clone();
+        let mut jumps = Set::new();
+        for s in body {
+            let line = s.line;
+            match &s.kind {
+                HStmtKind::Let(n, e) | HStmtKind::Assign(n, e) => {
+                    let t = expr(e, env, &pc, cx).under(&pc);
+                    env.vars.insert(n.clone(), t);
+                }
+                HStmtKind::SetMotor(j, e) => {
+                    let v = expr(e, env, &pc, cx);
+                    if cx.report {
+                        if let Some(o) = pc.iter().find(|o| *o != j) {
+                            cx.out.push(format!("line {line}: joint '{j}' is commanded under control flow (if/for/return/break) that depends on the AI proposal for '{o}': an AI value may only drive the joint it was proposed for (SPEC section 6, invariant 3, D53) [hint: branch on values of '{j}' or on sensors; use the '{o}' proposal only to command '{o}']"));
+                        } else if let Some(o) = v.i.iter().find(|o| *o != j) {
+                            cx.out.push(format!("line {line}: value guarded for joint '{j}' depends on the AI proposal for '{o}' through a condition, a bool or a counter: an AI value may only drive the joint it was proposed for (SPEC section 6, invariant 3, D53) [hint: compute '{j}' from plain values or sensors; use the '{o}' proposal only to command '{o}']"));
+                        }
+                    }
+                    let t = v.under(&pc);
+                    cx.sets_seen.entry(j.clone()).or_default().join(&t);
+                    env.joints.insert(j.clone(), t);
+                }
+                HStmtKind::Return(e) => {
+                    let t = expr(e, env, &pc, cx).under(&pc);
+                    cx.rets.push(t);
+                    jumps.extend(pc.iter().cloned());
+                }
+                HStmtKind::Break => { jumps.extend(pc.iter().cloned()); }
+                HStmtKind::Print(es) => { for e in es { let _ = expr(e, env, &pc, cx); } }
+                HStmtKind::Expr(e) => { let _ = expr(e, env, &pc, cx); }
+                HStmtKind::If(c, t, el) => {
+                    let mut ipc = pc.clone();
+                    ipc.extend(expr(c, env, &pc, cx).all());
+                    let mut e_then = env.clone();
+                    let j1 = walk(t, &mut e_then, &ipc, cx);
+                    let mut e_else = env.clone();
+                    let j2 = walk(el, &mut e_else, &ipc, cx);
+                    e_then.join(&e_else);
+                    *env = e_then;
+                    for o in j1.into_iter().chain(j2) { jumps.insert(o.clone()); pc.insert(o); }
+                }
+                HStmtKind::For(_, _, _, b) => {
+                    if cx.in_fix {
+                        let mut e_body = env.clone();
+                        let j = walk(b, &mut e_body, &pc, cx);
+                        env.join(&e_body);
+                        for o in j { jumps.insert(o.clone()); pc.insert(o); }
+                        continue;
+                    }
+                    // fixed point: values (and early exits) of one
+                    // iteration flow into the next.
+                    let mut lpc = pc.clone();
+                    let mut entry = env.clone();
+                    let (report, nrets) = (cx.report, cx.rets.len());
+                    cx.report = false;
+                    cx.in_fix = true;
+                    let mut iters = 0;
+                    loop {
+                        let mut e_body = entry.clone();
+                        let j = walk(b, &mut e_body, &lpc, cx);
+                        let mut next = entry.clone();
+                        next.join(&e_body);
+                        let mut npc = lpc.clone();
+                        npc.extend(j);
+                        iters += 1;
+                        if (next == entry && npc == lpc) || iters > 64 { break; }
+                        entry = next; lpc = npc;
+                    }
+                    cx.rets.truncate(nrets);
+                    cx.report = report;
+                    cx.in_fix = false;
+                    if iters > 64 && cx.report {
+                        // monotone sets over finite names always converge;
+                        // if they somehow did not, refuse rather than guess.
+                        cx.out.push(format!("line {line}: implicit-flow analysis did not converge for this loop (D53, fail-closed)"));
+                    }
+                    let mut e_body = entry.clone();
+                    let j = walk(b, &mut e_body, &lpc, cx);
+                    entry.join(&e_body);
+                    *env = entry;
+                    for o in lpc.into_iter().chain(j) {
+                        if !pc.contains(&o) { jumps.insert(o.clone()); pc.insert(o); }
+                    }
+                }
+                HStmtKind::Propose(..) | HStmtKind::Deadline(_) | HStmtKind::Unresolved(_) => {}
+            }
+        }
+        jumps
+    }
+
+    let bodies: Vec<&[HStmt]> = p.fns.iter().map(|f| f.body.as_slice())
+        .chain(p.reflexes.iter().map(|f| f.body.as_slice()))
+        .chain(p.think.iter().map(|f| f.body.as_slice()))
+        .chain(std::iter::once(p.main_body.as_slice()))
+        .collect();
+    // whole-program fixed point for joint readback origins (state
+    // persists across rounds and calls), then one reporting pass.
+    let mut global: BTreeMap<String, T> = BTreeMap::new();
+    for _ in 0..64 {
+        let mut cx = Cx { p, global: &global, sets_seen: BTreeMap::new(), out: Vec::new(), report: false, in_fix: false, rets: Vec::new(), depth: 0 };
+        for b in &bodies { let _ = walk(b, &mut Env::default(), &Set::new(), &mut cx); }
+        let mut next = global.clone();
+        for (k, v) in cx.sets_seen { next.entry(k).or_default().join(&v); }
+        if next == global { break; }
+        global = next;
+    }
+    let mut cx = Cx { p, global: &global, sets_seen: BTreeMap::new(), out: Vec::new(), report: true, in_fix: false, rets: Vec::new(), depth: 0 };
+    for b in &bodies { let _ = walk(b, &mut Env::default(), &Set::new(), &mut cx); }
+    let mut seen = BTreeSet::new();
+    cx.out.retain(|m| seen.insert(m.clone()));
+    cx.out
 }
 
 /// Lower a *checked* robot (checker already passed) into typed HIR.

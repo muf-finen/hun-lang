@@ -3137,4 +3137,94 @@ robot r {{
         }
         sess.close();
     }
+
+    // ---- D54: `return` nested in if/for inside a user fn ----
+    // First run (v0.7.0, before fix): pick(true) printed 0.00rad and
+    // safe_move(1.5rad) still commanded elbow=2rad — the interpreter only
+    // honoured a top-level `return` in a fn body; a nested one evaluated
+    // its value, dropped it, and execution continued (incl. motor sets).
+    // The transpiled binary (--compile) returned correctly (1.00rad), so
+    // interpreter and compiled diverged (S14). Fix: Flow::Return carries
+    // its value out of the fn body at any depth.
+    #[test]
+    fn nested_return_in_user_fn_returns_and_stops() {
+        let src = "hun 0\nrobot r {\n  joints: elbow: rad\n  limits: elbow: -2.5rad..2.5rad\n  fn pick(b: bool) -> rad {\n    if b { return 1.0rad }\n    return 0.0rad\n  }\n  fn first_over(t: rad) -> i32 {\n    for i in 0..<10 {\n      if 0.5rad * 1.0 > t { return i }\n    }\n    return 99\n  }\n  fn safe_move(d: rad) -> rad {\n    if d > 1.0rad { return 0.0rad }\n    set elbow = guard(2.0rad, elbow)\n    return 1.0rad\n  }\n  reflex control() -> rad { deadline 0.002s return 0.0rad }\n  think plan() -> dimensionless { deadline 0.1s return 0.0 }\n  main {\n    print(pick(true))\n    print(pick(false))\n    print(first_over(0.1rad))\n    print(first_over(9.0rad))\n    print(safe_move(1.5rad))\n  }\n}\n";
+        let out = run_source(src, 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.outcome, "ok", "{out:?}");
+        assert_eq!(out.lines, vec!["1.00rad", "0.00rad", "0", "99", "0.00rad"], "nested return must return its own value: {out:?}");
+        assert!(!out.motors.contains_key("elbow"), "statements after a taken nested return must not run (no motor set): {out:?}");
+        let out2 = run_source(&src.replace("print(safe_move(1.5rad))", "print(safe_move(0.5rad))"), 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(out2.motors.get("elbow").map(|s| s.as_str()), Some("2.00rad"), "{out2:?}");
+    }
+
+    // ---- D53: AI value steering another joint through control flow ----
+    // D52 "next item". Before the fix every case below ran with outcome
+    // ok and moved `elbow` from the SHOULDER proposal: s1 copies the
+    // shoulder value onto elbow to within 0.01rad by bisection through
+    // `if` inside `for` (first run: --ai shoulder=0.5 -> elbow
+    // 0.5000000000000019rad; shoulder=-1.3 -> elbow -1.2999999999999994rad).
+    // Comparisons yield bools without provenance (D35.2), so a branch on
+    // an AI value laundered it past invariant 3 / S4. Fix: implicit-flow
+    // check in HIR (compile error). Same-joint steering stays legal.
+    fn d53_prog(body: &str, extra_fns: &str) -> String {
+        format!("hun 0\nrobot r {{\n  joints: shoulder: rad, elbow: rad\n  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad\n{extra_fns}  reflex control() -> rad {{\n    deadline 0.002s\n    if present(proposal_shoulder) {{\n      let o = unwrap_untrusted(proposal_shoulder)\n{body}\n    }}\n    return 0.0rad\n  }}\n  think plan() -> dimensionless {{\n    deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0\n  }}\n  main {{ }}\n}}\n")
+    }
+
+    #[test]
+    fn ai_value_cannot_steer_another_joint_through_control_flow() {
+        let mut ai = HashMap::new();
+        ai.insert("shoulder".to_string(), 0.5);
+        let bad: Vec<(&str, String)> = vec![
+            ("bisect_if_in_for", d53_prog("      let x = -2.0rad\n      for i in 0..<400 { if o > x { x = x + 0.01rad } }\n      set elbow = guard(x, elbow)", "")),
+            ("if_assign", d53_prog("      let x = 0.0rad\n      if o > 0.4rad { x = 0.4rad }\n      set elbow = guard(x, elbow)", "")),
+            ("if_else_assign", d53_prog("      let x = 0.0rad\n      if o > 0.4rad { } else { x = 0.4rad }\n      set elbow = guard(x, elbow)", "")),
+            ("set_in_branch", d53_prog("      if o > 0.4rad { set elbow = guard(2.0rad, elbow) }", "")),
+            ("bool_var", d53_prog("      let b = o > 0.4rad\n      let x = 0.0rad\n      if b { x = 0.4rad }\n      set elbow = guard(x, elbow)", "")),
+            ("bool_var_and", d53_prog("      let b = o > 0.4rad && true\n      if b { set elbow = guard(1.0rad, elbow) }", "")),
+            ("early_return", d53_prog("      if o > 0.4rad { return 0.0rad }\n      set elbow = guard(1.0rad, elbow)", "")),
+            ("break_count", d53_prog("      let x = -2.0rad\n      for i in 0..<400 { if o < x { break }\n        x = x + 0.01rad }\n      set elbow = guard(x, elbow)", "")),
+            ("loop_carried", d53_prog("      let x = 0.0rad\n      let y = 0.0rad\n      for i in 0..<2 { y = x\n        if o > 0.4rad { x = 1.0rad } }\n      set elbow = guard(y, elbow)", "")),
+            ("fn_bool_arg", d53_prog("      set elbow = guard(pick(o > 0.4rad), elbow)", "  fn pick(b: bool) -> rad {\n    if b { return 1.0rad }\n    return 0.0rad\n  }\n")),
+            ("fn_set_under_branch", d53_prog("      if o > 0.4rad { let r = mv() }", "  fn mv() -> rad {\n    set elbow = guard(1.0rad, elbow)\n    return 0.0rad\n  }\n")),
+            ("i32_counter", d53_prog("      let n = 0\n      let t = -2.0rad\n      for i in 0..<40 { if o > t { n = n + 1 }\n        t = t + 0.1rad }\n      let x = -2.0rad\n      for i in 0..<40 { if i < n { x = x + 0.1rad } }\n      set elbow = guard(x, elbow)", "")),
+        ];
+        for (name, src) in &bad {
+            let out = run_source(src, 2, &ai, &HashMap::new());
+            assert_eq!(out.outcome, "compile_error", "D53 {name}: AI shoulder value must not steer elbow: {out:?}");
+            assert!(!out.motors.contains_key("elbow"), "D53 {name}: elbow moved: {out:?}");
+        }
+        let good: Vec<(&str, String)> = vec![
+            ("same_joint_range_check", d53_prog("      if o >= -1.0rad && o <= 1.0rad { set shoulder = guard(o, shoulder) } else { set shoulder = guard(0.0rad, shoulder) }", "")),
+            ("presence_only", d53_prog("      set elbow = guard(1.0rad, elbow)\n      set shoulder = guard(o, shoulder)", "")),
+            ("plain_after_branch", d53_prog("      if o > 0.4rad { print(\"HIGH\") }\n      set shoulder = guard(o, shoulder)", "")),
+        ];
+        for (name, src) in &good {
+            let out = run_source(src, 2, &ai, &HashMap::new());
+            assert_eq!(out.outcome, "ok", "D53 {name}: valid program must keep working: {out:?}");
+        }
+        // whole programs: readback across rounds, fn reading a joint,
+        // break in a nested loop.
+        let mut ai_s = HashMap::new();
+        ai_s.insert("shoulder".to_string(), 0.5);
+        let mut sens = HashMap::new();
+        sens.insert("f".to_string(), 9.0);
+        for (name, src) in [
+            ("readback_next_round", "hun 0\nrobot r {\n  joints: shoulder: rad, elbow: rad\n  sensors: f: N\n  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad\n\n  reflex control() -> rad {\n    deadline 0.002s\n    if present(proposal_shoulder) { set shoulder = guard(unwrap_untrusted(proposal_shoulder), shoulder) }\n    if present(shoulder) { if shoulder > 0.4rad { set elbow = guard(1.0rad, elbow) } }\n    return 0.0rad\n  }\n  think plan() -> dimensionless {\n    deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0\n  }\n  main { }\n}\n"),
+            ("fn_reads_joint", "hun 0\nrobot r {\n  joints: shoulder: rad, elbow: rad\n  sensors: f: N\n  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad\n  fn hi() -> bool {\n    if present(shoulder) { return shoulder > 0.4rad }\n    return false\n  }\n  reflex control() -> rad {\n    deadline 0.002s\n    if present(proposal_shoulder) { set shoulder = guard(unwrap_untrusted(proposal_shoulder), shoulder) }\n    if hi() { set elbow = guard(1.0rad, elbow) }\n    return 0.0rad\n  }\n  think plan() -> dimensionless {\n    deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0\n  }\n  main { }\n}\n"),
+            ("nested_loop_break", "hun 0\nrobot r {\n  joints: shoulder: rad, elbow: rad\n  sensors: f: N\n  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad\n\n  reflex control() -> rad {\n    deadline 0.002s\n    if present(proposal_shoulder) {\n      let o = unwrap_untrusted(proposal_shoulder)\n      let x = -2.0rad\n      for k in 0..<4 { for i in 0..<100 { if o < x { break } } x = x + 0.5rad }\n      set elbow = guard(x, elbow)\n    }\n    return 0.0rad\n  }\n  think plan() -> dimensionless {\n    deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0\n  }\n  main { }\n}\n"),
+        ] {
+            let out = run_source(src, 2, &ai_s, &sens);
+            assert_eq!(out.outcome, "compile_error", "D53 {name}: {out:?}");
+        }
+        for (name, src) in [
+            ("sensor_branch_other_joint", "hun 0\nrobot r {\n  joints: shoulder: rad, elbow: rad\n  sensors: f: N\n  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad\n\n  reflex control() -> rad {\n    deadline 0.002s\n    if present(sense f) { if sense f > 8.0N { set elbow = guard(0.0rad, elbow) } }\n    if present(proposal_shoulder) { set shoulder = guard(unwrap_untrusted(proposal_shoulder), shoulder) }\n    return 0.0rad\n  }\n  think plan() -> dimensionless {\n    deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0\n  }\n  main { }\n}\n"),
+            ("plain_readback_other_joint", "hun 0\nrobot r {\n  joints: shoulder: rad, elbow: rad\n  sensors: f: N\n  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad\n\n  reflex control() -> rad {\n    deadline 0.002s\n    set elbow = guard(0.3rad, elbow)\n    if present(elbow) { if elbow > 0.2rad { set shoulder = guard(0.1rad, shoulder) } }\n    return 0.0rad\n  }\n  think plan() -> dimensionless {\n    deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0\n  }\n  main { }\n}\n"),
+            // by proposing or not; testing it adds no steering power.
+            // residual channel (D53): one presence bit the AI already controls
+            ("guarded_ok_bit", "hun 0\nrobot r {\n  joints: shoulder: rad, elbow: rad\n  sensors: f: N\n  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad\n\n  reflex control() -> rad {\n    deadline 0.002s\n    if present(proposal_shoulder) { set shoulder = guard(unwrap_untrusted(proposal_shoulder), shoulder) }\n    if guarded_ok(shoulder) { set elbow = guard(1.0rad, elbow) }\n    return 0.0rad\n  }\n  think plan() -> dimensionless {\n    deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0\n  }\n  main { }\n}\n"),
+        ] {
+            let out = run_source(src, 2, &ai_s, &sens);
+            assert_eq!(out.outcome, "ok", "D53 {name}: valid program must keep working: {out:?}");
+        }
+    }
 }
