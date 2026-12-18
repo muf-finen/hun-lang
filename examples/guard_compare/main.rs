@@ -340,6 +340,20 @@ fn main() {
     println!("Signature = outcome, waypoints sent, waypoint index where the guard stopped.\n");
     println!("| | no_guard | rust_guard | hun | python | hun_from_python |");
     println!("|---|---|---|---|---|---|");
+    println!("Outcome per scenario (count of runs):\n");
+    println!("| scenario | no_guard | rust_guard | hun | python | hun_from_python |");
+    println!("|---|---|---|---|---|---|");
+    for &s in &Scenario::ALL {
+        let cells: Vec<String> = ARMS
+            .iter()
+            .map(|a| {
+                let o = &results[a].0.outcomes;
+                o.iter().filter(|((sc, _), _)| *sc == s).map(|((_, l), n)| format!("{l} {n}")).collect::<Vec<_>>().join(", ")
+            })
+            .collect();
+        println!("| {} | {} |", s.name(), cells.join(" | "));
+    }
+    println!();
     let reference = &results["rust_guard"].0.signatures;
     let row = |label: &str, f: &dyn Fn(&str) -> String| {
         let v: Vec<String> = ARMS.iter().map(|a| f(a)).collect();
@@ -372,7 +386,10 @@ fn main() {
         if diffs.is_empty() {
             continue;
         }
-        println!("\nMismatches, {arm} against rust_guard, by scenario (first two of each shown):\n");
+        println!("\nMismatches, {arm} against rust_guard, by scenario (first two of each shown; all on stderr):\n");
+        for (x, y) in &diffs {
+            eprintln!("{arm} {} seed {}: {:?} ({}) vs rust_guard {:?} ({})", x.0.name(), x.1, x.2, x.3, y.2, y.3);
+        }
         for &s in &Scenario::ALL {
             let in_s: Vec<_> = diffs.iter().filter(|(x, _)| x.0 == s).collect();
             if in_s.is_empty() {
