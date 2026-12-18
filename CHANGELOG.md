@@ -5,6 +5,25 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-18
+Alpha (0.x): interpreter and simulation evidence only; not hard real-time,
+not hardware safety. MINOR bump: a new Rust API (D61), and C ABI and
+Session behaviour changes a host can observe (D61, D63, D64, D65). No HUN
+program changes meaning; program files still start with `hun 0`.
+
+### Changes a host can observe
+- **Every Session seed is checked against its joint's limits (D61).** Before,
+  only rate-limited joints were checked. A seed must now name a declared
+  joint, be finite and lie inside its limits, or it is refused at `Session::open` / `hun_session_open`, with the reason.
+- **`hold` and `reject_reasons` of a Session step cover that step only
+  (D63).** A host that wants the whole history must keep its own log. The
+  `rejects` and `overruns` counters stay cumulative.
+- **C ABI session handles are opaque values (D64).** They are no longer
+  small integers; treat them as opaque pointers, as `include/hun.h` says.
+- **A Session gets a fresh fuel budget every step (D65).** Long sessions no
+  longer trap after a fixed amount of work; a runaway step still traps. The
+  CLI and `run_source` keep one budget per run.
+
 ### Added
 - **Typed Rust library API, `hun_interp::safety` (D61).** `SafetyCore::load`
   runs the compile gate and lists the program's joints, limits, rate caps,
