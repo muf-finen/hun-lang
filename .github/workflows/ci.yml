@@ -166,6 +166,24 @@ jobs:
       - name: Project gate (scripts/gate.sh)
         run: bash scripts/gate.sh
 
+  # D62: ROS 2 safety node demo, without ROS. Bridge crate tests, the
+  # offline 230-tick run with its safety checks, and the rclpy nodes
+  # against stand-in modules. Additive; touches no other job.
+  ros2-bridge-demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+      - name: Bridge crate tests
+        run: cargo test --manifest-path integrations/ros2/hun_bridge/Cargo.toml
+      - name: Build the bridge (release)
+        run: cargo build --release --manifest-path integrations/ros2/hun_bridge/Cargo.toml
+      - name: Offline demo with safety checks
+        run: python3 integrations/ros2/python/run_demo.py --check
+      - name: ROS 2 nodes against stub rclpy
+        run: python3 integrations/ros2/tests/test_nodes_with_stub_rclpy.py
+
   m5-differential-linux:
     runs-on: ubuntu-latest
     steps:

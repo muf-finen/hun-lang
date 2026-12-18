@@ -13,6 +13,13 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   plus the exact motor commands the host may send. A NaN or infinite sensor
   reading counts as Missing in this API. Example: `cargo run --example
   safety_layer`.
+- **ROS 2 safety node demo (D62), in `integrations/ros2/`.** A small bridge
+  binary (`hun-ros2-bridge`, its own crate) serves the D61 API over stdin
+  and stdout. An rclpy node puts HUN between an AI planner and a simulated
+  3-joint arm. `python3 integrations/ros2/python/run_demo.py --check` runs
+  the same loop without ROS and checks that NaN, out-of-range and over-cap
+  targets and missing or NaN sensors never move the arm unsafely. The ROS 2
+  steps for Humble and Jazzy are documented but were not run here.
 
 ### Fixed
 - `Session::open` (and `hun_session_open`) accepted a seed outside the
