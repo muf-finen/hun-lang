@@ -19,8 +19,8 @@
   <a href="ROADMAP.md"><b>Roadmap</b></a>
 </p>
 
-**HUN is a programming language for robot control in which AI output cannot reach a motor without passing a guard.**
-Units are types, every motor command goes through `guard()`, and a value from an AI model is `Untrusted` until it has been checked, unwrapped and guarded for the one joint it was proposed for. Mistakes that would move a robot the wrong way are compile errors or counted rejects, never silent.
+HUN is a programming language for robot control in which AI output cannot reach a motor without passing a guard.
+Units are types, every motor command goes through `guard()`, and a value from an AI model is `Untrusted` until it has been checked, unwrapped and guarded for the one joint it was proposed for. A mistake that would move a robot the wrong way stops the program at compile time or shows up as a counted, reported reject.
 
 HUN has its own lexer, parser, unit and provenance checker, effect gate and interpreter, written in Rust with no dependencies outside `std` and no LLVM. The name is Thai: หุ่น (*hun*) means robot.
 
@@ -74,7 +74,7 @@ rejects=1 overruns=0
 
 ## Why HUN exists
 
-Robot programs fail in ways general-purpose languages have no words for. HUN gives each of these failures a rule that is enforced at compile time or checked at runtime:
+General-purpose languages do not check for the mistakes below, and each one can move a robot. HUN gives each a rule, enforced at compile time or checked at runtime:
 
 | Failure in robot code | What HUN does | When |
 |---|---|---|
@@ -162,7 +162,7 @@ The interpreter and the `--compile` transpiler (milestone M5, slice 1) share one
 
 ## Evidence
 
-Every number here comes with the command that produced it. Re-run the command before quoting a number.
+Re-run the listed command before you quote any of these numbers.
 
 | Area | Result | Reproduce |
 |---|---|---|
@@ -171,7 +171,7 @@ Every number here comes with the command that produced it. Re-run the command be
 | Interpreter vs transpiler | Byte-identical `--json` on the 177-program corpus (examples, both safety suites, `adversarial/`), on Linux, macOS and Windows in CI | `cargo test --test m5_diff` |
 | Differential fuzz | Generated programs with user functions, nested `return`/`break` and AI values in conditions, compared between interpreter and compiled binary. 150 cases on every PR. Its first runs found the bugs fixed as D55 and D57 | `scripts/diff_fuzz.py` |
 | Fuzz and property smoke | 300 seeded fuzz cases end in controlled outcomes; 200 property cases, 0 failures | `scripts/fuzz-smoke.py`, `scripts/property_smoke.py` |
-| AI-authoring exam (M3) | On unseen problems, HUN 20/20 and Python 20/20 on each of sets 4, 7, 8 and 9. **A tie, not evidence that HUN is better** | `DECISIONS.md` D30 to D35. Raw results stay on the owner's machine |
+| AI-authoring exam (M3) | On unseen problems, HUN 20/20 and Python 20/20 on each of sets 4, 7, 8 and 9. Equal scores, so this does not show that HUN is better than Python | `DECISIONS.md` D30 to D35. Raw results stay on the owner's machine |
 | MuJoCo pick demo | A planar arm picks a cube with a friction grasp; every waypoint goes through the guard | `demo/mujoco_pick2.py` |
 
 <p align="center">
