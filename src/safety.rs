@@ -343,7 +343,9 @@ impl SafetyController {
         missing.sort();
         nonfinite.sort();
 
-        let out = self.session.step(&ai, &sensors);
+        // One trip to the session worker: the round and the motor state
+        // after it come back in the same reply.
+        let (out, motors) = self.session.step_with_motors(&ai, &sensors);
         let verdict = match out.outcome.as_str() {
             "ok" => Verdict::Accepted,
             "reject" => Verdict::Rejected,
@@ -353,12 +355,13 @@ impl SafetyController {
         if verdict == Verdict::Held {
             self.held = true;
         }
-        self.report(out, verdict, missing, nonfinite, unknown)
+        self.report(out, &motors, verdict, missing, nonfinite, unknown)
     }
 
     fn report(
         &self,
         out: Outcome,
+        motors: &HashMap<String, f64>,
         verdict: Verdict,
         missing_sensors: Vec<String>,
         nonfinite_sensors: Vec<String>,
@@ -366,7 +369,7 @@ impl SafetyController {
     ) -> StepReport {
         StepReport {
             verdict,
-            commands: self.commands(),
+            commands: self.commands_from(motors),
             reject_reasons: out.reject_reasons,
             trap: out.trap,
             hold_evidence: out.hold,
@@ -381,7 +384,10 @@ impl SafetyController {
 
     /// The current guarded motor state, in declaration order.
     pub fn commands(&self) -> Vec<MotorCommand> {
-        let motors = self.session.motors();
+        self.commands_from(&self.session.motors())
+    }
+
+    fn commands_from(&self, motors: &HashMap<String, f64>) -> Vec<MotorCommand> {
         self.joints
             .iter()
             .filter_map(|j| {
