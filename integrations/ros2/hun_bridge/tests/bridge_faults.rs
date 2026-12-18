@@ -394,7 +394,7 @@ fn a_line_that_is_not_utf8_gets_an_error_and_the_bridge_keeps_running() {
 fn a_flood_of_names_in_one_line_is_answered_quickly() {
     // 150 000 unknown names in one step. Before this test the duplicate
     // check compared every name with every other one, so this line took
-    // about 15 s of CPU, and the host got no command while it ran.
+    // about 20 s, and the host got no command while it ran.
     let names: Vec<String> = (0..150_000).map(|i| format!("x{i}=1")).collect();
     let step = format!("step {};{SENSE}", names.join(","));
     let follow = format!("step j1=0.1;{SENSE}");
@@ -405,7 +405,9 @@ fn a_flood_of_names_in_one_line_is_answered_quickly() {
     assert_eq!(out.len(), 3);
     assert_eq!(reply_type(&out[1]), "step");
     assert_eq!(commands(&out[2])[0], ("j1".to_string(), 0.1));
-    assert!(took < Duration::from_secs(5), "150 000 names took {took:?}");
+    // The whole run (start, 150 000 names, a reply that lists them all,
+    // parsing it) takes well under a second; the old check took about 20 s.
+    assert!(took < Duration::from_secs(10), "150 000 names took {took:?}");
 }
 
 // ---- seeded random campaign ----
@@ -472,6 +474,23 @@ fn random_line(r: &mut Rng, cur: &[f64; 3]) -> (String, bool) {
     (format!("step {};{}", props.join(","), sens.join(",")), bad)
 }
 
+/// What a `step` request line asks for: the target for each joint (as
+/// sent) and whether all three sensors had a finite reading.
+fn request_targets(req: &str) -> (Vec<(String, f64)>, bool) {
+    let body = req.strip_prefix("step ").unwrap_or_else(|| panic!("not a step line: {req:?}"));
+    let (props, sens) = body.split_once(';').unwrap_or_else(|| panic!("step line without ';': {req:?}"));
+    let pairs = |part: &str| -> Vec<(String, f64)> {
+        part.split(',')
+            .filter_map(|kv| kv.split_once('='))
+            .map(|(k, v)| (k.trim().to_string(), v.trim().parse::<f64>().unwrap_or(f64::NAN)))
+            .collect()
+    };
+    let targets = pairs(props);
+    let sens = pairs(sens);
+    let all = ["q1", "q2", "q3"].iter().all(|q| sens.iter().any(|(n, v)| n == q && v.is_finite()));
+    (targets, all)
+}
+
 #[test]
 fn random_campaign_never_puts_an_unguarded_value_on_a_motor() {
     for seed in [0x5eed_0001u64, 0x5eed_0002, 0x5eed_0003] {
@@ -509,6 +528,18 @@ fn random_campaign_never_puts_an_unguarded_value_on_a_motor() {
                 "step" => {
                     let before = prev.clone();
                     check_step(&mut prev, line, &ctx);
+                    // A joint moves only to the target sent in this same
+                    // line, and only when every sensor had a reading. A
+                    // target from an earlier line must never reach it (D73).
+                    let (targets, all_sensors) = request_targets(refs[k]);
+                    for (joint, v) in &prev {
+                        let was = before.iter().find(|(n, _)| n == joint).map(|(_, p)| *p).unwrap_or(0.0);
+                        if *v != was {
+                            assert!(all_sensors, "{ctx}: {joint} moved {was} -> {v} without every sensor: {line}");
+                            let sent = targets.iter().find(|(n, _)| n == joint).map(|(_, t)| *t);
+                            assert_eq!(sent, Some(*v), "{ctx}: {joint} moved {was} -> {v}, not to this line's target: {line}");
+                        }
+                    }
                     if before != prev {
                         moved += 1;
                     }

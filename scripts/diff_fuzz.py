@@ -395,7 +395,9 @@ def main():
                     p = os.path.join(save, f"steer-{label}-s{k}-seed{args.seed}.hun")
                     open(p, "w", encoding="utf-8").write(src)
                     bad.append(f"steer {k} {label}: rc={rc} D53={'yes' if hit else 'no'} (want {'yes' if want_d53 else 'no'}) saved={p}")
-    if args.origin and not (ostats.get("refused") and ostats.get("plain")):
+    # With 20 or more origin programs a seed that never yields both kinds
+    # means the generator has drifted; with fewer it can happen by chance.
+    if args.origin >= 20 and not (ostats.get("refused") and ostats.get("plain")):
         bad.append(f"origin cases did not cover both a refused and a plain elbow: {ostats}")
     print(f"diff cases={args.cases} seed={args.seed} outcomes={dict(sorted(stats.items()))} steer_pairs={args.steer} origin={dict(sorted(ostats.items()))}")
     if bad:

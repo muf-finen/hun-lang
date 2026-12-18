@@ -49,6 +49,9 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   UTF-8.** It now answers that line with an error and keeps reading.
 - **The ROS 2 bridge took about 20 seconds to answer one line with 150,000
   names.** The duplicate-name check compared every pair; it now uses a set.
+- **The ROS 2 bridge exited with status 0 when reading stdin failed.** A
+  read error now goes to stderr and the bridge exits with status 1, so a
+  host can tell it from a clean end of input.
 - **The C ABI error reply for a dead session handle had fewer keys.** A
   NULL, unknown or closed handle passed to `hun_session_step` now gets
   `motors_exact`, `reject_reasons` and `outcomes` like a live reply, and
