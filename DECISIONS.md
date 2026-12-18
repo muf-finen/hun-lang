@@ -531,8 +531,16 @@ red-team เจอ 3 root cause (7 ไฟล์ breach, 51 หยุดถูก
 บทเรียน gate: รัน gate.cmd ใน worktree พัง (CARGO_HOME/RUSTUP_HOME ผูกกับ root ของ checkout หลัก) และ `cmd //c` จาก git-bash ให้ rc=0 โดยไม่ได้รันอะไร → นับเฉพาะ log ที่มี `GATE PASS`
 ขอบเขต: ไม่แก้ tag/release เก่า, ไม่ย้าย tag, ไม่ force-push; ไม่มีการเปลี่ยนพฤติกรรมภาษา
 
+## D54 — `return` ซ้อนใน if/for ภายใน user fn ต้องคืนค่าและหยุดทันที (2026-12-18)
+(เลข D52 อยู่บน branch `chief/d52-correction` ที่ยังไม่ merge, D53 จองไว้ให้ branch `claude/implicit-flow-steering`)
+ปัญหา (รันจริงบน main 231f961, v0.7.0): interpreter รับเฉพาะ `return` ระดับบนสุดของ body ใน fn; `return` ที่อยู่ใน `if`/`for` คำนวณค่าแล้วทิ้ง และรันคำสั่งถัดไปต่อ รวมถึง `set` — `pick(true)` ได้ `0.00rad` แทน `1.00rad`, `safe_move(1.5rad)` ที่ตั้งใจ return ก่อนถึง `set elbow` ยังสั่ง elbow=2rad. binary จาก `--compile` คืนค่าถูก (`1.00rad`) จึงต่างกับ interpreter โดยไม่มีเทสจับ (S14 corpus ไม่มีรูปนี้)
+ตัดสิน: แก้ interpreter ให้ตรง SPEC และ codegen — `Flow::Return` พกค่าออกจาก body ของ fn ไม่ว่าซ้อนลึกแค่ไหน (`Interp.ret_val`). `return` ระดับบนสุดคงเส้นทางเดิม (ไม่เผา fuel เพิ่ม) จึงไม่เปลี่ยน fuel ของโปรแกรมที่ไม่เคย return จากในบล็อก
+ผลต่อโปรแกรมเดิม: พฤติกรรมเปลี่ยนเฉพาะโปรแกรมที่มี return ซ้อนใน fn ซึ่งก่อนหน้านี้ให้ผลผิดอยู่แล้ว; `--check` ทุกไฟล์ `.hun` ใน repo (178 ไฟล์) ให้ผลเท่าเดิม, gate 60/60, m5 differential เดิมผ่าน
+หลักฐาน: test `nested_return_in_user_fn_returns_and_stops` (RED บน main: lines `["0.00rad","0.00rad","99","99","1.00rad"]`, elbow=2.00rad) และ `compiled_matches_interpreter_nested_fn_return` (RED บน main, GREEN หลังแก้)
+เจ้าของอนุมัติ (2026-12-18, ตอบในแชทโครงการ "ได้ เพิ่มต่อท้ายได้"): เพิ่มเทสใหม่ต่อท้าย `tests/m5_diff.rs` ได้ โดยไม่แก้เทสเดิมตัวใด — ข้อยกเว้นของ freeze `tests/**` (D43.3) สำหรับเทสใหม่ของรายการนี้เท่านั้น ไม่ยกเลิก freeze อื่น
+
 ## D55 — `--compile` ต้องรับ fn ที่กำหนดค่าให้พารามิเตอร์ใหม่ (2026-12-18)
-(D52 อยู่บน `chief/d52-correction`, D53/D54 อยู่บน PR #45/#44 ที่ยังไม่ merge)
+(D52 อยู่บน `chief/d52-correction`, D53 อยู่บน PR #45 ที่ยังไม่ merge; D54 merge แล้วใน PR #44)
 ปัญหา (รันจริงบน main 231f961): interpreter ถือว่าพารามิเตอร์ของ fn เป็นตัวแปรธรรมดา (SPEC §7: กำหนดค่าใหม่ได้ถ้าชนิดและหน่วยเดิม) แต่ codegen ประกาศพารามิเตอร์ใน Rust แบบ immutable — `--compile` ตอบ 0 แล้ว rustc ล้มด้วย E0594 จึงเป็นโปรแกรมที่ interpreter รันได้แต่ compiler (M5) ใช้ไม่ได้ ไม่มีเทสจับเพราะ corpus ไม่มีรูปนี้
 ตัดสิน: ประกาศพารามิเตอร์เป็น `mut` (พร้อม `#[allow(unused_mut)]`) ไม่เปลี่ยนภาษา ไม่เปลี่ยนพฤติกรรม interpreter
 พบโดย: differential fuzzer ที่สร้างโปรแกรมมี user fn, return/break ซ้อน และเทียบ interpreter กับ binary ที่ compile (40 เคสแรก ล้ม 17 เคส ด้วยสาเหตุนี้สาเหตุเดียว)
