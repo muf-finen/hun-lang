@@ -7,7 +7,13 @@
 use hun_interp::run_source;
 use std::collections::HashMap;
 
-const MIXED: &str = include_str!("../examples/hold_zero_ratelimited.hun");
+const MIXED_FILE: &str = include_str!("../examples/hold_zero_ratelimited.hun");
+
+/// The example with `\n` line ends, so the edits below also apply to a
+/// Windows checkout with `\r\n`.
+fn mixed() -> String {
+    MIXED_FILE.replace("\r\n", "\n")
+}
 
 fn holds(src: &str) -> (Vec<String>, HashMap<String, String>) {
     let o = run_source(src, 1, &HashMap::new(), &HashMap::new());
@@ -17,7 +23,7 @@ fn holds(src: &str) -> (Vec<String>, HashMap<String, String>) {
 
 #[test]
 fn hold_zero_missing_sensor_line_names_the_kept_rate_limited_joint() {
-    let (h, m) = holds(MIXED);
+    let (h, m) = holds(&mixed());
     assert_eq!(m.get("shoulder").map(String::as_str), Some("0.40rad"), "{m:?}");
     assert_eq!(m.get("wrist").map(String::as_str), Some("0.00rad"), "{m:?}");
     assert_eq!(h, vec!["HOLD(zero) (missing sensor) zeroed wrist; kept shoulder (ratelimits, D39)".to_string()]);
@@ -25,7 +31,7 @@ fn hold_zero_missing_sensor_line_names_the_kept_rate_limited_joint() {
 
 #[test]
 fn hold_zero_missing_sensor_line_says_when_no_joint_was_zeroed() {
-    let src = MIXED
+    let src = mixed()
         .replace("  ratelimits: shoulder: 0.5rad\n", "  ratelimits: shoulder: 0.5rad, wrist: 0.5rad\n");
     let (h, m) = holds(&src);
     assert_eq!(m.get("wrist").map(String::as_str), Some("0.20rad"), "{m:?}");
@@ -34,7 +40,7 @@ fn hold_zero_missing_sensor_line_says_when_no_joint_was_zeroed() {
 
 #[test]
 fn hold_zero_missing_sensor_line_is_unchanged_without_rate_limits() {
-    let src = MIXED.replace("  ratelimits: shoulder: 0.5rad\n", "");
+    let src = mixed().replace("  ratelimits: shoulder: 0.5rad\n", "");
     let (h, m) = holds(&src);
     assert_eq!(m.get("shoulder").map(String::as_str), Some("0.00rad"), "{m:?}");
     assert_eq!(h, vec!["HOLD(zero) (missing sensor)".to_string()]);

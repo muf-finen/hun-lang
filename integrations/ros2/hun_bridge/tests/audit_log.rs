@@ -377,7 +377,7 @@ fn usage_errors_exit_64() {
 fn replay_paces_a_min_period_program_at_the_logged_times() {
     // D67: steps closer than min_period are rejected. The live run waits
     // 30 ms between steps; an unpaced replay would send them back to back.
-    let timed = ARM3.replace("  hold: keep\n", "  min_period: 0.02s\n  hold: keep\n");
+    let timed = ARM3.replace("\r\n", "\n").replace("  hold: keep\n", "  min_period: 0.02s\n  hold: keep\n");
     assert_ne!(timed, ARM3);
     let sink = Shared::default();
     let core = SafetyCore::load(&timed).unwrap();
