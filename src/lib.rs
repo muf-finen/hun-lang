@@ -16,6 +16,10 @@ pub mod lexer;
 pub mod parser;
 pub mod safety;
 
+/// This crate's version (the `hun-interp` package version). Hosts record
+/// it next to their results, for example in the bridge's audit log (D74).
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
 use checker::Interp;
 use parser::parse;
 use std::collections::HashMap;
