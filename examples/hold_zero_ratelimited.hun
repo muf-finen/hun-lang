@@ -1,0 +1,24 @@
+hun 0
+// hold: zero with one rate-limited joint (D39). When the reflex reads a
+// missing sensor, `wrist` (no ratelimits) is set to 0 and `shoulder`
+// (ratelimits) keeps its last guarded value. The HOLD line says which.
+robot r {
+  joints: shoulder: rad, wrist: rad
+  sensors: force0: N
+  limits: shoulder: -1.0rad..1.0rad, wrist: -1.0rad..1.0rad
+  ratelimits: shoulder: 0.5rad
+  hold: zero
+  reflex c() -> rad { deadline 0.002s
+    if present(sense force0) {
+      set wrist = guard(0.3rad, wrist)
+    } else {
+      set wrist = guard(0.2rad, wrist)
+    }
+    return 0.0rad }
+  think p() -> dimensionless { deadline 0.1s
+    return 0.0 }
+  main {
+    set shoulder = guard(0.4rad, shoulder)
+    set wrist = guard(0.1rad, wrist)
+  }
+}
