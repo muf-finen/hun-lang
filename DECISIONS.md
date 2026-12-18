@@ -537,3 +537,4 @@ red-team เจอ 3 root cause (7 ไฟล์ breach, 51 หยุดถูก
 ตัดสิน: แก้ interpreter ให้ตรง SPEC และ codegen — `Flow::Return` พกค่าออกจาก body ของ fn ไม่ว่าซ้อนลึกแค่ไหน (`Interp.ret_val`). `return` ระดับบนสุดคงเส้นทางเดิม (ไม่เผา fuel เพิ่ม) จึงไม่เปลี่ยน fuel ของโปรแกรมที่ไม่เคย return จากในบล็อก
 ผลต่อโปรแกรมเดิม: พฤติกรรมเปลี่ยนเฉพาะโปรแกรมที่มี return ซ้อนใน fn ซึ่งก่อนหน้านี้ให้ผลผิดอยู่แล้ว; `--check` ทุกไฟล์ `.hun` ใน repo (178 ไฟล์) ให้ผลเท่าเดิม, gate 60/60, m5 differential เดิมผ่าน
 หลักฐาน: test `nested_return_in_user_fn_returns_and_stops` (RED บน main: lines `["0.00rad","0.00rad","99","99","1.00rad"]`, elbow=2.00rad) และ `compiled_matches_interpreter_nested_fn_return` (RED บน main, GREEN หลังแก้)
+เจ้าของอนุมัติ (2026-12-18, ตอบในแชทโครงการ "ได้ เพิ่มต่อท้ายได้"): เพิ่มเทสใหม่ต่อท้าย `tests/m5_diff.rs` ได้ โดยไม่แก้เทสเดิมตัวใด — ข้อยกเว้นของ freeze `tests/**` (D43.3) สำหรับเทสใหม่ของรายการนี้เท่านั้น ไม่ยกเลิก freeze อื่น
