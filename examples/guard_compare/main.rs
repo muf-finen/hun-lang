@@ -47,10 +47,11 @@ struct PyGuard {
     stdout: BufReader<ChildStdout>,
     /// Time inside the Python guard's check(), as the Python process measured it.
     inside_ns: Vec<u64>,
+    keep_times: bool,
 }
 
 impl PyGuard {
-    fn spawn(python: &str, arm: &str) -> PyGuard {
+    fn spawn(python: &str, arm: &str, keep_times: bool) -> PyGuard {
         let server = root().join("examples/guard_compare/server.py");
         let mut child = Command::new(python)
             .arg("-I")
@@ -63,7 +64,7 @@ impl PyGuard {
             .unwrap_or_else(|e| panic!("cannot start {python}: {e}"));
         let stdin = child.stdin.take().unwrap();
         let stdout = BufReader::new(child.stdout.take().unwrap());
-        PyGuard { label: arm.to_string(), child, stdin, stdout, inside_ns: Vec::new() }
+        PyGuard { label: arm.to_string(), child, stdin, stdout, inside_ns: Vec::new(), keep_times }
     }
 
     fn ask(&mut self, line: &str) -> String {
@@ -106,7 +107,9 @@ impl Guard for PyGuard {
         let mut it = ans.splitn(3, ' ');
         let status = it.next().unwrap_or("");
         let ns: u64 = it.next().and_then(|s| s.parse().ok()).expect("time from Python guard");
-        self.inside_ns.push(ns);
+        if self.keep_times {
+            self.inside_ns.push(ns);
+        }
         let rest = it.next().unwrap_or("");
         if status != "ok" {
             return Err(rest.to_string());
@@ -142,6 +145,8 @@ fn signature(r: &RunResult) -> Signature {
 
 #[derive(Default)]
 struct ArmTotals {
+    /// False in memory mode, so stored timing samples don't count as guard memory.
+    keep_times: bool,
     runs: usize,
     outcomes: BTreeMap<(Scenario, &'static str), usize>,
     bad_sent: usize,
@@ -165,7 +170,9 @@ impl ArmTotals {
         if !s.is_fault() && r.outcome.guard_acted() {
             self.false_stops += 1;
         }
-        self.sim_times.extend(r.check_times.iter().copied());
+        if self.keep_times {
+            self.sim_times.extend(r.check_times.iter().copied());
+        }
         let reason = match &r.outcome {
             Outcome::PlanRefused(s) | Outcome::SafeStop(s) | Outcome::StartBlocked(s) => s.clone(),
             _ => String::new(),
@@ -176,11 +183,11 @@ impl ArmTotals {
 
 /// Run one arm over every scenario and seed. Python arms run in one
 /// Python process for the whole arm; it reports its own peak RSS.
-fn run_arm(arm: &str, seeds: u64, python: &str) -> (ArmTotals, Vec<u64>, Option<(u64, u64)>) {
-    let mut t = ArmTotals::default();
+fn run_arm(arm: &str, seeds: u64, python: &str, keep_times: bool) -> (ArmTotals, Vec<u64>, Option<(u64, u64)>) {
+    let mut t = ArmTotals { keep_times, ..ArmTotals::default() };
     let core = hun_interp::safety::SafetyCore::load(CUBE6).expect("cube6.hun passes the gate");
     let mut py = match arm {
-        "python" | "hun_from_python" => Some(PyGuard::spawn(python, arm)),
+        "python" | "hun_from_python" => Some(PyGuard::spawn(python, arm, keep_times)),
         _ => None,
     };
     for &s in &Scenario::ALL {
@@ -212,7 +219,7 @@ fn run_arm(arm: &str, seeds: u64, python: &str) -> (ArmTotals, Vec<u64>, Option<
 }
 
 fn run_py_mutant(python: &str, name: &str, seeds: u64) -> (usize, usize, u64) {
-    let mut g = PyGuard::spawn(python, &format!("mutant:{name}"));
+    let mut g = PyGuard::spawn(python, &format!("mutant:{name}"), false);
     let (mut harmed, mut runs) = (0, 0);
     for &s in &Scenario::ALL {
         for seed in 0..seeds {
@@ -313,7 +320,7 @@ fn main() {
     // Memory mode: one arm in this process, print peak RSS, nothing else.
     if let Some(arm) = only {
         assert!(ARMS.contains(&arm.as_str()), "unknown arm {arm}");
-        let (_, _, py_mem) = run_arm(&arm, seeds, &python);
+        let (_, _, py_mem) = run_arm(&arm, seeds, &python, false);
         let py = py_mem.map(|m| m.0).unwrap_or(0);
         println!("rss {} {py}", peak_rss_kb());
         return;
@@ -325,7 +332,7 @@ fn main() {
 
     let mut results: BTreeMap<&str, (ArmTotals, Vec<u64>, Option<(u64, u64)>)> = BTreeMap::new();
     for arm in ARMS {
-        results.insert(arm, run_arm(arm, seeds, &python));
+        results.insert(arm, run_arm(arm, seeds, &python, true));
     }
 
     // 1. Correctness.
@@ -361,11 +368,19 @@ fn main() {
     row("exceptions caught in the Python process", &|a| results[a].2.map(|m| m.1.to_string()).unwrap_or_else(|| "n/a".into()));
 
     for arm in ["hun", "python", "hun_from_python"] {
-        let diffs: Vec<_> = results[arm].0.signatures.iter().zip(reference).filter(|(x, y)| x.2 != y.2).take(10).collect();
-        if !diffs.is_empty() {
-            println!("\nFirst mismatches, {arm} against rust_guard:\n");
-            for (x, y) in diffs {
-                println!("- {} seed {}: {:?} ({}) vs {:?} ({})", x.0.name(), x.1, x.2, x.3, y.2, y.3);
+        let diffs: Vec<_> = results[arm].0.signatures.iter().zip(reference).filter(|(x, y)| x.2 != y.2).collect();
+        if diffs.is_empty() {
+            continue;
+        }
+        println!("\nMismatches, {arm} against rust_guard, by scenario (first two of each shown):\n");
+        for &s in &Scenario::ALL {
+            let in_s: Vec<_> = diffs.iter().filter(|(x, _)| x.0 == s).collect();
+            if in_s.is_empty() {
+                continue;
+            }
+            println!("- {}: {} runs", s.name(), in_s.len());
+            for (x, y) in in_s.iter().take(2) {
+                println!("  - seed {}: {} sent {} stopped at {:?} ({}) vs {} sent {} stopped at {:?} ({})", x.1, x.2.outcome, x.2.sent, x.2.stopped_at, x.3, y.2.outcome, y.2.sent, y.2.stopped_at, y.3);
             }
         }
     }
