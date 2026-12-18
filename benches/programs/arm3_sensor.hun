@@ -1,0 +1,41 @@
+hun 0
+robot arm3 {
+  joints: base: rad, shoulder: rad, elbow: rad
+  sensors: cmd_base: rad, cmd_shoulder: rad, cmd_elbow: rad, force0: N
+  limits: base: -3.0rad..3.0rad, shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad
+  ratelimits: base: 0.2rad, shoulder: 0.2rad, elbow: 0.2rad
+  hold: keep
+
+  fn blend(cur: rad, target: rad) -> rad {
+    return cur * 0.5 + target * 0.5
+  }
+
+  reflex control() -> rad {
+    deadline 0.002s
+    if present(sense force0) {
+      if sense force0 > 8.0N { return 0.0rad }
+    }
+    if present(sense cmd_base) {
+      if present(base) { set base = guard(blend(base, sense cmd_base), base) }
+    }
+    if present(sense cmd_shoulder) {
+      if present(shoulder) { set shoulder = guard(blend(shoulder, sense cmd_shoulder), shoulder) }
+    }
+    if present(sense cmd_elbow) {
+      if present(elbow) { set elbow = guard(blend(elbow, sense cmd_elbow), elbow) }
+    }
+    for i in 0..<16 { let pad = 0.0rad }
+    return 0.0rad
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    return 0.0
+  }
+
+  main {
+    set base = guard(0.0rad, base)
+    set shoulder = guard(0.0rad, shoulder)
+    set elbow = guard(0.0rad, elbow)
+  }
+}

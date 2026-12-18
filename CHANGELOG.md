@@ -20,6 +20,12 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   the same loop without ROS and checks that NaN, out-of-range and over-cap
   targets and missing or NaN sensors never move the arm unsafely. The ROS 2
   steps for Humble and Jazzy are documented but were not run here.
+- `tests/fault_injection.rs` (issue #55): 24 tests feeding sessions sensor
+  dropouts, NaN/Inf, stale and flipped values, overruns, malformed AI input
+  and C ABI misuse. Fault matrix and findings in `docs/FAULT_INJECTION.md`.
+- `benches/hun_bench.rs` and `scripts/bench.py` (issue #53): std-only,
+  reproducible benchmarks that record the machine they ran on. Results and
+  their limits in `docs/BENCHMARKS.md`.
 
 ### Fixed
 - `Session::open` (and `hun_session_open`) accepted a seed outside the
@@ -29,6 +35,17 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 - `Session::open` parsed on the host thread and could overflow a 512 KiB
   stack at the documented expression limit; the gate now runs on the
   interpreter's 64 MiB worker, as `run_source` already did (D61).
+- **Session steps report only their own HOLD events and reject reasons
+  (D63).** `hold` used to list every HOLD since the session opened, and
+  `reject_reasons` kept stale entries; per-step cost grew with session age.
+  Counters (`rejects`, `overruns`) are still cumulative.
+- **C ABI handles are no longer small integers (D64).** The first session's
+  handle was `0x1`, so a host passing `1` by mistake stepped or closed a
+  real session. Handles are now masked with a per-process key.
+- **Long sessions no longer run out of fuel (D65).** Fuel was counted over
+  a session's whole life, so every session trapped after a fixed amount of
+  work. Each step now gets its own budget; a runaway step still traps. The
+  CLI and `run_source` are unchanged.
 
 ### Changed
 - **README, website and brand assets (presentation only; no language,

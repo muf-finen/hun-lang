@@ -345,8 +345,13 @@ enum SessionCmd {
     Close,
 }
 
+/// Build one step's outcome. `lines`, `reject_reasons` and `hold` hold
+/// only what this step added (D40: a step reports its round's delta;
+/// D63: `hold` and `reject_reasons` follow the same rule). The worker
+/// clears those buffers after every step, so their start indexes are
+/// always 0 except for `hold` on the first step, which also carries any
+/// HOLD events from `main`, as before.
 fn session_outcome(prog: &parser::Program, interp: &Interp, lines_since: usize, rejects_before: u64) -> Outcome {
-    let _ = rejects_before;
     let mut motors: HashMap<String, String> = HashMap::new();
     for (j, v) in interp.motors_ref() {
         let u = prog.robot.joints.iter().find(|(n, _)| n == j).map(|(_, u)| u.as_str()).unwrap_or("");
@@ -361,7 +366,7 @@ fn session_outcome(prog: &parser::Program, interp: &Interp, lines_since: usize, 
             let u = prog.robot.joints.iter().find(|(n, _)| n == j).map(|(_, u)| u.as_str()).unwrap_or("");
             (j.clone(), format_exact(*v, u))
         }).collect(),
-        reject_reasons: interp.reject_reasons[rejects_before as usize..].to_vec(),
+        reject_reasons: interp.reject_reasons.clone(),
         joint_order: prog.robot.joints.iter().map(|(n, _)| n.clone()).collect(),
         rejects: interp.rejects,
         overruns: interp.overruns,
@@ -470,7 +475,11 @@ fn session_worker(prog: parser::Program, seeds: HashMap<String, f64>, sensors0: 
         interp.seed_motor_for_session(j, *v);
     }
     interp.run_main();
-    let mut lines_seen = interp.out.len();
+    // Steps report only what they add (D40/D63). `main`'s printed lines
+    // and reject reasons were never part of a step's report; drop them
+    // now. Its HOLD events stay and are reported by the first step.
+    interp.out.clear();
+    interp.reject_reasons.clear();
     let mut locked: Option<Outcome> = None;
     let mut rejects_seen: u64 = interp.rejects;
     for cmd in rx {
@@ -489,10 +498,17 @@ fn session_worker(prog: parser::Program, seeds: HashMap<String, f64>, sensors0: 
                 interp.sensors.clear();
                 for (k, v) in &sensors { interp.sensors.insert(k.clone(), *v); }
                 for (k, v) in &ai { interp.sensors.insert(format!("ai:{k}"), *v); }
+                interp.refuel_for_session_step();
                 interp.run_round();
-                let out = session_outcome(&prog, &interp, lines_seen, rejects_seen);
+                let out = session_outcome(&prog, &interp, 0, rejects_seen);
                 rejects_seen = interp.rejects;
-                lines_seen = interp.out.len();
+                // D63: per-step buffers start empty every step. Without
+                // this, `hold` was the whole history (O(steps) to clone per
+                // step under a long sensor dropout) and the buffers grew
+                // without bound in a long-running session.
+                interp.out.clear();
+                interp.hold_log.clear();
+                interp.reject_reasons.clear();
                 if !interp.alive {
                     locked = Some(out.clone());
                 }
