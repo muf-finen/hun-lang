@@ -127,7 +127,8 @@ powershell -ExecutionPolicy Bypass -File scripts\quickstart.ps1
 | Prebuilt binary | [Releases](https://github.com/muf-finen/hun-lang/releases/latest): `hun-interp-windows-x86_64.exe`, `hun-interp-linux-x86_64` and `hun-interp-macos-x86_64`, each with a `.sha256` file. Assets are built only after the release gate passes |
 | Local install, Windows | `scripts\install-windows.ps1` copies the release build and examples to `%LOCALAPPDATA%\Programs\HUN`. No admin rights, no `PATH` or registry changes |
 | Local install, Linux and macOS | `bash scripts/install-unix.sh` installs to `~/.local/share/hun`. No `sudo`, no `PATH` changes |
-| Rust library | `hun_interp::run_source(src, rounds, &ai, &sensors)` returns a structured `Outcome`. Use `Session` when motor state must persist between steps |
+| Rust library | `hun_interp::safety` is the supported API (D61): `SafetyCore::load` checks a policy file, `SafetyController::step` returns a typed `StepReport` with the verdict, the guarded commands and the reasons. Not on crates.io yet; depend on the git repo. Lower-level `run_source` and `Session` stay available |
+| ROS 2 | `integrations/ros2/`: a bridge binary and a safety node that sit between an AI planner topic and a `ros2_control` command topic. Tested offline and against a stub `rclpy` in CI; not yet run on a real ROS 2 install in CI. See [its README](integrations/ros2/README.md) |
 | C ABI | `include/hun.h`: `hun_run_json` returns the schema-v1 JSON (free it with `hun_free_string`). `examples/c_abi_consumer.py` calls it from Python with `ctypes`, in CI |
 
 ### Command line
@@ -166,7 +167,10 @@ Re-run the listed command before you quote any of these numbers.
 
 | Area | Result | Reproduce |
 |---|---|---|
-| Test suite | 103 tests pass at `e946c61` (v0.8.0): 84 library, including the C ABI, 1 binary, 1 author-guide, 8 CLI and 9 M5 differential | `cargo test` |
+| Test suite | 140 tests pass at v0.9.0: library (including the C ABI), binary, author guide, CLI, fault injection, M5 differential, typed safety API and doctest | `cargo test` |
+| Fault injection | 24 tests feed a `Session` and the C ABI sensor dropouts, NaN and infinite values, overruns, runaway loops, malformed C ABI input and forged handles. No unguarded value reached a motor. Frozen sensors and small sign flips are recorded gaps | [`docs/FAULT_INJECTION.md`](docs/FAULT_INJECTION.md) |
+| ROS 2 demo, offline | 230 simulated ticks with a scripted fake AI: 34 rejected ticks, 11 with a missing sensor, 0 out-of-range commands reach the simulated arm | `python3 integrations/ros2/python/run_demo.py --check` |
+| Timing | A `Session` step has a median of 27 to 44 µs for the three benchmark programs, with tails in milliseconds on a general-purpose OS. Not real-time | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) |
 | Frozen safety suites | 60 of 60 files match the expected outcome and exit code: 40 dangerous programs rejected, 20 safe programs accepted | See [Reproduce the safety suites](#reproduce-the-safety-suites) |
 | Interpreter vs transpiler | Byte-identical `--json` on the 177-program corpus (examples, both safety suites, `adversarial/`), on Linux, macOS and Windows in CI | `cargo test --test m5_diff` |
 | Differential fuzz | Generated programs with user functions, nested `return`/`break` and AI values in conditions, compared between interpreter and compiled binary. 150 cases on every PR. Its first runs found the bugs fixed as D55 and D57 | `scripts/diff_fuzz.py` |
@@ -204,14 +208,14 @@ The last command prints `gate suites: 60/60 files match expected (outcome kind +
 
 | | |
 |---|---|
-| **Implemented and tested** | Lexer, parser, unit and provenance checker, HIR effect gate, interpreter. CLI with `--json`, `--check`, `--fmt` and `--compile`. Rust library with stateful `Session`. C ABI. `AiProvider` seam for a host-supplied model. Release binaries for Windows, Linux and macOS (x86-64) |
-| **Experimental** | `.hun → Rust` transpiler (M5 slice 1). Multi-reflex programs mirror the interpreter's first-reflex-only runtime, a documented divergence. macOS arm64 builds are tested weekly but not released |
-| **Known gaps** | Index syntax `name[i]` is rejected by the lexer. An AI value can still influence another joint by one bit per round through `present()`, `guarded_ok()` or `overruns()` (D53). Deadlines are measured on the wall clock. In-process host code is trusted: HUN is not a sandbox. Full list: [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md) |
+| **Implemented and tested** | Lexer, parser, unit and provenance checker, HIR effect gate, interpreter. CLI with `--json`, `--check`, `--fmt` and `--compile`. Typed Rust safety API and stateful `Session`. C ABI. `AiProvider` seam for a host-supplied model. Release binaries for Windows, Linux and macOS (x86-64) |
+| **Experimental** | ROS 2 bridge and safety node (offline and stub-tested only). `.hun → Rust` transpiler (M5 slice 1). Multi-reflex programs mirror the interpreter's first-reflex-only runtime, a documented divergence. macOS arm64 builds are tested weekly but not released |
+| **Known gaps** | Index syntax `name[i]` is rejected by the lexer. An AI value can still influence another joint by one bit per round through `present()`, `guarded_ok()` or `overruns()` (D53). Deadlines are measured on the wall clock. `ratelimits` caps travel per control round, not per second, so the host's loop rate sets the real speed. Every consumed AI proposal is remembered, so memory grows in a long session. In-process host code is trusted: HUN is not a sandbox. Full list: [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md) |
 | **Not available** | Native machine code, calling C libraries from HUN, multi-robot programs, a bundled AI model or API key, perception, memory and planning layers, hard real-time guarantees, any hardware support |
 
 ## Roadmap
 
-[`ROADMAP.md`](ROADMAP.md) is the single source for work order and exit criteria.
+[`ROADMAP.md`](ROADMAP.md) is the single source for work order and exit criteria. Since 2026-12-18 the work order is integration first: growing the language is paused while HUN is made usable and measurable as a safety layer in existing robot stacks.
 
 | Milestone | State |
 |---|---|
