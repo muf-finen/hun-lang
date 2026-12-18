@@ -14,7 +14,8 @@ Checks:
      never claim tests that do not exist. Tests added between releases
      only print a note; the release PR updates the count.
   5. With --count-tests --exact (release step, docs/RELEASING.md): the
-     count equals the number of tests cargo lists.
+     count equals the number of tests cargo runs. Ignored tests are not
+     counted, and the count is the one on Linux, where CI runs it.
 
 Exit 0: all checks pass. Exit 1: a check failed or an input is missing
 (fail-closed). Each failure names the file and what to change.
@@ -56,17 +57,35 @@ def read(rel):
         return None
 
 
-def cargo_test_count():
-    """Number of tests (unit, integration, doctest) that `cargo test` runs."""
+def _listed(extra):
+    """Count `name: test` lines from `cargo test -- --list` plus `extra`."""
     try:
         out = subprocess.run(
-            ["cargo", "test", "--quiet", "--", "--list"],
+            ["cargo", "test", "--quiet", "--", "--list", *extra],
             cwd=ROOT, capture_output=True, text=True, check=True,
         ).stdout
-    except (OSError, subprocess.CalledProcessError) as exc:
-        print(f"check_docs FAIL: `cargo test -- --list` failed: {exc}")
+    except OSError as exc:
+        print(f"check_docs FAIL: cannot run cargo: {exc}")
+        return None
+    except subprocess.CalledProcessError as exc:
+        print(f"check_docs FAIL: `cargo test -- --list` failed (exit {exc.returncode})")
+        for stream in (exc.stdout, exc.stderr):
+            if stream:
+                print(stream.rstrip()[-4000:])
         return None
     return sum(1 for line in out.splitlines() if line.endswith(": test"))
+
+
+def cargo_test_count():
+    """Number of tests (unit, integration, doctest) that `cargo test` runs:
+    the listed tests minus the `#[ignore]` ones, which do not run. Tests
+    behind `#[cfg(...)]` make the count depend on the OS; the documented
+    count is the Linux one, as CI runs this check on Linux."""
+    total = _listed([])
+    ignored = _listed(["--ignored"])
+    if total is None or ignored is None:
+        return None
+    return total - ignored
 
 
 def main(argv):

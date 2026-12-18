@@ -149,9 +149,10 @@ ROS 2 install in CI yet. Before you point it at anything that moves:
 3. Run the node at a fixed `rate_hz` and choose `ratelimits` for that rate.
    The cap is per tick, not per second: if ticks come faster, the arm may
    move faster with no reject (SAFETY_CONTRACT N9). On main (next release),
-   add `min_period: 0.02s` after `ratelimits:` in your policy, set to a little
-   less than your tick period, and HUN rejects any tick that comes sooner
-   (D67). The demo `arm3.hun` leaves it out because the offline demo steps as
+   add `min_period:` after `ratelimits:` in your policy and HUN rejects any
+   tick that comes sooner (D67). Leave room for timer jitter: at the
+   default `rate_hz` of 50 (a 20 ms tick), `min_period: 0.018s` rejects a
+   runaway loop but not a tick that arrives a little early. The demo `arm3.hun` leaves it out because the offline demo steps as
    fast as it can.
 4. On v0.9.0, restart the node on a schedule in long runs: memory grows
    with every consumed proposal (SAFETY_CONTRACT N10). This is fixed on

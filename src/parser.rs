@@ -521,6 +521,11 @@ pub fn parse(src: &str) -> Result<Program, String> {
             if !(secs.is_finite() && secs > 0.0) {
                 return Err(format!("line {}: min_period must be a finite time greater than 0", p.lc()));
             }
+            // A minimum step period above an hour is a typo, and a huge
+            // value would overflow `Duration` in hosts that read it.
+            if secs > 3600.0 {
+                return Err(format!("line {}: min_period must be at most 3600s (one hour)", p.lc()));
+            }
             robot.min_period_s = Some(secs);
         } else if p.is_id("hold") {
             if stage > 3 { return Err(format!("line {}: `hold` out of order (SPEC §2)", p.lc())); }

@@ -916,9 +916,10 @@ impl<'a> Interp<'a> {
     }
 
     /// D67: a session step came sooner than the robot's `min_period`
-    /// after the previous step HUN ran. The round does not run, so no
-    /// motor gets a new command; the hold policy applies and the reject
-    /// is counted with its reason, as for a guard reject.
+    /// after the previous step HUN ran. The round does not run and the
+    /// reject is counted with its reason. The step carries no command, so
+    /// every motor keeps its value whatever the hold policy: zeroing here
+    /// would turn timer jitter into a jump to 0 and back on the next step.
     pub(crate) fn reject_step_too_early(&mut self, elapsed_s: f64, min_period_s: f64) {
         self.rejects += 1;
         let reason = format!(
@@ -928,12 +929,7 @@ impl<'a> Interp<'a> {
             self.joint_events.insert(n.clone(), JointEvent::Rejected(reason.clone()));
         }
         self.reject_reasons.push(reason);
-        if self.robot.hold_zero {
-            apply_hold_zero(self.robot, &mut self.motors, None, &mut self.motor_origin);
-            self.hold_log.push("HOLD(zero) (step too early)".into());
-        } else {
-            self.hold_log.push("HOLD(keep) (step too early)".into());
-        }
+        self.hold_log.push("HOLD(keep) (step too early)".into());
     }
 
     /// D65: a `Session` gives each step a fresh fuel budget. Fuel bounds
