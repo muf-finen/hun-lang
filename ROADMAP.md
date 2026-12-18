@@ -13,6 +13,19 @@
 3. ~~**ค่าจาก AI คูณหรือหารไม่ได้** (K-02)~~ ตัดสินแล้ว (D24): สเกลด้วย dimensionless ได้และคง origin — ทำเสร็จ 2026-12-13
 4. ~~**`ai()` provider จริง** ผ่านช่อง proposal เท่านั้น~~ เชื่อมแล้ว (D25): trait `AiProvider` + `run_source_with_provider` — โฮสต์เสียบผู้ตอบเอง ค่ายังผ่าน `guard` เหมือนเดิม, ไม่มี key/HTTP ใน repo (2026-12-13)
 
+### รอบตรวจทั้งระบบ 2026-12-18 (Claude, branch `claude/implicit-flow-steering` — รอเจ้าของตรวจ)
+ฐาน: main 231f961 (v0.7.0) gate ผ่านครบบน Linux (cargo test 80+1+1+8+7, suites 60/60, gate_extra, fuzz 300, property 200) แต่พบบั๊กที่ gate ไม่จับสองข้อ เรียงตามความเสี่ยง:
+
+5. **D54 `return` ซ้อนใน fn ไม่หยุด** — แก้แล้วบน branch `claude/fn-nested-return` (commit 4a7b29a): คำสั่ง `set` หลัง `return` ที่ซ้อนใน if/for ยังรัน และ interpreter ต่างจาก `--compile` (S14)
+6. **D53 ค่า AI บังคับข้อต่ออื่นผ่าน if/for** — แก้แล้วบน `claude/implicit-flow-steering` (ซ้อนบน D54): เป็นการเปลี่ยนความหมายภาษา **ต้องให้เจ้าของอนุมัติก่อน merge** (AGENTS.md ข้อ 8); ไม่มีไฟล์ `.hun` ใน repo ที่เปลี่ยนผล
+7. **gate จับบั๊กสองข้อข้างบนไม่ได้เพราะ fuzz ไม่สร้างรูปเหล่านี้**: ตัวสร้าง structured ใน `scripts/fuzz-smoke.py` ไม่สร้าง user fn, `return` ซ้อน หรือค่า AI ในเงื่อนไข — งานถัดไป: เพิ่มรูปเหล่านี้ในตัวสร้าง และรัน differential interpreter↔`--compile` บนโปรแกรมที่สุ่มได้ (ตอนนี้ m5_diff เทียบเฉพาะ corpus คงที่)
+8. **gate ทางการรันได้เฉพาะ Windows** (`scripts/gate.cmd`; CI รัน safety suites บน windows-latest เท่านั้น, Linux รันแค่ install smoke + m5_diff) — เพิ่ม `scripts/gate.sh`/`gate.py` ที่เทียบเท่าและรันใน CI Linux ด้วย โดยไม่แตะไฟล์ expected ที่ freeze
+9. **ช่องที่ D53 บันทึกไว้แต่ยังไม่ปิด**: `present(..)`/`guarded_ok(..)` (บิตเดียวต่อรอบ) และ `overruns()` — ตัดสินว่าจะปิดหรือรับไว้ (การปิดต้องแก้ frozen test `spent_episode_reject_reason_names_consume_once` ซึ่งต้องให้เจ้าของตัดสิน)
+10. **branch ที่ยังไม่ merge ต้องให้เจ้าของตัดสิน**: `chief/d52-correction` (D52 แก้คำอ้าง "M6 COMPLETE"), `hermes/long-term` (D47), `hermes/phase0b-architecture` (D48), `hermes/phase0b-cognitive-docs` (D49) — เลข D ชนกันได้ถ้า merge ไม่เรียง
+11. **macOS arm64**: CI/release ย้ายไป `macos-15-intel` ซึ่งเลิกใช้ ส.ค. 2027 (D51) — วางแผน arm64/universal ก่อน
+12. **ดัชนี `name[i]`** (KNOWN_ISSUES): ต้องตัดสินความหมายก่อนเปิด lexer
+13. **M6 ทีละ slice** ตามเกณฑ์ที่อนุมัติ (D46) และ MODEL_PATH ขั้น 1 เท่านั้น (RED test ก่อน)
+
 ## Milestone
 
 | | ชื่อ | สถานะ | เกณฑ์ผ่าน |
