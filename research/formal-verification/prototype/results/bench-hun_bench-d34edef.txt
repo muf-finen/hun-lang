@@ -1,0 +1,38 @@
+   Compiling hun-interp v0.9.0 (/home/claude/hun-lang)
+    Finished `bench` profile [optimized] target(s) in 0.73s
+     Running benches/hun_bench.rs (target/release/build/hun-interp/dadf22d3f28874f5/out/hun_bench-dadf22d3f28874f5)
+case                                          samples        min        p50        p99      p99.9        max       mean
+timer/empty                                    200000      20 ns      22 ns      22 ns      40 ns   22.06 us      22 ns
+thread/spawn_join_64mib                          2000   19.73 us   75.42 us  140.11 us  317.64 us  372.44 us   79.33 us
+thread/spawn_join_default                        2000   12.27 us   49.30 us   88.49 us  346.28 us  516.86 us   52.68 us
+gate/pick                                        5000   27.77 us   29.33 us   54.80 us   64.42 us   65.95 us   30.50 us
+round/pick                                     200000     880 ns     979 ns    1.24 us   16.20 us  747.73 us    1.05 us
+session_step/pick                              100000   23.93 us   38.88 us   62.98 us   84.92 us    5.58 ms   40.62 us
+c_abi_step/pick                                 50000   22.38 us   37.42 us   61.48 us  134.98 us    2.04 ms   38.15 us
+session_open_close/pick                          2000  162.98 us  181.18 us  298.92 us  416.50 us  965.13 us  189.85 us
+run_source_1round/pick                           2000  112.23 us  122.82 us  203.29 us  471.08 us    1.35 ms  129.64 us
+gate/mujoco_pick3                                5000   58.58 us   62.49 us   92.27 us  135.72 us  162.73 us   65.25 us
+round/mujoco_pick3                             200000    2.51 us    2.95 us    5.61 us   25.19 us    3.61 ms    3.29 us
+session_step/mujoco_pick3                      100000   25.55 us   41.49 us   69.40 us  163.16 us   20.33 ms   43.07 us
+c_abi_step/mujoco_pick3                         50000   15.65 us   49.07 us   77.32 us  169.96 us   10.43 ms   50.98 us
+session_open_close/mujoco_pick3                  2000  211.56 us  245.94 us  473.52 us  615.35 us    1.27 ms  261.89 us
+run_source_1round/mujoco_pick3                   2000  167.97 us  183.78 us  326.41 us  406.17 us  771.14 us  195.76 us
+gate/arm3_sensor                                 5000   71.71 us   78.88 us  108.03 us  125.46 us  151.44 us   81.61 us
+round/arm3_sensor                              200000    3.61 us    3.97 us    6.47 us   23.47 us  292.80 us    4.10 us
+session_step/arm3_sensor                       100000   26.06 us   46.93 us   72.75 us  128.13 us    1.89 ms   46.26 us
+c_abi_step/arm3_sensor                          50000   42.00 us   54.37 us   81.55 us  149.09 us    1.20 ms   56.21 us
+session_open_close/arm3_sensor                   2000  245.19 us  274.76 us  522.17 us  688.30 us    3.37 ms  294.33 us
+run_source_1round/arm3_sensor                    2000  174.21 us  205.42 us  444.51 us    1.14 ms    1.73 ms  222.84 us
+session_dropout/pick/steps_0..10000             10000   21.49 us   35.71 us   58.93 us   92.54 us  251.03 us   36.41 us
+session_dropout/pick/steps_10000..20000         10000   20.98 us   34.16 us   57.41 us   82.53 us  536.34 us   35.70 us
+session_dropout/pick/steps_20000..30000         10000   23.33 us   36.74 us   58.81 us   78.56 us    1.60 ms   38.09 us
+session_dropout/pick/steps_30000..40000         10000   22.99 us   36.41 us   58.37 us   83.16 us  322.74 us   37.67 us
+session_dropout/pick/steps_40000..50000         10000   25.86 us   39.52 us   62.02 us   78.87 us  144.02 us   40.71 us
+round/pick/overruns = 0.0
+round/pick/rounds_per_s_at_p50 = 1021450.5
+round/mujoco_pick3/overruns = 10.0
+round/mujoco_pick3/rounds_per_s_at_p50 = 339098.0
+round/arm3_sensor/overruns = 0.0
+round/arm3_sensor/rounds_per_s_at_p50 = 252016.1
+total bench time: 28.2s
+EXIT 0
