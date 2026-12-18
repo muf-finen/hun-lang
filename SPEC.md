@@ -1,5 +1,5 @@
 # SPEC — HUN (หุ่น)
-The single specification of the language, matching interpreter v0.9.0 (program files still start with `hun 0`).
+The single specification of the language, matching interpreter v0.10.0 (program files still start with `hun 0`).
 Items the code does not fully implement yet are marked **[incomplete]** and listed in `KNOWN_ISSUES.md`.
 Section numbers stay fixed because the code and error messages refer to them.
 

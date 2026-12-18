@@ -1,9 +1,9 @@
 # ROADMAP — HUN
 
-Updated 2026-12-18 (v0.9.0). This file is the only place that sets the work order.
+Updated 2026-12-18 (v0.10.0). This file is the only place that sets the work order.
 Do not skip a milestone that has not met its exit criteria. The order may change when the reason is recorded in `DECISIONS.md`.
 
-**Current status (v0.9.0 released 2026-12-18):** the owner chose "integration first" on 2026-12-18 (D61). Growing the language is paused. v0.9.0 shipped the typed Rust safety API (D61), the ROS 2 bridge and safety node (D62, offline and stub-tested), timing benchmarks and 24 fault-injection tests (D63 to D65). An independent audit of v0.9.0 (PR #77) found gaps that come before new features; the owner approved its P0 list on 2026-12-18 (item 15). M6 has no code and stays paused.
+**Current status (v0.10.0, 2026-12-18):** the owner chose "integration first" on 2026-12-18 (D61). Growing the language is paused. v0.10.0 closes the P0 list from the independent audit of v0.9.0 (PR #77) and the three changes it led to, each approved by the owner: `min_period:` so HUN times session steps itself (D67), a bounded record of spent AI values (D68) and a per-joint outcome in `StepReport` (D69). It also fixes an S5 bug found in review, where an AI value could drive another joint after a second `guard`. M6 has no code and stays paused.
 
 The earlier status paragraph (v0.6.2) is in the git history of this file.
 
@@ -29,12 +29,12 @@ Baseline: main 231f961 (v0.7.0) passed the full gate on Linux (cargo test 80+1+1
 13. **M6 one slice at a time** per the approved criteria (D46), and MODEL_PATH stage 1 only (RED test first)
 14. **Hazard benchmark, HUN versus Python + a guard library** (D59, owner-approved 2026-12-18, sha256 `b01538b3…`): the criteria are in `docs/HAZARD_BENCHMARK_CRITERIA.md`. The next step is `guardlib.py` + `oracle.py` with a self-test, then freeze. Writing programs with a model waits for the owner to choose the model (§8 item 2). The guard library, oracle and parity check are in draft PR #70, not merged. Adding a Rust baseline is proposed in the audit (PR #77) and needs a new D entry
 
-15. **Integration first, P0 from the v0.9.0 audit** (owner approved 2026-12-18). Nothing here changes behaviour:
+15. ~~**Integration first, P0 from the v0.9.0 audit**~~ Done in v0.10.0 (owner approved 2026-12-18), together with D67 to D69:
     - Make the published docs match v0.9.0 (README, website, this file, SAFETY_CONTRACT, KNOWN_ISSUES, the DECISIONS index, BENCHMARKS, the ROS 2 README)
     - A docs consistency check in `scripts/gate_extra.py`
     - Draft D entries, each for a separate owner decision: a rate cap measured in time, not per round; a bounded record of consumed proposals; a per-joint outcome in `StepReport` so a hold is not reported as plain `Accepted`
     - Close issues #55 and #56, which v0.9.0 delivered
-16. **After P0** (proposed in the audit, not yet approved): fix the three items above once approved, move proposal freshness into the bridge with tests, fault injection for the bridge and typed API, real ROS 2 in CI, a local model through `AiProvider`
+16. **After P0** (proposed in the audit, not yet approved): move proposal freshness into the bridge with tests, fault injection for the bridge and typed API, real ROS 2 in CI, a local model through `AiProvider`
 17. **Open issues placed into v0.10.x** (order approved by the owner 2026-12-18). Checked against `main` at `d34edef`, after D67 to D69 were merged. No issue is fully done, so none is ready to close. Tiers are by safety impact: tier 1 can change whether a bad command reaches a motor or whether anyone can tell afterwards, tier 2 is evidence, tier 3 is adoption.
 
     | Order | Issue | Tier | Status on `main` | Next step |
