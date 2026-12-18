@@ -25,12 +25,6 @@ void hun_free_string(char *p);
  * reject=3 trap=4, anything else (incl. NULL) = 64. */
 int hun_exit_code_for_outcome(const char *outcome);
 
-#ifdef __cplusplus
-}
-#endif
-
-#endif /* HUN_H */
-
 /* ---- D40 Session API (stateful; hun_run_json stays stateless) ---- */
 /* Open: parse+gate+seed once. seeds_kv ("joint=value,...") MUST give a
  * finite initial value for every ratelimited joint; missing seed ->
@@ -65,5 +59,10 @@ char *hun_session_step(void *handle, const char *ai_kv,
 /* Close and free the session. NULL-safe and idempotent: closing an
  * unknown/stale/already-closed handle is a no-op (validated against
  * the session registry; never dereferenced blindly). */
-/* Close and free the session. NULL-safe. */
 void hun_session_close(void *handle);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* HUN_H */

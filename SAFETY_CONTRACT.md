@@ -9,7 +9,8 @@ relied on. For the full language rules read `SPEC.md`; for the reasons
 behind each rule read `DECISIONS.md`. Tests live in `src/lib.rs` (unit),
 `tests/` (CLI/differential), `safety-tests{,-v2}/` (frozen gate suites,
 60 files checked by `scripts/gate.cmd`), and `adversarial/` (red-team
-probes). Gate: `scripts\gate.cmd` must exit 0.
+probes, each checked against `adversarial/expected-outcomes.txt` by
+`tests/adversarial_expected.rs`). Gate: `scripts\gate.cmd` must exit 0.
 
 ## Guaranteed properties (each has a test)
 
