@@ -9,7 +9,7 @@ Updated 2026-12-18 (v0.10.0). Open items only. For closed items see `CHANGELOG.m
 
 - `hold: zero` logs `HOLD(zero) (missing sensor)` even for rate-limited joints, which it keeps (D39). The motor value is right; the log line overstates what happened.
 - No watchdog for a host that stops stepping. A `Session` acts only when the host calls `step`, so if the host loop hangs, the last commands stay on the motors until the motor driver's own timeout acts. `min_period:` (D67) covers steps that come too fast, not steps that stop coming. Keep a command timeout in the driver or firmware.
-- The C ABI does not report per-joint outcomes (D69). The typed API and the ROS 2 bridge do; a C host has to read the step's `hold` lines to tell a held step from an applied one (SAFETY_CONTRACT N11).
+- In v0.10.0 the C ABI does not report per-joint outcomes (D69). The typed API and the ROS 2 bridge do; on v0.10.0 a C host has to read the step's `hold` lines to tell a held step from an applied one (SAFETY_CONTRACT N11). Fixed on main for the next release (D71): the `hun_session_step` JSON has the same `outcomes` list.
 - A sensor key spelled `ai:<joint>` is read as that joint's AI proposal when no `AiProvider` is set (the legacy D17 channel). It still has to pass `guard`, but a host cannot use that name for a real sensor. Pinned by `gap_sensor_map_key_ai_prefix_acts_as_a_proposal_but_stays_guarded`.
 
 ## Performance and memory
