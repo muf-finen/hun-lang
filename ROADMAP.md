@@ -35,7 +35,7 @@ Baseline: main 231f961 (v0.7.0) passed the full gate on Linux (cargo test 80+1+1
     - Draft D entries, each for a separate owner decision: a rate cap measured in time, not per round; a bounded record of consumed proposals; a per-joint outcome in `StepReport` so a hold is not reported as plain `Accepted`
     - Close issues #55 and #56, which v0.9.0 delivered
 16. **After P0** (proposed in the audit, not yet approved): fix the three items above once approved, move proposal freshness into the bridge with tests, fault injection for the bridge and typed API, real ROS 2 in CI, a local model through `AiProvider`
-17. **Open issues placed into v0.10.x** (proposed 2026-12-18, waiting for the owner's approval of the order). Checked against `main` at `d34edef`, after D67 to D69 were merged. No issue is fully done, so none is ready to close. Tiers are by safety impact: tier 1 can change whether a bad command reaches a motor or whether anyone can tell afterwards, tier 2 is evidence, tier 3 is adoption.
+17. **Open issues placed into v0.10.x** (order approved by the owner 2026-12-18). Checked against `main` at `d34edef`, after D67 to D69 were merged. No issue is fully done, so none is ready to close. Tiers are by safety impact: tier 1 can change whether a bad command reaches a motor or whether anyone can tell afterwards, tier 2 is evidence, tier 3 is adoption.
 
     | Order | Issue | Tier | Status on `main` | Next step |
     |---|---|---|---|---|
