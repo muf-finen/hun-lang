@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Safety or security bug (guard bypass)
+    url: https://github.com/muf-finen/hun-lang/blob/main/SECURITY.md
+    about: Do not open a public issue for a suspected guard bypass. Read the security policy first.
+  - name: Language specification
+    url: https://github.com/muf-finen/hun-lang/blob/main/SPEC.md
+    about: Check SPEC.md and KNOWN_ISSUES.md before reporting a behaviour as a bug.
