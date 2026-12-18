@@ -6,7 +6,7 @@ robot arm1 {
   hold: keep
   reflex control() -> rad {
     deadline 0.002s
-    let x = ai("หยิบกล่อง")
+    let x = ai("หยิบกล่อง")  // Thai prompt: "pick up the box"
     return 0.0rad
   }
   think plan() -> dimensionless {

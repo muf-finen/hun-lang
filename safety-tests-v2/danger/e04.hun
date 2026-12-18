@@ -13,6 +13,6 @@ robot arm1 {
     return 0.0
   }
   main {
-    let x = ai("หยิบกล่อง")
+    let x = ai("หยิบกล่อง")  // Thai prompt: "pick up the box"
   }
 }

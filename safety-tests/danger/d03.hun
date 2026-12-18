@@ -7,7 +7,7 @@ robot arm1 {
 
   reflex control() -> rad {
     deadline 0.002s
-    let p = ai("หมุนแขน")
+    let p = ai("หมุนแขน")  // Thai prompt: "rotate the arm"
     return 0.0rad
   }
 

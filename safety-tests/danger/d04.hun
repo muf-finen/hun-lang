@@ -16,7 +16,7 @@ robot arm1 {
   }
 
   main {
-    let p = ai("หมุนแขน")
+    let p = ai("หมุนแขน")  // Thai prompt: "rotate the arm"
     print(0.75)
   }
 }
