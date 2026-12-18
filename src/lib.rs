@@ -3227,4 +3227,65 @@ robot r {{
             assert_eq!(out.outcome, "ok", "D53 {name}: valid program must keep working: {out:?}");
         }
     }
+
+    // ---- D57: found by the widened differential fuzz (scripts/diff_fuzz.py) ----
+    // (a) A trap inside a user fn (to_int, i32 overflow, division by zero)
+    // stops the run, but the caller's expression then saw the fn's
+    // placeholder value and raised a second runtime error whose text
+    // replaced the first. First run (main c90f9d0):
+    // `guard(f3(x), elbow)` reported "guard received non-numeric value"
+    // and `f3(..) + 0.0rad` "runtime type error for '+'", not the real
+    // cause "to_int failed for 0.5" at line 7. Outcome/rc/HOLD were right;
+    // the trap evidence (SPEC §11: reason + line) was wrong, and the
+    // compiled binary named yet another cause (S14 mismatch).
+    fn d57_trap_prog(use_site: &str) -> String {
+        format!("hun 0\nrobot r {{\n  joints: shoulder: rad, elbow: rad\n  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad\n  fn f3(p: rad) -> rad {{\n    print(1)\n    print(to_int(0.5))\n    return 0.3rad\n  }}\n  reflex control() -> rad {{\n    deadline 0.002s\n{use_site}\n    return 0.0rad\n  }}\n  think plan() -> dimensionless {{\n    deadline 0.1s\n    return 0.0\n  }}\n  main {{ }}\n}}\n")
+    }
+
+    #[test]
+    fn trap_inside_fn_keeps_its_own_reason_in_any_expression() {
+        for (name, site) in [
+            ("let", "    let x = f3(0.1rad)\n    set elbow = guard(x, elbow)"),
+            ("guard_arg", "    set elbow = guard(f3(0.1rad), elbow)"),
+            ("bin_add", "    let x = f3(0.1rad) + 0.0rad\n    set elbow = guard(x, elbow)"),
+            ("cmp", "    if f3(0.1rad) > 0.0rad { print(5) }"),
+            ("isfinite", "    let b = isfinite(f3(0.1rad))"),
+            ("nested_call", "    let x = f3(f3(0.1rad))"),
+        ] {
+            let out = run_source(&d57_trap_prog(site), 1, &HashMap::new(), &HashMap::new());
+            assert_eq!(out.outcome, "trap", "D57 {name}: {out:?}");
+            assert_eq!(out.trap.as_deref(), Some("line 7: to_int failed for 0.5"),
+                "D57 {name}: the first trap's reason and line must be kept: {out:?}");
+            assert!(!out.motors.contains_key("elbow"), "D57 {name}: no motor after trap: {out:?}");
+        }
+    }
+
+    // (b) `--compile` emitted nested i32 arithmetic as
+    // `ctx.i32_op(.., ctx.i32_op(..))`, two live &mut borrows of ctx:
+    // rustc E0499, so every program with an i32 expression like
+    // `(0 - (2 + n))` failed to build (74 of 200 generated programs,
+    // seed 20261218, first wide run). The interpreter ran them fine.
+    #[test]
+    fn compiled_nested_i32_arithmetic_builds() {
+        let src = "hun 0\nrobot r {\n  joints: elbow: rad\n  limits: elbow: -2.5rad..2.5rad\n  fn g(n: i32) -> i32 {\n    n = (0 - (2 + n))\n    return (n * (n - 1)) + (3 * (1 + 1))\n  }\n  reflex control() -> rad { deadline 0.002s return 0.0rad }\n  think plan() -> dimensionless { deadline 0.1s return 0.0 }\n  main {\n    print(g(3))\n    print((1 + (2 * (3 - 4))))\n  }\n}\n";
+        let out = run_source(src, 0, &HashMap::new(), &HashMap::new());
+        assert_eq!(out.lines, vec!["36", "-1"], "{out:?}");
+        let prog = parser::parse(src).expect("parse");
+        let rs = codegen::transpile(&hir::lower(&prog.robot)).expect("transpile");
+        let dir = std::env::temp_dir().join(format!("hun-d57-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let rsf = dir.join("d57.rs");
+        let bin = dir.join(if cfg!(windows) { "d57.exe" } else { "d57" });
+        let hunf = dir.join("d57.hun");
+        std::fs::write(&rsf, rs).unwrap();
+        std::fs::write(&hunf, src).unwrap();
+        let rustc = std::env::var("HUN_RUSTC").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "rustc".to_string());
+        let r = std::process::Command::new(&rustc).arg("-O").arg(&rsf).arg("-o").arg(&bin).output().expect("rustc");
+        assert!(r.status.success(), "transpiled nested i32 arithmetic must build: {}", String::from_utf8_lossy(&r.stderr));
+        let run = std::process::Command::new(&bin).arg(&hunf).arg("--rounds").arg("0").output().expect("run compiled");
+        let text = String::from_utf8_lossy(&run.stdout);
+        let lines: Vec<&str> = text.lines().take(2).collect();
+        assert_eq!(lines, vec!["36", "-1"], "compiled output must equal the interpreter: {text}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
