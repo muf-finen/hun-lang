@@ -1,0 +1,253 @@
+"""Differential fuzz: interpreter vs --compile on generated programs (D55).
+
+The byte/grammar fuzzer (fuzz-smoke.py) only checks that every run ends
+with a controlled exit code, and its structured generator emits no user
+fns, nested return/break or AI values in conditions. Two bugs lived in
+exactly that gap (D54: nested return in a fn did not stop; D53: an AI
+value steered another joint through if/for).
+
+This script generates seeded, well-typed HUN programs that use those
+shapes and checks two oracles:
+  1. Differential (S14): for every program the interpreter does not
+     reject at compile time, `--compile` + rustc must produce a binary
+     whose `--json` output equals the interpreter's (overruns, a
+     wall-clock counter, normalized to 0 on both sides), same exit code.
+     A compile_error from the interpreter must be rc=2 from --compile.
+  2. D53 property: a program whose elbow command depends on the
+     shoulder AI proposal through control flow must be a compile error;
+     the same program steering shoulder itself must not be rejected by D53.
+
+Deterministic (fixed seed), no network. Needs `rustc` on PATH (or
+HUN_RUSTC). Failing programs are saved under tmp-fuzz/diff/.
+Usage: python scripts/diff_fuzz.py [--cases 60] [--seed 20261218] [--jobs 4]
+"""
+import argparse, concurrent.futures as cf, json, os, random, re, subprocess, sys, tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+EXE_CANDIDATES = [
+    os.path.join(ROOT, "target", "release", "hun-interp.exe"),
+    os.path.join(ROOT, "target", "release", "hun-interp"),
+    os.path.join(ROOT, "target", "debug", "hun-interp.exe"),
+    os.path.join(ROOT, "target", "debug", "hun-interp"),
+]
+
+def find_exe():
+    for p in EXE_CANDIDATES:
+        if os.path.exists(p):
+            return p
+    raise SystemExit("hun-interp not built; run: cargo build --release")
+
+class Gen:
+    """Typed generator. Types: 'rad', 'bool', 'i32'."""
+    def __init__(self, rng):
+        self.rng = rng
+        self.fns = []  # (name, [(param, ty)], ret_ty)
+        self.n = 0
+
+    def fresh(self, p):
+        self.n += 1
+        return f"{p}{self.n}"
+
+    def lit(self, ty):
+        r = self.rng
+        if ty == "rad":
+            return f"{r.choice([-1.2, -0.4, 0.0, 0.3, 0.75, 1.1])}rad"
+        if ty == "bool":
+            return r.choice(["true", "false"])
+        return str(r.randrange(0, 4))
+
+    def expr(self, ty, scope, depth):
+        r = self.rng
+        vs = [n for n, t in scope.items() if t == ty]
+        opts = ["lit"]
+        if vs: opts += ["var", "var"]
+        if depth > 0:
+            if ty == "rad": opts += ["add", "sub", "scale"]
+            if ty == "bool": opts += ["cmp", "cmp", "and"]
+            cands = [f for f in self.fns if f[2] == ty]
+            if cands: opts += ["call"]
+        k = r.choice(opts)
+        if k == "lit": return self.lit(ty)
+        if k == "var": return r.choice(vs)
+        if k == "add": return f"({self.expr('rad', scope, depth-1)} + {self.expr('rad', scope, depth-1)})"
+        if k == "sub": return f"({self.expr('rad', scope, depth-1)} - {self.expr('rad', scope, depth-1)})"
+        if k == "scale": return f"({self.expr('rad', scope, depth-1)} * {r.choice(['0.5', '2.0', '-1.0'])})"
+        if k == "cmp":
+            t = r.choice(["rad", "rad", "i32"]) if any(v == "i32" for v in scope.values()) else "rad"
+            op = r.choice([">", "<", ">=", "<="])
+            return f"{self.expr(t, scope, depth-1)} {op} {self.expr(t, scope, depth-1)}"
+        if k == "and": return f"{self.expr('bool', scope, depth-1)} && {self.expr('bool', scope, depth-1)}"
+        name, params, _ = r.choice([f for f in self.fns if f[2] == ty])
+        args = ", ".join(self.expr(pt, scope, depth-1) for _, pt in params)
+        return f"{name}({args})"
+
+    def block(self, scope, depth, in_fn, ret_ty, in_loop, ind, extra=None):
+        """Statements; scope is copied so inner lets do not leak."""
+        r = self.rng
+        scope = dict(scope)
+        out = []
+        for _ in range(r.randrange(1, 4)):
+            k = r.random()
+            if k < 0.25:
+                t = r.choice(["rad", "rad", "bool"])
+                v = self.fresh("v")
+                out.append(f"{ind}let {v} = {self.expr(t, scope, 2)}")
+                scope[v] = t
+            elif k < 0.4 and any(t == "rad" and not n.startswith("i") for n, t in scope.items()):
+                v = r.choice([n for n, t in scope.items() if t == "rad"])
+                out.append(f"{ind}{v} = {self.expr('rad', scope, 2)}")
+            elif k < 0.6 and depth > 0:
+                c = self.expr("bool", scope, 2)
+                a = self.block(scope, depth-1, in_fn, ret_ty, in_loop, ind + "  ", extra)
+                if r.random() < 0.5:
+                    b = self.block(scope, depth-1, in_fn, ret_ty, in_loop, ind + "  ", extra)
+                    out.append(f"{ind}if {c} {{\n{a}\n{ind}}} else {{\n{b}\n{ind}}}")
+                else:
+                    out.append(f"{ind}if {c} {{\n{a}\n{ind}}}")
+            elif k < 0.75 and depth > 0:
+                i = self.fresh("i")
+                inner = dict(scope); inner[i] = "i32"
+                body = self.block(inner, depth-1, in_fn, ret_ty, True, ind + "  ", extra)
+                out.append(f"{ind}for {i} in 0..<{r.randrange(1, 5)} {{\n{body}\n{ind}}}")
+            elif k < 0.85 and in_fn:
+                out.append(f"{ind}return {self.expr(ret_ty, scope, 2)}")  # nested (or top) return
+                break
+            elif k < 0.9 and in_loop:
+                out.append(f"{ind}break")
+                break
+            elif extra and k < 0.95:
+                out.append(extra(scope, ind))
+            else:
+                t = r.choice(["rad", "bool"])
+                out.append(f"{ind}print({self.expr(t, scope, 1)})")
+        return "\n".join(out)
+
+    def fn(self):
+        r = self.rng
+        name = self.fresh("f")
+        params = [(self.fresh("p"), r.choice(["rad", "rad", "bool"])) for _ in range(r.randrange(0, 3))]
+        ret = r.choice(["rad", "rad", "bool"])
+        scope = dict(params)
+        body = self.block(scope, 2, True, ret, False, "    ")
+        ps = ", ".join(f"{p}: {t}" for p, t in params)
+        text = f"  fn {name}({ps}) -> {ret} {{\n{body}\n    return {self.expr(ret, scope, 1)}\n  }}"
+        self.fns.append((name, params, ret))  # callable by later fns only: no cycles
+        return text
+
+HEADER = ("hun 0\nrobot r {\n  joints: shoulder: rad, elbow: rad\n  sensors: f: N\n"
+          "  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad\n")
+THINK = '  think plan() -> dimensionless {\n    deadline 0.1s\n    propose shoulder = ai("x")\n    return 0.0\n  }\n  main { print(0) }\n}\n'
+
+def gen_program(rng):
+    g = Gen(rng)
+    fns = [g.fn() for _ in range(rng.randrange(1, 4))]
+    scope = {}
+    pre = g.block(scope, 2, False, None, False, "    ")
+    cmd = g.expr("rad", scope, 2)
+    ai = ""
+    if rng.random() < 0.6:
+        # AI value used only for its own joint, possibly range-checked first.
+        chk = rng.choice(["", "o >= -1.0rad && o <= 1.0rad"])
+        setline = "set shoulder = guard(o, shoulder)" if rng.random() < 0.5 else "set shoulder = guard(o + 0.1rad, shoulder)"
+        ai = ("    if present(proposal_shoulder) {\n      let o = unwrap_untrusted(proposal_shoulder)\n"
+              + (f"      if {chk} {{ {setline} }}\n" if chk else f"      {setline}\n") + "    }\n")
+    sense = "    if present(sense f) { if sense f > 8.0N { print(1) } }\n" if rng.random() < 0.4 else ""
+    body = (pre + "\n" if pre else "") + sense + f"    set elbow = guard({cmd}, elbow)\n" + ai
+    return (HEADER + "\n".join(fns) + "\n  reflex control() -> rad {\n    deadline 0.002s\n"
+            + body + "    return 0.0rad\n  }\n" + THINK)
+
+STEER = [
+    "for i in 0..<300 {{ if o > x {{ x = x + 0.01rad }} }}",
+    "if o > 0.2rad {{ x = 1.0rad }}",
+    "let b = o > 0.0rad\n      if b {{ x = 0.7rad }}",
+    "for i in 0..<10 {{ if o < 0.0rad {{ break }}\n        x = x + 0.1rad }}",
+]
+
+def gen_steer(rng, target):
+    s = rng.choice(STEER).format()
+    return (HEADER + "  reflex control() -> rad {\n    deadline 0.002s\n"
+            "    if present(proposal_shoulder) {\n      let o = unwrap_untrusted(proposal_shoulder)\n"
+            f"      let x = 0.0rad\n      {s}\n      set {target} = guard(x, {target})\n    }}\n"
+            "    return 0.0rad\n  }\n" + THINK)
+
+def norm(js):
+    try:
+        d = json.loads(js)
+    except Exception:
+        return None
+    if "overruns" not in d:
+        return None
+    d["overruns"] = 0
+    return d
+
+def run(cmd, timeout=60):
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    return p.returncode, p.stdout.strip(), p.stderr.strip()
+
+def check_diff(exe, rustc, src, idx, tmp, ai):
+    f = os.path.join(tmp, f"c{idx}.hun")
+    open(f, "w", encoding="utf-8").write(src)
+    args = ["--rounds", "2", "--sensor", "f=9.0", "--ai", f"shoulder={ai}", "--json"]
+    irc, iout, _ = run([exe, f] + args)
+    rs = os.path.join(tmp, f"c{idx}.rs")
+    crc, cout, cerr = run([exe, f, "--compile", rs])
+    if irc == 2:
+        return ("compile_error", None) if crc == 2 else ("FAIL", f"interp compile_error but --compile rc={crc}: {cout} {cerr}")
+    if crc != 0:
+        return ("FAIL", f"interp rc={irc} but --compile rc={crc}: {cout} {cerr}")
+    binp = os.path.join(tmp, f"c{idx}.bin")
+    r = subprocess.run([rustc, "-O", rs, "-o", binp], capture_output=True, text=True)
+    if r.returncode != 0:
+        return ("FAIL", f"rustc failed: {r.stderr[:400]}")
+    grc, gout, _ = run([binp, f] + args)
+    a, b = norm(iout), norm(gout)
+    if a is None or b is None or a != b or irc != grc:
+        return ("FAIL", f"interp rc={irc} {iout}\n  compiled rc={grc} {gout}")
+    return (a.get("outcome", "?"), None)
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--cases", type=int, default=60)
+    ap.add_argument("--seed", type=int, default=20261218)
+    ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--steer", type=int, default=16)
+    args = ap.parse_args()
+    exe = find_exe()
+    rustc = os.environ.get("HUN_RUSTC") or "rustc"
+    rng = random.Random(args.seed)
+    progs = [(gen_program(rng), rng.choice(["0.5", "-1.3", "2.9", "nan"])) for _ in range(args.cases)]
+    steer = [(gen_steer(rng, "elbow"), gen_steer(rng, "shoulder")) for _ in range(args.steer)]
+    save = os.path.join(ROOT, "tmp-fuzz", "diff")
+    os.makedirs(save, exist_ok=True)
+    bad, stats = [], {}
+    with tempfile.TemporaryDirectory() as tmp:
+        with cf.ThreadPoolExecutor(max_workers=args.jobs) as ex:
+            futs = {ex.submit(check_diff, exe, rustc, s, i, tmp, ai): (i, s) for i, (s, ai) in enumerate(progs)}
+            for fu in cf.as_completed(futs):
+                i, s = futs[fu]
+                kind, why = fu.result()
+                stats[kind] = stats.get(kind, 0) + 1
+                if kind == "FAIL":
+                    p = os.path.join(save, f"diff-c{i}-seed{args.seed}.hun")
+                    open(p, "w", encoding="utf-8").write(s)
+                    bad.append(f"case {i}: {why}\n  saved={p}")
+        for k, (other, same) in enumerate(steer):
+            for label, src, want_d53 in (("elbow", other, True), ("shoulder", same, False)):
+                f = os.path.join(tmp, f"s{k}{label}.hun")
+                open(f, "w", encoding="utf-8").write(src)
+                rc, out, err = run([exe, f, "--check"])
+                hit = rc == 2 and "D53" in (out + err)
+                if hit != want_d53:
+                    p = os.path.join(save, f"steer-{label}-s{k}-seed{args.seed}.hun")
+                    open(p, "w", encoding="utf-8").write(src)
+                    bad.append(f"steer {k} {label}: rc={rc} D53={'yes' if hit else 'no'} (want {'yes' if want_d53 else 'no'}) saved={p}")
+    print(f"diff cases={args.cases} seed={args.seed} outcomes={dict(sorted(stats.items()))} steer_pairs={args.steer}")
+    if bad:
+        for b in bad[:10]:
+            print("BAD " + b)
+        print(f"DIFF FUZZ FAIL: {len(bad)}")
+        sys.exit(1)
+    print("DIFF FUZZ OK (interpreter == compiled; D53 property holds)")
+
+if __name__ == "__main__":
+    main()
