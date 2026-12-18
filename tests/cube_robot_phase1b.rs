@@ -142,8 +142,10 @@ fn reading_a_neighbours_command_instead_of_its_encoder_is_refused_at_load() {
 #[test]
 fn hun_refuses_a_check_that_two_adjacent_faces_are_not_commanded_together() {
     let anchor = "if neighbours_ok(sense e_left, sense e_right, sense e_front, sense e_back) {\n                                        set up = guard(r_up, up)";
-    assert!(CUBE6_V2.contains(anchor));
-    let together = CUBE6_V2.replacen(
+    // A Windows checkout may give the file CRLF line ends; the anchor uses LF.
+    let src = CUBE6_V2.replace("\r\n", "\n");
+    assert!(src.contains(anchor));
+    let together = src.replacen(
         anchor,
         "if neighbours_ok(sense e_left, sense e_right, sense e_front, sense e_back) {\n                                        if present(proposal_left) { if present(left) {\n                                          if unwrap_untrusted(proposal_left) - left < 0.000001rad { set up = guard(r_up, up) }\n                                        } }",
         1,
