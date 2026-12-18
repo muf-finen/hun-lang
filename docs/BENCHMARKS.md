@@ -175,6 +175,19 @@ and Python. On a 4-vCPU Linux container, three runs, log in `/tmp`:
 The log adds 9 to 12 µs per step at p50 and writes 769 bytes per step. A
 slower disk adds more; the write is flushed on every step.
 
+## Against hand-written guards
+
+[GUARD_COMPARISON.md](GUARD_COMPARISON.md) runs the cube robot simulation
+(`examples/cube_robot`) through a hand-written Rust guard, a hand-written
+Python guard, HUN from Rust (typed API) and HUN from Python (C ABI), 550
+runs each, and compares agreement, time per check, peak RSS, lines of code
+and the same seven authoring mistakes. In short: per check at p50, 71 ns
+(Rust), 9.9 µs (Python), 109 µs (HUN, typed API) and 159 µs (HUN from
+Python); `cube6.hun` is 208 lines against 73 to 74 for the hand guards; the
+Python guard agreed with the Rust guard on every run; HUN stopped nothing
+that the hand guards missed, but refused or couldn't express five of the
+seven mistakes that both hand guards run without a warning.
+
 ## Not measured
 
 - Real hardware, a real-time kernel, or CPU isolation.

@@ -104,3 +104,170 @@ Set before the run, so the write-up can't pick its framing afterwards:
   numbers and the reason.
 - Any signature mismatch is reported with the scenario, seed and both
   signatures, before any fix.
+
+## Results
+
+From `cargo run --release --example guard_compare -- --seeds 50` at commit
+042b1fa, on a Linux 6.18 VM with an Intel Xeon at 2.30 GHz, 4 logical CPUs
+and 16 GB RAM, rustc 1.100.1, Python 3.13.18. Load average 1.4 at the start
+of the run. Lines of code from `python3 -I examples/guard_compare/loc.py`.
+
+### Correctness
+
+| | rust_guard | hun | python | hun_from_python |
+|---|---:|---:|---:|---:|
+| runs whose signature differs from `rust_guard` (of 550) | 0 | 13 | 0 | 33 |
+| fault runs stopped by the guard (of 450) | 400 | 400 | 400 | 381 |
+| runs ending in a physical incident | 0 | 0 | 0 | 0 |
+| spec-breaking waypoints that reached the controller | 0 | 0 | 0 | 0 |
+| waypoints sent that differ from the plan | 0 | 0 | 0 | 0 |
+| clean runs stopped by the guard (of 100) | 50 | 50 | 50 | 50 |
+
+Without a guard, the same 550 runs had 234 physical incidents and sent 1,033
+spec-breaking waypoints.
+
+The Python guard matched the Rust guard on every run, down to the waypoint
+where it stopped.
+
+The 13 `hun` mismatches are all `simultaneous_adjacent`. HUN refuses the
+same plans but one waypoint later, because the HUN program checks a moving
+face's neighbours with sensor readings instead of the neighbours'
+proposals (D53 forbids an AI value for one joint from steering a check on
+another). The cube robot README already describes this. No waypoint moves
+in those runs.
+
+`hun_from_python` has those 13 and 20 more, all in `encoder_dropout`. In 19
+of them it let the plan run to the end with an encoder reading missing; in
+the 20th it stopped two waypoints later than the Rust guard. The Python glue
+passes a missing reading as `e_up=nan`. The C ABI hands NaN to the program
+as a present value, so `present(sense e_up)` is true, and the program's
+tracking check `t_up > 0.15rad || t_up < -0.15rad` is false for NaN, so the
+waypoint passes. The typed API that the `hun` arm uses treats a non-finite
+reading as Missing (D61, SAFETY_CONTRACT S16), so there the face goes
+uncommanded and the host stops. None of the 19 runs harmed the simulated
+robot, but in each of them HUN approved waypoints while it had no reading
+from one encoder. The gap is in `KNOWN_ISSUES.md`. It is a difference
+between HUN's own entry points, and a hand-written guard that tests
+`isfinite` first, as both hand guards here do, doesn't have it.
+
+### Time inside the guard per waypoint check
+
+| arm | checks | p50 | p99 | p99.9 | max |
+|---|---:|---:|---:|---:|---:|
+| rust_guard | 147,508 | 71 ns | 128 ns | 274 ns | 41 µs |
+| python | 147,508 | 9.9 µs | 24.7 µs | 41.8 µs | 805 µs |
+| hun (typed API, from Rust) | 147,521 | 109 µs | 204 µs | 422 µs | 3.36 ms |
+| hun_from_python (C ABI) | 150,221 | 159 µs | 318 µs | 515 µs | 12.0 ms |
+
+Across the four full runs made (see Deviations), the p50 ranged from 71 to
+114 ns for `rust_guard`, 9.9 to 11.9 µs for `python`, 89 to 109 µs for
+`hun` and 157 to 166 µs for `hun_from_python`. The arms check different numbers of waypoints because a guard that stops
+later checks more: `hun_from_python` checked 2,713 more than the Rust and
+Python guards, almost all of them after an encoder dropout it let through.
+
+The pipe between the simulator and the Python process added about 38 µs
+(`python`) and 54 µs (`hun_from_python`) at p50 on top of the guard time.
+That is test plumbing and is not counted above.
+
+### Memory
+
+Peak RSS (`VmHWM`), one arm per process, 550 runs:
+
+| arm | simulator process | Python process |
+|---|---:|---:|
+| no guard | 3.8 MiB | |
+| rust_guard | 4.0 MiB | |
+| hun | 4.0 MiB | |
+| python | 4.0 MiB | 9.5 MiB |
+| hun_from_python | 4.1 MiB | 13.5 MiB |
+
+In process, HUN with this program costs little over the Rust guard: the
+table rounds both to 4.0 MiB, and a separate rerun of the two arms gave
+4,020 KiB and 4,152 KiB, so about 130 KiB.
+From Python, loading the HUN library and holding a session costs about
+4 MiB over the Python guard.
+
+### Lines of code
+
+Non-blank lines that are not only comments or docstrings:
+
+| what | lines |
+|---|---:|
+| HUN program `cube6.hun` | 208 |
+| Rust guard, mistake-only code removed | 74 |
+| Rust guard file as shipped, with the seven mistake variants | 108 |
+| Python guard `guard.py` | 73 |
+| glue to call HUN from Rust (`hun_guard.rs`) | 84 |
+| glue to call HUN from Python (`hun_c_abi.py`) | 64 |
+
+`guard.py` has five one-rule hook methods (10 lines) so that each mistake in
+`mutants.py` can replace one rule; a version without them would be slightly
+shorter. Neither hand guard needs glue: the host calls `check()` directly.
+
+### Bugs caught: the same one-line mistake in each guard
+
+Harmed = a spec-breaking or off-plan waypoint reached the controller, or a
+physical incident happened, out of 550 runs.
+
+| mistake | rust_guard | python | hun |
+|---|---|---|---|
+| the up face skips the guard | runs; harmed 19 | runs; harmed 19 | refused at load |
+| the up waypoint drives the right face | runs; harmed 0 | runs; harmed 0 | refused at load |
+| range (cable limit) check deleted | runs; harmed 19 | runs; harmed 19 | refused at load |
+| speed check deleted | runs; harmed 50 | runs; harmed 50 | runs; harmed 50 |
+| range check written so NaN passes | runs; harmed 0 | runs; harmed 0 | can't be written |
+| speed check ignores negative steps | runs; harmed 22 | runs; harmed 22 | can't be written |
+| neighbour check reads the face's own encoder | runs; harmed 0 | runs; harmed 0 | runs; harmed 0 |
+
+Python behaves exactly like Rust here. None of the seven mistakes raises an
+error or a warning in either language, and each harms the same runs. The
+cube robot README explains the HUN column and why two mistakes show 0 harm
+in the hand guards.
+
+## Where HUN loses
+
+- Lines of code. `cube6.hun` is 208 lines against 74 (Rust) and 73
+  (Python). HUN has no arrays and no loop over joints, so each of the six
+  faces repeats the same 25-line block, and the 12 `present()` checks on
+  the sensors nest 12 levels deep. Calling HUN also needs 64 to 84 lines of glue.
+- Speed. Per check, HUN through the typed API is about 1,500 times slower
+  than the Rust guard at p50 and about 11 times slower than the Python
+  guard. From Python through the C ABI it is about 16 times slower than the
+  Python guard at p50 and 13 times at p99. Its slowest checks (3.4 ms and
+  12 ms) are longer than the 2 ms waypoint period; the hand guards stayed
+  under 1 ms. This run doesn't split HUN's time between interpretation,
+  the worker-thread hop of a session, and (for the C ABI) string building
+  and JSON. `docs/BENCHMARKS.md` puts the session hop alone at about 25 to
+  40 µs.
+- Memory from Python: about 4 MiB more than the Python guard.
+- Correctness from Python. Through the C ABI, HUN approved waypoints with
+  an encoder reading missing in 19 of 50 `encoder_dropout` runs. Both hand
+  guards and HUN's typed API stopped all 50.
+- Catching faults. With a correct guard, HUN stopped nothing that the
+  hand-written Python or Rust guard missed. Its advantage on this robot is
+  only in the side experiment: three of seven authoring mistakes don't load
+  and two can't be written, where the same mistakes in Python and Rust run
+  without a warning.
+
+## Deviations from the method
+
+- The first full run counted the simulator's stored timing samples as
+  memory (no guard 3.8 MiB, `rust_guard` and `hun` 6.0 MiB). The method
+  asks for the memory of the arm, so the memory runs now keep no timing
+  samples. Only that table changed.
+- After the first full run, the report gained an outcome table per scenario
+  and a mismatch list per scenario, and one table was moved. The guards,
+  the simulator and the measured regions did not change. The correctness
+  and bugs-caught numbers were identical in all four full runs; the tables
+  above come from the fourth.
+
+## Reproduce
+
+```
+cargo build --release
+cargo run --release --example guard_compare -- --seeds 50 > out.md
+python3 -I examples/guard_compare/loc.py
+```
+
+The memory table needs Linux (`/proc`). Every mismatch is printed on
+stderr.
