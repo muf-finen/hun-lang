@@ -52,6 +52,14 @@ impl Ctx {
             self.motor_origin.remove(*n);
         }
     }
+    pub fn hold_zero_missing_line(&self) -> String {
+        // Mirror of checker.rs hold_zero_missing_line (#58).
+        let kept: Vec<&str> = JOINTS.iter().map(|(n, _)| *n).filter(|n| self.has_ratelimit(n)).collect();
+        let zeroed: Vec<&str> = JOINTS.iter().map(|(n, _)| *n).filter(|n| !self.has_ratelimit(n)).collect();
+        if kept.is_empty() { return "HOLD(zero) (missing sensor)".into(); }
+        let zeroed = if zeroed.is_empty() { "none".to_string() } else { zeroed.join(", ") };
+        format!("HOLD(zero) (missing sensor) zeroed {zeroed}; kept {} (ratelimits, D39)", kept.join(", "))
+    }
     pub fn anchor_rates(&mut self) {
         // D38.1 mirror: snapshot capped joints' round-start motor values.
         self.commanded_round.clear();
@@ -738,7 +746,7 @@ fn main() {
             ctx.sensor_missing_round = false;
             if let Err(e) = hun_reflex(&mut ctx) { ctx.trap(format!("runtime error in reflex: {e}")); }
             if ctx.sensor_missing_round && ctx.alive {
-                if HOLD_ZERO { ctx.apply_hold_zero(None); ctx.holds.push("HOLD(zero) (missing sensor)".into()); }
+                if HOLD_ZERO { ctx.apply_hold_zero(None); let line = ctx.hold_zero_missing_line(); ctx.holds.push(line); }
                 else { ctx.holds.push("HOLD(keep) (missing sensor)".into()); }
             }
         }

@@ -76,9 +76,8 @@ fixed with a test that failed first; the raw first-run output is kept in
   every consumed one and never drops the record. Memory grows with the
   number of consumed proposals; see `docs/BENCHMARKS.md`. Pruning it safely
   needs a design decision.
-- `HOLD(zero) (missing sensor)` is logged for rate-limited joints that
-  `hold: zero` does not zero (D39). The motor is right; the log line
-  overstates what happened.
+- (Fixed for #58: the `hold: zero` missing-sensor line now names the
+  rate-limited joints it kept, D74.)
 - The `ai:` prefix in the sensor map is treated as the legacy AI
   proposal channel. It cannot skip `guard` or move another joint, but a
   host that names a sensor `ai:x` gets a proposal, not a sensor.

@@ -6,7 +6,7 @@
 //! | request                     | reply `type`                      |
 //! |-----------------------------|-----------------------------------|
 //! | `open j1=0.0,j2=0.0,...`    | `opened`, or `error`              |
-//! | `step <proposals>;<sensors>`| `step`, or `error`                |
+//! | `step <proposals>;<sensors>[;<source>]` | `step`, or `error`    |
 //! | `close`                     | `closed` (then the bridge exits)  |
 //!
 //! `<proposals>` and `<sensors>` are `name=value` lists separated by
@@ -15,16 +15,29 @@
 //! as written. On start the bridge prints one `ready` line describing
 //! the program's joints and sensors.
 //!
+//! `<source>` is an optional label for where the proposals came from (a
+//! node, a model, a planner version): 1 to 64 characters from
+//! `A-Z a-z 0-9 _ . : / -`. HUN does not use it; the audit log records it
+//! (D74). The host sets it and the bridge cannot check it.
+//!
 //! A malformed line is answered with `error` and runs no control round,
 //! so no motor value changes. The bridge never invents a motor value:
 //! `commands` in a `step` reply are exactly the guarded values from HUN.
 
+pub mod audit;
+pub mod json;
+pub mod replay;
+
+use audit::{kv_text, sha256_hex, AuditLog, Stamp};
 use hun_interp::safety::{JointOutcome, SafetyController, SafetyCore, StepInput, StepReport, Verdict};
 
-/// Bridge state: the loaded program, and a controller once opened.
+/// Bridge state: the loaded program, a controller once opened, and the
+/// audit log when one was asked for.
 pub struct Bridge {
     core: SafetyCore,
     ctl: Option<SafetyController>,
+    audit: Option<AuditLog>,
+    steps: u64,
 }
 
 /// What the main loop should do after a line.
@@ -32,11 +45,47 @@ pub struct Bridge {
 pub enum Next {
     Continue(String),
     Exit(String),
+    /// The audit log could not be written: send this `error` and stop with
+    /// exit code 3 (D74). The request's own reply is not sent.
+    Abort(String),
+}
+
+/// What a request was, for its audit record: the record type and the
+/// fields that follow the common head.
+struct Entry {
+    kind: &'static str,
+    fields: String,
+}
+
+impl Entry {
+    fn error(request_bytes: usize) -> Entry {
+        Entry { kind: "error", fields: format!(",\"request_bytes\":{request_bytes}") }
+    }
 }
 
 impl Bridge {
     pub fn new(core: SafetyCore) -> Bridge {
-        Bridge { core, ctl: None }
+        Bridge { core, ctl: None, audit: None, steps: 0 }
+    }
+
+    /// A bridge that writes every request and reply to `log` (D74).
+    /// `program` is the program path as given, for the record. Writes the
+    /// session's `audit_start` record first; fails if that write fails.
+    pub fn with_audit(core: SafetyCore, program: &str, mut log: AuditLog) -> std::io::Result<Bridge> {
+        let mut b = Bridge::new(core);
+        let stamp = log.stamp();
+        let record = format!(
+            "{},\"bridge\":{},\"hun\":{},\"program\":{},\"program_sha256\":\"{}\",\"ready\":{}}}",
+            log.head("audit_start", stamp),
+            json_str(env!("CARGO_PKG_VERSION")),
+            json_str(hun_interp::VERSION),
+            json_str(program),
+            sha256_hex(b.core.source().as_bytes()),
+            b.ready_line()
+        );
+        log.write(&record)?;
+        b.audit = Some(log);
+        Ok(b)
     }
 
     /// The `ready` line: robot name, joints (unit, limits, cap), sensors.
@@ -70,56 +119,129 @@ impl Bridge {
         )
     }
 
+    /// Handle one request line as raw bytes, as read from the host: strip
+    /// one line ending (`\n` or `\r\n`). A line that is not UTF-8 is
+    /// malformed like any other: it gets an `error` and runs no round.
+    pub fn handle_bytes(&mut self, buf: &[u8]) -> Next {
+        let stamp = self.audit.as_ref().map(AuditLog::stamp);
+        let (next, entry) = match std::str::from_utf8(buf) {
+            Ok(line) => {
+                let line = line.strip_suffix('\n').unwrap_or(line);
+                self.dispatch(line.strip_suffix('\r').unwrap_or(line))
+            }
+            Err(_) => (Next::Continue(error("request line is not valid UTF-8")), Entry::error(buf.len())),
+        };
+        self.record(stamp, next, entry)
+    }
+
     /// Handle one request line.
     pub fn handle(&mut self, line: &str) -> Next {
+        let stamp = self.audit.as_ref().map(AuditLog::stamp);
+        let (next, entry) = self.dispatch(line);
+        self.record(stamp, next, entry)
+    }
+
+    /// Write the request's audit record, if there is a log, before the
+    /// reply goes anywhere. A failed write replaces the reply (D74).
+    fn record(&mut self, stamp: Option<Stamp>, next: Next, entry: Entry) -> Next {
+        let (Some(log), Some(stamp)) = (self.audit.as_mut(), stamp) else {
+            return next;
+        };
+        let reply = match &next {
+            Next::Continue(r) | Next::Exit(r) | Next::Abort(r) => r,
+        };
+        let record = format!("{}{},\"reply\":{}}}", log.head(entry.kind, stamp), entry.fields, reply);
+        match log.write(&record) {
+            Ok(()) => next,
+            Err(e) => {
+                // Nothing more is written to a log that failed: the bridge
+                // stops here.
+                self.audit = None;
+                if let Some(ctl) = self.ctl.take() {
+                    ctl.close();
+                }
+                Next::Abort(error(&format!(
+                    "audit log write failed: {e}; the bridge stopped and sent no reply to this request"
+                )))
+            }
+        }
+    }
+
+    fn dispatch(&mut self, line: &str) -> (Next, Entry) {
+        let bytes = line.len();
         let line = line.trim();
         let (cmd, rest) = match line.split_once(char::is_whitespace) {
             Some((c, r)) => (c, r.trim()),
             None => (line, ""),
         };
         match cmd {
-            "open" => Next::Continue(self.open(rest)),
-            "step" => Next::Continue(self.step(rest)),
+            "open" => {
+                let (reply, entry) = self.open(rest, bytes);
+                (Next::Continue(reply), entry)
+            }
+            "step" => {
+                let (reply, entry) = self.step(rest, bytes);
+                (Next::Continue(reply), entry)
+            }
             "close" => {
                 if let Some(ctl) = self.ctl.take() {
                     ctl.close();
                 }
-                Next::Exit("{\"type\":\"closed\"}".into())
+                (Next::Exit("{\"type\":\"closed\"}".into()), Entry { kind: "close", fields: String::new() })
             }
-            "" => Next::Continue(error("empty request")),
-            other => Next::Continue(error(&format!("unknown request '{other}' (expected open, step or close)"))),
+            "" => (Next::Continue(error("empty request")), Entry::error(bytes)),
+            other => (
+                Next::Continue(error(&format!("unknown request '{other}' (expected open, step or close)"))),
+                Entry::error(bytes),
+            ),
         }
     }
 
-    fn open(&mut self, rest: &str) -> String {
+    fn open(&mut self, rest: &str, bytes: usize) -> (String, Entry) {
         if self.ctl.is_some() {
-            return error("already open; a controller is opened once from real state");
+            return (error("already open; a controller is opened once from real state"), Entry::error(bytes));
         }
         let seeds = match parse_kv(rest) {
             Ok(s) => s,
-            Err(e) => return error(&e),
+            Err(e) => return (error(&e), Entry::error(bytes)),
         };
+        // From here the record is `open`, also when HUN refuses the seeds,
+        // so a replay can check that the refusal still happens.
+        let entry = Entry { kind: "open", fields: format!(",\"seeds\":{}", json_str(&kv_text(&seeds))) };
         let refs: Vec<(&str, f64)> = seeds.iter().map(|(k, v)| (k.as_str(), *v)).collect();
         match self.core.open(&refs) {
             Ok(ctl) => {
                 self.ctl = Some(ctl);
-                "{\"type\":\"opened\"}".into()
+                ("{\"type\":\"opened\"}".into(), entry)
             }
-            Err(e) => error(&e.message),
+            Err(e) => (error(&e.message), entry),
         }
     }
 
-    fn step(&mut self, rest: &str) -> String {
+    fn step(&mut self, rest: &str, bytes: usize) -> (String, Entry) {
         let Some(ctl) = self.ctl.as_mut() else {
-            return error("not open: send 'open <seeds>' with the robot's real joint positions first");
+            return (
+                error("not open: send 'open <seeds>' with the robot's real joint positions first"),
+                Entry::error(bytes),
+            );
         };
-        let (p, s) = match rest.split_once(';') {
-            Some((p, s)) => (p, s),
-            None => return error("step needs '<proposals>;<sensors>' (either side may be empty)"),
+        let parts: Vec<&str> = rest.split(';').collect();
+        let (p, s, source) = match parts.as_slice() {
+            [p, s] => (*p, *s, None),
+            [p, s, src] => match check_source(src.trim()) {
+                Ok(src) => (*p, *s, Some(src)),
+                Err(e) => return (error(&e), Entry::error(bytes)),
+            },
+            _ => {
+                return (
+                    error("step needs '<proposals>;<sensors>' or '<proposals>;<sensors>;<source>' (proposals and sensors may be empty)"),
+                    Entry::error(bytes),
+                )
+            }
         };
         let (proposals, sensors) = match (parse_kv(p), parse_kv(s)) {
             (Ok(p), Ok(s)) => (p, s),
-            (Err(e), _) | (_, Err(e)) => return error(&e),
+            (Err(e), _) | (_, Err(e)) => return (error(&e), Entry::error(bytes)),
         };
         let mut input = StepInput::new();
         for (k, v) in &proposals {
@@ -128,8 +250,29 @@ impl Bridge {
         for (k, v) in &sensors {
             input = input.sense(k, *v);
         }
-        step_json(&ctl.step(&input))
+        let reply = step_json(&ctl.step(&input));
+        self.steps += 1;
+        let entry = Entry {
+            kind: "step",
+            fields: format!(
+                ",\"step\":{},\"source\":{},\"proposals\":{},\"sensors\":{}",
+                self.steps,
+                source.map(json_str).unwrap_or_else(|| "null".into()),
+                json_str(&kv_text(&proposals)),
+                json_str(&kv_text(&sensors))
+            ),
+        };
+        (reply, entry)
     }
+}
+
+/// A `<source>` label: 1 to 64 characters from `A-Z a-z 0-9 _ . : / -`.
+fn check_source(s: &str) -> Result<&str, String> {
+    let ok = |c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | ':' | '/' | '-');
+    if s.is_empty() || s.len() > 64 || !s.chars().all(ok) {
+        return Err("bad source label (1 to 64 characters from A-Z a-z 0-9 _ . : / -)".into());
+    }
+    Ok(s)
 }
 
 /// Parse `a=1.0,b=nan`. Empty input is an empty list. A malformed or
@@ -256,7 +399,7 @@ mod tests {
 
     fn reply(b: &mut Bridge, line: &str) -> String {
         match b.handle(line) {
-            Next::Continue(s) | Next::Exit(s) => s,
+            Next::Continue(s) | Next::Exit(s) | Next::Abort(s) => s,
         }
     }
 

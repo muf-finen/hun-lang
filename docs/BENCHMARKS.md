@@ -159,9 +159,25 @@ Peak RSS is VmHWM of the child, sampled from `/proc` (Linux only).
   traps on fuel a little past 100,000 rounds in one CLI run. A `Session`
   is not affected (D65).
 
+## The bridge's audit log (D74)
+
+`python3 integrations/ros2/python/bench_audit_log.py` (after
+`cargo build --release --manifest-path integrations/ros2/hun_bridge/Cargo.toml`)
+times 20,000 closed-loop steps of the release bridge on `arm3.hun` from
+Python, without and with `--audit-log`, so the numbers include the pipe
+and Python. On a 4-vCPU Linux container, three runs, log in `/tmp`:
+
+| | p50 | p99 | p99.9 |
+|---|---:|---:|---:|
+| no log | 93.8 to 94.6 µs | 154 to 193 µs | 373 to 562 µs |
+| audit log | 103.2 to 105.3 µs | 197 to 213 µs | 584 to 618 µs |
+
+The log adds 9 to 12 µs per step at p50 and writes 769 bytes per step. A
+slower disk adds more; the write is flushed on every step.
+
 ## Not measured
 
 - Real hardware, a real-time kernel, or CPU isolation.
-- The ROS 2 bridge (D62) and the typed Rust API (D61) on top of `Session`.
+- The ROS 2 bridge (D62) without its audit log, and the typed Rust API (D61), on top of `Session`.
 - Windows and macOS. CI runs the gate there but not this script.
 - Programs much larger than the examples.

@@ -28,6 +28,8 @@ fake AI ──/hun/ai_proposal──▶ hun_safety_node ──/forward_position_
 | `python/run_demo.py` | The same loop without ROS, in simulated time. `--check` turns the expectations into a pass or fail. |
 | `launch/arm3_demo.launch.py` | Starts the three nodes. |
 | `tests/test_nodes_with_stub_rclpy.py` | Runs the three real node classes against a stand-in for rclpy and the message types. |
+| `tests/test_audit_log.py` | Runs the demo and the node with an audit log and replays both logs (D74). |
+| `python/bench_audit_log.py` | Times bridge steps with and without the audit log. |
 
 ## Run it without ROS
 
@@ -74,7 +76,9 @@ A target 3.0 rad away from a joint at 0.7 rad is reported as a rate cap
 violation, not as out of range. `guard` reports the first failed check, and
 it checks the rate cap before the limits. Both reasons block the value.
 
-`--log run.jsonl` writes every tick's bridge report.
+`--log run.jsonl` writes every tick's bridge report as the demo sees it.
+`--audit-log audit.jsonl` has the bridge itself append its audit log; see
+[Audit log and replay](#audit-log-and-replay).
 
 ## Run it under ROS 2 (Humble or Jazzy)
 
@@ -115,6 +119,8 @@ ros2 topic echo /forward_position_controller/commands
 | `sensor_timeout` | 0.1 s | a position older than this counts as missing |
 | `proposal_timeout` | 0.5 s | an AI target older than this is not sent to HUN |
 | `command_topic` | `/forward_position_controller/commands` | where guarded commands go |
+| `audit_log` | empty (off) | file the bridge appends its audit log to (D74) |
+| `ai_source` | empty | label sent with each step that carries an AI target; the audit log records it |
 
 ### With a real ros2_control arm
 
@@ -185,3 +191,66 @@ close
 
 A malformed line gets `{"type":"error",...}` and runs no control round. The
 `commands` in a `step` reply are exactly HUN's guarded motor values.
+
+A `step` may carry a third field, a label for where the proposals came
+from: `step j1=0.1;q1=0,q2=0,q3=0;planner-v2`. It is 1 to 64 characters
+from `A-Z a-z 0-9 _ . : / -`. HUN does not use it; the audit log records
+it.
+
+## Audit log and replay
+
+Start the bridge with `--audit-log` and it appends one JSON object per
+request line to that file (D74):
+
+```
+hun-ros2-bridge --audit-log run.jsonl integrations/ros2/arm3.hun
+```
+
+```
+{"v":1,"type":"audit_start","seq":0,"t_mono_ns":591037,"wall_ms":1797628538525,"prev":null,"bridge":"0.1.0","hun":"0.10.0","program":"arm3.hun","program_sha256":"6c57f2eb...","ready":{...}}
+{"v":1,"type":"open","seq":1,...,"prev":"72cc78c3...","seeds":"j1=0.0,j2=0.0,j3=0.0","reply":{"type":"opened"}}
+{"v":1,"type":"step","seq":2,...,"step":1,"source":"ai","proposals":"j1=0.05,j2=0.05,j3=-0.05","sensors":"q1=0.0,q2=0.0,q3=0.0","reply":{"type":"step","verdict":"accepted","outcomes":[...],"commands":[...],...}}
+```
+
+- `t_mono_ns` is nanoseconds since the bridge started, from a clock that
+  never goes back; `wall_ms` is milliseconds since 1970 from the system
+  clock, which can jump. Both are read when the request arrives.
+- `proposals`, `sensors` and `seeds` are the inputs as the bridge read
+  them, in a spelling that reads back to the same bits (`NaN`, `inf`).
+- `reply` is exactly what the host was sent, so the verdict, every
+  joint's outcome with its reason, the commands and the HOLD lines are
+  in the record.
+- `prev` is the SHA-256 of the previous line. A malformed request gets an
+  `error` record with its length; `close` gets a `close` record.
+
+The bridge writes and flushes each record before it sends the reply. If
+the file cannot be opened, it exits with code 3 before its `ready` line.
+If a write fails later, the host gets an `error` in place of the reply,
+the bridge exits with code 3, and the node publishes nothing more. A
+second run with the same path appends a new session. The log is about
+0.8 KB per step (3.3 GB a day at 50 Hz) and is not rotated.
+
+To check a log, or to see what a changed program would have done:
+
+```
+hun-ros2-bridge --replay integrations/ros2/arm3.hun run.jsonl
+```
+
+```
+session 1 (line 1): program differs from the log (logged sha256 6c57f2eb..., replaying b76667dd...)
+step 170 (line 172): logged accepted, replayed rejected
+  j2: logged commanded (from AI), replayed rejected (line 22: joint 'j2' value 1.2000000000000002 out of range [-1.2, 1.2] (limits))
+  commands: logged [j1=1.5, j2=1.2000000000000002, j3=-1.2], replayed [j1=1.5, j2=1.1900000000000002, j3=-1.2]
+...
+summary: 1 session, 230 steps, 61 differ, chain ok
+```
+
+That run replayed the demo's log against `arm3.hun` with j2's limit
+narrowed to 1.2 rad. The replay compares the verdict, each joint's outcome
+and the commands; reason texts are shown but not compared, because their
+line numbers move when the program changes. It exits 0 when every step
+matches, 1 when some differ, and 2 when a line is not a complete record,
+the chain or `seq` is broken, or the program does not pass HUN's gate.
+For a program with `min_period:`, it waits between steps as the log did.
+
+What the log does not do is in SAFETY_CONTRACT N14.
