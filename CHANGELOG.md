@@ -5,6 +5,13 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ## [Unreleased]
 
+### Changed
+- **License: MIT OR Apache-2.0 (D66).** From the next release HUN is dual
+  licensed, as most Rust projects are: users pick either license. `LICENSE`
+  is now `LICENSE-MIT` (same text, same copyright line) next to a new
+  `LICENSE-APACHE`, and both crates declare `license = "MIT OR Apache-2.0"`.
+  Releases up to and including v0.9.0 stay MIT only.
+
 ## [0.9.0] - 2026-12-18
 Alpha (0.x): interpreter and simulation evidence only; not hard real-time,
 not hardware safety. MINOR bump: a new Rust API (D61), and C ABI and

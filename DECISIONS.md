@@ -653,3 +653,13 @@ Problem: fuel (`MAX_FUEL` = 10,000,000, the budget that turns a runaway loop int
 Decision: the session worker calls `refuel_for_session_step()` before each step, which resets fuel to `MAX_FUEL`. One step still cannot run longer than one budget, so a runaway loop inside a step still traps and locks the session. The CLI (`--rounds N`) and `run_source` keep one budget for all rounds of a run.
 Evidence: `long_running_session_does_not_run_out_of_fuel` (1,500 steps of a 10,000-iteration `think`) failed at step 499 on main and passes; `a_runaway_step_still_traps_on_fuel` (a 100,000,000-iteration loop traps on fuel and locks) passes before and after.
 Compatibility: a session that used to trap on fuel after many steps now keeps running. A session is meant to keep running across steps (S15); it now does. A program that needs more than one budget in a single step still traps.
+
+## D66 — HUN is dual licensed MIT OR Apache-2.0 from the next release (2026-12-18)
+Problem: HUN was MIT only. The project now aims to be a safety layer that companies drop into robot stacks (see the "integration first" direction, D61 and D62). Legal teams at those companies tend to ask for an explicit patent grant, which MIT does not give. Apache-2.0 has one, and the Rust ecosystem, including Rust itself and most crates, already uses the pair "MIT OR Apache-2.0", so it is the license combination Rust users expect.
+Decision (owner approved 2026-12-18): from the next release, HUN is licensed under MIT or Apache-2.0, at the user's option.
+- `LICENSE` is renamed to `LICENSE-MIT`, text and copyright line unchanged. `LICENSE-APACHE` holds the unmodified Apache-2.0 text from apache.org (sha256 `cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30`).
+- Both crates, `hun-interp` and `hun-ros2-bridge`, declare `license = "MIT OR Apache-2.0"`.
+- README and CONTRIBUTING carry the standard Rust contribution clause: a contribution submitted for inclusion is dual licensed the same way unless the contributor says otherwise.
+- Releases up to and including v0.9.0 were published under MIT only and stay that way. Anyone who took code from them keeps their MIT rights.
+Rejected: AGPL and source-available licenses such as BSL. Both would make companies less willing to try HUN, and adoption is what the project lacks most right now. Keeping MIT only was also rejected, for the patent reason above.
+Scope: license files, package metadata and docs. No change to the language, the runtime, tests, expected outputs or the gate.

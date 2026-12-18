@@ -27,6 +27,15 @@ cargo test
 # Linux/macOS: scripts/gate.sh (same checks); before committing: scripts/preflight.sh
 ```
 
+## License of contributions
+
+HUN is licensed under MIT or Apache-2.0, at your option. Unless you
+explicitly state otherwise, any contribution intentionally submitted for
+inclusion in the work by you, as defined in the Apache-2.0 license, shall be
+dual licensed as above, without any additional terms or conditions.
+
+## Before you start
+
 Open an issue before large changes. Small fixes + new test cases are welcome
 as-is.
 

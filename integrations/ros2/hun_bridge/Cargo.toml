@@ -2,6 +2,7 @@
 name = "hun-ros2-bridge"
 version = "0.1.0"
 edition = "2021"
+license = "MIT OR Apache-2.0"
 publish = false
 description = "Line protocol bridge that puts HUN's safety layer between a ROS 2 node and the motors (D62)"
 
