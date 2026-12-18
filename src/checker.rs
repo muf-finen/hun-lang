@@ -1542,7 +1542,10 @@ impl<'a> Interp<'a> {
             }
             other => {
                 // user fn: find and run with params bound
-                if let Some(f) = self.robot.fns.iter().find(|f| f.name == other).cloned() {
+                // `robot` is a shared `&'a Robot`, so the fn body can be
+                // borrowed for the call instead of cloned on every call.
+                let robot: &'a Robot = self.robot;
+                if let Some(f) = robot.fns.iter().find(|f| f.name == other) {
                     if self.call_depth >= MAX_CALL_DEPTH {
                         self.trap(format!("line {ln}: call depth limit ({MAX_CALL_DEPTH}) exceeded in '{other}' (C-HUN-01)"));
                         return Ok(Val::Missing);
@@ -1612,11 +1615,13 @@ impl<'a> Interp<'a> {
                 _ => None,
             }
         };
-        let strip = |v: &Val| -> Val {
-            match v { Val::FJ(x, u, _, _) => Val::F(*x, u.clone()), _ => v.clone() }
+        // Take the values by move: only FJ changes shape, everything else
+        // is used as it is (no clone of the unit string).
+        let strip = |v: Val| -> Val {
+            match v { Val::FJ(x, u, _, _) => Val::F(x, u), other => other }
         };
-        let a = strip(&a);
-        let b = strip(&b);
+        let a = strip(a);
+        let b = strip(b);
         let result = match (op, &a, &b) {
             ("+", Val::F(x, u), Val::F(y, _)) => {
                 let z = x + y;

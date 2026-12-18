@@ -396,7 +396,9 @@ impl SafetyController {
         missing.sort();
         nonfinite.sort();
 
-        let (out, events) = self.session.step_with_joint_events(&ai, &sensors);
+        // One trip to the session worker: the round, the motor state after
+        // it and what happened to each joint (D69) come back in one reply.
+        let (out, motors, events) = self.session.step_with_motors(&ai, &sensors);
         let verdict = match out.outcome.as_str() {
             "ok" => Verdict::Accepted,
             "reject" => Verdict::Rejected,
@@ -407,12 +409,13 @@ impl SafetyController {
             self.held = true;
         }
         let outcomes = self.outcomes(&events, verdict, out.trap.as_deref());
-        self.report(out, verdict, outcomes, missing, nonfinite, unknown)
+        self.report(out, &motors, verdict, outcomes, missing, nonfinite, unknown)
     }
 
     fn report(
         &self,
         out: Outcome,
+        motors: &HashMap<String, f64>,
         verdict: Verdict,
         outcomes: Vec<JointReport>,
         missing_sensors: Vec<String>,
@@ -422,7 +425,7 @@ impl SafetyController {
         StepReport {
             verdict,
             outcomes,
-            commands: self.commands(),
+            commands: self.commands_from(motors),
             reject_reasons: out.reject_reasons,
             trap: out.trap,
             hold_evidence: out.hold,
@@ -457,7 +460,10 @@ impl SafetyController {
 
     /// The current guarded motor state, in declaration order.
     pub fn commands(&self) -> Vec<MotorCommand> {
-        let motors = self.session.motors();
+        self.commands_from(&self.session.motors())
+    }
+
+    fn commands_from(&self, motors: &HashMap<String, f64>) -> Vec<MotorCommand> {
         self.joints
             .iter()
             .filter_map(|j| {
