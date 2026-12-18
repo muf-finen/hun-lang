@@ -187,7 +187,7 @@ TIMED = [
         "id": "T1",
         "mistake": "time check deleted",
         "rust": lambda s: sub1(s, TIME_BLOCK, ""),
-        "hun": lambda s: "\n".join(l for l in s.split("\n") if not l.lstrip().startswith("min_period:")),
+        "hun": lambda s: sub1(s, "  min_period: 0.0015s\n", ""),
     },
     {
         "id": "T2",
@@ -200,7 +200,7 @@ TIMED = [
         "id": "T3",
         "mistake": "wrong unit scale (microseconds read as milliseconds)",
         "rust": lambda s: sub1(s, "if now - t < MIN_PERIOD {", "if ((now - t).as_micros() as f64) < 1.5 {"),
-        "hun": lambda s: s.replace("min_period: 0.0015s", "min_period: 0.0000015s"),
+        "hun": lambda s: sub1(s, "min_period: 0.0015s", "min_period: 0.0000015s"),
     },
 ]
 

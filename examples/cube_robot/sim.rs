@@ -486,7 +486,8 @@ pub struct GuardInput<'a> {
     /// The host marks this waypoint as an online correction (phase 1b).
     pub corr: bool,
     /// The waypoint's planned time from the start of the plan, as the host
-    /// would put it in its message (waypoint index x 2 ms; phase 1b).
+    /// would put it in its message (waypoint index x 2 ms; phase 1b). No
+    /// guard reads it: it exists so that mutant T2 can be written.
     pub planned: Duration,
 }
 

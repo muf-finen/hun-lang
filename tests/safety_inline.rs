@@ -171,6 +171,7 @@ fn assert_same_reports_except_timing(worker: &[StepReport], inline: &[StepReport
         assert_eq!(w.verdict, n.verdict);
         assert_eq!(w.commands, n.commands);
         assert_eq!(w.reject_reasons.len(), n.reject_reasons.len());
+        assert_eq!(w.outcomes.len(), n.outcomes.len());
         for (a, b) in w.outcomes.iter().zip(&n.outcomes) {
             assert_eq!(a.joint, b.joint);
             match (&a.outcome, &b.outcome) {
@@ -191,9 +192,11 @@ fn assert_same_reports_except_timing(worker: &[StepReport], inline: &[StepReport
 // the previous step's commands.
 #[test]
 fn gap_min_period_counts_from_step_start_so_a_slow_step_lets_the_next_out_at_once() {
-    let src = "hun 0\nrobot r {\n  joints: a: rad\n  sensors: slow: dimensionless\n  limits: a: -1.0rad..1.0rad\n  ratelimits: a: 0.5rad\n  min_period: 0.0005s\n  hold: keep\n  reflex c() -> rad {\n    deadline 0.5s\n    if present(sense slow) {\n      if sense slow > 0.5 {\n        let x = 0.0\n        for i in 0..<200000 { x = x + 1.0 }\n      }\n      if present(proposal_a) {\n        if present(a) {\n          set a = guard(unwrap_untrusted(proposal_a), a)\n        }\n      }\n    }\n    return 0.0rad\n  }\n  think p() -> dimensionless {\n    deadline 0.5s\n    propose a = ai(\"a\")\n    return 0.0\n  }\n  main { print(\"ok\") }\n}\n";
-    // Step 1 spins for well over 0.5 ms before it commands `a`; step 2 is
-    // sent the moment step 1 returns.
+    let src = "hun 0\nrobot r {\n  joints: a: rad\n  sensors: slow: dimensionless\n  limits: a: -1.0rad..1.0rad\n  ratelimits: a: 0.5rad\n  min_period: 0.0005s\n  hold: keep\n  reflex c() -> rad {\n    deadline 5.0s\n    if present(sense slow) {\n      if sense slow > 0.5 {\n        let x = 0.0\n        for i in 0..<200000 { x = x + 1.0 }\n      }\n      if present(proposal_a) {\n        if present(a) {\n          set a = guard(unwrap_untrusted(proposal_a), a)\n        }\n      }\n    }\n    return 0.0rad\n  }\n  think p() -> dimensionless {\n    deadline 0.5s\n    propose a = ai(\"a\")\n    return 0.0\n  }\n  main { print(\"ok\") }\n}\n";
+    // Step 1 spins before it commands `a` (about 20 ms in a release build,
+    // 130 ms in a debug build, on the machine this was written on: far above
+    // min_period and far below the 5 s deadline); step 2 is sent the moment
+    // step 1 returns.
     let inputs = [
         StepInput::new().propose("a", 0.1).sense("slow", 1.0),
         StepInput::new().propose("a", 0.2).sense("slow", 0.0),

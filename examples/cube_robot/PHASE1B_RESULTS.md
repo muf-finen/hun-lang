@@ -166,8 +166,8 @@ commands reach the motors microseconds apart.
 
 Reproduction (`tests/safety_inline.rs`,
 `gap_min_period_counts_from_step_start_so_a_slow_step_lets_the_next_out_at_once`):
-`min_period: 0.0005s`, a reflex that spins for over 0.5 ms when a sensor
-is set, then a second step sent at once. Both modes accept the second step.
+`min_period: 0.0005s`, a reflex that spins for about 20 ms (release
+build) when a sensor is set, then a second step sent at once. Both modes accept the second step.
 With the spin removed, the second step is rejected and the test fails. In
 an earlier probe with `min_period: 0.001s`, a 2 ms first step let the
 second step's commands out 4.3 µs after the first's.

@@ -3,8 +3,10 @@
 //! explicit neighbour table, as an engineer would ship it. The mutation
 //! experiment edits this file's source, so it has no mistake switches.
 //!
-//! With `timed`, it also refuses a step that comes sooner than 1.5 ms
-//! after the previous accepted step, by its own monotonic clock.
+//! With `timed`, it also refuses a step whose check starts sooner than
+//! 1.5 ms after the previous check started, by its own monotonic clock.
+//! That is how HUN's D67 clock measures it too. A refused step ends the
+//! run, so in this demo the previous check is always an accepted one.
 
 use crate::cube::{FACES, N, QUARTER};
 use crate::sim::{Guard, GuardInput, Waypoint};

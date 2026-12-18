@@ -540,6 +540,16 @@ pub fn eval(which: EvalGuard, seeds: u64, timed: bool) {
             }
         },
     };
+    // A mutant that loads but cannot open at the zero pose stops before any
+    // command, so it counts as refused, not as a crash of the run.
+    if let Some(c) = &core {
+        let zero: Vec<(&str, f64)> = FACES.iter().map(|f| (*f, 0.0)).collect();
+        if let Err(e) = c.open(&zero) {
+            let first = e.message.lines().next().unwrap_or("").replace('\t', " ");
+            println!("RESULT\trefused\tdoes not open at the zero pose: {first}");
+            return;
+        }
+    }
     let mut runs = 0;
     let mut harmed_runs = 0;
     let mut clean_stops = 0;

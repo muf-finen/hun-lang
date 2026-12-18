@@ -7,7 +7,7 @@ robot cube6v2 {
   hold: keep
 
   // Phase 1b safety layer for the simulated cube robot (spec v2, see
-  // PHASE1B_PLAN.md). Same rules as cube6.hun, written with one helper
+  // PHASE1B_PLAN.md). Same rules as cube6.hun, written with helper
   // functions where HUN allows it, so it reads closer to the loop in
   // the Rust guard. An AI proposal may not enter a user fn (SPEC section
   // 6), so the speed step and acceleration are computed in each face's
