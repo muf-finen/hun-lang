@@ -7,7 +7,7 @@
 //! and hold-zero rounds. New test file, appended to tests/ (owner
 //! approval for append-only new tests, D54/D55).
 
-use hun_interp::safety::{SafetyCore, StepInput, StepReport};
+use hun_interp::safety::{JointOutcome, SafetyCore, StepInput, StepReport, Verdict};
 
 const ARM3: &str = include_str!("../integrations/ros2/arm3.hun");
 
@@ -150,4 +150,35 @@ fn inline_reopen_refuses_bad_seeds_and_keeps_the_old_controller() {
         assert_eq!(ctl.commands(), before, "a refused reopen leaves the controller as it was");
     })
     .expect("run_inline");
+}
+
+// D67 in inline mode: the step clock lives in the shared session state, so a
+// step that comes too early is rejected the same way in both modes.
+#[test]
+fn inline_mode_enforces_min_period_like_the_worker() {
+    let src = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  min_period: 0.2s\n  hold: keep\n  reflex c() -> rad { deadline 0.5s\n    if present(proposal_shoulder) {\n      set shoulder = guard(unwrap_untrusted(proposal_shoulder), shoulder)\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.5s\n    propose shoulder = ai(\"x\")\n    return 0.0 }\n  main { print(1) }\n}\n";
+    let inputs = [StepInput::new().propose("shoulder", 0.5), StepInput::new().propose("shoulder", 0.6)];
+    let (worker, inline) = both(src, &[], &inputs);
+    assert_eq!(worker[1].verdict, Verdict::Rejected, "worker: {:?}", worker[1].reject_reasons);
+    assert_same_reports_except_timing(&worker, &inline);
+}
+
+/// The too-early reason quotes the measured gap, which differs between
+/// runs, so compare everything but the text of that reason.
+fn assert_same_reports_except_timing(worker: &[StepReport], inline: &[StepReport]) {
+    assert_eq!(worker.len(), inline.len());
+    for (w, n) in worker.iter().zip(inline) {
+        assert_eq!(w.verdict, n.verdict);
+        assert_eq!(w.commands, n.commands);
+        assert_eq!(w.reject_reasons.len(), n.reject_reasons.len());
+        for (a, b) in w.outcomes.iter().zip(&n.outcomes) {
+            assert_eq!(a.joint, b.joint);
+            match (&a.outcome, &b.outcome) {
+                (JointOutcome::Rejected { reason: x }, JointOutcome::Rejected { reason: y }) => {
+                    assert!(x.contains("too early") && y.contains("too early"), "{x} / {y}")
+                }
+                (x, y) => assert_eq!(x, y),
+            }
+        }
+    }
 }
