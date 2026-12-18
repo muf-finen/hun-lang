@@ -341,6 +341,12 @@ pub fn run_file(path: &str, rounds: usize) -> Result<Outcome, String> {
 
 enum SessionCmd {
     Step { ai: HashMap<String, f64>, sensors: HashMap<String, f64>, reply: std::sync::mpsc::Sender<Outcome> },
+    // The typed safety API's step: the same round, answered with the exact
+    // motor state in the same reply, so a step costs one trip to the
+    // worker instead of two. The outcome leaves `motors` and
+    // `motors_exact` empty (except the locked snapshot of a trapped
+    // session); the f64 map carries the same state.
+    StepWithMotors { ai: HashMap<String, f64>, sensors: HashMap<String, f64>, reply: std::sync::mpsc::Sender<(Outcome, HashMap<String, f64>)> },
     Motors { reply: std::sync::mpsc::Sender<HashMap<String, f64>> },
     Close,
 }
@@ -351,21 +357,25 @@ enum SessionCmd {
 /// clears those buffers after every step, so their start indexes are
 /// always 0 except for `hold` on the first step, which also carries any
 /// HOLD events from `main`, as before.
-fn session_outcome(prog: &parser::Program, interp: &Interp, lines_since: usize, rejects_before: u64) -> Outcome {
+///
+/// `motor_strings: false` leaves `motors` and `motors_exact` empty and
+/// skips their per-joint `format!` work; every other field is the same.
+fn session_outcome(prog: &parser::Program, interp: &Interp, lines_since: usize, rejects_before: u64, motor_strings: bool) -> Outcome {
+    let unit_of = |j: &str| prog.robot.joints.iter().find(|(n, _)| n == j).map(|(_, u)| u.as_str()).unwrap_or("");
     let mut motors: HashMap<String, String> = HashMap::new();
-    for (j, v) in interp.motors_ref() {
-        let u = prog.robot.joints.iter().find(|(n, _)| n == j).map(|(_, u)| u.as_str()).unwrap_or("");
-        motors.insert(j.clone(), format!("{v:.2}{u}"));
+    let mut motors_exact: HashMap<String, String> = HashMap::new();
+    if motor_strings {
+        for (j, v) in interp.motors_ref() {
+            motors.insert(j.clone(), format!("{v:.2}{}", unit_of(j)));
+            motors_exact.insert(j.clone(), format_exact(*v, unit_of(j)));
+        }
     }
     let outcome = if !interp.alive { "trap" } else if interp.rejects > rejects_before { "reject" } else { "ok" };
     Outcome {
         outcome: outcome.into(),
         lines: interp.out[lines_since..].to_vec(),
         motors,
-        motors_exact: interp.motors_ref().iter().map(|(j, v)| {
-            let u = prog.robot.joints.iter().find(|(n, _)| n == j).map(|(_, u)| u.as_str()).unwrap_or("");
-            (j.clone(), format_exact(*v, u))
-        }).collect(),
+        motors_exact,
         reject_reasons: interp.reject_reasons.clone(),
         joint_order: prog.robot.joints.iter().map(|(n, _)| n.clone()).collect(),
         rejects: interp.rejects,
@@ -439,6 +449,25 @@ impl Session {
         })
     }
 
+    /// One round, answered together with the exact motor state after it
+    /// (what [`Session::motors`] would return next). The outcome's
+    /// `motors` and `motors_exact` strings are left empty, except once
+    /// the session has trapped: then it is the locked snapshot. Used by
+    /// `safety::SafetyController::step`.
+    pub(crate) fn step_with_motors(&mut self, ai: &HashMap<String, f64>, sensors: &HashMap<String, f64>) -> (Outcome, HashMap<String, f64>) {
+        let gone = || Outcome {
+            outcome: "trap".into(), lines: vec![], motors: HashMap::new(), motors_exact: HashMap::new(), reject_reasons: vec![],
+            joint_order: self.joint_order.clone(), rejects: 0, overruns: 0,
+            trap: Some("session worker gone".into()), hold: vec![], error: None,
+        };
+        let (rtx, rrx) = std::sync::mpsc::channel();
+        let cmd = SessionCmd::StepWithMotors { ai: ai.clone(), sensors: sensors.clone(), reply: rtx };
+        if self.tx.send(cmd).is_err() {
+            return (gone(), HashMap::new());
+        }
+        rrx.recv().unwrap_or_else(|_| (gone(), HashMap::new()))
+    }
+
     /// Current guarded motor values (joint -> f64 in the joint's unit).
     pub fn motors(&self) -> HashMap<String, f64> {
         let (rtx, rrx) = std::sync::mpsc::channel();
@@ -464,6 +493,61 @@ impl Drop for Session {
             let _ = h.join();
         }
     }
+}
+
+/// Run one session round and build its outcome. `motor_strings: false`
+/// skips formatting `motors` / `motors_exact` (the typed API reads the
+/// exact f64 map instead); every other field is the same. The locked
+/// snapshot, when the round traps, is always the full outcome so a later
+/// `Session::step` returns what it always did.
+fn session_round(
+    prog: &parser::Program,
+    interp: &mut Interp,
+    ai: &HashMap<String, f64>,
+    sensors: &HashMap<String, f64>,
+    rejects_seen: &mut u64,
+    locked: &mut Option<Outcome>,
+    last_ran: &mut Option<std::time::Instant>,
+    motor_strings: bool,
+) -> Outcome {
+    // Fresh injection maps REPLACE the channel values for
+    // this round (absent sensor = Missing, as in CLI runs).
+    interp.sensors.clear();
+    for (k, v) in sensors { interp.sensors.insert(k.clone(), *v); }
+    for (k, v) in ai { interp.sensors.insert(format!("ai:{k}"), *v); }
+    // D67: HUN times the steps with its own monotonic clock, and only
+    // when the robot declares `min_period:` (no clock read otherwise).
+    let now = prog.robot.min_period_s.map(|_| std::time::Instant::now());
+    let too_early = match (prog.robot.min_period_s, now, *last_ran) {
+        (Some(mp), Some(now), Some(prev)) => {
+            let el = now.duration_since(prev).as_secs_f64();
+            if el < mp { Some((el, mp)) } else { None }
+        }
+        _ => None,
+    };
+    if let Some((el, mp)) = too_early {
+        interp.reject_step_too_early(el, mp);
+    } else {
+        *last_ran = now;
+        interp.refuel_for_session_step();
+        interp.run_round();
+    }
+    let before = *rejects_seen;
+    // A trapping round always keeps its motor strings: it becomes the
+    // locked snapshot that a later `Session::step` returns.
+    let out = session_outcome(prog, interp, 0, before, motor_strings || !interp.alive);
+    *rejects_seen = interp.rejects;
+    // D63: per-step buffers start empty every step. Without
+    // this, `hold` was the whole history (O(steps) to clone per
+    // step under a long sensor dropout) and the buffers grew
+    // without bound in a long-running session.
+    interp.out.clear();
+    interp.hold_log.clear();
+    interp.reject_reasons.clear();
+    if !interp.alive {
+        *locked = Some(out.clone());
+    }
+    out
 }
 
 fn session_worker(prog: parser::Program, seeds: HashMap<String, f64>, sensors0: HashMap<String, f64>, rx: std::sync::mpsc::Receiver<SessionCmd>) {
@@ -496,39 +580,18 @@ fn session_worker(prog: parser::Program, seeds: HashMap<String, f64>, sensors0: 
                     let _ = reply.send(l.clone());
                     continue;
                 }
-                // Fresh injection maps REPLACE the channel values for
-                // this round (absent sensor = Missing, as in CLI runs).
-                interp.sensors.clear();
-                for (k, v) in &sensors { interp.sensors.insert(k.clone(), *v); }
-                for (k, v) in &ai { interp.sensors.insert(format!("ai:{k}"), *v); }
-                let now = std::time::Instant::now();
-                let too_early = match (prog.robot.min_period_s, last_ran) {
-                    (Some(mp), Some(prev)) => {
-                        let el = now.duration_since(prev).as_secs_f64();
-                        if el < mp { Some((el, mp)) } else { None }
-                    }
-                    _ => None,
-                };
-                if let Some((el, mp)) = too_early {
-                    interp.reject_step_too_early(el, mp);
-                } else {
-                    last_ran = Some(now);
-                    interp.refuel_for_session_step();
-                    interp.run_round();
-                }
-                let out = session_outcome(&prog, &interp, 0, rejects_seen);
-                rejects_seen = interp.rejects;
-                // D63: per-step buffers start empty every step. Without
-                // this, `hold` was the whole history (O(steps) to clone per
-                // step under a long sensor dropout) and the buffers grew
-                // without bound in a long-running session.
-                interp.out.clear();
-                interp.hold_log.clear();
-                interp.reject_reasons.clear();
-                if !interp.alive {
-                    locked = Some(out.clone());
-                }
+                let out = session_round(&prog, &mut interp, &ai, &sensors, &mut rejects_seen, &mut locked, &mut last_ran, true);
                 let _ = reply.send(out);
+            }
+            SessionCmd::StepWithMotors { ai, sensors, reply } => {
+                // A locked session never moves again: its motor state is
+                // the trapped snapshot, so the live map is still exact.
+                if let Some(l) = &locked {
+                    let _ = reply.send((l.clone(), interp.motors_ref().clone()));
+                    continue;
+                }
+                let out = session_round(&prog, &mut interp, &ai, &sensors, &mut rejects_seen, &mut locked, &mut last_ran, false);
+                let _ = reply.send((out, interp.motors_ref().clone()));
             }
         }
     }
