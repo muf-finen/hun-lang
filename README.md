@@ -167,7 +167,7 @@ Re-run the listed command before you quote any of these numbers.
 
 | Area | Result | Reproduce |
 |---|---|---|
-| Test suite | 140 tests pass at v0.9.0: library (including the C ABI), binary, author guide, CLI, fault injection, M5 differential, typed safety API and doctest | `cargo test` |
+| Test suite | 171 tests pass at v0.10.0: library (including the C ABI), binary, author guide, CLI, fault injection, M5 differential, typed safety API, cube robot demo and doctest | `cargo test` |
 | Fault injection | 24 tests feed a `Session` and the C ABI sensor dropouts, NaN and infinite values, overruns, runaway loops, malformed C ABI input and forged handles. No unguarded value reached a motor. Frozen sensors and small sign flips are recorded gaps | [`docs/FAULT_INJECTION.md`](docs/FAULT_INJECTION.md) |
 | ROS 2 demo, offline | 230 simulated ticks with a scripted fake AI: 34 rejected ticks, 11 with a missing sensor, 0 out-of-range commands reach the simulated arm | `python3 integrations/ros2/python/run_demo.py --check` |
 | Timing | A `Session` step has a median of 27 to 44 µs for the three benchmark programs, with tails in milliseconds on a general-purpose OS. Not real-time | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) |
@@ -210,7 +210,7 @@ The last command prints `gate suites: 60/60 files match expected (outcome kind +
 |---|---|
 | **Implemented and tested** | Lexer, parser, unit and provenance checker, HIR effect gate, interpreter. CLI with `--json`, `--check`, `--fmt` and `--compile`. Typed Rust safety API and stateful `Session`. C ABI. `AiProvider` seam for a host-supplied model. Release binaries for Windows, Linux and macOS (x86-64) |
 | **Experimental** | ROS 2 bridge and safety node (offline and stub-tested only). `.hun → Rust` transpiler (M5 slice 1). Multi-reflex programs mirror the interpreter's first-reflex-only runtime, a documented divergence. macOS arm64 builds are tested weekly but not released |
-| **Known gaps** | Index syntax `name[i]` is rejected by the lexer. An AI value can still influence another joint by one bit per round through `present()`, `guarded_ok()` or `overruns()` (D53). Deadlines are measured on the wall clock. `ratelimits` caps travel per control round, not per second, so the host's loop rate sets the real speed; on main, `min_period:` (D67) lets a `Session` reject steps that come too fast. On v0.9.0 every consumed AI proposal is remembered, so memory grows in a long session; this is fixed on `main` for the next release (D68). In-process host code is trusted: HUN is not a sandbox. Full list: [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md) |
+| **Known gaps** | Index syntax `name[i]` is rejected by the lexer. An AI value can still influence another joint by one bit per round through `present()`, `guarded_ok()` or `overruns()` (D53). Deadlines are measured on the wall clock. `ratelimits` caps travel per control round, not per second, so the host's loop rate sets the real speed unless the robot declares `min_period:` (D67), which lets a `Session` reject steps that come too fast. A `Session` does nothing when the host stops stepping, so keep a command timeout in the driver. In-process host code is trusted: HUN is not a sandbox. Full list: [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md) |
 | **Not available** | Native machine code, calling C libraries from HUN, multi-robot programs, a bundled AI model or API key, perception, memory and planning layers, hard real-time guarantees, any hardware support |
 
 ## Roadmap
