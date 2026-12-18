@@ -5,14 +5,11 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ## [Unreleased]
 
-### Added
-- **`scripts/gate.sh` and `scripts/preflight.sh` (D56):** the project gate
-  and the frozen-file guard for Linux/macOS, with the same checks and pass
-  rule as the Windows-only `scripts/gate.cmd` and `scripts/preflight.cmd`
-  (which stay frozen and unchanged). New CI job `gate-linux` runs the gate
-  on ubuntu-latest; the Windows `safety-gates` job is unchanged.
+## [0.8.0] - 2026-12-18
+Alpha (0.x): interpreter and simulation evidence only; not hard real-time,
+not hardware safety. MINOR bump because of the D53 language change below.
 
-### Changed (language semantics, D53; approved by the owner 2026-12-18)
+### Breaking changes (language semantics, D53; approved by the owner 2026-12-18)
 - **An AI value can no longer steer another joint through control flow.**
   A comparison on an unwrapped proposal yields a plain `bool` (D35.2),
   and `if`/`for` could launder it: `for i in 0..<400 { if o > x { x = x +
@@ -25,8 +22,21 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   `guarded_ok`, `overruns()`. Every `.hun` file in the repo keeps its
   `--check` verdict. Test: `ai_value_cannot_steer_another_joint_through_control_flow`.
   A program that used one joint's AI value to steer another no longer
-  compiles; the next release is a MINOR bump and its notes list this under
-  Breaking changes (docs/RELEASING.md).
+  compiles. The file header stays `hun 0`: such a program already broke
+  invariant 3 (DECISIONS D53).
+
+### Added
+- **`scripts/gate.sh` and `scripts/preflight.sh` (D56):** the project gate
+  and the frozen-file guard for Linux/macOS, with the same checks and pass
+  rule as the Windows-only `scripts/gate.cmd` and `scripts/preflight.cmd`
+  (which stay frozen and unchanged). New CI job `gate-linux` runs the gate
+  on ubuntu-latest; the Windows `safety-gates` job is unchanged.
+- **macOS arm64 evidence (D58).** New workflow
+  `.github/workflows/macos-arm64.yml` (weekly and on demand) cross-builds
+  arm64 and universal binaries on macos-15-intel and runs the gate, the
+  test suite, `m5_diff` and the differential fuzz natively on an arm64
+  runner. `release.yml` is unchanged: release assets are still
+  macOS x86-64.
 
 ### Fixed
 - **A trap inside a user fn keeps its own reason and line (D57).** When
