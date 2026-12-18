@@ -294,6 +294,38 @@ mod tests {
         assert!(r.contains("{\"joint\":\"j1\",\"outcome\":\"held\",\"reason\":\"missing sensor\"}"), "{r}");
     }
 
+    /// The `"outcomes":[...]` text of a reply (no reason in these steps
+    /// holds a `]`).
+    fn outcomes_text(r: &str) -> &str {
+        let start = r.find("\"outcomes\":[").unwrap_or_else(|| panic!("no outcomes: {r}"));
+        let end = r[start..].find(']').unwrap() + start + 1;
+        &r[start..end]
+    }
+
+    // D71: the bridge and the C ABI session step each write the per-joint
+    // list with their own encoder. They must write the same text.
+    #[test]
+    fn step_outcomes_match_the_c_abi() {
+        use hun_interp::ffi::{hun_free_string, hun_session_close, hun_session_open, hun_session_step};
+        use std::ffi::{CStr, CString};
+        let mut b = bridge();
+        reply(&mut b, "open j1=0,j2=0,j3=0");
+        let src = CString::new(ARM3).unwrap();
+        let seeds = CString::new("j1=0,j2=0,j3=0").unwrap();
+        let h = hun_session_open(src.as_ptr(), seeds.as_ptr(), std::ptr::null());
+        assert!(!h.is_null());
+        // AI applied; missing sensor; one joint over its rate cap.
+        for (ai, sensors) in [("j1=0.1", "q1=0,q2=0,q3=0"), ("j1=0.2", "q1=0,q3=0"), ("j1=1.0,j2=0.1", "q1=0,q2=0,q3=0")] {
+            let from_bridge = reply(&mut b, &format!("step {ai};{sensors}"));
+            let (ai_c, sen_c) = (CString::new(ai).unwrap(), CString::new(sensors).unwrap());
+            let p = hun_session_step(h, ai_c.as_ptr(), sen_c.as_ptr());
+            let from_c = unsafe { CStr::from_ptr(p) }.to_str().unwrap().to_string();
+            hun_free_string(p);
+            assert_eq!(outcomes_text(&from_bridge), outcomes_text(&from_c), "step {ai};{sensors}");
+        }
+        hun_session_close(h);
+    }
+
     #[test]
     fn nan_proposal_and_missing_sensor_change_nothing() {
         let mut b = bridge();

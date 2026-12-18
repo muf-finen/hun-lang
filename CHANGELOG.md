@@ -5,6 +5,21 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ## [Unreleased]
 
+### Added
+- **The C ABI session step reports per joint what it did (D71).**
+  `hun_session_step` JSON has an `outcomes` list in the same shape as the
+  ROS 2 bridge's reply (`{"joint":"j1","outcome":"held","reason":"missing
+  sensor"}`), so a C host can see that a missing sensor held the joints
+  while `outcome` stayed `"ok"`. A new key in schema v1; nothing else in
+  the JSON changes, and `hun_run_json` does not change. Treat an outcome
+  kind you do not know as not commanded.
+
+### Fixed
+- **The C ABI error reply for a dead session handle had fewer keys.** A
+  NULL, unknown or closed handle passed to `hun_session_step` now gets
+  `motors_exact`, `reject_reasons` and `outcomes` like a live reply, and
+  its message is JSON-escaped (D71).
+
 ## [0.10.0] - 2026-12-18
 Alpha (0.x): interpreter and simulation evidence only; not hard real-time,
 not hardware safety. MINOR bump: new syntax (`min_period:`, D67) and a

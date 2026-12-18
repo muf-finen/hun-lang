@@ -340,10 +340,12 @@ pub fn run_file(path: &str, rounds: usize) -> Result<Outcome, String> {
 // further steps return the trapped snapshot and never move motors.
 
 /// D69: what happened to each joint since the previous report.
-type JointEvents = HashMap<String, checker::JointEvent>;
+pub(crate) type JointEvents = HashMap<String, checker::JointEvent>;
 
 enum SessionCmd {
-    Step { ai: HashMap<String, f64>, sensors: HashMap<String, f64>, reply: std::sync::mpsc::Sender<Outcome> },
+    // D71: the reply also says what happened to each joint, for the C ABI
+    // session step. `Session::step` drops that part.
+    Step { ai: HashMap<String, f64>, sensors: HashMap<String, f64>, reply: std::sync::mpsc::Sender<(Outcome, JointEvents)> },
     // The typed safety API's step: the same round, answered with the exact
     // motor state in the same reply, so a step costs one trip to the
     // worker instead of two. The outcome leaves `motors` and
@@ -437,20 +439,25 @@ impl Session {
     /// Run one control round (think+reflex) with fresh ai/sensor maps.
     /// After a trap this returns the locked trapped snapshot forever.
     pub fn step(&mut self, ai: &HashMap<String, f64>, sensors: &HashMap<String, f64>) -> Outcome {
-        let (rtx, rrx) = std::sync::mpsc::channel();
-        let cmd = SessionCmd::Step { ai: ai.clone(), sensors: sensors.clone(), reply: rtx };
-        if self.tx.send(cmd).is_err() {
-            return Outcome {
-                outcome: "trap".into(), lines: vec![], motors: HashMap::new(), motors_exact: HashMap::new(), reject_reasons: vec![],
-                joint_order: self.joint_order.clone(), rejects: 0, overruns: 0,
-                trap: Some("session worker gone".into()), hold: vec![], error: None,
-            };
-        }
-        rrx.recv().unwrap_or_else(|_| Outcome {
+        self.step_with_events(ai, sensors).0
+    }
+
+    /// [`Session::step`], answered together with what happened to each
+    /// joint (D69; joints that nothing touched are absent). Used by the C
+    /// ABI session step (D71). A locked session answers with the events
+    /// of the step that trapped, as its outcome is that step's snapshot.
+    pub(crate) fn step_with_events(&mut self, ai: &HashMap<String, f64>, sensors: &HashMap<String, f64>) -> (Outcome, JointEvents) {
+        let gone = || Outcome {
             outcome: "trap".into(), lines: vec![], motors: HashMap::new(), motors_exact: HashMap::new(), reject_reasons: vec![],
             joint_order: self.joint_order.clone(), rejects: 0, overruns: 0,
             trap: Some("session worker gone".into()), hold: vec![], error: None,
-        })
+        };
+        let (rtx, rrx) = std::sync::mpsc::channel();
+        let cmd = SessionCmd::Step { ai: ai.clone(), sensors: sensors.clone(), reply: rtx };
+        if self.tx.send(cmd).is_err() {
+            return (gone(), HashMap::new());
+        }
+        rrx.recv().unwrap_or_else(|_| (gone(), HashMap::new()))
     }
 
     /// One round, answered together with the exact motor state after it
@@ -585,11 +592,11 @@ fn session_worker(prog: parser::Program, seeds: HashMap<String, f64>, sensors0: 
             }
             SessionCmd::Step { ai, sensors, reply } => {
                 if let Some(l) = &locked {
-                    let _ = reply.send(l.0.clone());
+                    let _ = reply.send(l.clone());
                     continue;
                 }
-                let (out, _) = session_round(&prog, &mut interp, &ai, &sensors, &mut rejects_seen, &mut locked, &mut last_ran, true);
-                let _ = reply.send(out);
+                let reply_value = session_round(&prog, &mut interp, &ai, &sensors, &mut rejects_seen, &mut locked, &mut last_ran, true);
+                let _ = reply.send(reply_value);
             }
             SessionCmd::StepWithMotors { ai, sensors, reply } => {
                 // A locked session never moves again: its motor state is
