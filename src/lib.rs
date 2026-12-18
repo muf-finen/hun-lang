@@ -582,6 +582,56 @@ fn session_worker(prog: parser::Program, seeds: HashMap<String, f64>, sensors0: 
 mod tests {
     use super::*;
 
+    // D68: the record of spent AI values must stay bounded by the work of
+    // one round. On v0.9.0 it grew by one entry per guarded AI value for
+    // the life of the session (SAFETY_CONTRACT N10).
+    const D68_SRC: &str = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  hold: keep\n  reflex c() -> rad { deadline 0.5s\n    if present(proposal_shoulder) {\n      set shoulder = guard(unwrap_untrusted(proposal_shoulder), shoulder)\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.5s\n    propose shoulder = ai(\"x\")\n    return 0.0 }\n  main { print(1) }\n}\n";
+
+    #[test]
+    fn spent_ai_record_stays_bounded_over_many_rounds() {
+        let parsed = parse(D68_SRC).unwrap();
+        crate::checker::check_program(&parsed).unwrap();
+        let mut it = Interp::new(&parsed.robot);
+        it.run_main();
+        for i in 0..10_000u32 {
+            let v = if i % 2 == 0 { 0.1 } else { 0.2 };
+            it.sensors.insert("ai:shoulder".to_string(), v);
+            it.run_round();
+            assert!(it.alive, "round {i} trapped: {:?}", it.trap_msg);
+            assert_eq!(it.motors_ref().get("shoulder"), Some(&v), "round {i}: AI target must still apply once");
+        }
+        assert!(it.spent_record_len_for_test() <= 1,
+            "spent record must hold at most one round's entries, has {}", it.spent_record_len_for_test());
+    }
+
+    // D68: an AI value from an earlier round can never command a motor.
+    // No program can keep one across rounds (each block has its own
+    // variables and a motor readback gets a new episode), so the test
+    // keeps one by hand: an episode unwrapped in round 1 and never
+    // guarded must be refused in round 2.
+    #[test]
+    fn ai_value_from_an_earlier_round_is_refused() {
+        let src = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  hold: keep\n  reflex c() -> rad { deadline 0.5s\n    if present(proposal_shoulder) {\n      let x = unwrap_untrusted(proposal_shoulder)\n      print(x)\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.5s\n    propose shoulder = ai(\"x\")\n    return 0.0 }\n  main { print(1) }\n}\n";
+        let parsed = parse(src).unwrap();
+        crate::checker::check_program(&parsed).unwrap();
+        let mut it = Interp::new(&parsed.robot);
+        it.run_main();
+        it.sensors.insert("ai:shoulder".to_string(), 0.2);
+        it.run_round();
+        let episode = it.episode_counter_for_test();
+        assert!(episode > 0, "round 1 must have unwrapped an AI value");
+        let kept = crate::checker::Val::FJ(0.2, "rad".into(), "shoulder".into(), episode);
+        it.sensors.remove("ai:shoulder");
+        it.run_round();
+        let rejects_before = it.rejects;
+        let r = it.guard_value_for_test("shoulder", kept);
+        assert_eq!(it.rejects, rejects_before + 1, "an AI value kept from round 1 must be rejected in round 2");
+        // `guard` marks a reject with a NaN value that `set` skips.
+        assert!(matches!(r, Ok(crate::checker::Val::Guarded(x, _, _)) if x.is_nan()), "guard must return its reject value, got {r:?}");
+        let last = it.reject_reasons.last().cloned().unwrap_or_default();
+        assert!(last.contains("already spent"), "the reject must give the consume-once reason, got {last:?}");
+    }
+
     // M4 red-team breach 35 (adversarial/redteam-m4/35_fn_arg...hun):
     // unwrap_untrusted(proposal_shoulder) in MAIN, outside any
     // present(...) branch, fed a user fn. SPEC §6: unwrap of a

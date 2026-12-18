@@ -64,7 +64,7 @@ Each entry below records what was decided at the time and is not edited afterwar
 | D65 | A Session gives each step its own fuel budget | In use (v0.9.0) |
 | D66 | Dual license MIT OR Apache-2.0 | In use from the next release |
 | D67 | Draft: step rate measured by HUN (`min_period`) | Proposed, awaiting the owner |
-| D68 | Draft: bounded record of spent AI values | Proposed, awaiting the owner |
+| D68 | Bounded record of spent AI values | Approved 2026-12-18; implemented for the next release |
 | D69 | Draft: per-joint outcome in `StepReport` | Proposed, awaiting the owner |
 
 The "Not yet decided" section below is out of date. For open work see `ROADMAP.md`.
@@ -717,16 +717,22 @@ Options considered: (a) the host passes a timestamp per step: rejected as the de
 Cost: new syntax, a SPEC change and a MINOR version bump; the transpiler must mirror it (M5 parity). Tests written first, failing on main: a session stepped in a tight loop must reject with the new reason; one stepped at the period must not.
 Waiting for the owner: approve, change, or reject; and whether option (b) should replace this one.
 
-## D68 — Draft: bound the record of spent AI values so a long session does not grow without limit (2026-12-18) — **proposed, awaiting the owner**
+## D68 — Bound the record of spent AI values so a long session does not grow without limit (2026-12-18) — **approved by the owner 2026-12-18**
 Problem: consume-once (SAFETY_CONTRACT S6) is enforced with `spent_fj`, a set of `(joint, episode)` pairs that is never pruned (`src/checker.rs`, `src/codegen.rs`; KNOWN_ISSUES). Every unwrapped AI value gets a new episode number from a counter that only grows. Measured on v0.9.0: the ROS 2 bridge with 3 proposals per step grew from about 3 MB to 108 MB over 400,000 steps (SAFETY_CONTRACT N10).
-Proposal (draft; nothing is implemented):
+Proposal (as drafted and approved; the Result below says what was built):
 - At the start of each round, record the current episode counter as the round's base and empty `spent_fj`.
 - In `guard`, treat any AI value whose episode is at or below the round's base as spent, with the existing consume-once reason. Values unwrapped this round are checked against the (now small) set as before.
 - Effect: memory stays bounded by the work of one round, and the rule becomes stricter, never looser: an AI value from an earlier round can never command a motor.
 - Precondition, to be proved by a test before any change: no AI value (`FJ`) can survive from one round into the next through a variable. Reading a motor back already makes a new episode (`src/checker.rs`, the D38.2 readback), so that path is unaffected. If some path does carry a value across rounds, that path would start to reject, and this draft comes back to the owner with that finding.
 Tests written first: a session of 1,000,000 steps with AI proposals keeps resident memory flat (within a stated margin); every existing S6 test stays green; the interpreter and the transpiler agree on the M5 corpus and in `scripts/diff_fuzz.py`.
 Cost: no syntax change. A host would see a difference only if the precondition is false.
-Waiting for the owner: approve or reject.
+Decision: the owner approved this draft on 2026-12-18.
+Result:
+- The precondition holds. In the interpreter each think, reflex and `main` block has its own variables and a function's return value is taken by its caller, so an `FJ` value cannot outlive its round. A motor readback gets a new episode. The transpiler mirrors this.
+- `anchor_rates`, which runs at the start of every round in both the interpreter and the transpiled runtime, now records the round's base and empties `spent_fj`; `guard` treats an episode at or below the base as spent.
+- Tests (red on v0.9.0, green now): `spent_ai_record_stays_bounded_over_many_rounds` (10,000 rounds; the record had 10,000 entries before, at most 1 now) and `ai_value_from_an_earlier_round_is_refused` (a value kept by a test hook, which no program can do, is rejected with the consume-once reason). `runtime_mirrors_the_d68_round_base` pins the same check in the transpiled runtime, which no program can reach either; it fails if the check is removed.
+- All 142 tests, both safety suites (60/60), the M5 differential tests and `scripts/diff_fuzz.py` pass. The ROS 2 bridge with 3 proposals per step stayed at about 3 MB resident over 1,000,000 steps (3,068 kB to 3,144 kB; 108 MB at 400,000 steps on v0.9.0). `mujoco_pick3` with 4 AI proposals per round, 100,000 rounds: peak RSS 11.0 MiB in the interpreter and 11.0 MiB compiled, against 34.5 MiB and 33.9 MiB on v0.9.0 code.
+- Hosts see no difference: no program could reach the new reject path.
 
 ## D69 — Draft: report per joint what each step did, so a HOLD is not read as an applied AI target (2026-12-18) — **proposed, awaiting the owner**
 Problem: when a sensor the program reads is missing, HOLD applies and the AI target is not used, but `StepReport::verdict` is `Accepted` (`Held` means a trap). A host that logs on the verdict alone records the held step as applied (SAFETY_CONTRACT N11; `integrations/ros2/README.md`).

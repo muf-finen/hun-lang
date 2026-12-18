@@ -146,8 +146,9 @@ ROS 2 install in CI yet. Before you point it at anything that moves:
 3. Run the node at a fixed `rate_hz` and choose `ratelimits` for that rate.
    The cap is per tick, not per second: if ticks come faster, the arm may
    move faster with no reject (SAFETY_CONTRACT N9).
-4. Restart the node on a schedule in long runs. Memory grows with every
-   consumed proposal (SAFETY_CONTRACT N10).
+4. On v0.9.0, restart the node on a schedule in long runs: memory grows
+   with every consumed proposal (SAFETY_CONTRACT N10). This is fixed on
+   `main` for the next release (D68).
 5. Freshness is decided here, in Python: readings and proposals are stamped
    with the time the node receives them, and an AI target is re-sent on
    every tick until `proposal_timeout`. A reply from the bridge is read with

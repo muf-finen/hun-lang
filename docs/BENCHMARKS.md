@@ -149,7 +149,9 @@ Peak RSS is VmHWM of the child, sampled from `/proc` (Linux only).
   (no AI) stays at 2.9 MiB. The interpreter keeps one entry per consumed
   proposal so a proposal can never be used twice, and never drops them. The
   compiled binary does the same. A long-lived `Session` with an AI provider
-  grows the same way. See KNOWN_ISSUES.
+  grows the same way. This is v0.9.0 only: fixed on main for the next
+  release (D68), where 100,000 rounds of `mujoco_pick3` peak at 11 MiB in
+  both the interpreter and the compiled binary. See KNOWN_ISSUES.
 - Session overhead. The worker thread and channel cost about 25 to
   40 µs per step. That is fine at 1 kHz and too much for a 20 kHz loop.
 - The one-shot fuel budget is per run. `hun-interp --rounds N` and
