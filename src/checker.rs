@@ -883,6 +883,15 @@ impl<'a> Interp<'a> {
         self.motors.insert(joint.to_string(), value);
     }
 
+    /// D65: a `Session` gives each step a fresh fuel budget. Fuel bounds
+    /// one runaway round (H-HUN-01); in a session that runs for the life
+    /// of the robot a budget for the whole session would trap every
+    /// session after a fixed number of normal steps. One-shot runs (CLI,
+    /// `run_source`) keep one budget for the whole run, unchanged.
+    pub(crate) fn refuel_for_session_step(&mut self) {
+        self.fuel = MAX_FUEL;
+    }
+
     /// D40: install an initial motor value at session open (host-supplied
     /// real state). Session-internal only — public hosts go through
     /// `Session::open(seeds)`; this is never a general write path.

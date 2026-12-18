@@ -13,3 +13,7 @@ crate-type = ["rlib", "cdylib"]
 [[bin]]
 name = "hun-interp"
 path = "src/main.rs"
+# Std-only benchmark harness (issue #53): `cargo bench --bench hun_bench`.
+[[bench]]
+name = "hun_bench"
+harness = false

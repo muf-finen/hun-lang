@@ -200,15 +200,39 @@ fn registry_with<R>(f: impl FnOnce(&mut SessionRegistry) -> R) -> R {
     f(reg)
 }
 
+// D64: the packed (slot << 32 | generation) value is XORed with a
+// per-process random key before it is handed out. Without the key the
+// first session's handle was 0x1 and later ones were small integers, so
+// a host passing a stray small value (an uninitialised variable, a
+// boolean 1) could step or close a live session. The key only makes
+// handles hard to hit by accident; validation against the registry is
+// still what makes a stale or forged handle safe.
+fn handle_key() -> u64 {
+    static KEY: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *KEY.get_or_init(|| {
+        use std::hash::{BuildHasher, Hasher};
+        let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+        h.write_u64(std::process::id() as u64);
+        // Keep the top bit set: a masked handle is never 0 (NULL) and
+        // never a small integer, whatever slot/generation it packs.
+        h.finish() | (1u64 << 63)
+    })
+}
+
 fn handle_pack(slot: usize, gen: u32) -> *mut std::ffi::c_void {
-    (((slot as u64) << 32) | gen as u64) as *mut std::ffi::c_void
+    // Slots stay far below 2^31, so bit 63 of the packed value is 0 and
+    // the masked value always has bit 63 set (never NULL).
+    ((((slot as u64) << 32) | gen as u64) ^ handle_key()) as usize as *mut std::ffi::c_void
+}
+
+fn handle_unpack(handle: *mut std::ffi::c_void) -> (usize, u32) {
+    let v = (handle as usize as u64) ^ handle_key();
+    ((v >> 32) as usize, (v & 0xffff_ffff) as u32)
 }
 
 fn handle_validate(handle: *mut std::ffi::c_void) -> Option<std::sync::Arc<std::sync::Mutex<crate::Session>>> {
     if handle.is_null() { return None; }
-    let v = handle as u64;
-    let slot = (v >> 32) as usize;
-    let gen = (v & 0xffff_ffff) as u32;
+    let (slot, gen) = handle_unpack(handle);
     registry_with(|reg| {
         reg.slots.get(slot)
             .and_then(|s| s.as_ref())
@@ -282,9 +306,7 @@ pub extern "C" fn hun_session_step(
 #[no_mangle]
 pub extern "C" fn hun_session_close(handle: *mut std::ffi::c_void) {
     if handle.is_null() { return; }
-    let v = handle as u64;
-    let slot = (v >> 32) as usize;
-    let gen = (v & 0xffff_ffff) as u32;
+    let (slot, gen) = handle_unpack(handle);
     let _taken: Option<std::sync::Arc<std::sync::Mutex<crate::Session>>> = registry_with(|reg| {
         let matches = reg.slots.get(slot).and_then(|s| s.as_ref()).is_some_and(|(g, _)| *g == gen);
         if matches { reg.slots[slot].take().map(|(_, a)| a) } else { None }
