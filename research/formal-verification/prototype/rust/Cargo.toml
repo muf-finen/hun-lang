@@ -1,0 +1,16 @@
+[package]
+name = "hun-formal-proto"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+
+# Research prototype (not part of the HUN build). It calls the real
+# interpreter through its public API; nothing here is linked into HUN.
+[workspace]
+
+[dependencies]
+hun-interp = { path = "../../../.." }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }

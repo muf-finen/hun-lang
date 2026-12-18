@@ -1,0 +1,30 @@
+== accepted_value_is_finite_and_in_limits
+Kani Rust Verifier 0.68.0 (cargo plugin)
+Checking harness proofs::accepted_value_is_finite_and_in_limits...
+CBMC version 6.11.0 (cbmc-6.11.0) 64-bit x86_64 linux
+VERIFICATION:- SUCCESSFUL
+Verification Time: 0.77597874s
+Complete - 1 successfully verified harnesses, 0 failures, 1 total.
+== accepted_move_respects_cap_plus_eps
+Kani Rust Verifier 0.68.0 (cargo plugin)
+Checking harness proofs::accepted_move_respects_cap_plus_eps...
+CBMC version 6.11.0 (cbmc-6.11.0) 64-bit x86_64 linux
+== accepted_move_respects_cap_exactly_fails
+Kani Rust Verifier 0.68.0 (cargo plugin)
+Checking harness proofs::accepted_move_respects_cap_exactly_fails...
+CBMC version 6.11.0 (cbmc-6.11.0) 64-bit x86_64 linux
+Failed Checks: assertion failed: (x - a).abs() <= cap
+VERIFICATION:- SUCCESSFUL (encountered one or more panics as expected)
+Verification Time: 0.87823147s
+Complete - 1 successfully verified harnesses, 0 failures, 1 total.
+== reject_under_keep_leaves_motor
+Kani Rust Verifier 0.68.0 (cargo plugin)
+Checking harness proofs::reject_under_keep_leaves_motor...
+CBMC version 6.11.0 (cbmc-6.11.0) 64-bit x86_64 linux
+VERIFICATION:- SUCCESSFUL
+Verification Time: 0.56303006s
+Complete - 1 successfully verified harnesses, 0 failures, 1 total.
+== accepted_move_respects_cap_plus_eps: timeout 900 s, exit 124 (no verdict)
+== real interpreter harness (scratch copy of effe43d)
+Kani 0.68.0, harness proofs::real_interp_any_proposal_stays_in_limits
+result: no verdict; killed by timeout 1500 s (exit 124); CBMC resident memory about 6.5 GB, still in symbolic execution
