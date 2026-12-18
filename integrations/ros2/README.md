@@ -65,7 +65,10 @@ CHECK PASS
 
 On a missing sensor the verdict is still `accepted`, because HUN holds the
 joints for that round rather than rejecting a proposal. The report lists the
-missing sensor, and the commands are unchanged.
+missing sensor, and the commands are unchanged. On main (next release) each
+reply also has `outcomes`, one entry per joint saying whether it was
+commanded (and whether from AI), held, rejected or unchanged, so log from
+that list rather than from the verdict (D69).
 
 A target 3.0 rad away from a joint at 0.7 rad is reported as a rate cap
 violation, not as out of range. `guard` reports the first failed check, and
@@ -172,9 +175,9 @@ $ hun-ros2-bridge integrations/ros2/arm3.hun
 open j1=0,j2=0,j3=0
 {"type":"opened"}
 step j1=0.1,j2=nan,j3=0;q1=0,q2=0,q3=0
-{"type":"step","verdict":"rejected","commands":[{"joint":"j1","value":0.1,...},{"joint":"j2","value":0.0,...},...],"reject_reasons":["line 22: joint 'j2' value is not finite"],...}
+{"type":"step","verdict":"rejected","outcomes":[{"joint":"j1","outcome":"commanded","from_ai":true},{"joint":"j2","outcome":"rejected","reason":"line 22: joint 'j2' value is not finite"},...],"commands":[{"joint":"j1","value":0.1,...},{"joint":"j2","value":0.0,...},...],"reject_reasons":["line 22: joint 'j2' value is not finite"],...}
 step j1=0.1;q1=0,q3=0
-{"type":"step","verdict":"accepted",...,"hold_evidence":["HOLD(keep) (missing sensor)"],"missing_sensors":["q2"],...}
+{"type":"step","verdict":"accepted","outcomes":[{"joint":"j1","outcome":"held","reason":"missing sensor"},...],...,"hold_evidence":["HOLD(keep) (missing sensor)"],"missing_sensors":["q2"],...}
 close
 {"type":"closed"}
 ```

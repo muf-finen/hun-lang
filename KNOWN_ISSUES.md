@@ -9,7 +9,7 @@ Updated 2026-12-18 (v0.9.0). Open items only. For closed items see `CHANGELOG.md
 
 - `hold: zero` logs `HOLD(zero) (missing sensor)` even for rate-limited joints, which it keeps (D39). The motor value is right; the log line overstates what happened.
 - `ratelimits` caps travel per control round, not per second (SAFETY_CONTRACT N9). On v0.9.0, 10 steps sent back to back to `integrations/ros2/arm3.hun` (0.2 rad per round) moved `j1` 2.0 rad in about 1 ms, all accepted. Fixed on main for the next release (D67): a robot that declares `min_period:` gets early `Session` steps rejected. Programs that do not declare it behave as before.
-- When a sensor the program reads is missing, HOLD applies but the step's verdict is `Accepted` (SAFETY_CONTRACT N11). A host that logs only the verdict records a held step as applied.
+- When a sensor the program reads is missing, HOLD applies but the step's verdict is `Accepted` (SAFETY_CONTRACT N11). On v0.9.0 a host that logs only the verdict records a held step as applied. Fixed on main for the next release (D69): `StepReport::outcomes` and the bridge's `outcomes` list say per joint whether it was commanded, held, rejected or unchanged. The C ABI does not report it yet.
 - A sensor key spelled `ai:<joint>` is read as that joint's AI proposal when no `AiProvider` is set (the legacy D17 channel). It still has to pass `guard`, but a host cannot use that name for a real sensor. Pinned by `gap_sensor_map_key_ai_prefix_acts_as_a_proposal_but_stays_guarded`.
 
 ## Performance and memory

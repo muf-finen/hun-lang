@@ -340,7 +340,7 @@ pub fn run_file(path: &str, rounds: usize) -> Result<Outcome, String> {
 // further steps return the trapped snapshot and never move motors.
 
 enum SessionCmd {
-    Step { ai: HashMap<String, f64>, sensors: HashMap<String, f64>, reply: std::sync::mpsc::Sender<Outcome> },
+    Step { ai: HashMap<String, f64>, sensors: HashMap<String, f64>, reply: std::sync::mpsc::Sender<(Outcome, HashMap<String, checker::JointEvent>)> },
     Motors { reply: std::sync::mpsc::Sender<HashMap<String, f64>> },
     Close,
 }
@@ -423,20 +423,26 @@ impl Session {
     /// Run one control round (think+reflex) with fresh ai/sensor maps.
     /// After a trap this returns the locked trapped snapshot forever.
     pub fn step(&mut self, ai: &HashMap<String, f64>, sensors: &HashMap<String, f64>) -> Outcome {
+        self.step_with_joint_events(ai, sensors).0
+    }
+
+    /// D69: `step` plus what happened to each joint (joints that nothing
+    /// touched are absent). Used by the typed API.
+    pub(crate) fn step_with_joint_events(&mut self, ai: &HashMap<String, f64>, sensors: &HashMap<String, f64>) -> (Outcome, HashMap<String, checker::JointEvent>) {
         let (rtx, rrx) = std::sync::mpsc::channel();
         let cmd = SessionCmd::Step { ai: ai.clone(), sensors: sensors.clone(), reply: rtx };
         if self.tx.send(cmd).is_err() {
-            return Outcome {
+            return (Outcome {
                 outcome: "trap".into(), lines: vec![], motors: HashMap::new(), motors_exact: HashMap::new(), reject_reasons: vec![],
                 joint_order: self.joint_order.clone(), rejects: 0, overruns: 0,
                 trap: Some("session worker gone".into()), hold: vec![], error: None,
-            };
+            }, HashMap::new());
         }
-        rrx.recv().unwrap_or_else(|_| Outcome {
+        rrx.recv().unwrap_or_else(|_| (Outcome {
             outcome: "trap".into(), lines: vec![], motors: HashMap::new(), motors_exact: HashMap::new(), reject_reasons: vec![],
             joint_order: self.joint_order.clone(), rejects: 0, overruns: 0,
             trap: Some("session worker gone".into()), hold: vec![], error: None,
-        })
+        }, HashMap::new()))
     }
 
     /// Current guarded motor values (joint -> f64 in the joint's unit).
@@ -480,7 +486,7 @@ fn session_worker(prog: parser::Program, seeds: HashMap<String, f64>, sensors0: 
     // now. Its HOLD events stay and are reported by the first step.
     interp.out.clear();
     interp.reject_reasons.clear();
-    let mut locked: Option<Outcome> = None;
+    let mut locked: Option<(Outcome, HashMap<String, checker::JointEvent>)> = None;
     let mut rejects_seen: u64 = interp.rejects;
     // D67: when the previous step ran, by HUN's own monotonic clock. The
     // host cannot pass a time in, so a host bug cannot fake the spacing.
@@ -517,6 +523,9 @@ fn session_worker(prog: parser::Program, seeds: HashMap<String, f64>, sensors0: 
                     interp.run_round();
                 }
                 let out = session_outcome(&prog, &interp, 0, rejects_seen);
+                // D69: events since the previous report (the first step
+                // also carries anything `main` did at open).
+                let events = interp.take_joint_events();
                 rejects_seen = interp.rejects;
                 // D63: per-step buffers start empty every step. Without
                 // this, `hold` was the whole history (O(steps) to clone per
@@ -526,9 +535,9 @@ fn session_worker(prog: parser::Program, seeds: HashMap<String, f64>, sensors0: 
                 interp.hold_log.clear();
                 interp.reject_reasons.clear();
                 if !interp.alive {
-                    locked = Some(out.clone());
+                    locked = Some((out.clone(), events.clone()));
                 }
-                let _ = reply.send(out);
+                let _ = reply.send((out, events));
             }
         }
     }
@@ -616,6 +625,105 @@ mod tests {
         assert_eq!(ctl.step(&StepInput::new().propose("shoulder", 0.5)).verdict, Verdict::Accepted);
         let r = ctl.step(&StepInput::new().propose("shoulder", 0.6));
         assert_eq!(r.verdict, Verdict::Rejected, "reasons: {:?}", r.reject_reasons);
+    }
+
+    // D69: StepReport says per joint what the step did, so a HOLD is not
+    // read as an applied AI target (SAFETY_CONTRACT N11).
+    const ARM3: &str = include_str!("../integrations/ros2/arm3.hun");
+
+    fn arm3_ctl() -> crate::safety::SafetyController {
+        let core = crate::safety::SafetyCore::load(ARM3).unwrap();
+        core.open(&[("j1", 0.0), ("j2", 0.0), ("j3", 0.0)]).unwrap()
+    }
+
+    fn outcome_of(r: &crate::safety::StepReport, joint: &str) -> crate::safety::JointOutcome {
+        r.outcomes.iter().find(|o| o.joint == joint).unwrap_or_else(|| panic!("no outcome for {joint}: {:?}", r.outcomes)).outcome.clone()
+    }
+
+    #[test]
+    fn joint_outcomes_follow_declaration_order() {
+        let mut ctl = arm3_ctl();
+        let r = ctl.step(&crate::safety::StepInput::new().sense("q1", 0.0).sense("q2", 0.0).sense("q3", 0.0));
+        let names: Vec<&str> = r.outcomes.iter().map(|o| o.joint.as_str()).collect();
+        assert_eq!(names, ["j1", "j2", "j3"]);
+    }
+
+    #[test]
+    fn applied_ai_target_is_reported_commanded_from_ai() {
+        use crate::safety::{JointOutcome, StepInput, Verdict};
+        let mut ctl = arm3_ctl();
+        let r = ctl.step(&StepInput::new().sense("q1", 0.0).sense("q2", 0.0).sense("q3", 0.0).propose("j1", 0.1));
+        assert_eq!(r.verdict, Verdict::Accepted);
+        assert_eq!(outcome_of(&r, "j1"), JointOutcome::Commanded { from_ai: true });
+        assert_eq!(outcome_of(&r, "j2"), JointOutcome::Unchanged);
+        assert_eq!(outcome_of(&r, "j3"), JointOutcome::Unchanged);
+    }
+
+    #[test]
+    fn missing_sensor_is_reported_held_while_the_verdict_stays_accepted() {
+        use crate::safety::{JointOutcome, StepInput, Verdict};
+        let mut ctl = arm3_ctl();
+        let r = ctl.step(&StepInput::new().sense("q1", 0.0).sense("q2", 0.0).propose("j1", 0.1));
+        assert_eq!(r.verdict, Verdict::Accepted, "a missing sensor is a hold, not a trap or a reject");
+        for j in ["j1", "j2", "j3"] {
+            match outcome_of(&r, j) {
+                JointOutcome::Held { reason } => assert!(reason.contains("missing sensor"), "{j}: {reason}"),
+                other => panic!("{j} must be Held after a missing sensor, got {other:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn rate_cap_reject_marks_only_that_joint() {
+        use crate::safety::{JointOutcome, StepInput, Verdict};
+        let mut ctl = arm3_ctl();
+        let r = ctl.step(&StepInput::new().sense("q1", 0.0).sense("q2", 0.0).sense("q3", 0.0).propose("j1", 1.0).propose("j2", 0.1));
+        assert_eq!(r.verdict, Verdict::Rejected);
+        match outcome_of(&r, "j1") {
+            JointOutcome::Rejected { reason } => assert!(reason.contains("ratelimit"), "{reason}"),
+            other => panic!("j1 must be Rejected, got {other:?}"),
+        }
+        assert_eq!(outcome_of(&r, "j2"), JointOutcome::Commanded { from_ai: true });
+        assert_eq!(outcome_of(&r, "j3"), JointOutcome::Unchanged);
+    }
+
+    const D69_TRAP: &str = "hun 0\nrobot r {\n  joints: shoulder: rad, elbow: rad\n  limits: shoulder: -3.0rad..3.0rad, elbow: -3.0rad..3.0rad\n  hold: keep\n  reflex c() -> rad { deadline 0.5s\n    set shoulder = guard(0.5rad, shoulder)\n    if present(sense crash) {\n      let z = 0\n      let q = 5 / z\n      print(q)\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.5s\n    return 0.0 }\n  main { print(1) }\n}\n";
+
+    #[test]
+    fn plain_value_is_commanded_not_from_ai_and_a_trap_holds_every_joint() {
+        use crate::safety::{JointOutcome, SafetyCore, StepInput, Verdict};
+        let src = D69_TRAP.replace("joints: shoulder: rad, elbow: rad", "joints: shoulder: rad, elbow: rad\n  sensors: crash: dimensionless");
+        let mut ctl = SafetyCore::load(&src).unwrap().open(&[]).unwrap();
+        let r = ctl.step(&StepInput::new());
+        assert_eq!(r.verdict, Verdict::Accepted, "{:?}", r.trap);
+        assert_eq!(outcome_of(&r, "shoulder"), JointOutcome::Commanded { from_ai: false });
+        // The program read the missing `crash` sensor, so `hold: keep`
+        // applied: the joint commanded this step keeps its new value, the
+        // other one is held.
+        assert_eq!(outcome_of(&r, "elbow"), JointOutcome::Held { reason: "missing sensor".into() });
+        let r = ctl.step(&StepInput::new().sense("crash", 1.0));
+        assert_eq!(r.verdict, Verdict::Held);
+        for j in ["shoulder", "elbow"] {
+            match outcome_of(&r, j) {
+                JointOutcome::Held { reason } => assert!(reason.contains("division by zero"), "{j}: {reason}"),
+                other => panic!("{j} must be Held after a trap, got {other:?}"),
+            }
+        }
+        // Locked after the trap: every later step reports the same holds.
+        let r = ctl.step(&StepInput::new());
+        assert!(matches!(outcome_of(&r, "shoulder"), JointOutcome::Held { .. }));
+    }
+
+    #[test]
+    fn step_too_early_is_reported_rejected_for_every_joint() {
+        use crate::safety::{JointOutcome, SafetyCore, StepInput};
+        let mut ctl = SafetyCore::load(&d67_src("  min_period: 0.2s\n")).unwrap().open(&[]).unwrap();
+        ctl.step(&StepInput::new().propose("shoulder", 0.5));
+        let r = ctl.step(&StepInput::new().propose("shoulder", 0.6));
+        match outcome_of(&r, "shoulder") {
+            JointOutcome::Rejected { reason } => assert!(reason.contains("too early"), "{reason}"),
+            other => panic!("shoulder must be Rejected, got {other:?}"),
+        }
     }
 
     // D68: the record of spent AI values must stay bounded by the work of

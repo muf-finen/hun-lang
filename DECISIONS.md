@@ -65,7 +65,7 @@ Each entry below records what was decided at the time and is not edited afterwar
 | D66 | Dual license MIT OR Apache-2.0 | In use from the next release |
 | D67 | Step rate measured by HUN (`min_period`) | Approved 2026-12-18; implemented for the next release |
 | D68 | Bounded record of spent AI values | Approved 2026-12-18; implemented for the next release |
-| D69 | Draft: per-joint outcome in `StepReport` | Proposed, awaiting the owner |
+| D69 | Per-joint outcome in `StepReport` | Approved 2026-12-18; implemented for the next release |
 
 The "Not yet decided" section below is out of date. For open work see `ROADMAP.md`.
 
@@ -741,7 +741,7 @@ Result:
 - All 142 tests, both safety suites (60/60), the M5 differential tests and `scripts/diff_fuzz.py` pass. The ROS 2 bridge with 3 proposals per step stayed at about 3 MB resident over 1,000,000 steps (3,068 kB to 3,144 kB; 108 MB at 400,000 steps on v0.9.0). `mujoco_pick3` with 4 AI proposals per round, 100,000 rounds: peak RSS 11.0 MiB in the interpreter and 11.0 MiB compiled, against 34.5 MiB and 33.9 MiB on v0.9.0 code.
 - Hosts see no difference: no program could reach the new reject path.
 
-## D69 — Draft: report per joint what each step did, so a HOLD is not read as an applied AI target (2026-12-18) — **proposed, awaiting the owner**
+## D69 — Report per joint what each step did, so a HOLD is not read as an applied AI target (2026-12-18) — **approved by the owner 2026-12-18**
 Problem: when a sensor the program reads is missing, HOLD applies and the AI target is not used, but `StepReport::verdict` is `Accepted` (`Held` means a trap). A host that logs on the verdict alone records the held step as applied (SAFETY_CONTRACT N11; `integrations/ros2/README.md`).
 Proposal (draft; nothing is implemented):
 - Add `outcomes` to `StepReport`, one entry per declared joint in declaration order: `Commanded` (a value passed `guard` this step, with whether it came from an AI proposal), `Held` (with the reason, for example missing sensor), `Rejected` (with the guard's reason) or `Unchanged` (nothing commanded this step).
@@ -750,4 +750,9 @@ Proposal (draft; nothing is implemented):
 Options considered: a new `Verdict` variant such as `AcceptedWithHold`: rejected, because every host that matches on `Verdict` would break, and it still would not say which joint held.
 Cost: adding a public field to `StepReport` breaks a host that builds `StepReport` values itself (rare). Mark the struct `#[non_exhaustive]` at the same time so later fields do not break anyone. A MINOR version bump.
 Tests written first: a missing sensor gives `Held` for the joints it held and an `Accepted` verdict; a rate-cap reject gives `Rejected` for that joint only; an applied AI target gives `Commanded` from AI.
-Waiting for the owner: approve or reject.
+Decision: the owner approved this draft on 2026-12-18.
+Result:
+- `StepReport::outcomes` has one `JointReport { joint, outcome }` per declared joint, in declaration order. `JointOutcome` is `Commanded { from_ai }`, `Held { reason }`, `Rejected { reason }` or `Unchanged`. Both `StepReport` and `JointOutcome` are `#[non_exhaustive]`.
+- The interpreter records an event per joint as it happens: a successful `set` (AI or not, read from the origin `guard` gives the motor), a guard reject or second-set reject, a hold, a trap. The last event wins, with one rule for holds: a hold marks a joint it set to 0, and otherwise only a joint nothing else happened to this step. So with `hold: keep` a joint commanded earlier in the step stays `Commanded`, which is what the motor shows. A trap marks every joint `Held`. A step rejected as too early (D67) marks every joint `Rejected`.
+- The ROS 2 bridge's `step` reply has an `outcomes` list (`{"joint":"j1","outcome":"held","reason":"missing sensor"}`), and the example node names the held joints in its missing-sensor warning. The C ABI and the stateless JSON are unchanged.
+- Tests (they did not compile before the field existed): `joint_outcomes_follow_declaration_order`, `applied_ai_target_is_reported_commanded_from_ai`, `missing_sensor_is_reported_held_while_the_verdict_stays_accepted`, `rate_cap_reject_marks_only_that_joint`, `plain_value_is_commanded_not_from_ai_and_a_trap_holds_every_joint`, `step_too_early_is_reported_rejected_for_every_joint`, and the bridge test `step_reply_lists_per_joint_outcomes` (red before the JSON change).
