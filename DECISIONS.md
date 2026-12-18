@@ -726,7 +726,7 @@ Result:
 
 ## D68 — Bound the record of spent AI values so a long session does not grow without limit (2026-12-18) — **approved by the owner 2026-12-18**
 Problem: consume-once (SAFETY_CONTRACT S6) is enforced with `spent_fj`, a set of `(joint, episode)` pairs that is never pruned (`src/checker.rs`, `src/codegen.rs`; KNOWN_ISSUES). Every unwrapped AI value gets a new episode number from a counter that only grows. Measured on v0.9.0: the ROS 2 bridge with 3 proposals per step grew from about 3 MB to 108 MB over 400,000 steps (SAFETY_CONTRACT N10).
-Proposal (draft; nothing is implemented):
+Proposal (as drafted and approved; the Result below says what was built):
 - At the start of each round, record the current episode counter as the round's base and empty `spent_fj`.
 - In `guard`, treat any AI value whose episode is at or below the round's base as spent, with the existing consume-once reason. Values unwrapped this round are checked against the (now small) set as before.
 - Effect: memory stays bounded by the work of one round, and the rule becomes stricter, never looser: an AI value from an earlier round can never command a motor.
@@ -737,7 +737,7 @@ Decision: the owner approved this draft on 2026-12-18.
 Result:
 - The precondition holds. In the interpreter each think, reflex and `main` block has its own variables and a function's return value is taken by its caller, so an `FJ` value cannot outlive its round. A motor readback gets a new episode. The transpiler mirrors this.
 - `anchor_rates`, which runs at the start of every round in both the interpreter and the transpiled runtime, now records the round's base and empties `spent_fj`; `guard` treats an episode at or below the base as spent.
-- Tests (red on v0.9.0, green now): `spent_ai_record_stays_bounded_over_many_rounds` (10,000 rounds; the record had 10,000 entries before, at most 1 now) and `ai_value_from_an_earlier_round_is_refused` (a value kept by a test hook, which no program can do, is rejected).
+- Tests (red on v0.9.0, green now): `spent_ai_record_stays_bounded_over_many_rounds` (10,000 rounds; the record had 10,000 entries before, at most 1 now) and `ai_value_from_an_earlier_round_is_refused` (a value kept by a test hook, which no program can do, is rejected with the consume-once reason). `runtime_mirrors_the_d68_round_base` pins the same check in the transpiled runtime, which no program can reach either; it fails if the check is removed.
 - All 142 tests, both safety suites (60/60), the M5 differential tests and `scripts/diff_fuzz.py` pass. The ROS 2 bridge with 3 proposals per step stayed at about 3 MB resident over 1,000,000 steps (3,068 kB to 3,144 kB; 108 MB at 400,000 steps on v0.9.0). `mujoco_pick3` with 4 AI proposals per round, 100,000 rounds: peak RSS 11.0 MiB in the interpreter and 11.0 MiB compiled, against 34.5 MiB and 33.9 MiB on v0.9.0 code.
 - Hosts see no difference: no program could reach the new reject path.
 
