@@ -49,6 +49,12 @@ fn parse_kv(s: Option<&str>) -> HashMap<String, f64> {
     out
 }
 
+/// A `sensor_kv` string as the program sees it: `nan`, `inf` and `-inf`
+/// readings are dropped, so the sensor is Missing (D76).
+fn sensor_kv_map(s: Option<&str>) -> HashMap<String, f64> {
+    crate::finite_sensor_readings(&parse_kv(s))
+}
+
 /// JSON-escape a string's contents (no surrounding quotes).
 fn esc(s: &str) -> String {
     let mut out = String::new();
@@ -168,7 +174,7 @@ pub extern "C" fn hun_run_json(
     };
     let rounds = if rounds < 0 { 0 } else { rounds as usize };
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        crate::run_source(&src, rounds, &parse_kv(ai_s.as_deref()), &parse_kv(sen_s.as_deref()))
+        crate::run_source(&src, rounds, &parse_kv(ai_s.as_deref()), &sensor_kv_map(sen_s.as_deref()))
     }));
     let json = match result {
         Ok(outcome) => outcome_to_json(&outcome, None),
@@ -280,7 +286,7 @@ pub extern "C" fn hun_session_open(
     let seeds_s = if seeds_kv.is_null() { None } else { unsafe { CStr::from_ptr(seeds_kv) }.to_str().ok().map(|s| s.to_string()) };
     let sen_s = if sensor_kv.is_null() { None } else { unsafe { CStr::from_ptr(sensor_kv) }.to_str().ok().map(|s| s.to_string()) };
     let seeds = parse_kv(seeds_s.as_deref());
-    let sensors = parse_kv(sen_s.as_deref());
+    let sensors = sensor_kv_map(sen_s.as_deref());
     let (sess, err) = crate::Session::open(&src, &seeds, &sensors);
     match (sess, err) {
         (Some(s), None) => {
@@ -313,7 +319,7 @@ pub extern "C" fn hun_session_step(
     let ai_s = if ai_kv.is_null() { None } else { unsafe { CStr::from_ptr(ai_kv) }.to_str().ok().map(|s| s.to_string()) };
     let sen_s = if sensor_kv.is_null() { None } else { unsafe { CStr::from_ptr(sensor_kv) }.to_str().ok().map(|s| s.to_string()) };
     let ai = parse_kv(ai_s.as_deref());
-    let sensors = parse_kv(sen_s.as_deref());
+    let sensors = sensor_kv_map(sen_s.as_deref());
     let sess_arc = match handle_validate(handle) {
         Some(a) => a,
         None => return to_cstring(trap_json("unknown or closed session handle")),
