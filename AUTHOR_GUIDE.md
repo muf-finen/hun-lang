@@ -204,7 +204,8 @@ It prints lines = `["false true false true", "NOP"]` with outcome `reject` (guar
 
 ## 7. Comparison operators
 
-The operators are `>` `<` `>=` `<=` `==` `!=` (and `&&` `||`), and there are no others.
+The operators are `>` `<` `>=` `<=` `==` `!=` (and `&&` `||` and prefix `!` for bool), and there are no others.
+`!` takes only a bool and binds tighter than every other operator, so negate a comparison with parentheses: `!(sense f > 5.0N)`. `!present(x)` does not let you read `x` in either branch; to read it, write `if present(x) { ... } else { ... }` (D79).
 Both sides of a condition must have the same type and unit. An unwrapped value can be compared with a plain value of the same unit on either side (`raw > 0.5rad` and `0.5rad < raw`), and a proposal can be compared with another proposal only from the same joint.
 
 ## 8. Common errors (real messages from the binary)
