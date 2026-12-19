@@ -214,6 +214,20 @@ two can't be expressed, while the Rust versions compile and run. Three caveats:
   exists on every path, not that its numbers are right.
 - Two mistakes (speed check deleted, wrong neighbour) behave the same in both.
 
+## Phase 1b
+
+Phase 1b asks where the difference between the two guards is real, with
+cases that are harder to get right: AI proposals mixed with encoder readings,
+shortcuts around the checks, and a minimum time between commands. The
+plan was committed before any run (`PHASE1B_PLAN.md`); the results,
+including where HUN did worse and a gap found in `min_period`, are in
+`PHASE1B_RESULTS.md`. The gap is fixed by D75 (section 9 there).
+
+```sh
+cargo run --release --example cube_robot -- --phase1b --seeds 20 --timed-seeds 10 [--inline]
+python3 examples/cube_robot/phase1b_mutate.py --out phase1b_mutants.json
+```
+
 ## Files
 
 | file | contents |
@@ -225,10 +239,15 @@ two can't be expressed, while the Rust versions compile and run. Three caveats:
 | `hun_guard.rs` | adapter from the run loop to `hun_interp::safety` |
 | `experiment.rs` | runs the arms and the side experiment |
 | `main.rs` | command line and report |
+| `cube6_v2.hun` | phase 1b HUN program (spec v2) |
+| `rust_guard_v2.rs` | phase 1b hand-written Rust guard |
+| `phase1b.rs` | phase 1b scenarios, oracle, runner and report |
+| `phase1b_mutate.py` | phase 1b mutation driver |
+| `phase1b_mutants.json` | raw output of the mutation run |
 
 ## API note
 
 The HUN adapter approves a waypoint only when the step verdict is `Accepted`
-and the commands equal the proposal. Planned changes to the step rate limit
-(per time instead of per step) and to per-joint step results would change
-`cube6.hun` and `hun_guard.rs`; the demo will be updated when they land.
+and the commands equal the proposal. The phase 1 program does not use the
+per-time step limit (D67) or per-joint step results (D69). Phase 1b uses
+`min_period` in its timed scenarios.

@@ -365,14 +365,17 @@ pub(crate) type JointEvents = HashMap<String, checker::JointEvent>;
 enum SessionCmd {
     // D71: the reply also says what happened to each joint, for the C ABI
     // session step. `Session::step` drops that part.
-    Step { ai: HashMap<String, f64>, sensors: HashMap<String, f64>, reply: std::sync::mpsc::Sender<(Outcome, JointEvents)> },
+    // D75: `delivered` is when the previous step's reply reached the
+    // host's thread (only with `min_period:`), so the worker can count
+    // the next interval from there.
+    Step { ai: HashMap<String, f64>, sensors: HashMap<String, f64>, delivered: Option<std::time::Instant>, reply: std::sync::mpsc::Sender<(Outcome, JointEvents)> },
     // The typed safety API's step: the same round, answered with the exact
     // motor state in the same reply, so a step costs one trip to the
     // worker instead of two. The outcome leaves `motors` and
     // `motors_exact` empty (except the locked snapshot of a trapped
     // session); the f64 map carries the same state. D69: the reply also
     // says what happened to each joint.
-    StepWithMotors { ai: HashMap<String, f64>, sensors: HashMap<String, f64>, reply: std::sync::mpsc::Sender<(Outcome, HashMap<String, f64>, JointEvents)> },
+    StepWithMotors { ai: HashMap<String, f64>, sensors: HashMap<String, f64>, delivered: Option<std::time::Instant>, reply: std::sync::mpsc::Sender<(Outcome, HashMap<String, f64>, JointEvents)> },
     Motors { reply: std::sync::mpsc::Sender<HashMap<String, f64>> },
     Close,
 }
@@ -419,6 +422,10 @@ pub struct Session {
     tx: std::sync::mpsc::Sender<SessionCmd>,
     handle: Option<std::thread::JoinHandle<()>>,
     joint_order: Vec<String>,
+    /// D75: the robot declares `min_period:`, so each step's reply is
+    /// stamped when it reaches this (the host's) thread.
+    timed: bool,
+    last_delivered: Option<std::time::Instant>,
 }
 
 impl Session {
@@ -439,6 +446,7 @@ impl Session {
             return (None, Some(e));
         }
         let joint_order: Vec<String> = prog.robot.joints.iter().map(|(n, _)| n.clone()).collect();
+        let timed = prog.robot.min_period_s.is_some();
         let seeds = seeds.clone();
         let sensors0 = sensors.clone();
         let (tx, rx) = std::sync::mpsc::channel::<SessionCmd>();
@@ -453,7 +461,7 @@ impl Session {
             Ok(h) => h,
             Err(e) => return (None, Some(format!("spawn session worker: {e}"))),
         };
-        (Some(Session { tx, handle: Some(handle), joint_order }), None)
+        (Some(Session { tx, handle: Some(handle), joint_order, timed, last_delivered: None }), None)
     }
 
     /// Run one control round (think+reflex) with fresh ai/sensor maps.
@@ -473,11 +481,19 @@ impl Session {
             trap: Some("session worker gone".into()), hold: vec![], error: None,
         };
         let (rtx, rrx) = std::sync::mpsc::channel();
-        let cmd = SessionCmd::Step { ai: ai.clone(), sensors: sensors.clone(), reply: rtx };
+        let cmd = SessionCmd::Step { ai: ai.clone(), sensors: sensors.clone(), delivered: self.last_delivered.take(), reply: rtx };
         if self.tx.send(cmd).is_err() {
             return (gone(), HashMap::new());
         }
-        rrx.recv().unwrap_or_else(|_| (gone(), HashMap::new()))
+        let reply = rrx.recv();
+        // D75: the reply just reached this (the host's) thread. With
+        // `min_period:` the worker counts the next interval from here at
+        // the earliest: a reply can wait in the channel, or for this
+        // thread to get a CPU, after the worker finished the round.
+        if self.timed {
+            self.last_delivered = Some(std::time::Instant::now());
+        }
+        reply.unwrap_or_else(|_| (gone(), HashMap::new()))
     }
 
     /// One round, answered together with the exact motor state after it
@@ -493,11 +509,28 @@ impl Session {
             trap: Some("session worker gone".into()), hold: vec![], error: None,
         };
         let (rtx, rrx) = std::sync::mpsc::channel();
-        let cmd = SessionCmd::StepWithMotors { ai: ai.clone(), sensors: sensors.clone(), reply: rtx };
+        let cmd = SessionCmd::StepWithMotors { ai: ai.clone(), sensors: sensors.clone(), delivered: self.last_delivered.take(), reply: rtx };
         if self.tx.send(cmd).is_err() {
             return (gone(), HashMap::new(), HashMap::new());
         }
-        rrx.recv().unwrap_or_else(|_| (gone(), HashMap::new(), HashMap::new()))
+        let reply = rrx.recv();
+        // D75: the reply just reached this (the host's) thread. With
+        // `min_period:` the worker counts the next interval from here at
+        // the earliest: a reply can wait in the channel, or for this
+        // thread to get a CPU, after the worker finished the round.
+        if self.timed {
+            self.last_delivered = Some(std::time::Instant::now());
+        }
+        reply.unwrap_or_else(|_| (gone(), HashMap::new(), HashMap::new()))
+    }
+
+    /// D75: the caller is about to hand the step's result to the host
+    /// (after building its report). Move the delivery stamp to now, so
+    /// the next interval starts no earlier than the real hand-back.
+    pub(crate) fn mark_delivered(&mut self) {
+        if self.timed && self.last_delivered.is_some() {
+            self.last_delivered = Some(std::time::Instant::now());
+        }
     }
 
     /// Current guarded motor values (joint -> f64 in the joint's unit).
@@ -527,6 +560,34 @@ impl Drop for Session {
     }
 }
 
+/// `min_period:` seconds as a `Duration` (D67), rounded to the nearest
+/// nanosecond and never below one, so a tiny value cannot round down to
+/// "no check". The parser keeps `secs` finite, above 0 and at most 3600.
+pub(crate) fn min_period_duration(secs: f64) -> std::time::Duration {
+    std::time::Duration::from_secs_f64(secs).max(std::time::Duration::from_nanos(1))
+}
+
+/// Where a session reads the time for `min_period:` (D67). Production
+/// always reads the system's monotonic clock; unit tests script the
+/// readings so timing tests do not depend on real sleeps.
+pub(crate) enum SessionClock {
+    System,
+    #[cfg(test)]
+    Scripted { base: std::time::Instant, readings: std::collections::VecDeque<std::time::Duration> },
+}
+
+impl SessionClock {
+    fn now(&mut self) -> std::time::Instant {
+        match self {
+            SessionClock::System => std::time::Instant::now(),
+            #[cfg(test)]
+            SessionClock::Scripted { base, readings } => {
+                *base + readings.pop_front().expect("scripted clock: no reading left for this clock read")
+            }
+        }
+    }
+}
+
 /// Run one session round and build its outcome. `motor_strings: false`
 /// skips formatting `motors` / `motors_exact` (the typed API reads the
 /// exact f64 map instead); every other field is the same. The locked
@@ -539,7 +600,9 @@ fn session_round(
     sensors: &HashMap<String, f64>,
     rejects_seen: &mut u64,
     locked: &mut Option<(Outcome, JointEvents)>,
-    last_ran: &mut Option<std::time::Instant>,
+    last_release: &mut Option<std::time::Instant>,
+    clock: &mut SessionClock,
+    ran_round: &mut bool,
     motor_strings: bool,
 ) -> (Outcome, JointEvents) {
     // Fresh injection maps REPLACE the channel values for
@@ -547,20 +610,25 @@ fn session_round(
     interp.sensors.clear();
     for (k, v) in sensors { interp.sensors.insert(k.clone(), *v); }
     for (k, v) in ai { interp.sensors.insert(format!("ai:{k}"), *v); }
-    // D67: HUN times the steps with its own monotonic clock, and only
-    // when the robot declares `min_period:` (no clock read otherwise).
-    let now = prog.robot.min_period_s.map(|_| std::time::Instant::now());
-    let too_early = match (prog.robot.min_period_s, now, *last_ran) {
-        (Some(mp), Some(now), Some(prev)) => {
-            let el = now.duration_since(prev).as_secs_f64();
+    // D67/D75: HUN times the steps with its own monotonic clock, and only
+    // when the robot declares `min_period:` (no clock read otherwise). The
+    // interval runs from the release of the previous step's commands (the
+    // end of the last step that ran, below) to the start of this one, so
+    // a slow step delays the next one instead of letting it out at once.
+    // The comparison is in whole nanoseconds; no float rounding.
+    let min_period = prog.robot.min_period_s.map(min_period_duration);
+    let too_early = match (min_period, *last_release) {
+        (Some(mp), Some(prev)) => {
+            let el = clock.now().saturating_duration_since(prev);
             if el < mp { Some((el, mp)) } else { None }
         }
         _ => None,
     };
+    let ran = too_early.is_none();
+    *ran_round = ran;
     if let Some((el, mp)) = too_early {
-        interp.reject_step_too_early(el, mp);
+        interp.reject_step_too_early(el.as_secs_f64(), mp.as_secs_f64());
     } else {
-        *last_ran = now;
         interp.refuel_for_session_step();
         interp.run_round();
     }
@@ -582,6 +650,14 @@ fn session_round(
     if !interp.alive {
         *locked = Some((out.clone(), events.clone()));
     }
+    // D75: the step's report and motor state are complete here. Read the
+    // clock last, after all the step's work. In inline mode this is the
+    // hand-back to the host's thread; in worker mode the reply still has
+    // to reach the host's thread, and `note_delivered` moves the release
+    // to that moment when it is later.
+    if ran && min_period.is_some() {
+        *last_release = Some(clock.now());
+    }
     (out, events)
 }
 
@@ -593,8 +669,14 @@ pub(crate) struct SessionCore<'p> {
     interp: Interp<'p>,
     sensors0: HashMap<String, f64>,
     locked: Option<(Outcome, JointEvents)>,
-    /// D67: when the previous step ran, by HUN's own monotonic clock.
-    last_ran: Option<std::time::Instant>,
+    /// D67/D75: when the last step that ran released its commands (the
+    /// end of its round, or its delivery to the host's thread if later),
+    /// by HUN's own monotonic clock.
+    last_release: Option<std::time::Instant>,
+    /// D75: the most recent step ran its round (so its delivery to the
+    /// host is a release).
+    last_step_ran: bool,
+    pub(crate) clock: SessionClock,
     rejects_seen: u64,
     /// A step panicked: the interpreter may be mid-round, so its motor
     /// state is not trusted and no motor is reported again.
@@ -626,7 +708,9 @@ impl<'p> SessionCore<'p> {
             interp,
             sensors0,
             locked: None,
-            last_ran: None,
+            last_release: None,
+            last_step_ran: false,
+            clock: SessionClock::System,
             rejects_seen,
             poisoned: false,
             no_motors: HashMap::new(),
@@ -638,18 +722,20 @@ impl<'p> SessionCore<'p> {
     /// One round. After a trap this returns the locked snapshot forever.
     /// `motor_strings` as in [`session_outcome`].
     pub(crate) fn step(&mut self, ai: &HashMap<String, f64>, sensors: &HashMap<String, f64>, motor_strings: bool) -> (Outcome, JointEvents) {
+        self.last_step_ran = false;
         if let Some(l) = &self.locked {
             return l.clone();
         }
         #[cfg(test)]
         let inject = std::mem::take(&mut self.panic_next_step);
-        let (prog, interp, rejects_seen, locked, last_ran) = (self.prog, &mut self.interp, &mut self.rejects_seen, &mut self.locked, &mut self.last_ran);
+        let (prog, interp, rejects_seen, locked, last_release, clock, ran_round) =
+            (self.prog, &mut self.interp, &mut self.rejects_seen, &mut self.locked, &mut self.last_release, &mut self.clock, &mut self.last_step_ran);
         let round = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             #[cfg(test)]
             if inject {
                 panic!("injected test panic");
             }
-            session_round(prog, interp, ai, sensors, rejects_seen, locked, last_ran, motor_strings)
+            session_round(prog, interp, ai, sensors, rejects_seen, locked, last_release, clock, ran_round, motor_strings)
         }));
         match round {
             Ok(out) => out,
@@ -673,15 +759,44 @@ impl<'p> SessionCore<'p> {
     }
 
     /// Start over from `seeds` on the same program and initial sensors, as
-    /// a new session would. Clears a trap lock and a poisoned state.
+    /// a new session would. Clears a trap lock and a poisoned state. Keeps
+    /// the last release (D75), so `min_period` still applies to the next step.
     /// Refuses the same seeds as [`Session::open`] and then changes nothing.
     pub(crate) fn reopen(&mut self, seeds: &HashMap<String, f64>) -> Result<(), String> {
         if let Some(e) = check_session_seeds(&self.prog.robot, seeds) {
             return Err(e);
         }
         let sensors0 = std::mem::take(&mut self.sensors0);
+        let clock = std::mem::replace(&mut self.clock, SessionClock::System);
+        // D75: the new session drives the same motors, so it keeps the last
+        // release. Its first step is checked against it like any other
+        // (owner's choice, 2026-12-19); a fresh `open` is not.
+        let last_release = self.last_release;
         *self = SessionCore::new(self.prog, seeds, sensors0);
+        self.clock = clock;
+        self.last_release = last_release;
         Ok(())
+    }
+
+    /// D75, inline mode: the step's report is built and about to be
+    /// returned to the host. Its release is now, if that is later.
+    pub(crate) fn mark_delivered_now(&mut self) {
+        if self.last_step_ran && self.prog.robot.min_period_s.is_some() {
+            let t = self.clock.now();
+            self.note_delivered(t);
+        }
+    }
+
+    /// D75: the previous step's report reached the host's thread at `t`.
+    /// If that step ran, its release is the later of the end of its round
+    /// and `t`. The delivery of a step refused as too early, or of a
+    /// locked session's snapshot, is not a release.
+    pub(crate) fn note_delivered(&mut self, t: std::time::Instant) {
+        if self.last_step_ran {
+            if let Some(r) = self.last_release {
+                self.last_release = Some(r.max(t));
+            }
+        }
     }
 
     /// Current guarded motor values (joint -> f64 in the joint's unit).
@@ -698,10 +813,16 @@ fn session_worker(prog: parser::Program, seeds: HashMap<String, f64>, sensors0: 
             SessionCmd::Motors { reply } => {
                 let _ = reply.send(core.motors().clone());
             }
-            SessionCmd::Step { ai, sensors, reply } => {
+            SessionCmd::Step { ai, sensors, delivered, reply } => {
+                if let Some(t) = delivered {
+                    core.note_delivered(t);
+                }
                 let _ = reply.send(core.step(&ai, &sensors, true));
             }
-            SessionCmd::StepWithMotors { ai, sensors, reply } => {
+            SessionCmd::StepWithMotors { ai, sensors, delivered, reply } => {
+                if let Some(t) = delivered {
+                    core.note_delivered(t);
+                }
                 // A locked session never moves again: its motor state is
                 // the trapped snapshot, so the live map is still exact.
                 let (out, events) = core.step(&ai, &sensors, false);
@@ -3904,5 +4025,281 @@ robot r {{
         let lines: Vec<&str> = text.lines().take(2).collect();
         assert_eq!(lines, vec!["36", "-1"], "compiled output must equal the interpreter: {text}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // D75: `min_period:` is measured from the release of the previous
+    // step's commands (the end of the step that ran) to the start of the
+    // next step. These tests script HUN's clock, so they need no sleeps:
+    // a step that runs reads the clock at its start (unless it is the first
+    // step, which is never checked) and at its release; a step refused as
+    // too early reads it once; a locked step not at all. The scripted readings are milliseconds after an arbitrary base.
+    mod release_clock {
+        use super::*;
+        use std::time::Duration;
+
+        const MP_10MS: &str = "  min_period: 0.01s\n";
+
+        fn ms(v: f64) -> Duration {
+            Duration::from_nanos((v * 1e6).round() as u64)
+        }
+
+        fn script(core: &mut SessionCore, readings: &[Duration]) {
+            core.clock = SessionClock::Scripted { base: std::time::Instant::now(), readings: readings.iter().copied().collect() };
+        }
+
+        fn readings_left(core: &SessionCore) -> usize {
+            match &core.clock {
+                SessionClock::Scripted { readings, .. } => readings.len(),
+                SessionClock::System => panic!("clock not scripted"),
+            }
+        }
+
+        /// One step proposing `v` for the shoulder: (outcome, reasons).
+        fn go(core: &mut SessionCore, v: f64) -> (String, Vec<String>) {
+            let mut ai = HashMap::new();
+            ai.insert("shoulder".to_string(), v);
+            let (out, _) = core.step(&ai, &HashMap::new(), false);
+            (out.outcome, out.reject_reasons)
+        }
+
+        fn too_early(r: &(String, Vec<String>)) -> bool {
+            r.0 == "reject" && r.1.iter().any(|x| x.contains("step too early"))
+        }
+
+        fn ran_ok(r: &(String, Vec<String>)) -> bool {
+            r.0 == "ok"
+        }
+
+        fn inline<F>(f: F)
+        where
+            F: for<'p> FnOnce(SessionCore<'p>) + Send,
+        {
+            run_session_inline(&d67_src(MP_10MS), &HashMap::new(), f).expect("opens");
+        }
+
+        #[test]
+        fn fast_step_then_a_step_min_period_after_its_release_runs() {
+            inline(|mut core| {
+                script(&mut core, &[ms(1.0), ms(11.0), ms(12.0)]);
+                assert!(ran_ok(&go(&mut core, 0.1)));
+                let second = go(&mut core, 0.2);
+                assert!(ran_ok(&second), "10 ms after the release must run: {second:?}");
+                assert_eq!(readings_left(&core), 0);
+            });
+        }
+
+        // The phase 1b gap: a step that took 25 ms used to let the next one
+        // through at once, because the clock counted from its start.
+        #[test]
+        fn slow_step_delays_the_next_step_until_min_period_after_its_release() {
+            inline(|mut core| {
+                // Step 2 starts at 11 and releases at 36: it took 25 ms.
+                script(&mut core, &[ms(1.0), ms(11.0), ms(36.0), ms(37.0), ms(46.0), ms(47.0)]);
+                assert!(ran_ok(&go(&mut core, 0.1)));
+                assert!(ran_ok(&go(&mut core, 0.15)));
+                let soon = go(&mut core, 0.2);
+                assert!(too_early(&soon), "1 ms after a slow step's release must be refused: {soon:?}");
+                assert!(soon.1[0].contains("1.000 ms"), "{soon:?}");
+                assert!(ran_ok(&go(&mut core, 0.2)), "10 ms after the release runs");
+                assert_eq!(readings_left(&core), 0);
+            });
+        }
+
+        #[test]
+        fn rapid_submissions_are_refused_and_do_not_move_the_release_time() {
+            inline(|mut core| {
+                script(&mut core, &[ms(1.0), ms(1.001), ms(2.0), ms(5.0), ms(10.999), ms(11.0), ms(12.0)]);
+                assert!(ran_ok(&go(&mut core, 0.1)));
+                for i in 0..4 {
+                    let r = go(&mut core, 0.2);
+                    assert!(too_early(&r), "rapid step {i}: {r:?}");
+                }
+                assert!(ran_ok(&go(&mut core, 0.2)), "refused steps did not restart the clock");
+                assert_eq!(readings_left(&core), 0);
+            });
+        }
+
+        #[test]
+        fn consecutive_slow_steps_each_wait_for_the_previous_release() {
+            inline(|mut core| {
+                script(&mut core, &[ms(20.0), ms(30.0), ms(50.0), ms(51.0), ms(60.0), ms(80.0), ms(89.0), ms(90.0), ms(91.0)]);
+                assert!(ran_ok(&go(&mut core, 0.1)));
+                assert!(ran_ok(&go(&mut core, 0.2)), "30 - 20 = 10 ms");
+                assert!(too_early(&go(&mut core, 0.3)), "51 - 50 = 1 ms");
+                assert!(ran_ok(&go(&mut core, 0.3)), "60 - 50 = 10 ms");
+                assert!(too_early(&go(&mut core, 0.4)), "89 - 80 = 9 ms");
+                assert!(ran_ok(&go(&mut core, 0.4)), "90 - 80 = 10 ms");
+                assert_eq!(readings_left(&core), 0);
+            });
+        }
+
+        #[test]
+        fn first_step_after_open_is_not_checked() {
+            inline(|mut core| {
+                script(&mut core, &[ms(0.5)]);
+                assert!(ran_ok(&go(&mut core, 0.1)));
+                assert_eq!(readings_left(&core), 0);
+            });
+        }
+
+        // A step that ran counts as a release even when the guard refused
+        // its command: a refused command still sets what the motors hold
+        // (and `hold: zero` would command 0), so it is a release too.
+        #[test]
+        fn a_step_whose_command_the_guard_refused_still_starts_the_clock() {
+            inline(|mut core| {
+                script(&mut core, &[ms(1.0), ms(5.0), ms(11.0), ms(12.0)]);
+                let refused = go(&mut core, 100.0);
+                assert_eq!(refused.0, "reject", "{refused:?}");
+                assert!(!too_early(&refused));
+                assert!(too_early(&go(&mut core, 0.1)), "5 - 1 = 4 ms after a refused command");
+                assert!(ran_ok(&go(&mut core, 0.1)));
+                assert_eq!(readings_left(&core), 0);
+            });
+        }
+
+        // Reopening replaces the safety state but drives the same motors, so
+        // it keeps the last release: its first step waits for min_period
+        // like any other (owner's choice, 2026-12-19).
+        #[test]
+        fn reopen_keeps_the_release_so_its_first_step_waits_for_min_period() {
+            inline(|mut core| {
+                script(&mut core, &[ms(1.0), ms(3.0), ms(11.0), ms(12.0)]);
+                assert!(ran_ok(&go(&mut core, 0.1)));
+                core.reopen(&HashMap::new()).expect("reopens");
+                let r = go(&mut core, 0.2);
+                assert!(too_early(&r) && r.1[0].contains("2.000 ms"), "first step after reopen, 2 ms after the release: {r:?}");
+                assert!(ran_ok(&go(&mut core, 0.2)), "11 - 1 = 10 ms after the release");
+                assert_eq!(readings_left(&core), 0, "reopen keeps the clock source");
+            });
+        }
+
+        // A refused reopen changes nothing, the clock included.
+        #[test]
+        fn a_refused_reopen_keeps_the_release_too() {
+            run_session_inline(&d67_src(MP_10MS).replace("  limits: shoulder: -3.0rad..3.0rad\n", "  limits: shoulder: -3.0rad..3.0rad\n  ratelimits: shoulder: 1.0rad\n"),
+                &[("shoulder".to_string(), 0.0)].into_iter().collect(), |mut core| {
+                script(&mut core, &[ms(1.0), ms(3.0)]);
+                assert!(ran_ok(&go(&mut core, 0.1)));
+                assert!(core.reopen(&HashMap::new()).is_err(), "a ratelimited joint needs a seed");
+                assert!(too_early(&go(&mut core, 0.2)));
+                assert_eq!(readings_left(&core), 0);
+            })
+            .expect("opens");
+        }
+
+        #[test]
+        fn a_locked_session_reads_no_clock() {
+            inline(|mut core| {
+                // One spare reading: a read on the panicking or locked path
+                // would take it (a read with none left would panic inside
+                // the step's catch_unwind and look like the trap itself).
+                script(&mut core, &[ms(1.0), ms(99.0)]);
+                assert!(ran_ok(&go(&mut core, 0.1)));
+                core.panic_next_step = true;
+                assert_eq!(go(&mut core, 0.2).0, "trap");
+                assert_eq!(go(&mut core, 0.2).0, "trap");
+                assert_eq!(readings_left(&core), 1, "the spare reading is still there");
+            });
+        }
+
+        #[test]
+        fn boundary_is_exact_to_the_nanosecond() {
+            inline(|mut core| {
+                let one_ns = Duration::from_nanos(1);
+                script(&mut core, &[ms(1.0), ms(11.0) - one_ns, ms(11.0), ms(12.0)]);
+                assert!(ran_ok(&go(&mut core, 0.1)));
+                assert!(too_early(&go(&mut core, 0.2)), "1 ns short of min_period");
+                assert!(ran_ok(&go(&mut core, 0.2)), "exactly min_period runs");
+                assert_eq!(readings_left(&core), 0);
+            });
+        }
+
+        #[test]
+        fn a_start_reading_before_the_release_counts_as_no_time() {
+            inline(|mut core| {
+                script(&mut core, &[ms(5.0), ms(3.0)]);
+                assert!(ran_ok(&go(&mut core, 0.1)));
+                let r = go(&mut core, 0.2);
+                assert!(too_early(&r), "{r:?}");
+                assert!(r.1[0].contains("0.000 ms"), "{r:?}");
+                assert_eq!(readings_left(&core), 0);
+            });
+        }
+
+        fn at(core: &SessionCore, v: f64) -> std::time::Instant {
+            match &core.clock {
+                SessionClock::Scripted { base, .. } => *base + ms(v),
+                SessionClock::System => panic!("clock not scripted"),
+            }
+        }
+
+        // Worker mode: the report reaches the host's thread later than the
+        // worker finished the round (a channel hop, and the host thread may
+        // wait for a CPU). The release is the later of the two, so a late
+        // delivery cannot shorten the next interval.
+        #[test]
+        fn a_late_delivery_to_the_host_moves_the_release_later() {
+            inline(|mut core| {
+                script(&mut core, &[ms(1.0), ms(25.0), ms(30.0), ms(31.0)]);
+                assert!(ran_ok(&go(&mut core, 0.1)), "released at 1 ms on the worker");
+                let t = at(&core, 20.0);
+                core.note_delivered(t);
+                let r = go(&mut core, 0.2);
+                assert!(too_early(&r), "25 ms is 24 ms after the worker's release but 5 ms after the delivery: {r:?}");
+                assert!(r.1[0].contains("5.000 ms"), "{r:?}");
+                assert!(ran_ok(&go(&mut core, 0.2)), "30 - 20 = 10 ms after the delivery");
+                assert_eq!(readings_left(&core), 0);
+            });
+        }
+
+        // Inline mode: `InlineController::step` builds the report after the
+        // round and marks the release when it returns it.
+        #[test]
+        fn inline_hand_back_after_the_report_is_built_is_the_release() {
+            inline(|mut core| {
+                script(&mut core, &[ms(1.0), ms(20.0), ms(25.0), ms(30.0), ms(31.0)]);
+                assert!(ran_ok(&go(&mut core, 0.1)));
+                core.mark_delivered_now();
+                let r = go(&mut core, 0.2);
+                assert!(too_early(&r) && r.1[0].contains("5.000 ms"), "{r:?}");
+                core.mark_delivered_now();
+                assert!(ran_ok(&go(&mut core, 0.2)), "a refused step's hand-back is not a release: 30 - 20 = 10 ms");
+                assert_eq!(readings_left(&core), 0);
+            });
+        }
+
+        #[test]
+        fn an_earlier_delivery_reading_does_not_move_the_release_back() {
+            inline(|mut core| {
+                script(&mut core, &[ms(5.0), ms(14.0)]);
+                assert!(ran_ok(&go(&mut core, 0.1)));
+                let t = at(&core, 2.0);
+                core.note_delivered(t);
+                assert!(too_early(&go(&mut core, 0.2)), "14 - 5 = 9 ms after the release");
+                assert_eq!(readings_left(&core), 0);
+            });
+        }
+
+        // The delivery of a step refused as too early is not a release.
+        #[test]
+        fn the_delivery_of_a_refused_early_step_does_not_move_the_release() {
+            inline(|mut core| {
+                script(&mut core, &[ms(1.0), ms(2.0), ms(11.0), ms(12.0)]);
+                assert!(ran_ok(&go(&mut core, 0.1)));
+                assert!(too_early(&go(&mut core, 0.2)));
+                let t = at(&core, 3.0);
+                core.note_delivered(t);
+                assert!(ran_ok(&go(&mut core, 0.2)), "11 - 1 = 10 ms after the last release");
+                assert_eq!(readings_left(&core), 0);
+            });
+        }
+
+        #[test]
+        fn min_period_converts_to_at_least_one_nanosecond() {
+            assert_eq!(min_period_duration(0.0015), Duration::from_micros(1500));
+            assert_eq!(min_period_duration(3600.0), Duration::from_secs(3600));
+            assert_eq!(min_period_duration(1e-12), Duration::from_nanos(1), "never rounds down to no check");
+        }
     }
 }

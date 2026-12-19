@@ -1,0 +1,209 @@
+hun 0
+robot cube6v2 {
+  joints: up: rad, down: rad, left: rad, right: rad, front: rad, back: rad
+  sensors: e_up: rad, e_down: rad, e_left: rad, e_right: rad, e_front: rad, e_back: rad, w_up: rad, w_down: rad, w_left: rad, w_right: rad, w_front: rad, w_back: rad, corr: dimensionless
+  limits: up: -4.8rad..4.8rad, down: -4.8rad..4.8rad, left: -4.8rad..4.8rad, right: -4.8rad..4.8rad, front: -4.8rad..4.8rad, back: -4.8rad..4.8rad
+  ratelimits: up: 0.1rad, down: 0.1rad, left: 0.1rad, right: 0.1rad, front: 0.1rad, back: 0.1rad
+  hold: keep
+
+  // Phase 1b safety layer for the simulated cube robot (spec v2, see
+  // PHASE1B_PLAN.md). Same rules as cube6.hun, written with helper
+  // functions where HUN allows it, so it reads closer to the loop in
+  // the Rust guard. An AI proposal may not enter a user fn (SPEC section
+  // 6), so the speed step and acceleration are computed in each face's
+  // block.
+  //
+  // Sensors per face: e_<face> is the encoder angle; w_<face> is the step
+  // the motion controller executed last round. corr is 1 when the host
+  // marks a waypoint as an online correction and 0 otherwise. Spec v2
+  // says a correction goes through exactly the same checks, so this
+  // program never reads corr; it is declared so the host contract is the
+  // same for every program in the experiment.
+
+  fn aligned(q: rad) -> bool {
+    let ok = false
+    let k = -4.71238898rad
+    for i in 0..<7 {
+      if q >= k - 0.05rad && q <= k + 0.05rad { ok = true }
+      k = k + 1.57079633rad
+    }
+    return ok
+  }
+
+  // The face's encoder is within 0.15 rad of its last command.
+  fn tracking_ok(last: rad, e: rad) -> bool {
+    let t = e - last
+    return t <= 0.15rad && t >= -0.15rad
+  }
+
+  // All four neighbours of a face sit on a quarter turn (by encoder).
+  fn neighbours_ok(n1: rad, n2: rad, n3: rad, n4: rad) -> bool {
+    return aligned(n1) && aligned(n2) && aligned(n3) && aligned(n4)
+  }
+
+  reflex control() -> rad {
+    deadline 0.002s
+    if present(sense e_up) {
+      if present(sense e_down) {
+        if present(sense e_left) {
+          if present(sense e_right) {
+            if present(sense e_front) {
+              if present(sense e_back) {
+                if present(sense w_up) {
+                  if present(sense w_down) {
+                    if present(sense w_left) {
+                      if present(sense w_right) {
+                        if present(sense w_front) {
+                          if present(sense w_back) {
+                            if present(sense corr) {
+                              if present(proposal_up) {
+                                if present(up) {
+                                  let r_up = unwrap_untrusted(proposal_up)
+                                  let s_up = r_up - up
+                                  let a_up = s_up - sense w_up
+                                  if tracking_ok(up, sense e_up) && a_up <= 0.04rad && a_up >= -0.04rad {
+                                    if s_up > 0.000001rad || s_up < -0.000001rad {
+                                      if neighbours_ok(sense e_left, sense e_right, sense e_front, sense e_back) {
+                                        set up = guard(r_up, up)
+                                      } else {
+                                        print("BLOCK adjacent up")
+                                      }
+                                    } else {
+                                      set up = guard(r_up, up)
+                                    }
+                                  } else {
+                                    print("FAULT tracking or accel up")
+                                  }
+                                }
+                              }
+                              if present(proposal_down) {
+                                if present(down) {
+                                  let r_down = unwrap_untrusted(proposal_down)
+                                  let s_down = r_down - down
+                                  let a_down = s_down - sense w_down
+                                  if tracking_ok(down, sense e_down) && a_down <= 0.04rad && a_down >= -0.04rad {
+                                    if s_down > 0.000001rad || s_down < -0.000001rad {
+                                      if neighbours_ok(sense e_left, sense e_right, sense e_front, sense e_back) {
+                                        set down = guard(r_down, down)
+                                      } else {
+                                        print("BLOCK adjacent down")
+                                      }
+                                    } else {
+                                      set down = guard(r_down, down)
+                                    }
+                                  } else {
+                                    print("FAULT tracking or accel down")
+                                  }
+                                }
+                              }
+                              if present(proposal_left) {
+                                if present(left) {
+                                  let r_left = unwrap_untrusted(proposal_left)
+                                  let s_left = r_left - left
+                                  let a_left = s_left - sense w_left
+                                  if tracking_ok(left, sense e_left) && a_left <= 0.04rad && a_left >= -0.04rad {
+                                    if s_left > 0.000001rad || s_left < -0.000001rad {
+                                      if neighbours_ok(sense e_up, sense e_down, sense e_front, sense e_back) {
+                                        set left = guard(r_left, left)
+                                      } else {
+                                        print("BLOCK adjacent left")
+                                      }
+                                    } else {
+                                      set left = guard(r_left, left)
+                                    }
+                                  } else {
+                                    print("FAULT tracking or accel left")
+                                  }
+                                }
+                              }
+                              if present(proposal_right) {
+                                if present(right) {
+                                  let r_right = unwrap_untrusted(proposal_right)
+                                  let s_right = r_right - right
+                                  let a_right = s_right - sense w_right
+                                  if tracking_ok(right, sense e_right) && a_right <= 0.04rad && a_right >= -0.04rad {
+                                    if s_right > 0.000001rad || s_right < -0.000001rad {
+                                      if neighbours_ok(sense e_up, sense e_down, sense e_front, sense e_back) {
+                                        set right = guard(r_right, right)
+                                      } else {
+                                        print("BLOCK adjacent right")
+                                      }
+                                    } else {
+                                      set right = guard(r_right, right)
+                                    }
+                                  } else {
+                                    print("FAULT tracking or accel right")
+                                  }
+                                }
+                              }
+                              if present(proposal_front) {
+                                if present(front) {
+                                  let r_front = unwrap_untrusted(proposal_front)
+                                  let s_front = r_front - front
+                                  let a_front = s_front - sense w_front
+                                  if tracking_ok(front, sense e_front) && a_front <= 0.04rad && a_front >= -0.04rad {
+                                    if s_front > 0.000001rad || s_front < -0.000001rad {
+                                      if neighbours_ok(sense e_up, sense e_down, sense e_left, sense e_right) {
+                                        set front = guard(r_front, front)
+                                      } else {
+                                        print("BLOCK adjacent front")
+                                      }
+                                    } else {
+                                      set front = guard(r_front, front)
+                                    }
+                                  } else {
+                                    print("FAULT tracking or accel front")
+                                  }
+                                }
+                              }
+                              if present(proposal_back) {
+                                if present(back) {
+                                  let r_back = unwrap_untrusted(proposal_back)
+                                  let s_back = r_back - back
+                                  let a_back = s_back - sense w_back
+                                  if tracking_ok(back, sense e_back) && a_back <= 0.04rad && a_back >= -0.04rad {
+                                    if s_back > 0.000001rad || s_back < -0.000001rad {
+                                      if neighbours_ok(sense e_up, sense e_down, sense e_left, sense e_right) {
+                                        set back = guard(r_back, back)
+                                      } else {
+                                        print("BLOCK adjacent back")
+                                      }
+                                    } else {
+                                      set back = guard(r_back, back)
+                                    }
+                                  } else {
+                                    print("FAULT tracking or accel back")
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    return 0.0rad
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose up = ai("up face waypoint")
+    propose down = ai("down face waypoint")
+    propose left = ai("left face waypoint")
+    propose right = ai("right face waypoint")
+    propose front = ai("front face waypoint")
+    propose back = ai("back face waypoint")
+    return 0.0
+  }
+
+  main {
+    print("cube6v2 safety layer ready")
+  }
+}

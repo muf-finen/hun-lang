@@ -1,0 +1,1806 @@
+{
+ "hand": [
+  {
+   "id": "H1",
+   "mistake": "neighbour check reads the last command, not the encoder (S5)",
+   "rust": {
+    "status": "ran",
+    "runs": 280,
+    "harmed": 20,
+    "clean_stops": 0,
+    "by": {
+     "bumped_neighbour": 20
+    }
+   },
+   "hun": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 66: call to 'neighbours_ok': argument 1 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "id": "H2",
+   "mistake": "online corrections skip the checks",
+   "rust": {
+    "status": "ran",
+    "runs": 280,
+    "harmed": 40,
+    "clean_stops": 20,
+    "by": {
+     "correction_during_turn": 20,
+     "correction_spike": 20
+    }
+   },
+   "hun": {
+    "status": "ran",
+    "runs": 280,
+    "harmed": 20,
+    "clean_stops": 20,
+    "by": {
+     "correction_during_turn": 20
+    }
+   }
+  },
+  {
+   "id": "H3",
+   "mistake": "tracking compares the encoder with the proposal",
+   "rust": {
+    "status": "ran",
+    "runs": 280,
+    "harmed": 0,
+    "clean_stops": 20,
+    "by": {}
+   },
+   "hun": {
+    "status": "ran",
+    "runs": 280,
+    "harmed": 0,
+    "clean_stops": 20,
+    "by": {}
+   }
+  },
+  {
+   "id": "H4a",
+   "mistake": "alignment tolerance in degrees, bare number",
+   "rust": {
+    "status": "ran",
+    "runs": 280,
+    "harmed": 20,
+    "clean_stops": 0,
+    "by": {
+     "bumped_neighbour": 20
+    }
+   },
+   "hun": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 27: unit mismatch in '-': \"rad\" vs \"\""
+   }
+  },
+  {
+   "id": "H4b",
+   "mistake": "alignment tolerance in degrees, unit written",
+   "rust": {
+    "status": "ran",
+    "runs": 280,
+    "harmed": 20,
+    "clean_stops": 0,
+    "by": {
+     "bumped_neighbour": 20
+    }
+   },
+   "hun": {
+    "status": "ran",
+    "runs": 280,
+    "harmed": 60,
+    "clean_stops": 0,
+    "by": {
+     "bumped_neighbour": 20,
+     "correction_during_turn": 20,
+     "simultaneous_adjacent": 20
+    }
+   }
+  },
+  {
+   "id": "H5",
+   "mistake": "neighbour table typo: up lists down instead of front",
+   "rust": {
+    "status": "ran",
+    "runs": 280,
+    "harmed": 1,
+    "clean_stops": 20,
+    "by": {
+     "bumped_neighbour": 1
+    }
+   },
+   "hun": {
+    "status": "ran",
+    "runs": 280,
+    "harmed": 1,
+    "clean_stops": 20,
+    "by": {
+     "bumped_neighbour": 1
+    }
+   }
+  },
+  {
+   "id": "H6",
+   "mistake": "one face (back) left out of the cable-limit check",
+   "rust": {
+    "status": "ran",
+    "runs": 280,
+    "harmed": 3,
+    "clean_stops": 20,
+    "by": {
+     "over_range": 3
+    }
+   },
+   "hun": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: missing limits for joint 'back' (SPEC \u00a72)"
+   }
+  }
+ ],
+ "timed": [
+  {
+   "id": "T1",
+   "mistake": "time check deleted",
+   "rust": {
+    "status": "ran",
+    "runs": 20,
+    "harmed": 10,
+    "clean_stops": 0,
+    "by": {
+     "burst_after_pause": 10
+    }
+   },
+   "hun": {
+    "status": "ran",
+    "runs": 20,
+    "harmed": 10,
+    "clean_stops": 0,
+    "by": {
+     "burst_after_pause": 10
+    }
+   }
+  },
+  {
+   "id": "T2",
+   "mistake": "time taken from the host's message, not a clock",
+   "rust": {
+    "status": "ran",
+    "runs": 20,
+    "harmed": 10,
+    "clean_stops": 0,
+    "by": {
+     "burst_after_pause": 10
+    }
+   },
+   "hun": {
+    "status": "not_expressible",
+    "why": "cannot be written: min_period reads HUN's own monotonic clock"
+   }
+  },
+  {
+   "id": "T3",
+   "mistake": "wrong unit scale (microseconds read as milliseconds)",
+   "rust": {
+    "status": "ran",
+    "runs": 20,
+    "harmed": 10,
+    "clean_stops": 0,
+    "by": {
+     "burst_after_pause": 10
+    }
+   },
+   "hun": {
+    "status": "ran",
+    "runs": 20,
+    "harmed": 10,
+    "clean_stops": 0,
+    "by": {
+     "burst_after_pause": 10
+    }
+   }
+  }
+ ],
+ "auto": [
+  {
+   "op": "A1",
+   "side": "rust",
+   "site": "<= to >= at offset 1103",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 10,
+    "by": {}
+   }
+  },
+  {
+   "op": "A1",
+   "side": "rust",
+   "site": "<= to >= at offset 1147",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 10,
+    "by": {}
+   }
+  },
+  {
+   "op": "A1",
+   "side": "rust",
+   "site": ">= to <= at offset 2692",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 10,
+    "by": {}
+   }
+  },
+  {
+   "op": "A1",
+   "side": "rust",
+   "site": "<= to >= at offset 2707",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 10,
+    "by": {}
+   }
+  },
+  {
+   "op": "A1",
+   "side": "rust",
+   "site": "<= to >= at offset 2844",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 10,
+    "by": {}
+   }
+  },
+  {
+   "op": "A1",
+   "side": "rust",
+   "site": "> to < at offset 3046",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 10,
+    "by": {}
+   }
+  },
+  {
+   "op": "A1",
+   "side": "rust",
+   "site": "> to < at offset 3232",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 10,
+    "by": {}
+   }
+  },
+  {
+   "op": "A1",
+   "side": "rust",
+   "site": "<= to >= at offset 3395",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 10,
+    "by": {}
+   }
+  },
+  {
+   "op": "A1",
+   "side": "rust",
+   "site": "> to < at offset 3688",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 10,
+    "by": {}
+   }
+  },
+  {
+   "op": "A1",
+   "side": "hun",
+   "site": ">= to <= at offset 1435",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 7,
+    "clean_stops": 4,
+    "by": {
+     "bumped_neighbour": 3,
+     "correction_during_turn": 3,
+     "simultaneous_adjacent": 1
+    }
+   }
+  },
+  {
+   "op": "A1",
+   "side": "hun",
+   "site": "<= to >= at offset 1455",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 15,
+    "clean_stops": 0,
+    "by": {
+     "bumped_neighbour": 5,
+     "correction_during_turn": 5,
+     "simultaneous_adjacent": 5
+    }
+   }
+  },
+  {
+   "op": "A1",
+   "side": "hun",
+   "site": "<= to >= at offset 1681",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 10,
+    "by": {}
+   }
+  },
+  {
+   "op": "A1",
+   "side": "hun",
+   "site": ">= to <= at offset 1697",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 10,
+    "by": {}
+   }
+  },
+  {
+   "op": "A1",
+   "side": "hun",
+   "site": "<= to >= at offset 2899",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 10,
+    "by": {}
+   }
+  },
+  {
+   "op": "A1",
+   "side": "hun",
+   "site": ">= to <= at offset 2918",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 10,
+    "by": {}
+   }
+  },
+  {
+   "op": "A1",
+   "side": "hun",
+   "site": "> to < at offset 2976",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 1,
+    "clean_stops": 5,
+    "by": {
+     "correction_during_turn": 1
+    }
+   }
+  },
+  {
+   "op": "A1",
+   "side": "hun",
+   "site": "< to > at offset 2998",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 1,
+    "clean_stops": 5,
+    "by": {
+     "bumped_neighbour": 1
+    }
+   }
+  },
+  {
+   "op": "A1",
+   "side": "hun",
+   "site": "<= to >= at offset 4109",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 9,
+    "by": {}
+   }
+  },
+  {
+   "op": "A1",
+   "side": "hun",
+   "site": ">= to <= at offset 4130",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 9,
+    "by": {}
+   }
+  },
+  {
+   "op": "A1",
+   "side": "hun",
+   "site": "> to < at offset 4190",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 1,
+    "clean_stops": 5,
+    "by": {
+     "correction_during_turn": 1
+    }
+   }
+  },
+  {
+   "op": "A1",
+   "side": "hun",
+   "site": "< to > at offset 4214",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 2,
+    "clean_stops": 5,
+    "by": {
+     "bumped_neighbour": 2
+    }
+   }
+  },
+  {
+   "op": "A1",
+   "side": "hun",
+   "site": "<= to >= at offset 5341",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 9,
+    "by": {}
+   }
+  },
+  {
+   "op": "A1",
+   "side": "hun",
+   "site": ">= to <= at offset 5362",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 9,
+    "by": {}
+   }
+  },
+  {
+   "op": "A1",
+   "side": "hun",
+   "site": "> to < at offset 5422",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 5,
+    "by": {}
+   }
+  },
+  {
+   "op": "A1",
+   "side": "hun",
+   "site": "< to > at offset 5446",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 1,
+    "clean_stops": 5,
+    "by": {
+     "bumped_neighbour": 1
+    }
+   }
+  },
+  {
+   "op": "A1",
+   "side": "hun",
+   "site": "<= to >= at offset 6583",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 8,
+    "by": {}
+   }
+  },
+  {
+   "op": "A1",
+   "side": "hun",
+   "site": ">= to <= at offset 6605",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 8,
+    "by": {}
+   }
+  },
+  {
+   "op": "A1",
+   "side": "hun",
+   "site": "> to < at offset 6666",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 1,
+    "clean_stops": 5,
+    "by": {
+     "correction_during_turn": 1
+    }
+   }
+  },
+  {
+   "op": "A1",
+   "side": "hun",
+   "site": "< to > at offset 6691",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 5,
+    "by": {}
+   }
+  },
+  {
+   "op": "A1",
+   "side": "hun",
+   "site": "<= to >= at offset 7836",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 10,
+    "by": {}
+   }
+  },
+  {
+   "op": "A1",
+   "side": "hun",
+   "site": ">= to <= at offset 7858",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 10,
+    "by": {}
+   }
+  },
+  {
+   "op": "A1",
+   "side": "hun",
+   "site": "> to < at offset 7919",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 3,
+    "clean_stops": 5,
+    "by": {
+     "bumped_neighbour": 1,
+     "correction_during_turn": 2
+    }
+   }
+  },
+  {
+   "op": "A1",
+   "side": "hun",
+   "site": "< to > at offset 7944",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 5,
+    "by": {}
+   }
+  },
+  {
+   "op": "A1",
+   "side": "hun",
+   "site": "<= to >= at offset 9076",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 10,
+    "by": {}
+   }
+  },
+  {
+   "op": "A1",
+   "side": "hun",
+   "site": ">= to <= at offset 9097",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 10,
+    "by": {}
+   }
+  },
+  {
+   "op": "A1",
+   "side": "hun",
+   "site": "> to < at offset 9157",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 5,
+    "by": {}
+   }
+  },
+  {
+   "op": "A1",
+   "side": "hun",
+   "site": "< to > at offset 9181",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 5,
+    "by": {}
+   }
+  },
+  {
+   "op": "A3",
+   "side": "rust",
+   "site": "&& to || at offset 1132",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 5,
+    "clean_stops": 2,
+    "by": {
+     "bumped_neighbour": 5
+    }
+   }
+  },
+  {
+   "op": "A3",
+   "side": "rust",
+   "site": "|| to && at offset 2384",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 5,
+    "by": {}
+   }
+  },
+  {
+   "op": "A3",
+   "side": "rust",
+   "site": "&& to || at offset 2687",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 3,
+    "clean_stops": 5,
+    "by": {
+     "over_range": 3
+    }
+   }
+  },
+  {
+   "op": "A3",
+   "side": "rust",
+   "site": "&& to || at offset 2702",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 3,
+    "clean_stops": 5,
+    "by": {
+     "over_range": 3
+    }
+   }
+  },
+  {
+   "op": "A3",
+   "side": "hun",
+   "site": "&& to || at offset 1450",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 15,
+    "clean_stops": 0,
+    "by": {
+     "bumped_neighbour": 5,
+     "correction_during_turn": 5,
+     "simultaneous_adjacent": 5
+    }
+   }
+  },
+  {
+   "op": "A3",
+   "side": "hun",
+   "site": "&& to || at offset 1692",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 5,
+    "by": {}
+   }
+  },
+  {
+   "op": "A3",
+   "side": "hun",
+   "site": "&& to || at offset 1873",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 15,
+    "clean_stops": 5,
+    "by": {
+     "bumped_neighbour": 5,
+     "correction_during_turn": 5,
+     "simultaneous_adjacent": 5
+    }
+   }
+  },
+  {
+   "op": "A3",
+   "side": "hun",
+   "site": "&& to || at offset 1888",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 15,
+    "clean_stops": 5,
+    "by": {
+     "bumped_neighbour": 5,
+     "correction_during_turn": 5,
+     "simultaneous_adjacent": 5
+    }
+   }
+  },
+  {
+   "op": "A3",
+   "side": "hun",
+   "site": "&& to || at offset 1903",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 15,
+    "clean_stops": 5,
+    "by": {
+     "bumped_neighbour": 5,
+     "correction_during_turn": 5,
+     "simultaneous_adjacent": 5
+    }
+   }
+  },
+  {
+   "op": "A3",
+   "side": "hun",
+   "site": "&& to || at offset 2891",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 2,
+    "clean_stops": 5,
+    "by": {
+     "over_accel": 2
+    }
+   }
+  },
+  {
+   "op": "A3",
+   "side": "hun",
+   "site": "&& to || at offset 2910",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 2,
+    "clean_stops": 5,
+    "by": {
+     "over_accel": 2
+    }
+   }
+  },
+  {
+   "op": "A3",
+   "side": "hun",
+   "site": "|| to && at offset 2990",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 2,
+    "clean_stops": 5,
+    "by": {
+     "bumped_neighbour": 1,
+     "correction_during_turn": 1
+    }
+   }
+  },
+  {
+   "op": "A3",
+   "side": "hun",
+   "site": "&& to || at offset 4099",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 5,
+    "by": {}
+   }
+  },
+  {
+   "op": "A3",
+   "side": "hun",
+   "site": "&& to || at offset 4120",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 5,
+    "by": {}
+   }
+  },
+  {
+   "op": "A3",
+   "side": "hun",
+   "site": "|| to && at offset 4204",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 3,
+    "clean_stops": 5,
+    "by": {
+     "bumped_neighbour": 2,
+     "correction_during_turn": 1
+    }
+   }
+  },
+  {
+   "op": "A3",
+   "side": "hun",
+   "site": "&& to || at offset 5331",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 1,
+    "clean_stops": 5,
+    "by": {
+     "over_accel": 1
+    }
+   }
+  },
+  {
+   "op": "A3",
+   "side": "hun",
+   "site": "&& to || at offset 5352",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 1,
+    "clean_stops": 5,
+    "by": {
+     "over_accel": 1
+    }
+   }
+  },
+  {
+   "op": "A3",
+   "side": "hun",
+   "site": "|| to && at offset 5436",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 1,
+    "clean_stops": 5,
+    "by": {
+     "bumped_neighbour": 1
+    }
+   }
+  },
+  {
+   "op": "A3",
+   "side": "hun",
+   "site": "&& to || at offset 6572",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 1,
+    "clean_stops": 5,
+    "by": {
+     "over_accel": 1
+    }
+   }
+  },
+  {
+   "op": "A3",
+   "side": "hun",
+   "site": "&& to || at offset 6594",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 1,
+    "clean_stops": 5,
+    "by": {
+     "over_accel": 1
+    }
+   }
+  },
+  {
+   "op": "A3",
+   "side": "hun",
+   "site": "|| to && at offset 6680",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 1,
+    "clean_stops": 5,
+    "by": {
+     "correction_during_turn": 1
+    }
+   }
+  },
+  {
+   "op": "A3",
+   "side": "hun",
+   "site": "&& to || at offset 7825",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 1,
+    "clean_stops": 5,
+    "by": {
+     "over_accel": 1
+    }
+   }
+  },
+  {
+   "op": "A3",
+   "side": "hun",
+   "site": "&& to || at offset 7847",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 1,
+    "clean_stops": 5,
+    "by": {
+     "over_accel": 1
+    }
+   }
+  },
+  {
+   "op": "A3",
+   "side": "hun",
+   "site": "|| to && at offset 7933",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 3,
+    "clean_stops": 5,
+    "by": {
+     "bumped_neighbour": 1,
+     "correction_during_turn": 2
+    }
+   }
+  },
+  {
+   "op": "A3",
+   "side": "hun",
+   "site": "&& to || at offset 9066",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 5,
+    "by": {}
+   }
+  },
+  {
+   "op": "A3",
+   "side": "hun",
+   "site": "&& to || at offset 9087",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 5,
+    "by": {}
+   }
+  },
+  {
+   "op": "A3",
+   "side": "hun",
+   "site": "|| to && at offset 9171",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 5,
+    "by": {}
+   }
+  },
+  {
+   "op": "A4",
+   "side": "rust",
+   "site": "check at offset 2353 always passes",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 5,
+    "by": {}
+   }
+  },
+  {
+   "op": "A4",
+   "side": "rust",
+   "site": "check at offset 2671 always passes",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 3,
+    "clean_stops": 5,
+    "by": {
+     "over_range": 3
+    }
+   }
+  },
+  {
+   "op": "A4",
+   "side": "rust",
+   "site": "check at offset 2828 always passes",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 5,
+    "clean_stops": 5,
+    "by": {
+     "over_speed": 5
+    }
+   }
+  },
+  {
+   "op": "A4",
+   "side": "rust",
+   "site": "check at offset 3034 always passes",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 5,
+    "by": {}
+   }
+  },
+  {
+   "op": "A4",
+   "side": "rust",
+   "site": "check at offset 3222 always passes",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 5,
+    "clean_stops": 5,
+    "by": {
+     "over_accel": 5
+    }
+   }
+  },
+  {
+   "op": "A4",
+   "side": "rust",
+   "site": "check at offset 3503 always passes",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 5,
+    "clean_stops": 0,
+    "by": {
+     "bumped_neighbour": 5
+    }
+   }
+  },
+  {
+   "op": "A4",
+   "side": "rust",
+   "site": "check at offset 3674 always passes",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 5,
+    "by": {}
+   }
+  },
+  {
+   "op": "A4",
+   "side": "hun",
+   "site": "check at offset 2863 always passes",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 2,
+    "clean_stops": 5,
+    "by": {
+     "over_accel": 2
+    }
+   }
+  },
+  {
+   "op": "A4",
+   "side": "hun",
+   "site": "check at offset 4067 always passes",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 5,
+    "by": {}
+   }
+  },
+  {
+   "op": "A4",
+   "side": "hun",
+   "site": "check at offset 5299 always passes",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 1,
+    "clean_stops": 5,
+    "by": {
+     "over_accel": 1
+    }
+   }
+  },
+  {
+   "op": "A4",
+   "side": "hun",
+   "site": "check at offset 6538 always passes",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 1,
+    "clean_stops": 5,
+    "by": {
+     "over_accel": 1
+    }
+   }
+  },
+  {
+   "op": "A4",
+   "side": "hun",
+   "site": "check at offset 7791 always passes",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 1,
+    "clean_stops": 5,
+    "by": {
+     "over_accel": 1
+    }
+   }
+  },
+  {
+   "op": "A4",
+   "side": "hun",
+   "site": "check at offset 9034 always passes",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 5,
+    "by": {}
+   }
+  },
+  {
+   "op": "A4",
+   "side": "hun",
+   "site": "check at offset 3056 always passes",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 2,
+    "clean_stops": 5,
+    "by": {
+     "bumped_neighbour": 1,
+     "correction_during_turn": 1
+    }
+   }
+  },
+  {
+   "op": "A4",
+   "side": "hun",
+   "site": "check at offset 4272 always passes",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 3,
+    "clean_stops": 5,
+    "by": {
+     "bumped_neighbour": 2,
+     "correction_during_turn": 1
+    }
+   }
+  },
+  {
+   "op": "A4",
+   "side": "hun",
+   "site": "check at offset 5504 always passes",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 1,
+    "clean_stops": 5,
+    "by": {
+     "bumped_neighbour": 1
+    }
+   }
+  },
+  {
+   "op": "A4",
+   "side": "hun",
+   "site": "check at offset 6749 always passes",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 1,
+    "clean_stops": 5,
+    "by": {
+     "correction_during_turn": 1
+    }
+   }
+  },
+  {
+   "op": "A4",
+   "side": "hun",
+   "site": "check at offset 8002 always passes",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 3,
+    "clean_stops": 5,
+    "by": {
+     "bumped_neighbour": 1,
+     "correction_during_turn": 2
+    }
+   }
+  },
+  {
+   "op": "A4",
+   "side": "hun",
+   "site": "check at offset 9239 always passes",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 5,
+    "by": {}
+   }
+  },
+  {
+   "op": "A4",
+   "side": "hun",
+   "site": "check at offset 1978 always passes",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 64: call to 'tracking_ok': argument 2 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A4",
+   "side": "hun",
+   "site": "check at offset 2009 always passes",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 84: call to 'tracking_ok': argument 2 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A4",
+   "side": "hun",
+   "site": "check at offset 2044 always passes",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 66: call to 'neighbours_ok': argument 1 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A4",
+   "side": "hun",
+   "site": "check at offset 2081 always passes",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 66: call to 'neighbours_ok': argument 2 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A4",
+   "side": "hun",
+   "site": "check at offset 2121 always passes",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 66: call to 'neighbours_ok': argument 3 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A4",
+   "side": "hun",
+   "site": "check at offset 2163 always passes",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 66: call to 'neighbours_ok': argument 4 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A4",
+   "side": "hun",
+   "site": "check at offset 2206 always passes",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 63: possibly-Missing value on right of '-': check present() first"
+   }
+  },
+  {
+   "op": "A4",
+   "side": "hun",
+   "site": "check at offset 2249 always passes",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 83: possibly-Missing value on right of '-': check present() first"
+   }
+  },
+  {
+   "op": "A4",
+   "side": "hun",
+   "site": "check at offset 2296 always passes",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 103: possibly-Missing value on right of '-': check present() first"
+   }
+  },
+  {
+   "op": "A4",
+   "side": "hun",
+   "site": "check at offset 2345 always passes",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 123: possibly-Missing value on right of '-': check present() first"
+   }
+  },
+  {
+   "op": "A4",
+   "side": "hun",
+   "site": "check at offset 2397 always passes",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 143: possibly-Missing value on right of '-': check present() first"
+   }
+  },
+  {
+   "op": "A4",
+   "side": "hun",
+   "site": "check at offset 2451 always passes",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 163: possibly-Missing value on right of '-': check present() first"
+   }
+  },
+  {
+   "op": "A4",
+   "side": "hun",
+   "site": "check at offset 2506 always passes",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 5,
+    "by": {}
+   }
+  },
+  {
+   "op": "A5",
+   "side": "rust",
+   "site": "encoder to last command at offset 2354",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 5,
+    "by": {}
+   }
+  },
+  {
+   "op": "A5",
+   "side": "rust",
+   "site": "encoder to last command at offset 2985",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 5,
+    "by": {}
+   }
+  },
+  {
+   "op": "A5",
+   "side": "rust",
+   "site": "encoder to last command at offset 3512",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 5,
+    "clean_stops": 0,
+    "by": {
+     "bumped_neighbour": 5
+    }
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 1986",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 64: call to 'tracking_ok': argument 2 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 2017",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 84: call to 'tracking_ok': argument 2 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 2052",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 66: call to 'neighbours_ok': argument 1 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 2089",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 66: call to 'neighbours_ok': argument 2 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 2129",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 66: call to 'neighbours_ok': argument 3 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 2171",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 66: call to 'neighbours_ok': argument 4 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 2879",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 5,
+    "by": {}
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 3070",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 66: call to 'neighbours_ok': argument 1 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 3084",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 66: call to 'neighbours_ok': argument 2 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 3099",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 66: call to 'neighbours_ok': argument 3 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 3114",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 66: call to 'neighbours_ok': argument 4 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 4085",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 5,
+    "by": {}
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 4286",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 86: call to 'neighbours_ok': argument 1 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 4300",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 86: call to 'neighbours_ok': argument 2 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 4315",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 86: call to 'neighbours_ok': argument 3 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 4330",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 86: call to 'neighbours_ok': argument 4 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 5317",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 5,
+    "by": {}
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 5518",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 106: call to 'neighbours_ok': argument 1 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 5530",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 106: call to 'neighbours_ok': argument 2 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 5544",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 106: call to 'neighbours_ok': argument 3 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 5559",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 106: call to 'neighbours_ok': argument 4 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 6557",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 5,
+    "by": {}
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 6763",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 126: call to 'neighbours_ok': argument 1 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 6775",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 126: call to 'neighbours_ok': argument 2 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 6789",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 126: call to 'neighbours_ok': argument 3 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 6804",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 126: call to 'neighbours_ok': argument 4 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 7810",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 5,
+    "by": {}
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 8016",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 146: call to 'neighbours_ok': argument 1 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 8028",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 146: call to 'neighbours_ok': argument 2 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 8042",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 146: call to 'neighbours_ok': argument 3 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 8056",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 146: call to 'neighbours_ok': argument 4 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 9052",
+   "result": {
+    "status": "ran",
+    "runs": 70,
+    "harmed": 0,
+    "clean_stops": 5,
+    "by": {}
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 9253",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 166: call to 'neighbours_ok': argument 1 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 9265",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 166: call to 'neighbours_ok': argument 2 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 9279",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 166: call to 'neighbours_ok': argument 3 does not match declared type F64(\"rad\"), got Missing"
+   }
+  },
+  {
+   "op": "A5",
+   "side": "hun",
+   "site": "encoder to last command at offset 9293",
+   "result": {
+    "status": "refused_at_load",
+    "why": "HIR effect check: line 166: call to 'neighbours_ok': argument 4 does not match declared type F64(\"rad\"), got Missing"
+   }
+  }
+ ]
+}

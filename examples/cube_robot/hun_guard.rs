@@ -18,15 +18,28 @@ pub struct HunGuard {
     ctl: Option<SafetyController>,
     overruns: u64,
     sensor_names: Vec<(String, String)>,
+    /// Send the phase 1b `corr` sensor (programs that declare it).
+    corr: bool,
 }
 
 impl HunGuard {
     pub fn new(label: &str, core: SafetyCore) -> HunGuard {
-        HunGuard { label: label.into(), core, ctl: None, overruns: 0, sensor_names: sensor_names() }
+        HunGuard { label: label.into(), core, ctl: None, overruns: 0, sensor_names: sensor_names(), corr: false }
     }
 
     pub fn load(label: &str, src: &str) -> Result<HunGuard, String> {
         SafetyCore::load(src).map(|core| HunGuard::new(label, core)).map_err(|e| e.message)
+    }
+
+    /// A phase 1b program, which also declares the `corr` sensor.
+    pub fn new_v2(label: &str, core: SafetyCore) -> HunGuard {
+        let mut g = HunGuard::new(label, core);
+        g.corr = true;
+        g
+    }
+
+    pub fn load_v2(label: &str, src: &str) -> Result<HunGuard, String> {
+        SafetyCore::load(src).map(|core| HunGuard::new_v2(label, core)).map_err(|e| e.message)
     }
 }
 
@@ -59,7 +72,7 @@ impl Guard for HunGuard {
 
     fn check(&mut self, input: &GuardInput) -> Result<Waypoint, String> {
         let ctl = self.ctl.as_mut().ok_or("controller not open")?;
-        let r = ctl.step(&step_input(&self.sensor_names, input));
+        let r = ctl.step(&step_input(&self.sensor_names, self.corr, input));
         self.overruns = r.overruns_total;
         judge(input, &r)
     }
@@ -72,11 +85,17 @@ pub struct InlineHunGuard<'c, 'p> {
     ctl: &'c mut InlineController<'p>,
     overruns: u64,
     sensor_names: Vec<(String, String)>,
+    corr: bool,
 }
 
 impl<'c, 'p> InlineHunGuard<'c, 'p> {
     pub fn new(ctl: &'c mut InlineController<'p>) -> Self {
-        InlineHunGuard { ctl, overruns: 0, sensor_names: sensor_names() }
+        InlineHunGuard { ctl, overruns: 0, sensor_names: sensor_names(), corr: false }
+    }
+
+    /// A phase 1b program, which also declares the `corr` sensor.
+    pub fn new_v2(ctl: &'c mut InlineController<'p>) -> Self {
+        InlineHunGuard { corr: true, ..InlineHunGuard::new(ctl) }
     }
 }
 
@@ -97,7 +116,7 @@ impl Guard for InlineHunGuard<'_, '_> {
     }
 
     fn check(&mut self, input: &GuardInput) -> Result<Waypoint, String> {
-        let r = self.ctl.step(&step_input(&self.sensor_names, input));
+        let r = self.ctl.step(&step_input(&self.sensor_names, self.corr, input));
         self.overruns = r.overruns_total;
         judge(input, &r)
     }
@@ -107,11 +126,14 @@ fn sensor_names() -> Vec<(String, String)> {
     FACES.iter().map(|f| (format!("e_{f}"), format!("w_{f}"))).collect()
 }
 
-fn step_input(sensor_names: &[(String, String)], input: &GuardInput) -> StepInput {
+fn step_input(sensor_names: &[(String, String)], corr: bool, input: &GuardInput) -> StepInput {
     let mut step = StepInput::new();
     for f in 0..N {
         let (e, w) = &sensor_names[f];
         step = step.propose(FACES[f], input.proposal[f]).sense(e, input.encoders[f]).sense(w, input.last_steps[f]);
+    }
+    if corr {
+        step = step.sense("corr", if input.corr { 1.0 } else { 0.0 });
     }
     step
 }

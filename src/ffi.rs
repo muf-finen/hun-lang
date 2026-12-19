@@ -330,7 +330,10 @@ pub extern "C" fn hun_session_step(
         // D71: the same per-joint report as `SafetyController::step`.
         let verdict = crate::safety::verdict_of(&out.outcome);
         let reports = crate::safety::joint_reports(out.joint_order.iter().map(String::as_str), &events, verdict, out.trap.as_deref());
-        outcome_to_json(&out, Some(&reports))
+        let json = outcome_to_json(&out, Some(&reports));
+        // D75: the release is when the reply goes back to the host.
+        sess.mark_delivered();
+        json
     }));
     match result {
         Ok(json) => to_cstring(json),
