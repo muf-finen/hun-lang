@@ -4,14 +4,9 @@ Updated 2026-12-18 (v0.10.0). Open items only. For closed items see `CHANGELOG.m
 
 ## Found by the 2026-12-19 audit (open)
 
-Details, reproducers and the fix plan are in `docs/PROJECT_AUDIT.md` and `docs/ENGINEERING_ROADMAP.md`. In every case below the target joint's limits and rate cap still hold; what breaks is the rule named. Items already fixed on main (A-05, A-09, A-11, A-12, A-13 in part, A-23, A-25, A-27 to A-31) are in `CHANGELOG.md` [Unreleased].
+Details, reproducers and the fix plan are in `docs/PROJECT_AUDIT.md` and `docs/ENGINEERING_ROADMAP.md`. In every case below the target joint's limits and rate cap still hold; what breaks is the rule named. Items already fixed on main (A-05, A-09, A-11, A-12, A-13 in part, A-23, A-25, A-27 to A-31, and A-01 to A-04, A-06 to A-08, A-10, A-14, A-26 through D78 to D82) are in `CHANGELOG.md` [Unreleased].
 
-- **The compile gate lets a name declared inside an `if` branch be used after it, with the type of the other branch (A-01, A-10, A-26).** Since A-25, a value in the wrong unit that reaches `guard` this way traps the program instead of moving the motor. Avoid declaring a name in both branches of an `if` and using it after.
-- **`think` can set a motor through a duplicate `fn` name (A-02).** The effect check reads the last `fn f`, the interpreter runs the first. Do not declare two functions with the same name.
-- **Prefix `!` is ignored (A-03).** `!x` means `x`. Do not use `!`; write the `else` branch instead.
-- **Two AI origins in one expression cancel (A-04, A-06, A-07).** `a - b`, where `a` and `b` were commanded from their own proposals, is treated as a plain value and can drive a third joint. A same-value second `set` also clears a joint's AI origin.
-- **Only the first `reflex` runs (A-08).** Later reflexes compile and never execute.
-- **`if` conditions are not type-checked (A-14); `ratelimits` in `rad/s` means per round (A-15); joint limits accept infinite bounds (A-16).**
+- **`ratelimits` in `rad/s` means per round (A-15); joint limits accept infinite bounds (A-16).**
 - **A joint commanded earlier in a round that then traps is reported `Held`, but the new command stands (A-17).** Whether a trapping round's sets should stand is an open decision.
 
 ## Safety

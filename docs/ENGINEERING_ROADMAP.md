@@ -15,7 +15,18 @@ Batch 1 (no change to what valid programs mean, plus D77) is merged into `main` 
 | #103 | Q-2, Q-3, Q-7 | A-19, A-20, A-32 (except SHA pinning) |
 | #100 | 5B-1, 5B-2 | A-11, A-12 (D77 approved by the owner) |
 
-Still open: 5A-2 to 5A-6, 5B-3, 5B-5, 5B-6, Q-1, Q-4 to Q-6, Q-8, Q-9, and all of 5P and 5W.
+Batch 2 (changes to what programs mean, each with a DECISIONS entry the owner approved) is merged the same way:
+
+| PR | Steps | Findings closed |
+|---|---|---|
+| #106 | 5A-2 | A-04, A-06, A-07 (D78) |
+| #107 | 5A-3 | A-03 (D79) |
+| #108 | 5A-4 | A-02 (D80) |
+| #109 | 5A-5 | A-08 (D81); updates one frozen test in `tests/m5_diff.rs`, with the owner's yes |
+| #110 | 5A-6 | A-01, A-10, A-14, A-26 (D82); updates one test in `tests/guard_runtime_unit.rs`, with the owner's yes |
+| #111 | (found during batch 2) | `--fmt` dropped parentheses that change meaning |
+
+Still open: 5B-3, 5B-5, 5B-6, Q-1, Q-4 to Q-6, Q-8, Q-9, A-15, A-16, A-17, and all of 5P and 5W. From D82: `present(<bare sensor>)` still reads the sensor in `think`, `main` and a `fn`, and a `let` may shadow a joint or sensor name (FE-12).
 
 ## Rules for every item
 
