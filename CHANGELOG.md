@@ -224,8 +224,7 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   back as `1 + 2 * 3`, `a - (b - c)` as `a - b - c` and `-(a + b)` as
   `-a + b`; running a formatted program could command a different motor
   value. It now adds parentheses wherever precedence or left-to-right
-  grouping needs them, and prints `true` and `false` instead of
-  `__true()` and `__false()`. `tests/fmt_parens.rs` re-parses formatted
+  grouping needs them, prefix `!` included. `tests/fmt_parens.rs` re-parses formatted
   output, including 2,000 random expressions, and checks that the tree is
   unchanged.
 - **A trap no longer lets the statement it happened in command a motor

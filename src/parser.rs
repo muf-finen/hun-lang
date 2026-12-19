@@ -689,7 +689,7 @@ pub fn format_program(p: &Program) -> String {
         }
     }
     /// Binding strength of an operator, as the parser climbs it:
-    /// `||` < `&&` < comparisons < `+ -` < `* /` < prefix `-`.
+    /// `||` < `&&` < comparisons < `+ -` < `* /` < prefix `-` and `!`.
     fn prec(op: &str) -> u8 {
         match op {
             "||" => 1,
@@ -714,10 +714,11 @@ pub fn format_program(p: &Program) -> String {
         None
     }
     /// How tightly `e` binds when printed: 7 for anything that is not an
-    /// operator (atoms, calls, indexing), 6 for prefix minus.
+    /// operator (atoms, calls, indexing), 6 for prefix `-` and `!`.
     fn strength(e: &Expr) -> u8 {
         match e {
             Expr::Bin(op, ..) => if neg_operand(e).is_some() { 6 } else { prec(op) },
+            Expr::Not(..) => 6,
             _ => 7,
         }
     }
@@ -761,9 +762,6 @@ pub fn format_program(p: &Program) -> String {
                 out.push_str(&format!(" {op} "));
                 sub(r, p + 1, out);
             }
-            // `true` and `false` parse to these internal calls.
-            Expr::Call(n, args, _) if n == "__true" && args.is_empty() => out.push_str("true"),
-            Expr::Call(n, args, _) if n == "__false" && args.is_empty() => out.push_str("false"),
             Expr::Call(n, args, _) if n == "sense" && args.len() == 1 => {
                 // SPEC form is `sense <sensor>` (no parens); sense(x) does not parse.
                 out.push_str("sense ");
@@ -785,16 +783,10 @@ pub fn format_program(p: &Program) -> String {
                 out.push(']');
             }
             Expr::Not(x, _) => {
-                // D79: `!` binds tighter than every binary operator, so a
-                // binary operand needs its parentheses back.
+                // D79: `!` binds like prefix `-`, tighter than every binary
+                // operator, so a binary operand needs its parentheses back.
                 out.push('!');
-                if matches!(**x, Expr::Bin(..)) {
-                    out.push('(');
-                    expr(x, out);
-                    out.push(')');
-                } else {
-                    expr(x, out);
-                }
+                sub(x, 6, out);
             }
         }
     }

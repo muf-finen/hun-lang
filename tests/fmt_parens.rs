@@ -27,6 +27,7 @@ fn shape(e: &Expr) -> String {
             format!("(call {n} {})", parts.join(" "))
         }
         Expr::Index(n, i, _) => format!("(index {n} {})", shape(i)),
+        Expr::Not(x, _) => format!("(not {})", shape(x)),
     }
 }
 
@@ -89,6 +90,11 @@ fn fmt_keeps_parentheses_that_change_meaning() {
         "let a = true && (false || true)",
         "let a = ((1 + 2) * (3 - 4)) / (5 + -6)",
         "let a = 0.5rad * (1.0 - 0.25)",
+        "let a = !(true && false)",
+        "let a = !(1 < 2) || true",
+        "let a = -(!true)",
+        "let a = !(-1 < 2)",
+        "let a = !!false",
     ];
     for c in cases {
         assert_round_trip(&program(&[c.to_string()]));
@@ -134,9 +140,11 @@ fn gen(r: &mut Rng, depth: u32) -> String {
             _ => ["true", "false"][r.below(2) as usize].to_string(),
         };
     }
-    match r.below(12) {
+    match r.below(14) {
         0 => format!("-({})", gen(r, depth - 1)),
         1 => format!("-{}", gen(r, 0)),
+        12 => format!("!({})", gen(r, depth - 1)),
+        13 => format!("!{}", gen(r, 0)),
         k => {
             let ops = ["+", "-", "*", "/", "<", "<=", "==", "!=", "&&", "||"];
             let op = ops[(k as usize - 2) % ops.len()];
