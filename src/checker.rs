@@ -744,6 +744,20 @@ pub fn hold_zero_violation(joint: &str, lo: f64, hi: f64, unit: &str, ratelimite
     ))
 }
 
+/// D84: both bounds of a `limits` row must be finite. Before D84 only
+/// `lo < hi` was checked, so `-infrad..infrad` (or `1e309rad`, which the
+/// lexer reads as infinity) compiled and `guard` accepted every finite
+/// value: a joint with no limits, which SPEC §2 makes a compile error.
+/// NaN is left to the `lo must be < hi` check, which already refuses it,
+/// so its message does not change. `None` when both bounds are finite.
+pub fn limits_finite_violation(joint: &str, lo: f64, hi: f64) -> Option<String> {
+    if lo.is_infinite() || hi.is_infinite() {
+        Some(format!("limits for '{joint}': lo and hi must be finite numbers, got {lo}..{hi} (SPEC §2, D84). Give the joint's real travel range"))
+    } else {
+        None
+    }
+}
+
 /// D81: a robot has exactly one reflex. Before D81 every reflex after the
 /// first compiled and never ran. `None` when `n <= 1` (zero is reported
 /// separately as "needs at least one reflex").
@@ -794,6 +808,7 @@ pub fn check_program(prog: &Program) -> Result<(), CheckError> {
                     return Err(CheckError(format!("limits for joint '{n}': unit {lu:?} does not match joint unit {ju:?}")));
                 }
                 if lo >= hi { return Err(CheckError(format!("limits for '{n}': lo must be < hi"))); }
+                if let Some(msg) = limits_finite_violation(n, *lo, *hi) { return Err(CheckError(msg)); }
             }
         }
     }

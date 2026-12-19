@@ -5,6 +5,12 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ## [Unreleased]
 
+Breaking:
+- A `limits` row with an infinite bound, written as `inf` or reached by
+  overflow such as `1e309rad`, is a compile error (D84). Before, it
+  compiled and `guard` accepted every finite value for that joint. Found
+  by both audits of v0.11.0 (F01, F-04).
+
 ## [0.11.0] - 2026-12-19
 Alpha (0.x): interpreter and simulation evidence only; not hard real-time,
 not hardware safety. MINOR bump with breaking language changes, each with a
