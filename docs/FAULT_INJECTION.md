@@ -28,6 +28,7 @@ failure and the docs get updated. They are not safety claims.
 | Dropout gap, then a far command | sensor | The rate cap still applies against the last guarded value | `rate_limit_holds_across_a_dropout_gap` |
 | NaN, +Inf, −Inf | sensor, AI, stateless call | Rejected with a reason, motor unchanged | `nonfinite_inputs_are_rejected_and_never_reach_a_motor`, `nonfinite_through_the_stateless_entry_point_rejects` |
 | AI goes quiet after a proposal | AI | The old proposal is not replayed | `ai_going_quiet_does_not_replay_the_last_proposal` |
+| AI goes quiet after a proposal that a missing sensor held back | AI and sensor | The held proposal is dropped at the end of its round and never reaches the motor (D73). On v0.10.0 and earlier it was applied in a later step that had every sensor | `a_proposal_held_back_by_a_missing_sensor_is_not_applied_later` (typed API), bridge `a_target_held_back_by_a_missing_sensor_is_not_applied_later` |
 | Sign flip larger than the rate cap | sensor | Rejected | `sign_flip_beyond_the_rate_cap_is_rejected` |
 | Frozen sensor, or a small sign flip | sensor | **Applied** (gap, N5) | `gap_frozen_or_small_flipped_sensor_values_are_applied` |
 | 10 reflex overruns in a row | timing | Trap, hold, session locked | `ten_consecutive_overruns_trap_and_lock_the_session` |
@@ -75,20 +76,49 @@ fixed with a test that failed first; the raw first-run output is kept in
   every consumed one and never drops the record. Memory grows with the
   number of consumed proposals; see `docs/BENCHMARKS.md`. Pruning it safely
   needs a design decision.
-- `HOLD(zero) (missing sensor)` is logged for rate-limited joints that
-  `hold: zero` does not zero (D39). The motor is right; the log line
-  overstates what happened.
+- (Fixed for #58: the `hold: zero` missing-sensor line now names the
+  rate-limited joints it kept, D74.)
 - The `ai:` prefix in the sensor map is treated as the legacy AI
   proposal channel. It cannot skip `guard` or move another joint, but a
   host that names a sensor `ai:x` gets a proposal, not a sensor.
 - A single overrun does not stop the command computed in that round
   (N4, by design). Only 10 in a row trap.
 
+## The typed API and the ROS 2 bridge (#54)
+
+`tests/safety_api_faults.rs` drives `SafetyController`, and
+`integrations/ros2/hun_bridge/tests/bridge_faults.rs` drives the bridge
+binary over its line protocol, both with the arm3 program from the ROS 2
+demo. Each has a seeded campaign of hostile steps (NaN, infinities, huge
+and subnormal values, targets outside the limits or over the rate cap,
+missing and non-finite sensors, names that are not the program's) and
+checks after every step that each command is finite, inside its limits,
+within 0.2 rad of the last one, and moves only to the target sent in that
+step when every sensor had a reading. The bridge suite also sends
+malformed lines (bad numbers, duplicate names, NUL bytes, `step` before
+`open`, a second `open`, lines after `close`, a last line with no newline,
+carriage returns) and expects exactly one error reply per bad line and no
+movement.
+
+The campaigns found three problems, all fixed:
+
+| Problem | Before | Now |
+|---|---|---|
+| A target held back by a missing sensor was applied later (D73) | Applied in a later step with every sensor and no target for that joint | Dropped at the end of its round |
+| A request line that is not valid UTF-8 | The bridge stopped reading and exited without a reply | One error reply; the bridge keeps running |
+| One line with 150,000 names | About 20 s to answer (the duplicate-name check compared every pair) | Well under a second |
+
+`scripts/diff_fuzz.py` also generates programs in the D69 shape (an AI
+value and a plain value both guarded, then the AI one set on its joint, and
+a function that reads that joint and commands another). It checks that the
+AI value never reaches the other joint and that both engines agree. With
+the S5 origin bug of v0.9.0 put back by hand it fails, where the older
+oracles pass.
+
 ## Not covered
 
 - Faults inside the host process (memory corruption, a hostile host).
   In-process host code is trusted (N3).
 - Real sensor timing, clock jumps, and real hardware.
-- The ROS 2 bridge (D62) and the typed Rust API (D61) directly. The API
-  wraps `Session`, so the fixes above apply to it: its per-round
-  `reject_reasons` and `hold_evidence` now hold only that round's entries.
+- The ROS 2 node's Python code (receive times, `proposal_timeout`). The
+  stub-rclpy test runs it, but no fault campaign does.

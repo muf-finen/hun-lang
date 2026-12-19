@@ -95,6 +95,8 @@ Where values come from:
   sends a proposal to that joint's proposal slot, kept for the next reflex round
 - The slot in a reflex: the fixed variable name is `proposal_<joint>`, for example `proposal_shoulder`
   of type `Value<Untrusted<rad>> | Missing`. If think has never proposed, or the previous proposal was already used, it is Missing.
+  A proposal lives for one round (D73): a round starts with every slot empty, so a proposal that this round's reflex did not use
+  (a sensor it needed was missing, say) is gone in the next round unless the AI answers again.
   The value can be used only under `present(proposal_shoulder)`, like a sensor (section 4):
   ```
   if present(proposal_shoulder) {
@@ -177,7 +179,7 @@ Syntax notes: statements are separated by a newline or `;` (`;` may be used anyw
 ## 9. Errors: compile error vs reject vs trap+HOLD (decision table)
 compile error (with line): wrong file header, structure out of order, missing limits or wrong unit, missing deadline,
 mixed units, Untrusted or unguarded value used with set, ai in the wrong context, sense in the wrong context, unbounded while,
-literal index out of range, Missing used outside present (including a joint's current value before its first successful guard, and printing a possibly Missing value directly), division by a zero literal, comparing different units or different origins, a unit converter given the wrong source unit, wrong kind of argument to `isfinite`
+literal index out of range, Missing used outside present (including a joint's current value before its first successful guard, and printing a possibly Missing value directly), division by a zero literal, comparing different units or different origins, a unit converter given the wrong source unit, wrong kind of argument to `isfinite`, `hold: zero` on a robot where a joint without `ratelimits` has limits that do not contain 0 (D72, section 11)
 reject (at run time, continues): guard sees a value out of range or not finite → that joint is not commanded that round, hold applies + rejects counted
 Run-level outcome (the same rule as the exit code): `trap` if there was a trap in this run; otherwise `reject` (rc 3) if there was at least one guard reject in this run, **even if the program checked `guarded_ok` and later drove the joint with another correct value** (a successful fallback at the motor does not change the run-level outcome; observe the fallback through the motors or printed lines, not the outcome). A program that wants outcome `ok` must not cause any guard reject in that run
 trap+HOLD (at run time, stops the whole program per section 11): run-time division by zero, i32 overflow, failed to_int,
@@ -204,6 +206,7 @@ Breakdown by event (this table decides whenever another section refers to `hold`
   Used on: sensor Missing, guard reject, trap, overrun
   ("Stop" in HUN does not mean cutting to 0: a robot holding something will not drop it because of a safety mechanism)
 - `hold: zero`: sets the motors to 0 on the events above, **only for joints without `ratelimits`**. Joints with ratelimits keep their latest guard-approved value (D39: setting to 0 is also a motor command and must not bypass the ceiling). Only the robot can declare it; the default is keep
+  - Compile error (D72): if a joint **without** `ratelimits` has limits that do not contain 0 (`lo > 0` or `hi < 0`, for example a gripper with `0.02m..0.08m`), `hold: zero` is a compile error that names the joint, because setting that joint to 0 would command it outside its own limits. A limit exactly at 0 (`0.0m..0.08m`) is allowed. A joint with `ratelimits` is not checked, because `hold: zero` keeps its last guard-approved value. To fix it, use `hold: keep`, or give the joint `ratelimits`. Widening the limits to take in 0 also compiles, but it loosens the guard for every command, so do it only when 0 really is a safe position for that joint
 - trap = the whole program loop stops, but every joint is in the state given by `hold` (keep = holds the pose / zero = goes to 0),
   with the reason + line + accumulated rejects/overruns recorded. The motor list in HOLD evidence and in text mode always follows the declaration order in `joints:` (D35.7)
 

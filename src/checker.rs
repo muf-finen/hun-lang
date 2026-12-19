@@ -62,6 +62,20 @@ fn apply_hold_zero(robot: &Robot, motors: &mut HashMap<String, f64>, only: Optio
     }
 }
 
+/// The HOLD line for `hold: zero` on a missing sensor. Rate-limited
+/// joints keep their value (D39), so the line names them; with none, the
+/// text is the original `HOLD(zero) (missing sensor)`. codegen.rs mirrors
+/// this in `hold_zero_missing_line`.
+fn hold_zero_missing_line(robot: &Robot) -> String {
+    let (kept, zeroed): (Vec<&str>, Vec<&str>) =
+        robot.joints.iter().map(|(n, _)| n.as_str()).partition(|n| has_ratelimit(robot, n));
+    if kept.is_empty() {
+        return "HOLD(zero) (missing sensor)".into();
+    }
+    let zeroed = if zeroed.is_empty() { "none".to_string() } else { zeroed.join(", ") };
+    format!("HOLD(zero) (missing sensor) zeroed {zeroed}; kept {} (ratelimits, D39)", kept.join(", "))
+}
+
 fn ratelimit_of(r: &Robot, name: &str) -> Option<f64> {
     r.ratelimits.iter().find(|(n, _, _)| n == name).map(|(_, v, _)| *v)
 }
@@ -689,6 +703,21 @@ fn inner_ty_of_present_target(name: &str, ctx: &Ctx) -> Option<Ty> {
     ctx.vars.get(name).cloned()
 }
 
+/// D72: under `hold: zero` a reject, trap or missing-sensor round sets
+/// every joint without `ratelimits` to 0 (D39). If 0 is outside such a
+/// joint's limits, that 0 would be a motor command outside the limits,
+/// so the configuration is refused at compile time. Ratelimited joints
+/// keep their last guarded value and are not affected. Shared by the AST
+/// checker and the HIR gate so both give the same verdict and message.
+pub fn hold_zero_violation(joint: &str, lo: f64, hi: f64, unit: &str, ratelimited: bool) -> Option<String> {
+    if ratelimited || (lo <= 0.0 && 0.0 <= hi) {
+        return None;
+    }
+    Some(format!(
+        "hold: zero would command joint '{joint}' to 0{unit} on a reject, trap or missing sensor, outside its limits {lo}{unit}..{hi}{unit} (D72); use hold: keep, or add ratelimits for '{joint}' so it keeps its last guarded value"
+    ))
+}
+
 pub fn check_program(prog: &Program) -> Result<(), CheckError> {
     let r = &prog.robot;
     if r.joints.is_empty() { return Err(CheckError("robot needs at least one joint (SPEC §2)".into())); }
@@ -725,6 +754,17 @@ pub fn check_program(prog: &Program) -> Result<(), CheckError> {
         if ru != ju && format!("{ju}/s") != *ru { return Err(CheckError(format!("ratelimit for joint '{n}': unit {ru:?} does not match joint unit {ju:?} (or {ju}/s)"))); }
         if !v.is_finite() || *v <= 0.0 { return Err(CheckError(format!("ratelimit for '{n}': must be > 0"))); }
         if r.ratelimits.iter().filter(|(m, _, _)| m == n).count() > 1 { return Err(CheckError(format!("duplicate ratelimit for joint '{n}'"))); }
+    }
+    // D72: hold: zero must never command a motor outside its limits.
+    if r.hold_zero {
+        for (n, _) in &r.joints {
+            if let Some((_, lo, hi, lu)) = r.limits.iter().find(|(m, _, _, _)| m == n) {
+                let ratelimited = r.ratelimits.iter().any(|(m, _, _)| m == n);
+                if let Some(msg) = hold_zero_violation(n, *lo, *hi, lu, ratelimited) {
+                    return Err(CheckError(msg));
+                }
+            }
+        }
     }
     // functions (no deadline required, but body checked in Fn mode)
     // B11: seed parameters with their DECLARED types (was: all Unknown,
@@ -1057,6 +1097,12 @@ impl<'a> Interp<'a> {
         self.rounds += 1;
         // D38.1: new control round -> new ratelimit anchor.
         self.anchor_rates();
+        // D73: a proposal lives for one round (SPEC section 6: "kept for
+        // the next reflex round"). One that this round's reflex did not
+        // use, because a sensor was missing or a branch skipped it, must
+        // not reach a motor in a later round when the AI has stopped
+        // sending it. think re-proposes below if the AI still answers.
+        self.proposals.clear();
         // think
         if let Some(t) = self.robot.thinks.first() {
             let start = std::time::Instant::now();
@@ -1082,7 +1128,7 @@ impl<'a> Interp<'a> {
                 if self.sensor_missing_this_round && self.alive {
                     if self.robot.hold_zero {
                         apply_hold_zero(self.robot, &mut self.motors, None, &mut self.motor_origin);
-                        self.hold_log.push("HOLD(zero) (missing sensor)".into());
+                        self.hold_log.push(hold_zero_missing_line(self.robot));
                     } else {
                         self.hold_log.push("HOLD(keep) (missing sensor)".into());
                     }

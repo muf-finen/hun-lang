@@ -7,9 +7,10 @@ Updated 2026-12-18 (v0.10.0). Open items only. For closed items see `CHANGELOG.m
 
 - The channels that D53 records (approved and merged in PR #45): an AI value can still affect another joint by one bit per round through `present(..)`/`guarded_ok(..)`, and through timing (`overruns()`). Comparing the AI value itself has been closed.
 
-- `hold: zero` logs `HOLD(zero) (missing sensor)` even for rate-limited joints, which it keeps (D39). The motor value is right; the log line overstates what happened.
 - No watchdog for a host that stops stepping. A `Session` acts only when the host calls `step`, so if the host loop hangs, the last commands stay on the motors until the motor driver's own timeout acts. `min_period:` (D67) covers steps that come too fast, not steps that stop coming. Keep a command timeout in the driver or firmware.
 - In v0.10.0 the C ABI does not report per-joint outcomes (D69). The typed API and the ROS 2 bridge do; on v0.10.0 a C host has to read the step's `hold` lines to tell a held step from an applied one (SAFETY_CONTRACT N11). Fixed on main for the next release (D71): the `hun_session_step` JSON has the same `outcomes` list.
+- In v0.10.0 `hold: zero` can command a motor outside its limits: a joint without `ratelimits` whose limits do not contain 0 is set to 0 on a reject, trap or missing sensor (SAFETY_CONTRACT N13). Fixed on main for the next release (D72): that configuration is a compile error.
+- The C ABI (`hun_session_step`, `hun_run_json`) and the CLI (`--sensor s=nan`) pass a NaN sensor reading to the program as present: `present(sense s)` is true and the value is NaN, so a range check written as `x > a || x < b` lets it through. The typed API and the ROS 2 bridge treat a non-finite reading as Missing (D61, SAFETY_CONTRACT S16). Found by the #53 guard comparison (`docs/GUARD_COMPARISON.md`): through the C ABI, `cube6.hun` approved waypoints with an encoder reading missing in 19 of 50 `encoder_dropout` runs. Until the entry points agree, a C or Python host should leave a non-finite reading out of `sensor_kv`, or the program should test `isfinite()`. `guard()` still rejects a non-finite motor command.
 - A sensor key spelled `ai:<joint>` is read as that joint's AI proposal when no `AiProvider` is set (the legacy D17 channel). It still has to pass `guard`, but a host cannot use that name for a real sensor. Pinned by `gap_sensor_map_key_ai_prefix_acts_as_a_proposal_but_stays_guarded`.
 
 ## Performance and memory
@@ -32,4 +33,7 @@ Updated 2026-12-18 (v0.10.0). Open items only. For closed items see `CHANGELOG.m
 - The node re-sends the latest AI target to the bridge as a new proposal on every tick until `proposal_timeout` (0.5 s, 25 ticks at 50 Hz). Consume-once (S6) applies per proposal, so HUN cannot tell these apart.
 - `BridgeClient` reads the bridge's reply with a blocking `readline()` and no timeout. If the bridge hangs, the node's timer stops and nothing is published; the controller keeps its last command.
 - None of the three is covered by `tests/fault_injection.rs`, and the node has only run against a stub `rclpy` in CI.
+- The audit log (D74) exists only in the bridge. A typed-API or C ABI host writes its own record from `StepReport` or the step JSON.
+- The audit log is flushed to the operating system on every record but not synced to disk, so a power cut can lose the last records. It has no rotation (about 0.8 KB per step, 3.3 GB a day at 50 Hz): start a new file by restarting the bridge with another path. Its SHA-256 chain shows edits and removed lines, but whoever can write the file can rewrite the whole chain. The `source` label is the host's claim.
+- With `--audit-log`, a full disk or any failed write stops the bridge, and the robot gets no new commands until it is restarted.
 - The demo program `arm3.hun` checks only that each sensor is present, not that it agrees with the last command, so a sensor far from the commanded position does not stop a move.

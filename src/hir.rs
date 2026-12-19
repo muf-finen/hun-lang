@@ -241,6 +241,18 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
             struct_out.push(format!("duplicate ratelimit for joint '{n}'"));
         }
     }
+    // D72 parity with check_program: hold: zero must never command a
+    // motor outside its limits (unratelimited joints whose limits miss 0).
+    if p.hold_zero {
+        for (n, _) in &p.joints {
+            if let Some((_, lo, hi, lu)) = p.limits.iter().find(|(j, _, _, _)| j == n) {
+                let ratelimited = p.ratelimits.iter().any(|(m, _, _)| m == n);
+                if let Some(msg) = crate::checker::hold_zero_violation(n, *lo, *hi, lu, ratelimited) {
+                    struct_out.push(msg);
+                }
+            }
+        }
+    }
     let deadline_ok = |f: &HFunc| f.deadline_s.is_finite() && f.deadline_s > 0.0;
     for f in &p.reflexes {
         if !deadline_ok(f) {

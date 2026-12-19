@@ -1,6 +1,6 @@
 """Offline run of the ROS 2 safety demo, no ROS needed (D62).
 
-    python3 integrations/ros2/python/run_demo.py [--check] [--log run.jsonl]
+    python3 integrations/ros2/python/run_demo.py [--check] [--log run.jsonl] [--audit-log audit.jsonl]
 
 Wires the same pieces the ROS 2 nodes use (arm3_sim, fake_ai and
 SafetyLoop from hun_bridge_client) at 50 Hz simulated time, so the HUN
@@ -34,9 +34,9 @@ DT = 0.02
 JOINT_TO_SENSOR = {"j1": "q1", "j2": "q2", "j3": "q3"}
 
 
-def run(log_path=None, quiet=False):
-    bridge = HunBridge()
-    loop = SafetyLoop(bridge, JOINT_TO_SENSOR, sensor_timeout=0.05, proposal_timeout=0.1)
+def run(log_path=None, quiet=False, audit_log=None):
+    bridge = HunBridge(audit_log=audit_log)
+    loop = SafetyLoop(bridge, JOINT_TO_SENSOR, sensor_timeout=0.05, proposal_timeout=0.1, source="fake_ai")
     sim = Arm3Sim()
     ai = FakeAI()
     rows = []
@@ -166,8 +166,9 @@ def main():
     ap.add_argument("--check", action="store_true", help="exit 1 if a safety expectation fails")
     ap.add_argument("--log", help="write one JSON object per tick to this file")
     ap.add_argument("--quiet", action="store_true", help="print the summary only")
+    ap.add_argument("--audit-log", help="have the bridge append its audit log (D74) to this file")
     args = ap.parse_args()
-    rows, sim = run(args.log, args.quiet)
+    rows, sim = run(args.log, args.quiet, args.audit_log)
     published = sum(1 for r in rows if r["commands"] is not None)
     rejects = sum(1 for r in rows if r["verdict"] == "rejected")
     missing = sum(1 for r in rows if r["missing_sensors"])
