@@ -39,7 +39,7 @@ fn guide_examples() -> Vec<(String, String, Vec<String>)> {
 
 #[allow(dead_code)]
 fn run_with_flags(src: &str, flags: &[String]) -> (i32, String) {
-    let dir = std::env::temp_dir().join("hun-author-guide");
+    let dir = TestTmp::new("hun-author-guide");
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("example.hun");
     std::fs::write(&path, src).unwrap();
@@ -123,5 +123,70 @@ fn author_guide_examples_all_run() {
             );
         }
         let _ = HashMap::<String, String>::new();
+    }
+}
+
+
+// ---- temporary files --------------------------------------------------
+// Temporary files for these tests live in a fresh directory under
+// CARGO_TARGET_TMPDIR (`<target>/tmp`), never in the system temp dir: some
+// antivirus tools block executables that are run from %TEMP%. Each
+// directory is unique per process and per call, so parallel test runs do
+// not collide, and it is removed on drop, also when a test panics and
+// unwinds. There is no fallback to the system temp dir.
+struct TestTmp {
+    root: std::path::PathBuf,
+    path: std::path::PathBuf,
+}
+
+#[allow(dead_code)]
+impl TestTmp {
+    fn new(tag: &str) -> TestTmp {
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let base = std::path::Path::new(env!(
+            "CARGO_TARGET_TMPDIR",
+            "CARGO_TARGET_TMPDIR is not set: run these tests with `cargo test` (Cargo 1.54 or later)"
+        ));
+        std::fs::create_dir_all(base).unwrap_or_else(|e| panic!("cannot create {}: {e}", base.display()));
+        loop {
+            let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let root = base.join(format!("{tag}-{}-{n}", std::process::id()));
+            match std::fs::create_dir(&root) {
+                Ok(()) => return TestTmp { path: root.clone(), root },
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(e) => panic!("cannot create {}: {e}", root.display()),
+            }
+        }
+    }
+
+    /// The same directory, standing for the file `name` inside it.
+    fn file(mut self, name: &str) -> TestTmp {
+        self.path = self.root.join(name);
+        self
+    }
+}
+
+impl std::ops::Deref for TestTmp {
+    type Target = std::path::Path;
+    fn deref(&self) -> &std::path::Path {
+        &self.path
+    }
+}
+
+impl AsRef<std::path::Path> for TestTmp {
+    fn as_ref(&self) -> &std::path::Path {
+        &self.path
+    }
+}
+
+impl AsRef<std::ffi::OsStr> for TestTmp {
+    fn as_ref(&self) -> &std::ffi::OsStr {
+        self.path.as_os_str()
+    }
+}
+
+impl Drop for TestTmp {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.root);
     }
 }

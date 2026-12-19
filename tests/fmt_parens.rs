@@ -175,7 +175,7 @@ fn run(args: &[&str]) -> (i32, String) {
 
 #[test]
 fn fmt_output_commands_the_same_motor_value() {
-    let dir = std::env::temp_dir().join(format!("hun_fmt_parens_{}", std::process::id()));
+    let dir = TestTmp::new("hun_fmt_parens");
     std::fs::create_dir_all(&dir).unwrap();
     // (0.1 + 0.2) * 2 = 0.6rad; without parentheses 0.1 + 0.4 = 0.5rad.
     let src = "hun 0\nrobot r {\n  joints: s: rad\n  limits: s: -1.0rad..1.0rad\n  hold: keep\n  reflex control() -> rad {\n    deadline 0.002s\n    return 0.0rad\n  }\n  think plan() -> dimensionless {\n    deadline 0.1s\n    return 0.0\n  }\n  main {\n    set s = guard((0.1rad + 0.2rad) * 2.0, s)\n  }\n}\n";
@@ -191,4 +191,69 @@ fn fmt_output_commands_the_same_motor_value() {
     assert_eq!((c1, c2), (0, 0), "both runs must succeed:\n{a}\n{b}");
     assert!(a.contains("0.60rad"), "original must command 0.60rad: {a}");
     assert_eq!(a, b, "formatted program must behave the same\nformatted:\n{printed}");
+}
+
+
+// ---- temporary files --------------------------------------------------
+// Temporary files for these tests live in a fresh directory under
+// CARGO_TARGET_TMPDIR (`<target>/tmp`), never in the system temp dir: some
+// antivirus tools block executables that are run from %TEMP%. Each
+// directory is unique per process and per call, so parallel test runs do
+// not collide, and it is removed on drop, also when a test panics and
+// unwinds. There is no fallback to the system temp dir.
+struct TestTmp {
+    root: std::path::PathBuf,
+    path: std::path::PathBuf,
+}
+
+#[allow(dead_code)]
+impl TestTmp {
+    fn new(tag: &str) -> TestTmp {
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let base = std::path::Path::new(env!(
+            "CARGO_TARGET_TMPDIR",
+            "CARGO_TARGET_TMPDIR is not set: run these tests with `cargo test` (Cargo 1.54 or later)"
+        ));
+        std::fs::create_dir_all(base).unwrap_or_else(|e| panic!("cannot create {}: {e}", base.display()));
+        loop {
+            let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let root = base.join(format!("{tag}-{}-{n}", std::process::id()));
+            match std::fs::create_dir(&root) {
+                Ok(()) => return TestTmp { path: root.clone(), root },
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(e) => panic!("cannot create {}: {e}", root.display()),
+            }
+        }
+    }
+
+    /// The same directory, standing for the file `name` inside it.
+    fn file(mut self, name: &str) -> TestTmp {
+        self.path = self.root.join(name);
+        self
+    }
+}
+
+impl std::ops::Deref for TestTmp {
+    type Target = std::path::Path;
+    fn deref(&self) -> &std::path::Path {
+        &self.path
+    }
+}
+
+impl AsRef<std::path::Path> for TestTmp {
+    fn as_ref(&self) -> &std::path::Path {
+        &self.path
+    }
+}
+
+impl AsRef<std::ffi::OsStr> for TestTmp {
+    fn as_ref(&self) -> &std::ffi::OsStr {
+        self.path.as_os_str()
+    }
+}
+
+impl Drop for TestTmp {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
 }

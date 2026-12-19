@@ -139,7 +139,7 @@ fn compiled_matches_interpreter_on_corpus() {
     files.sort();
     assert!(files.len() >= 60, "corpus too small: {}", files.len());
 
-    let tmp = std::env::temp_dir().join("hun-m5-diff");
+    let tmp = TestTmp::new("hun-m5-diff");
     std::fs::create_dir_all(&tmp).unwrap();
     let interp = env!("CARGO_BIN_EXE_hun-interp").to_string();
 
@@ -257,7 +257,7 @@ fn compiled_matches_interpreter_on_corpus() {
 #[test]
 fn multi_reflex_is_a_compile_error_in_both_engines() {
     let src = "hun 0\nrobot r {\n  joints: s: rad, e: rad\n  limits: s: -3.0rad..3.0rad, e: -3.0rad..3.0rad\n  reflex a() -> rad { deadline 0.002s\n    set s = guard(0.5rad, s)\n    return 0.0rad }\n  reflex b() -> rad { deadline 0.002s\n    set e = guard(0.9rad, e)\n    print(999)\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(1) }\n}\n";
-    let tmp = std::env::temp_dir().join("hun-m5-multi");
+    let tmp = TestTmp::new("hun-m5-multi");
     std::fs::create_dir_all(&tmp).unwrap();
     let hun_path = tmp.join("multi.hun");
     std::fs::write(&hun_path, src).unwrap();
@@ -291,7 +291,7 @@ fn compiled_matches_interpreter_with_cli_args() {
         ("examples/pick.hun", &["--rounds", "1", "--ai", "shoulder=0.5", "--json"]),
     ];
     let interp = env!("CARGO_BIN_EXE_hun-interp").to_string();
-    let tmp = std::env::temp_dir().join("hun-m5-args");
+    let tmp = TestTmp::new("hun-m5-args");
     std::fs::create_dir_all(&tmp).unwrap();
     for (idx, (file, _args)) in cases.iter().enumerate() {
         let mut full: Vec<String> = vec![file.to_string()];
@@ -359,7 +359,7 @@ fn compiled_matches_interpreter_in_text_mode() {
         ("examples/mujoco_pick.hun", &[]),
     ];
     let interp = env!("CARGO_BIN_EXE_hun-interp").to_string();
-    let tmp = std::env::temp_dir().join("hun-m5-text");
+    let tmp = TestTmp::new("hun-m5-text");
     std::fs::create_dir_all(&tmp).unwrap();
     for (idx, (file, _args)) in cases.iter().enumerate() {
         let mut full: Vec<String> = vec![file.to_string()];
@@ -418,7 +418,7 @@ fn compiled_matches_interpreter_in_text_mode() {
 #[test]
 fn compiled_matches_interpreter_cli_surfaces() {
     let interp = env!("CARGO_BIN_EXE_hun-interp").to_string();
-    let tmp = std::env::temp_dir().join("hun-m5-cli");
+    let tmp = TestTmp::new("hun-m5-cli");
     std::fs::create_dir_all(&tmp).unwrap();
     let rs_path = tmp.join("hello.rs");
     let (crc, _) = run(&interp, &["examples/hello.hun", "--compile", &rs_path.to_string_lossy()]);
@@ -500,7 +500,7 @@ fn compiled_matches_interpreter_d35_builtins_nested_ctx_calls() {
     let rustc = std::env::var("HUN_RUSTC").ok().filter(|s| !s.is_empty())
         .unwrap_or_else(|| "rustc".to_string());
     let src = "hun 0\nrobot r {\n  joints: shoulder: rad, grip: m\n  sensors: extdeg: deg, extmm: mm\n  limits: shoulder: -3.14159rad..3.14159rad, grip: 0.0m..0.08m\n  reflex c() -> rad { deadline 0.002s\n    if present(sense extdeg) { set shoulder = guard(to_rad(sense extdeg), shoulder) }\n    if present(sense extmm) { set grip = guard(to_m(sense extmm), grip) }\n    if present(proposal_shoulder) {\n      let raw = unwrap_untrusted(proposal_shoulder)\n      if raw >= -1.0rad && raw <= 1.0rad { print(\"IN\") } else { print(\"OUT\") }\n    }\n    if present(shoulder) { print(shoulder) } else { print(\"UNSET\") }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0 }\n  main {\n    print(isfinite(1.0rad), isfinite(NaNrad), isfinite(infrad), isfinite(1))\n    print(to_deg(3.14159rad), to_mm(0.05m))\n    let n = NaNrad\n    print(n > 1.0rad, n != 1.0rad, n == n)\n  }\n}\n";
-    let tmp = std::env::temp_dir().join("hun-m5-d35builtins");
+    let tmp = TestTmp::new("hun-m5-d35builtins");
     std::fs::create_dir_all(&tmp).unwrap();
     let hun_path = tmp.join("d35builtins.hun");
     std::fs::write(&hun_path, src).unwrap();
@@ -546,7 +546,7 @@ fn serial_deadline_differential_overruns_match_exactly() {
     let rustc = std::env::var("HUN_RUSTC").ok().filter(|s| !s.is_empty())
         .unwrap_or_else(|| "rustc".to_string());
     let interp = env!("CARGO_BIN_EXE_hun-interp").to_string();
-    let tmp = std::env::temp_dir().join("hun-m5-serial-deadline");
+    let tmp = TestTmp::new("hun-m5-serial-deadline");
     std::fs::create_dir_all(&tmp).unwrap();
 
     // Decidable cases: exact equality, no normalization. Light bodies
@@ -639,7 +639,7 @@ fn compiled_matches_interpreter_nested_fn_return() {
     let rustc = std::env::var("HUN_RUSTC").ok().filter(|s| !s.is_empty())
         .unwrap_or_else(|| "rustc".to_string());
     let src = "hun 0\nrobot r {\n  joints: elbow: rad\n  limits: elbow: -2.5rad..2.5rad\n  fn pick(b: bool) -> rad {\n    if b { return 1.0rad }\n    return 0.0rad\n  }\n  fn first_over(t: rad) -> i32 {\n    for i in 0..<10 {\n      if 0.5rad * 1.0 > t { return i }\n    }\n    return 99\n  }\n  fn safe_move(d: rad) -> rad {\n    if d > 1.0rad { return 0.0rad }\n    set elbow = guard(2.0rad, elbow)\n    return 1.0rad\n  }\n  reflex control() -> rad { deadline 0.002s\n    print(safe_move(1.5rad))\n    return 0.0rad }\n  think plan() -> dimensionless { deadline 0.1s return 0.0 }\n  main {\n    print(pick(true), pick(false), first_over(0.1rad), first_over(9.0rad))\n  }\n}\n";
-    let tmp = std::env::temp_dir().join("hun-m5-d54ret");
+    let tmp = TestTmp::new("hun-m5-d54ret");
     std::fs::create_dir_all(&tmp).unwrap();
     let hun_path = tmp.join("d54ret.hun");
     std::fs::write(&hun_path, src).unwrap();
@@ -672,7 +672,7 @@ fn compiled_matches_interpreter_fn_param_assign() {
     let rustc = std::env::var("HUN_RUSTC").ok().filter(|s| !s.is_empty())
         .unwrap_or_else(|| "rustc".to_string());
     let src = "hun 0\nrobot r {\n  joints: elbow: rad\n  limits: elbow: -2.5rad..2.5rad\n  fn clamp1(x: rad) -> rad {\n    if x > 1.0rad { x = 1.0rad }\n    return x\n  }\n  fn bump(x: rad, n: i32) -> rad {\n    for i in 0..<3 { if i < n { x = x + 0.25rad } }\n    return x\n  }\n  reflex control() -> rad { deadline 0.002s\n    set elbow = guard(clamp1(2.0rad), elbow)\n    return 0.0rad }\n  think plan() -> dimensionless { deadline 0.1s return 0.0 }\n  main {\n    print(clamp1(0.5rad), clamp1(3.0rad), bump(0.0rad, 2))\n  }\n}\n";
-    let tmp = std::env::temp_dir().join("hun-m5-d55param");
+    let tmp = TestTmp::new("hun-m5-d55param");
     std::fs::create_dir_all(&tmp).unwrap();
     let hun_path = tmp.join("d55param.hun");
     std::fs::write(&hun_path, src).unwrap();
@@ -693,4 +693,69 @@ fn compiled_matches_interpreter_fn_param_assign() {
     let (eq, wi, gc) = json_eq_except_overruns(want_text.trim(), gtext.trim());
     assert!(eq, "json mismatch (overruns normalized; interp={} compiled={})\ninterp: {want_text}\ncompiled: {gtext}",
         wi.as_deref().unwrap_or("<missing>"), gc.as_deref().unwrap_or("<missing>"));
+}
+
+
+// ---- temporary files --------------------------------------------------
+// Temporary files for these tests live in a fresh directory under
+// CARGO_TARGET_TMPDIR (`<target>/tmp`), never in the system temp dir: some
+// antivirus tools block executables that are run from %TEMP%. Each
+// directory is unique per process and per call, so parallel test runs do
+// not collide, and it is removed on drop, also when a test panics and
+// unwinds. There is no fallback to the system temp dir.
+struct TestTmp {
+    root: std::path::PathBuf,
+    path: std::path::PathBuf,
+}
+
+#[allow(dead_code)]
+impl TestTmp {
+    fn new(tag: &str) -> TestTmp {
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let base = std::path::Path::new(env!(
+            "CARGO_TARGET_TMPDIR",
+            "CARGO_TARGET_TMPDIR is not set: run these tests with `cargo test` (Cargo 1.54 or later)"
+        ));
+        std::fs::create_dir_all(base).unwrap_or_else(|e| panic!("cannot create {}: {e}", base.display()));
+        loop {
+            let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let root = base.join(format!("{tag}-{}-{n}", std::process::id()));
+            match std::fs::create_dir(&root) {
+                Ok(()) => return TestTmp { path: root.clone(), root },
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(e) => panic!("cannot create {}: {e}", root.display()),
+            }
+        }
+    }
+
+    /// The same directory, standing for the file `name` inside it.
+    fn file(mut self, name: &str) -> TestTmp {
+        self.path = self.root.join(name);
+        self
+    }
+}
+
+impl std::ops::Deref for TestTmp {
+    type Target = std::path::Path;
+    fn deref(&self) -> &std::path::Path {
+        &self.path
+    }
+}
+
+impl AsRef<std::path::Path> for TestTmp {
+    fn as_ref(&self) -> &std::path::Path {
+        &self.path
+    }
+}
+
+impl AsRef<std::ffi::OsStr> for TestTmp {
+    fn as_ref(&self) -> &std::ffi::OsStr {
+        self.path.as_os_str()
+    }
+}
+
+impl Drop for TestTmp {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
 }

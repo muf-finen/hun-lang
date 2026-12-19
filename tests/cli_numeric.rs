@@ -95,13 +95,14 @@ fn cli_check_mode_validates_without_running() {
 // hint (exact wording appended, outcome/exit codes unchanged).
 #[test]
 fn cli_errors_carry_fix_hints() {
+    let tmp = TestTmp::new("hun-b83");
     // unit mismatch at guard: hint must name the joint unit to use.
     std::fs::write(
-        std::env::temp_dir().join("hun-b83-badunit.hun"),
+        tmp.join("hun-b83-badunit.hun"),
         "hun 0\nrobot r {\n  joints: s: rad\n  limits: s: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.002s set s = guard(1.0m, s) return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(1) }\n}\n",
     )
     .unwrap();
-    let f = std::env::temp_dir().join("hun-b83-badunit.hun").to_string_lossy().into_owned();
+    let f = tmp.join("hun-b83-badunit.hun").to_string_lossy().into_owned();
     let (code, text) = run_cli(&[&f]);
     assert_eq!(code, 2, "unit mismatch must exit 2, got {code}: {text}");
     assert!(text.contains("unit mismatch"), "error must keep its kind: {text}");
@@ -109,11 +110,11 @@ fn cli_errors_carry_fix_hints() {
     assert!(text.contains("rad"), "hint must name the joint unit: {text}");
     // missing deadline: hint must show the deadline form.
     std::fs::write(
-        std::env::temp_dir().join("hun-b83-nodead.hun"),
+        tmp.join("hun-b83-nodead.hun"),
         "hun 0\nrobot r {\n  joints: s: rad\n  limits: s: -3.0rad..3.0rad\n  reflex c() -> rad { return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(1) }\n}\n",
     )
     .unwrap();
-    let f2 = std::env::temp_dir().join("hun-b83-nodead.hun").to_string_lossy().into_owned();
+    let f2 = tmp.join("hun-b83-nodead.hun").to_string_lossy().into_owned();
     let (code, text) = run_cli(&[&f2]);
     assert_eq!(code, 2);
     assert!(text.contains("hint:") && text.contains("deadline"), "deadline hint missing: {text}");
@@ -128,7 +129,7 @@ fn cli_errors_carry_fix_hints() {
 // spacing of the input must be normalized away.
 #[test]
 fn cli_fmt_mode_reprints_canonically() {
-    let dir = std::env::temp_dir();
+    let dir = TestTmp::new("hun-b84");
     let messy = dir.join("hun-b84-messy.hun");
     std::fs::write(&messy, "hun 0\nrobot   r{joints:s:rad\nlimits:s:-3.0rad..3.0rad\nreflex c()->rad{deadline 0.002s\nset s=guard( 0.5rad,s )\nreturn 0.0rad}\nthink p()->dimensionless{deadline 0.1s return 0.0}\nmain{print(1)}}\n").unwrap();
     let messy_s = messy.to_string_lossy().into_owned();
@@ -164,7 +165,7 @@ fn cli_fmt_mode_reprints_canonically() {
 // codes unchanged on both paths.
 #[test]
 fn cli_errors_carry_line_and_column() {
-    let dir = std::env::temp_dir();
+    let dir = TestTmp::new("hun-b85");
     // parse-level error on line 2 (robot with no name): line:col required.
     let bad = dir.join("hun-b86-parse.hun");
     std::fs::write(&bad, "hun 0
@@ -199,7 +200,7 @@ robot r {
 // must work; existing programs are untouched.
 #[test]
 fn cli_kg_unit_is_additive() {
-    let dir = std::env::temp_dir();
+    let dir = TestTmp::new("hun-b86");
     let f = dir.join("hun-b87-kg.hun");
     std::fs::write(&f, "hun 0\nrobot r {\n  joints: payload: kg\n  limits: payload: 0.0kg..5.0kg\n  reflex c() -> kg { deadline 0.002s\n    set payload = guard(1.0kg + 0.5kg, payload)\n    return 0.0kg }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(1.0kg + 0.5kg) print(9.8m/s2) }\n}\n").unwrap();
     // NOTE: main prints a literal m/s2 value (kg is the feature here); the
@@ -221,7 +222,7 @@ fn cli_kg_unit_is_additive() {
 // to parse (ident token `s2` vs sym-only handling in parse_unit).
 #[test]
 fn cli_kg_declarations_and_fmt_roundtrip() {
-    let dir = std::env::temp_dir();
+    let dir = TestTmp::new("hun-b87");
     let f = dir.join("hun-b88-kgacc.hun");
     std::fs::write(&f, "hun 0\nrobot r {\n  joints: acc: m/s2, payload: kg\n  limits: acc: -10.0m/s2..10.0m/s2, payload: 0.0kg..5.0kg\n  ratelimits: payload: 1.0kg\n  reflex c() -> m/s2 { deadline 0.002s\n    set acc = guard(9.8N / 1.0kg, acc)\n    return 0.0m/s2 }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(2.0kg * 9.8m/s2) }\n}\n").unwrap();
     let (code, text) = run_cli(&[&f.to_string_lossy()]);
@@ -280,4 +281,69 @@ fn check_agrees_with_real_run_on_corpus() {
         checked += 1;
     }
     assert_eq!(checked, files.len());
+}
+
+
+// ---- temporary files --------------------------------------------------
+// Temporary files for these tests live in a fresh directory under
+// CARGO_TARGET_TMPDIR (`<target>/tmp`), never in the system temp dir: some
+// antivirus tools block executables that are run from %TEMP%. Each
+// directory is unique per process and per call, so parallel test runs do
+// not collide, and it is removed on drop, also when a test panics and
+// unwinds. There is no fallback to the system temp dir.
+struct TestTmp {
+    root: std::path::PathBuf,
+    path: std::path::PathBuf,
+}
+
+#[allow(dead_code)]
+impl TestTmp {
+    fn new(tag: &str) -> TestTmp {
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let base = std::path::Path::new(env!(
+            "CARGO_TARGET_TMPDIR",
+            "CARGO_TARGET_TMPDIR is not set: run these tests with `cargo test` (Cargo 1.54 or later)"
+        ));
+        std::fs::create_dir_all(base).unwrap_or_else(|e| panic!("cannot create {}: {e}", base.display()));
+        loop {
+            let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let root = base.join(format!("{tag}-{}-{n}", std::process::id()));
+            match std::fs::create_dir(&root) {
+                Ok(()) => return TestTmp { path: root.clone(), root },
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(e) => panic!("cannot create {}: {e}", root.display()),
+            }
+        }
+    }
+
+    /// The same directory, standing for the file `name` inside it.
+    fn file(mut self, name: &str) -> TestTmp {
+        self.path = self.root.join(name);
+        self
+    }
+}
+
+impl std::ops::Deref for TestTmp {
+    type Target = std::path::Path;
+    fn deref(&self) -> &std::path::Path {
+        &self.path
+    }
+}
+
+impl AsRef<std::path::Path> for TestTmp {
+    fn as_ref(&self) -> &std::path::Path {
+        &self.path
+    }
+}
+
+impl AsRef<std::ffi::OsStr> for TestTmp {
+    fn as_ref(&self) -> &std::ffi::OsStr {
+        self.path.as_os_str()
+    }
+}
+
+impl Drop for TestTmp {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
 }

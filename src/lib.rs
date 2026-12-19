@@ -3982,7 +3982,7 @@ robot r {{
 
         let prog = parser::parse(ORIGIN_LAUNDER).expect("parse");
         let rs = codegen::transpile(&hir::lower(&prog.robot)).expect("transpile");
-        let dir = std::env::temp_dir().join(format!("hun-d69o-{}", std::process::id()));
+        let dir = TestTmp::new("hun-d69o");
         std::fs::create_dir_all(&dir).unwrap();
         let rsf = dir.join("o.rs");
         let bin = dir.join(if cfg!(windows) { "o.exe" } else { "o" });
@@ -4010,7 +4010,7 @@ robot r {{
         assert_eq!(out.lines, vec!["36", "-1"], "{out:?}");
         let prog = parser::parse(src).expect("parse");
         let rs = codegen::transpile(&hir::lower(&prog.robot)).expect("transpile");
-        let dir = std::env::temp_dir().join(format!("hun-d57-{}", std::process::id()));
+        let dir = TestTmp::new("hun-d57");
         std::fs::create_dir_all(&dir).unwrap();
         let rsf = dir.join("d57.rs");
         let bin = dir.join(if cfg!(windows) { "d57.exe" } else { "d57" });
@@ -4033,6 +4033,59 @@ robot r {{
     // a step that runs reads the clock at its start (unless it is the first
     // step, which is never checked) and at its release; a step refused as
     // too early reads it once; a locked step not at all. The scripted readings are milliseconds after an arbitrary base.
+    // ---- temporary files ----------------------------------------------
+    // Unit tests that build and run a `--compile` binary keep it in a fresh
+    // directory under `<target>/tmp`, never in the system temp dir: some
+    // antivirus tools block executables that are run from %TEMP%. Cargo
+    // sets CARGO_TARGET_TMPDIR only for integration tests, so here the same
+    // directory is found from this test binary's path: the nearest ancestor
+    // that holds Cargo's `CACHEDIR.TAG` is the target dir. Not finding one
+    // is an error, not a fallback. The directory is unique per process and per call and is
+    // removed on drop, also when a test panics and unwinds.
+    struct TestTmp {
+        root: std::path::PathBuf,
+    }
+
+    impl TestTmp {
+        fn new(tag: &str) -> TestTmp {
+            static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+            let exe = std::env::current_exe().expect("path of the test binary");
+            let target = exe.ancestors().skip(1).find(|d| d.join("CACHEDIR.TAG").is_file()).unwrap_or_else(|| {
+                panic!("no Cargo target dir (with CACHEDIR.TAG) above the test binary {}; cannot find <target>/tmp", exe.display())
+            });
+            let base = target.join("tmp");
+            std::fs::create_dir_all(&base).unwrap_or_else(|e| panic!("cannot create {}: {e}", base.display()));
+            loop {
+                let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let root = base.join(format!("{tag}-{}-{n}", std::process::id()));
+                match std::fs::create_dir(&root) {
+                    Ok(()) => return TestTmp { root },
+                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                    Err(e) => panic!("cannot create {}: {e}", root.display()),
+                }
+            }
+        }
+    }
+
+    impl std::ops::Deref for TestTmp {
+        type Target = std::path::Path;
+        fn deref(&self) -> &std::path::Path {
+            &self.root
+        }
+    }
+
+    impl AsRef<std::path::Path> for TestTmp {
+        fn as_ref(&self) -> &std::path::Path {
+            &self.root
+        }
+    }
+
+    impl Drop for TestTmp {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.root);
+        }
+    }
+
     mod release_clock {
         use super::*;
         use std::time::Duration;
