@@ -99,12 +99,17 @@ now lifts too. Both numbers are from the same unedited run path.
 
 Run: .venv\\Scripts\\python demo\\mujoco_pick2.py
 """
-import re
 import subprocess, sys, os
 import numpy as np
 import mujoco
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from hun_motors import parse_exact  # H-12: exact guarded values
+
+# Units as declared in examples/mujoco_pick2.hun (`joints:` line). A value whose
+# unit differs from these is refused, not guessed.
+JOINT_UNITS = {"shoulder": "rad", "elbow": "rad", "grip": "m"}
 EXE_CANDIDATES = [
     os.path.join(ROOT, "target", "release", "hun-interp.exe"),
     os.path.join(ROOT, "target", "debug", "hun-interp.exe"),
@@ -201,13 +206,13 @@ class HunSession:
             raise SystemExit(f"STOP: HUN step outcome={doc.get('outcome')!r} "
                              f"trap={doc.get('trap')!r} error={doc.get('error')!r} rejects={doc.get('rejects')} "
                              "- refusing to use Python values")
-        motors = doc.get("motors") or {}
         vals = {}
         for j in joints:
-            mraw = motors.get(j)
-            if mraw is None:
-                raise SystemExit(f"STOP: HUN gave no guarded value for joint '{j}' (motors={motors})")
-            vals[j] = float(re.sub(r"[^0-9eE+\-.]", "", str(mraw)))
+            unit = JOINT_UNITS.get(j)
+            if unit is None:
+                raise SystemExit(f"STOP: no declared unit for joint '{j}'")
+            # H-12: exact value, exact unit; never the 2-decimal `motors` text.
+            vals[j] = parse_exact(doc, j, unit)
         return vals, 0, raw, ""
 
     def report_times(self):
