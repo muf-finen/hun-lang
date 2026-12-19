@@ -8,12 +8,19 @@ Pass condition: every run ends with a controlled exit code
 signal (Rust panic rc=101, stack-overflow 0xC00000FD, timeout).
 
 Deterministic: fixed seed, no network, no expected-output edits.
-Usage: .venv\\Scripts\\python fuzz-smoke.py --cases 300 [--grammar N]
+Usage: .venv\\Scripts\\python fuzz-smoke.py --cases 300 [--grammar N] [--min-ran N] [--exe PATH]
 --grammar N adds N structure-aware cases (B79): programs built from the
 SPEC grammar (random joints/limits/fns/if/for/sense/propose/ai/guarded_ok/
 overruns with occasional unit/type lies) instead of byte mutations, so
 deep checker/HIR paths are exercised. Any uncontrolled outcome is saved
 under tmp-fuzz/crashes/ as a regression file (case number + seed in name).
+
+The summary counts every case by outcome kind (ok, reject, trap,
+compile_error, usage, unreadable). Cases that end in ok, reject or trap
+"ran a program": the binary got past the checker and executed it.
+--min-ran N fails the run when fewer than N cases (byte + grammar) ran a
+program, so a smoke that only ever hits the lexer cannot pass silently.
+--exe PATH picks the binary (default: target/release, then target/debug).
 """
 import argparse, glob, os, random, subprocess, sys
 
@@ -24,6 +31,20 @@ EXE_CANDIDATES = [
     os.path.join(ROOT, "target", "debug", "hun-interp.exe"),
 ]
 CONTROLLED_RC = {0, 2, 3, 4, 64, 66}
+# Exit code -> outcome kind, as printed by `hun-interp --help`.
+KIND = {0: "ok", 2: "compile_error", 3: "reject", 4: "trap", 64: "usage", 66: "unreadable"}
+KIND_ORDER = ["ok", "reject", "trap", "compile_error", "usage", "unreadable"]
+RAN_KINDS = ("ok", "reject", "trap")
+
+def kind_counts(rc_stats):
+    counts = {k: 0 for k in KIND_ORDER}
+    for rc, n in rc_stats.items():
+        k = KIND.get(rc, f"rc{rc}")
+        counts[k] = counts.get(k, 0) + n
+    return counts
+
+def fmt_kinds(counts):
+    return " ".join(f"{k}={n}" for k, n in counts.items())
 
 def find_exe():
     for p in EXE_CANDIDATES:
@@ -132,9 +153,17 @@ def main():
     ap.add_argument("--seed", type=int, default=20261212)
     ap.add_argument("--timeout", type=float, default=5.0)
     ap.add_argument("--grammar", type=int, default=0)
+    ap.add_argument("--min-ran", type=int, default=0,
+                    help="fail unless at least N cases ran a program (ok/reject/trap)")
+    ap.add_argument("--exe", default=None, help="hun-interp binary to test")
     args = ap.parse_args()
 
-    exe = find_exe()
+    if args.exe:
+        if not os.path.exists(args.exe):
+            raise SystemExit(f"--exe not found: {args.exe}")
+        exe = args.exe
+    else:
+        exe = find_exe()
     seeds = load_seeds()
     rng = random.Random(args.seed)
     tmp = os.path.join(ROOT, "tmp-fuzz")
@@ -179,12 +208,25 @@ def main():
         if rc not in CONTROLLED_RC:
             bad.append((f"g{gcase}", f"rc={rc} stderr={p.stderr[:160]!r}", save_crash(f"grammar-g{gcase}", data)))
     print(f"cases={args.cases} seed={args.seed} rc_distribution={dict(sorted(stats.items()))}")
+    byte_kinds = kind_counts(stats)
+    print(f"byte outcomes: {fmt_kinds(byte_kinds)}")
+    grammar_kinds = kind_counts(gstats)
     if args.grammar:
         print(f"grammar_cases={args.grammar} rc_distribution={dict(sorted(gstats.items()))}")
+        print(f"grammar outcomes: {fmt_kinds(grammar_kinds)}")
+    ran = sum(byte_kinds[k] + grammar_kinds[k] for k in RAN_KINDS)
+    total = args.cases + args.grammar
+    print(f"ran a program (ok/reject/trap): {ran} of {total} cases")
+    failed = False
     if bad:
         for case, why, saved in bad[:10]:
             print(f"BAD case={case} {why} saved={saved}")
         print(f"FUZZ SMOKE FAIL: {len(bad)} uncontrolled outcomes")
+        failed = True
+    if ran < args.min_ran:
+        print(f"FUZZ SMOKE FAIL: only {ran} cases ran a program, --min-ran {args.min_ran} required")
+        failed = True
+    if failed:
         sys.exit(1)
     print("FUZZ SMOKE OK (all outcomes controlled)")
 

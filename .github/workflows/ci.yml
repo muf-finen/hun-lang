@@ -206,6 +206,12 @@ jobs:
         run: bash scripts/gate.sh
       - name: Docs never claim more tests than exist (scripts/check_docs.py)
         run: python3 scripts/check_docs.py --count-tests
+      # The byte-mutation smoke on Windows almost never gets past the
+      # lexer (300 cases: 171 not UTF-8, 129 compile errors, 0 run). The
+      # grammar cases build valid-looking programs, so some run. --min-ran 1
+      # fails the step if no case ran a program (ok/reject/trap).
+      - name: Fuzz smoke with grammar cases (must run programs)
+        run: python3 scripts/fuzz-smoke.py --cases 300 --grammar 200 --min-ran 1 --exe target/release/hun-interp
 
   # D62: ROS 2 safety node demo, without ROS. Bridge crate tests, the
   # offline 230-tick run with its safety checks, and the rclpy nodes
