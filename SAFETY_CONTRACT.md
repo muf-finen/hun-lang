@@ -67,7 +67,7 @@ Linux and macOS:
 
 ```
 bash scripts/gate.sh           # cargo test + release build + both frozen suites (60/60)
-python3 scripts/fuzz-smoke.py --cases 300 --grammar 120
+python3 scripts/fuzz-smoke.py --cases 300 --grammar 120 --min-ran 1
 python3 scripts/property_smoke.py
 cargo test --manifest-path integrations/ros2/hun_bridge/Cargo.toml   # bridge rows (S18, S19)
 ```
@@ -76,7 +76,7 @@ Windows:
 
 ```
 scripts\gate.cmd               # cargo test + both frozen suites (60/60)
-.venv\Scripts\python.exe scripts\fuzz-smoke.py --cases 300 --grammar 120
+.venv\Scripts\python.exe scripts\fuzz-smoke.py --cases 300 --grammar 120 --min-ran 1
 .venv\Scripts\python.exe scripts\property_smoke.py
 ```
 
