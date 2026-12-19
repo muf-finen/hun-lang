@@ -63,6 +63,8 @@ pub enum HExprKind {
     Bin(&'static str, Box<HExpr>, Box<HExpr>),
     Call(String, Vec<HExpr>),
     Index(String, Box<HExpr>),
+    /// D79: logical NOT of a bool.
+    Not(Box<HExpr>),
 }
 
 #[derive(Debug, Clone)]
@@ -131,6 +133,7 @@ pub fn count_nodes(p: &HProgram) -> usize {
             HExprKind::Bin(_, l, r) => ce(l) + ce(r),
             HExprKind::Call(_, args) => args.iter().map(ce).sum(),
             HExprKind::Index(_, i) => ce(i),
+            HExprKind::Not(x) => ce(x),
             _ => 0,
         }
     }
@@ -329,6 +332,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
             }
             HExprKind::Bin(_, l, r) => { expr_eff(l, calls, eff); expr_eff(r, calls, eff); }
             HExprKind::Index(_, i) => expr_eff(i, calls, eff),
+            HExprKind::Not(x) => expr_eff(x, calls, eff),
             _ => {}
         }
     }
@@ -626,6 +630,15 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                 walk_expr(r, eff, out, eff_of, p, present);
             }
             HExprKind::Index(_, i) => walk_expr(i, eff, out, eff_of, p, present),
+            HExprKind::Not(x) => {
+                // D79: `!` takes a bool only. Unknown (an unannotated fn
+                // result, an undeclared name) is not known to be a bool,
+                // so it fails closed here too.
+                if !matches!(x.ty, crate::checker::Ty::Bool) {
+                    out.push(format!("line {}: `!` needs a bool operand, got {:?} (SPEC section 3, D79)", e.line, x.ty));
+                }
+                walk_expr(x, eff, out, eff_of, p, present);
+            }
             _ => {}
         }
     }
@@ -876,6 +889,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                     HExprKind::Bin(_, l, r) => scale_walk(l, scaled, joint, line, var_origins, out) && scale_walk(r, scaled, joint, line, var_origins, out),
                     HExprKind::Call(_, a) => a.iter().all(|x| scale_walk(x, scaled, joint, line, var_origins, out)),
                     HExprKind::Index(_, i) => scale_walk(i, scaled, joint, line, var_origins, out),
+                    HExprKind::Not(x) => scale_walk(x, scaled, joint, line, var_origins, out),
                     _ => true,
                 }
             }
@@ -1054,7 +1068,9 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                             HExprKind::Bin(op, l, r) if matches!(*op, "+" | "-" | "*" | "/") => {
                                 let lo = guard_arg_origin(l, var_origins, ai_joints, p);
                                 let ro = guard_arg_origin(r, var_origins, ai_joints, p);
-                                match (lo, ro) { (Some(a), None) | (None, Some(a)) => Some(a), (Some(a), Some(b)) if a == b => Some(a), _ => None }
+                                // D78: two different origins fail closed (the
+                                // result carries both, so no joint takes it).
+                                match (lo, ro) { (Some(a), None) | (None, Some(a)) => Some(a), (Some(a), Some(b)) if a == b => Some(a), (Some(a), Some(b)) => Some(crate::checker::merge_origins(&a, &b)), (None, None) => None }
                             }
                             HExprKind::Call(n, inner) if n == "unwrap_untrusted" && inner.len() == 1 => {
                                 match &inner[0].kind {
@@ -1073,7 +1089,9 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                     if is_guard {
                         if let HExprKind::Call(_, ga) = &e.kind {
                             if let Some(src) = guard_arg_origin(&ga[0], var_origins, ai_joints, p) {
-                                if src != *joint {
+                                if src.contains(',') {
+                                    out.push(format!("line {}: value mixes the AI origins of joints {} and cannot drive joint '{joint}': a value computed from two different AI proposals may drive no joint (SPEC section 6, D78)", s.line, crate::checker::origin_list(&src)));
+                                } else if src != *joint {
                                     out.push(format!("line {}: value read back from joint '{src}' (AI-sourced) cannot drive joint '{joint}': its AI origin is '{src}' (SPEC section 6, D38)", s.line));
                                 }
                             }
@@ -1464,6 +1482,9 @@ pub fn implicit_flow_violations(p: &HProgram) -> Vec<String> {
                 t.join(&lt); t.join(&rt);
             }
             HExprKind::Index(_, i) => { let it = expr(i, env, pc, cx); t.join(&it); }
+            // D79: `!b` depends on exactly what `b` depends on (a bool:
+            // fold below makes every origin implicit, as for a comparison).
+            HExprKind::Not(x) => { let xt = expr(x, env, pc, cx); t.join(&xt); }
             HExprKind::Num(..) | HExprKind::StrLit(_) => {}
         }
         t.fold(&e.ty)
@@ -1821,6 +1842,8 @@ pub fn lower(r: &Robot) -> HProgram {
                 }
                 _ => sub[0].clone(),
             },
+            // D79: always Bool; walk_expr rejects a non-bool operand.
+            Expr::Not(_, _) => Ty::Bool,
         }
     }
 
@@ -1849,6 +1872,10 @@ pub fn lower(r: &Robot) -> HProgram {
             Expr::Index(n, idx, ln) => {
                 let (hi, ti) = lower_expr_typed(idx, env, r);
                 ((HExprKind::Index(n.clone(), Box::new(hi)), *ln), vec![ti])
+            }
+            Expr::Not(x, ln) => {
+                let (hx, tx) = lower_expr_typed(x, env, r);
+                ((HExprKind::Not(Box::new(hx)), *ln), vec![tx])
             }
         };
         let parent_ty = ty_of(e, &sub, env, r);
