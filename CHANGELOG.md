@@ -12,6 +12,12 @@ Breaking:
   by both audits of v0.11.0 (F01, F-04).
 
 ### Fixed
+- Run-time `/` traps with `unit algebra not supported: <u>/<v>` when the
+  quotient's unit is not in the table (H-08). Before, it kept the
+  numerator's unit, so `1.0rad / 1.0m` reached `guard` as an angle. Only a
+  program that skips the compile gate reaches it: all 280 tracked `.hun`
+  files and 324 audit probes give the same output before and after.
+  `--compile` is not changed here.
 - The `--compile` binary now traps with HOLD after 10 consecutive reflex
   overruns, as the interpreter does (SPEC section 5, D94). Before, it only
   counted overruns: a compiled reflex that overran every round ended `ok`
