@@ -6,6 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+# No job here writes to the repository; the token only needs to read it.
+permissions:
+  contents: read
+
 jobs:
   safety-gates:
     runs-on: windows-latest
@@ -152,7 +156,11 @@ jobs:
         run: |
           python -m venv .venv-ci
           .\.venv-ci\Scripts\python -m pip install --upgrade pip
-          .\.venv-ci\Scripts\python -m pip install mujoco pillow
+          # Top-level packages pinned to what CI resolved in run
+          # 50436853368 (main, 2026-12-19). Their dependencies (numpy,
+          # glfw, pyopengl, websockets, mujoco-core/studio) still resolve
+          # freely.
+          .\.venv-ci\Scripts\python -m pip install mujoco==4.2.0 pillow==13.0.0
           .\.venv-ci\Scripts\python -c "import mujoco; print('mujoco', mujoco.__version__)"
       - name: Friction-only pick must lift (headless, GRASP=friction)
         shell: pwsh

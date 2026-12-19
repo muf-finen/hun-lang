@@ -51,6 +51,19 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   relied on a proposal waiting through rounds it was not used in now sees
   Missing there. Applies to the CLI, the transpiled binary, `Session`, the
   typed API, the C ABI and the bridge.
+- **CI checks are stricter (audit Q-2, Q-3, Q-7).** `scripts/fuzz-smoke.py`
+  now counts cases by outcome kind (ok, reject, trap, compile_error, usage,
+  unreadable) and takes `--min-ran N`, which fails the run when fewer than N
+  cases ran a program. The Linux gate job runs 300 byte cases plus 200
+  grammar cases with `--min-ran 1`; the 300 byte cases alone ran no program
+  (171 not UTF-8, 129 compile errors). The Windows job now runs
+  `scripts/gate_suites.py` (expected outcome kind and exit code, as in
+  `gate.cmd`), checks that each suite folder has its 20 or 10 files, counts
+  a dangerous file as refused only on exit code 2, 3 or 4 (not on a panic or
+  an unreadable file), and runs `cargo test --no-fail-fast`, printing the
+  full log when it fails. `ci.yml` and `release.yml` give the token read
+  access only; the release job alone can write. `mujoco` and `pillow` are
+  pinned to the versions CI already used (4.2.0, 13.0.0).
 
 ### Added
 - **HUN against hand-written Rust and Python guards (#53).**
