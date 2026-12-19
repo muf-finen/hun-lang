@@ -1413,12 +1413,22 @@ impl<'a> Interp<'a> {
                     Val::FJ(_, _, _, e) => Some(*e),
                     _ => None,
                 };
-                let (x, _u) = match v {
+                let (x, vu) = match v {
                     Val::F(x, u) => (x, u),
                     Val::FJ(x, u, _, _) => (x, u),
                     Val::I(x) => (x as f64, String::new()),
                     _ => return Err(format!("line {ln}: guard received non-numeric value")),
                 };
+                // A-25 (audit 2026-12-19): the unit is checked here too, as
+                // SAFETY_CONTRACT S1 says, not only by the compile gate. A
+                // mismatch means the gate let a wrong-unit value through
+                // (A-01: a `let` leaking out of an `if` branch), so the
+                // program stops: trap and HOLD, and no motor is commanded.
+                if vu != ju {
+                    let shown = if vu.is_empty() { "no unit".to_string() } else { format!("unit '{vu}'") };
+                    self.trap(format!("line {ln}: runtime unit check: a value with {shown} cannot drive joint '{jt}' ({ju})"));
+                    return Ok(Val::Missing);
+                }
                 // D42: cross-joint origin and spent episode are DIFFERENT
                 // mechanisms and must say so (v0.6.1 conflated them).
                 let cross_bad = value_origin.as_deref().is_some_and(|o| o != jt);

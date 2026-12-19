@@ -157,7 +157,13 @@ impl Ctx {
         // D38.2 mirror: FJ readback carries its AI source joint.
         let value_origin: Option<String> = match &x { Val::FJ(_, _, o, _) => Some(o.clone()), _ => None };
         let value_episode: Option<u64> = match &x { Val::FJ(_, _, _, e) => Some(*e), _ => None };
-        let x = match x { Val::F(v, _) => v, Val::FJ(v, _, _, _) => v, Val::I(v) => v as f64, _ => return Val::Missing };
+        let (x, vu) = match x { Val::F(v, u) => (v, u), Val::FJ(v, u, _, _) => (v, u), Val::I(v) => (v as f64, String::new()), _ => return Val::Missing };
+        // A-25 mirror: run-time unit check.
+        if vu != ju {
+            let shown = if vu.is_empty() { "no unit".to_string() } else { format!("unit '{vu}'") };
+            self.trap(format!("line {line}: runtime unit check: a value with {shown} cannot drive joint '{joint}' ({ju})"));
+            return Val::Missing;
+        }
         // D42 mirror: cross-joint origin vs spent-episode say different things.
         let cross_bad = value_origin.as_deref().is_some_and(|o| o != joint);
         let spent_bad = value_episode.is_some_and(|e| e <= self.fj_round_base || self.spent_fj.contains(&(joint.to_string(), e)));

@@ -116,6 +116,20 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   and `set` do nothing once the program has trapped, in the interpreter
   and in binaries built with `--compile`. The reported motors always
   match the HOLD line. No guard after a trap counts a reject any more.
+- **`guard` checks the value's unit at run time (audit A-25), so a value
+  in the wrong unit never reaches a motor (A-01).** SAFETY_CONTRACT S1 said
+  it did, but `guard` dropped the unit and only the compile gate checked
+  it. The gate has a hole: a `let` inside an `if` leaks out of its branch
+  with the type of the other branch, so `if true { let y = 2.0m } else
+  { let y = 0.5rad }` then `set shoulder = guard(y, shoulder)` sent
+  2.00rad to a joint measured in radians. Now a unit that does not match
+  the joint's traps the program (HOLD applies, nothing is commanded),
+  because a mismatch means the gate missed something. The interpreter and
+  binaries built with `--compile` both check it. No valid program changes:
+  across the repo's tests, safety suites, adversarial and example
+  programs, 150 `diff_fuzz` and 300 grammar-fuzz programs, no `guard` ever
+  saw a unit other than its joint's. Closing the gate hole itself
+  (scoped names) is a separate change that needs the owner's decision.
 - **The `hold: zero` missing-sensor line said every joint was zeroed.**
   Rate-limited joints keep their value under `hold: zero` (D39), but the
   line read `HOLD(zero) (missing sensor)` for them too. It now names both
