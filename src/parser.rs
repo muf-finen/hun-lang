@@ -608,6 +608,21 @@ pub fn parse(src: &str) -> Result<Program, String> {
             // fn has no deadline; parse like func but allow no deadline stmt
             let ln = p.line();
             let (name, _) = p.ident()?;
+            // D80: one name, one fn. The effect check, the call typing,
+            // the interpreter and the compiled binary must all mean the
+            // same body, so a second fn with the same name, or a fn named
+            // like a builtin (the builtin always wins the call), is refused.
+            if let Some(first) = robot.fns.iter().find(|f| f.name == name) {
+                return Err(format!(
+                    "line {ln}: duplicate fn '{name}': already declared at line {} (D80: each fn needs its own name)",
+                    first.line
+                ));
+            }
+            if crate::hir::BUILTIN_CALLS.contains(&name.as_str()) {
+                return Err(format!(
+                    "line {ln}: fn '{name}' uses the name of a builtin; a call to '{name}' always runs the builtin, so rename the fn (D80)"
+                ));
+            }
             p.expect_sym("(")?;
             let mut params = Vec::new();
             let mut param_tys = Vec::new();

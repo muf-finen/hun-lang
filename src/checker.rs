@@ -749,6 +749,15 @@ pub fn check_program(prog: &Program) -> Result<(), CheckError> {
     if r.joints.is_empty() { return Err(CheckError("robot needs at least one joint (SPEC §2)".into())); }
     if r.reflexes.is_empty() { return Err(CheckError("robot needs at least one reflex (SPEC §2)".into())); }
     if r.thinks.len() != 1 { return Err(CheckError(format!("robot needs exactly one think, found {} (SPEC §2)", r.thinks.len()))); }
+    // D80 parity with the parser: one name, one fn, none named like a builtin.
+    for (i, f) in r.fns.iter().enumerate() {
+        if let Some(first) = r.fns[..i].iter().find(|g| g.name == f.name) {
+            return Err(CheckError(format!("line {}: duplicate fn '{}': already declared at line {} (D80: each fn needs its own name)", f.line, f.name, first.line)));
+        }
+        if crate::hir::BUILTIN_CALLS.contains(&f.name.as_str()) {
+            return Err(CheckError(format!("line {}: fn '{}' uses the name of a builtin (D80)", f.line, f.name)));
+        }
+    }
     // duplicate joints/sensors
     for (i, (n, _)) in r.joints.iter().enumerate() {
         if r.joints[..i].iter().any(|(m, _)| m == n) { return Err(CheckError(format!("duplicate joint '{n}'"))); }

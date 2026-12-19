@@ -22,7 +22,7 @@ robot <name> {
   ratelimits: <joint>: <value><unit>, ... // optional, after limits (section 6)
   min_period: <seconds>s                // optional, after ratelimits; the shortest time between Session steps (D67)
   hold: keep | zero                     // optional, default keep (section 11)
-  fn <name>(<params>) -> <type> { <statements> }   // optional, before reflex (section 7)
+  fn <name>(<params>) -> <type> { <statements> }   // optional, before reflex (section 7); names unique, never a builtin's name (D80)
   reflex <name>(<params>) -> <return type> { <statements> }   // at least 1; the first statement is deadline
   think  <name>() -> <return type> { <statements> }               // exactly 1
   main { <statements> }
@@ -140,6 +140,7 @@ An unbounded `while` is a compile error everywhere.
 - The effects of `set`, `sense`, `propose`, `ai` inside a function count as the caller's effects, traced through every level of the call graph (`think` cannot call a function that does `set`)
 - A variable keeps its type and unit throughout; reassigning a different type (including inside `if`/`for`) = compile error
 - An undeclared name = compile error
+- Each `fn` needs its own name (D80): a second `fn` with the same name is a compile error that names both lines, whatever its parameters or body (there is no overloading). A `fn` may not take the name of a builtin call (`sense`, `present`, `ai`, `guard`, `guarded_ok`, `overruns`, `unwrap_untrusted`, `to_int`, `isfinite`, `to_rad`, `to_deg`, `to_m`, `to_mm`, `print`), because a call to that name always runs the builtin. A `fn` may share a name with a joint, a sensor, the reflex or the think: `name(...)` always calls the fn and a bare `name` never does
 `print(<value>[, <value>...])` prints values per section 10; several values are joined by a single space on one line (D32; for example `print("motor", cmd)` prints `motor 12.50rad/s`)
 
 ## 8. Example syntax (normative; the single set, used in place of every other example)
@@ -182,7 +183,7 @@ Syntax notes: statements are separated by a newline or `;` (`;` may be used anyw
 ## 9. Errors: compile error vs reject vs trap+HOLD (decision table)
 compile error (with line): wrong file header, structure out of order, missing limits or wrong unit, missing deadline,
 mixed units, Untrusted or unguarded value used with set, ai in the wrong context, sense in the wrong context, unbounded while,
-literal index out of range, Missing used outside present (including a joint's current value before its first successful guard, and printing a possibly Missing value directly), division by a zero literal, comparing different units or different origins, a unit converter given the wrong source unit, wrong kind of argument to `isfinite`, `hold: zero` on a robot where a joint without `ratelimits` has limits that do not contain 0 (D72, section 11), an expression nested more than 128 levels deep (parentheses, calls and prefix `-`/`!` counted together), an expression tree more than 4,096 levels deep (D77), a `guard` argument that mixes two AI-sourced joint readbacks the HIR path can see (D78, section 6), `!` on a value that is not a `bool` (D79)
+literal index out of range, Missing used outside present (including a joint's current value before its first successful guard, and printing a possibly Missing value directly), division by a zero literal, comparing different units or different origins, a unit converter given the wrong source unit, wrong kind of argument to `isfinite`, `hold: zero` on a robot where a joint without `ratelimits` has limits that do not contain 0 (D72, section 11), an expression nested more than 128 levels deep (parentheses, calls and prefix `-`/`!` counted together), an expression tree more than 4,096 levels deep (D77), a `guard` argument that mixes two AI-sourced joint readbacks the HIR path can see (D78, section 6), `!` on a value that is not a `bool` (D79), two `fn` with the same name or a `fn` named like a builtin call (D80, section 7)
 reject (at run time, continues): guard sees a value out of range or not finite, or a value bound to another joint's AI origin or to two AI origins (D38.2, D78) → that joint is not commanded that round, hold applies + rejects counted
 Run-level outcome (the same rule as the exit code): `trap` if there was a trap in this run; otherwise `reject` (rc 3) if there was at least one guard reject in this run, **even if the program checked `guarded_ok` and later drove the joint with another correct value** (a successful fallback at the motor does not change the run-level outcome; observe the fallback through the motors or printed lines, not the outcome). A program that wants outcome `ok` must not cause any guard reject in that run
 trap+HOLD (at run time, stops the whole program per section 11): run-time division by zero, i32 overflow, failed to_int,
