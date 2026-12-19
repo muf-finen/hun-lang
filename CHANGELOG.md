@@ -12,6 +12,14 @@ Breaking:
   by both audits of v0.11.0 (F01, F-04).
 
 ### Fixed
+- The `--compile` binary now traps with HOLD after 10 consecutive reflex
+  overruns, as the interpreter does (SPEC section 5, D94). Before, it only
+  counted overruns: a compiled reflex that overran every round ended `ok`
+  where the interpreter trapped. Found on the arm64 CI runner under Rust
+  1.100.1. The trap reason is identical in both engines.
+- `--compile` writes deadlines as float literals, so a whole-number
+  deadline such as `deadline 1.0s` no longer produces Rust that rustc
+  refuses (D94).
 - The interpreter now traps `i32 overflow` on `i32::MIN / -1` (H-07). It used to
   return 2147483648 and end `ok`, while the `--compile` binary trapped. SPEC section 3
   says i32 overflow is trap + HOLD, so the interpreter was wrong. Pinned by

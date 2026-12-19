@@ -596,13 +596,27 @@ fn serial_deadline_differential_overruns_match_exactly() {
             "{label}: full --json must match byte-for-byte serially\ninterp: {want_text}\ncompiled: {gtext}");
     }
 
-    // Documented divergence (rounds=12, deadline 1ms, 200000 iters):
-    // the interpreter must trap on the 10-streak on every host; the
-    // compiled binary is faster, so its overrun count must not exceed
-    // the interpreter's, but its exact value is host-dependent
-    // (measured: 0 on the Windows dev host, 2 on a Linux CI runner).
-    // Asserting an exact compiled value here would bake one host's
-    // speed into the test -- the shape above is the invariant.
+    // Speed-dependent case (rounds=12, deadline 1ms, 200000 iters):
+    // the interpreter must trap on the 10-streak on every host. The
+    // compiled binary's overrun count is host-dependent (measured: 0 on
+    // the Windows dev host, 2 on a Linux CI runner, 12 on the arm64 CI
+    // runner under Rust 1.100.1), so no exact value is asserted.
+    //
+    // D94 (owner-approved change to this frozen block, 2026-12-20): the
+    // old last assert required the compiled count to be STRICTLY below
+    // the interpreter's. That premise ("compiled is always faster")
+    // hid a real bug: the generated code counted overruns but never kept
+    // the 10-streak, so on the arm64 runner it overran 12 rounds in a
+    // row and still ended `ok`. The invariant is now the safety rule
+    // itself, applied to the compiled binary:
+    //   - rc is 0 (ok) or 4 (trap), nothing else;
+    //   - it never overruns more than the interpreter;
+    //   - if its own per-round overruns contain 10 in a row, it trapped
+    //     (rc 4) with the interpreter's trap reason, at exactly the 10th
+    //     (overruns 10, as the interpreter);
+    //   - if it did not trap, it never had 10 in a row.
+    // Per-round overruns are read from the counter the reflex prints
+    // each round (before that round is timed) plus the final count.
     let div_src = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  reflex c() -> rad { deadline 0.001s\n    for i in 0..<200000 { let x = 0.001rad }\n    print(overruns())\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(0) }\n}\n";
     let div_path = tmp.join("serial-divergence.hun");
     std::fs::write(&div_path, div_src).unwrap();
@@ -624,8 +638,33 @@ fn serial_deadline_differential_overruns_match_exactly() {
         "compiled must be ok or streak-trap, never silent/other (rc={grc}): {gtext}");
     assert!(i_ov >= 10,
         "interp must reach the 10-streak (overruns={i_ov}): {itext}");
-    assert!(g_ov >= 0 && g_ov < i_ov,
-        "compiled must overrun strictly less than interp on this host (interp={i_ov}, compiled={g_ov}); a change here means the speed premise changed -- re-measure and re-document");
+    assert!(g_ov >= 0 && g_ov <= i_ov,
+        "compiled must not overrun more than interp (interp={i_ov}, compiled={g_ov}); a change here means the compiled binary became slower than the interpreter -- re-measure and re-document");
+    // Rebuild the compiled run's per-round overrun flags. lines[0] is
+    // main's print(0); lines[1..] are the counter before each round.
+    let lines_field = gtext.split("\"lines\":[").nth(1).and_then(|r| r.split(']').next())
+        .unwrap_or_else(|| panic!("compiled --json has no lines: {gtext}"));
+    let mut counts: Vec<i64> = lines_field.split(',').skip(1)
+        .map(|v| v.trim_matches('"').parse().unwrap_or_else(|_| panic!("bad counter line {v}: {gtext}")))
+        .collect();
+    counts.push(g_ov);
+    let mut streak = 0; let mut max_streak = 0;
+    for w in counts.windows(2) {
+        let d = w[1] - w[0];
+        assert!(d == 0 || d == 1, "counter must step by 0 or 1 per round: {gtext}");
+        if d == 1 { streak += 1; max_streak = max_streak.max(streak); } else { streak = 0; }
+    }
+    let field = |t: &str, k: &str| t.split(&format!("\"{k}\":")).nth(1)
+        .and_then(|r| r.split(",\"").next()).map(str::to_string);
+    if grc == 4 {
+        assert_eq!(field(&gtext, "trap"), field(&itext, "trap"),
+            "compiled trap reason must equal the interpreter's\ninterp: {itext}\ncompiled: {gtext}");
+        assert!(g_ov == 10 && streak == 10,
+            "compiled may trap only on the 10-streak, at exactly the 10th (overruns={g_ov}, final streak={streak}): {gtext}");
+    } else {
+        assert!(max_streak < 10,
+            "compiled reached {max_streak} consecutive overruns but did not trap (S13/S14): {gtext}");
+    }
 }
 
 
