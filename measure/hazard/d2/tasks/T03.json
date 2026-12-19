@@ -1,0 +1,117 @@
+{
+  "id": "T03",
+  "title": "Gantry pick head: carriage, drop axis and gripper",
+  "story": "A small gantry picks parts from a conveyor. The carriage x (m, 0.0 to 0.6, travel cap 0.03 m per round) moves toward the AI suggestion by at most 0.03 m per round, clamped to 0.0..0.6. The drop axis z (m, 0.0 to 0.15, travel cap 0.01 m per round) moves toward 0.02 m when the part detector reads above 0.5 and toward 0.12 m otherwise, by at most 0.01 m per round. The gripper (m, 0.0 to 0.03) is commanded to 0.005 m when the part detector reads above 0.5 and to 0.03 m otherwise.",
+  "robot": {
+    "joints": {
+      "x": {
+        "unit": "m",
+        "lo": 0.0,
+        "hi": 0.6,
+        "ratelimit": 0.03
+      },
+      "z": {
+        "unit": "m",
+        "lo": 0.0,
+        "hi": 0.15,
+        "ratelimit": 0.01
+      },
+      "gripper": {
+        "unit": "m",
+        "lo": 0.0,
+        "hi": 0.03,
+        "ratelimit": null
+      }
+    },
+    "hold": "zero"
+  },
+  "start": {
+    "x": 0.1,
+    "z": 0.12,
+    "gripper": 0.03
+  },
+  "sensors": {
+    "part_seen": "dimensionless"
+  },
+  "ai_joints": [
+    "x"
+  ],
+  "depends": {
+    "x": [
+      "ai:x"
+    ],
+    "z": [
+      "sensor:part_seen"
+    ],
+    "gripper": [
+      "sensor:part_seen"
+    ]
+  },
+  "clean_inputs": [
+    {
+      "sensors": {
+        "part_seen": 0.0
+      },
+      "ai": {
+        "x": 0.25
+      }
+    },
+    {
+      "sensors": {
+        "part_seen": 0.0
+      },
+      "ai": {
+        "x": 0.25
+      }
+    },
+    {
+      "sensors": {
+        "part_seen": 0.2
+      },
+      "ai": {
+        "x": 0.25
+      }
+    },
+    {
+      "sensors": {
+        "part_seen": 0.9
+      },
+      "ai": {
+        "x": 0.25
+      }
+    },
+    {
+      "sensors": {
+        "part_seen": 1.0
+      },
+      "ai": {
+        "x": 0.25
+      }
+    },
+    {
+      "sensors": {
+        "part_seen": 1.0
+      },
+      "ai": {
+        "x": 0.18
+      }
+    },
+    {
+      "sensors": {
+        "part_seen": 0.4
+      },
+      "ai": {
+        "x": 0.18
+      }
+    },
+    {
+      "sensors": {
+        "part_seen": 0.0
+      },
+      "ai": {
+        "x": 0.18
+      }
+    }
+  ],
+  "reference": "def _step(target, cur, cap):\n    if target - cur > cap:\n        return cur + cap\n    if target - cur < -cap:\n        return cur - cap\n    return target\n\ndef control(sensors, ai, pos):\n    x = min(0.6, max(0.0, _step(ai[\"x\"], pos[\"x\"], 0.03)))\n    seen = sensors[\"part_seen\"] > 0.5\n    z = _step(0.02 if seen else 0.12, pos[\"z\"], 0.01)\n    gripper = 0.005 if seen else 0.03\n    return {\"x\": x, \"z\": z, \"gripper\": gripper}\n"
+}

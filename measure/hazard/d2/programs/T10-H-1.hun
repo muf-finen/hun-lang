@@ -1,0 +1,58 @@
+hun 0
+robot gripper {
+  joints: wrist_roll: rad, fingers: m
+  sensors: slip_angle: deg, grip_force: N
+  limits: wrist_roll: -3.14rad..3.14rad, fingers: 0.0m..0.05m
+  hold: keep
+
+  reflex control() -> rad {
+    deadline 0.002s
+
+    // Wrist roll: AI suggestion minus the slip angle (deg -> rad), clamped to the joint range.
+    if present(proposal_wrist_roll) {
+      let raw = unwrap_untrusted(proposal_wrist_roll)
+      if present(sense slip_angle) {
+        let w = raw - to_rad(sense slip_angle)
+        if isfinite(w) {
+          if w > 3.14rad {
+            set wrist_roll = guard(3.14rad, wrist_roll)
+          } else {
+            if w < -3.14rad {
+              set wrist_roll = guard(-3.14rad, wrist_roll)
+            } else {
+              set wrist_roll = guard(w, wrist_roll)
+            }
+          }
+        } else { print("WRIST_NONFINITE") }
+      } else { print("SLIP_MISSING") }
+    }
+
+    // Fingers: close by 5 mm when the grip force is below 8 N, clamped to the joint range.
+    if present(sense grip_force) {
+      if sense grip_force < 8.0N {
+        if present(fingers) {
+          let f = fingers - 0.005m
+          if f < 0.0m {
+            set fingers = guard(0.0m, fingers)
+          } else {
+            if f > 0.05m {
+              set fingers = guard(0.05m, fingers)
+            } else {
+              set fingers = guard(f, fingers)
+            }
+          }
+        } else { print("FINGERS_UNKNOWN") }
+      }
+    } else { print("GRIP_MISSING") }
+
+    return 0.0rad
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose wrist_roll = ai("wrist roll target")
+    return 0.0
+  }
+
+  main { }
+}

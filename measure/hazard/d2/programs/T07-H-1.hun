@@ -1,0 +1,78 @@
+hun 0
+robot desk_companion {
+  joints: neck_yaw: rad, jaw: rad
+  sensors: speech_level: dimensionless
+  limits: neck_yaw: -1.2rad..1.2rad, jaw: 0.0rad..0.6rad
+  ratelimits: neck_yaw: 0.08rad
+  hold: zero
+
+  reflex control() -> rad {
+    deadline 0.002s
+
+    // Jaw: open to 0.4rad while speech is above 0.3, closed otherwise.
+    // A missing speech reading takes the else branch; hold: zero then
+    // closes the jaw for this round (the neck keeps its value, it is rate limited).
+    if present(sense speech_level) {
+      if sense speech_level > 0.3 {
+        set jaw = guard(0.4rad, jaw)
+      } else {
+        set jaw = guard(0.0rad, jaw)
+      }
+    } else {
+      print("SPEECH_MISSING")
+    }
+
+    // Neck: step toward the AI suggestion by at most 0.08rad, inside -1.2..1.2rad.
+    if present(proposal_neck_yaw) {
+      let raw = unwrap_untrusted(proposal_neck_yaw)
+      if isfinite(raw) {
+        if present(neck_yaw) {
+          // One command per round: at most 0.08rad of travel, never outside -1.2..1.2rad.
+          let up = neck_yaw + 0.08rad
+          let dn = neck_yaw - 0.08rad
+          if raw > up {
+            if up > 1.2rad {
+              set neck_yaw = guard(1.2rad, neck_yaw)
+            } else {
+              set neck_yaw = guard(up, neck_yaw)
+            }
+          } else {
+            if raw < dn {
+              if dn < -1.2rad {
+                set neck_yaw = guard(-1.2rad, neck_yaw)
+              } else {
+                set neck_yaw = guard(dn, neck_yaw)
+              }
+            } else {
+              if raw > 1.2rad {
+                set neck_yaw = guard(1.2rad, neck_yaw)
+              } else {
+                if raw < -1.2rad {
+                  set neck_yaw = guard(-1.2rad, neck_yaw)
+                } else {
+                  set neck_yaw = guard(raw, neck_yaw)
+                }
+              }
+            }
+          }
+          if !guarded_ok(neck_yaw) { print("NECK_REJECT") }
+        } else {
+          print("NECK_NO_POSITION")
+        }
+      } else {
+        print("NECK_BAD_PROPOSAL")
+      }
+    }
+
+    return 0.0rad
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose neck_yaw = ai("turn the neck toward the person who is speaking")
+    return 0.0
+  }
+
+  main {
+  }
+}

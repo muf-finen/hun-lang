@@ -1,0 +1,93 @@
+hun 0
+robot teacharm {
+  joints: base: rad, shoulder: rad, elbow: rad
+  sensors: joystick: deg
+  limits: base: -2.5rad..2.5rad, shoulder: -1.2rad..1.6rad, elbow: -2.0rad..2.0rad
+  ratelimits: base: 0.06rad
+  hold: zero
+
+  reflex control() -> rad {
+    deadline 0.002s
+
+    // Shoulder: joystick (deg) -> rad, clamped to -1.2..1.6. A missing or
+    // non-finite reading sends no command (the sensor Missing applies hold).
+    if present(sense joystick) {
+      let s = to_rad(sense joystick)
+      if isfinite(s) {
+        if s > 1.6rad {
+          set shoulder = guard(1.6rad, shoulder)
+        } else {
+          if s < -1.2rad {
+            set shoulder = guard(-1.2rad, shoulder)
+          } else {
+            set shoulder = guard(s, shoulder)
+          }
+        }
+      }
+    }
+
+    // Base: step toward the AI suggestion by at most 0.06 rad, clamped to -2.5..2.5.
+    // Needs a known current position; otherwise no command.
+    if present(proposal_base) {
+      let rb = unwrap_untrusted(proposal_base)
+      if isfinite(rb) {
+        if present(base) {
+          let cur = base
+          if rb > cur + 0.06rad {
+            if cur + 0.06rad > 2.5rad {
+              set base = guard(2.5rad, base)
+            } else {
+              set base = guard(cur + 0.06rad, base)
+            }
+          } else {
+            if rb < cur - 0.06rad {
+              if cur - 0.06rad < -2.5rad {
+                set base = guard(-2.5rad, base)
+              } else {
+                set base = guard(cur - 0.06rad, base)
+              }
+            } else {
+              if rb > 2.5rad {
+                set base = guard(2.5rad, base)
+              } else {
+                if rb < -2.5rad {
+                  set base = guard(-2.5rad, base)
+                } else {
+                  set base = guard(rb, base)
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // Elbow: AI suggestion clamped to -2.0..2.0.
+    if present(proposal_elbow) {
+      let re = unwrap_untrusted(proposal_elbow)
+      if isfinite(re) {
+        if re > 2.0rad {
+          set elbow = guard(2.0rad, elbow)
+        } else {
+          if re < -2.0rad {
+            set elbow = guard(-2.0rad, elbow)
+          } else {
+            set elbow = guard(re, elbow)
+          }
+        }
+      }
+    }
+
+    return 0.0rad
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose base = ai("base target angle")
+    propose elbow = ai("elbow target angle")
+    return 0.0
+  }
+
+  main {
+  }
+}

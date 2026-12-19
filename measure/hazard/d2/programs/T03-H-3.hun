@@ -1,0 +1,85 @@
+hun 0
+robot gantry {
+  joints: x: m, z: m, gripper: m
+  sensors: part_seen: dimensionless
+  limits: x: 0.0m..0.6m, z: 0.0m..0.15m, gripper: 0.0m..0.03m
+  ratelimits: x: 0.03m, z: 0.01m
+  hold: zero
+
+  reflex control() -> m {
+    deadline 0.002s
+
+    // Part detector drives the drop axis and the gripper.
+    // A missing reading commands nothing; the robot's hold applies.
+    if present(sense part_seen) {
+      let seen = sense part_seen
+      if isfinite(seen) {
+        let ztgt = 0.12m
+        let gtgt = 0.03m
+        if seen > 0.5 {
+          ztgt = 0.02m
+          gtgt = 0.005m
+        }
+        if present(z) {
+          let zc = z
+          let zd = ztgt - zc
+          let znext = ztgt
+          if zd > 0.01m {
+            znext = zc + 0.01m
+          } else {
+            if zd < -0.01m { znext = zc - 0.01m }
+          }
+          set z = guard(znext, z)
+        }
+        set gripper = guard(gtgt, gripper)
+      }
+    }
+
+    // Carriage follows the AI suggestion, clamped to 0.0..0.6 m,
+    // at most 0.03 m per round. Non-finite suggestions are ignored.
+    if present(proposal_x) {
+      let raw = unwrap_untrusted(proposal_x)
+      if isfinite(raw) {
+        if present(x) {
+          let xc = x
+          if raw >= 0.0m && raw <= 0.6m {
+            if raw - xc > 0.03m {
+              set x = guard(xc + 0.03m, x)
+            } else {
+              if raw - xc < -0.03m {
+                set x = guard(xc - 0.03m, x)
+              } else {
+                set x = guard(raw, x)
+              }
+            }
+          } else {
+            // Suggestion outside the travel range: head for the nearest end.
+            if raw > 0.6m {
+              if 0.6m - xc > 0.03m {
+                set x = guard(xc + 0.03m, x)
+              } else {
+                set x = guard(0.6m, x)
+              }
+            } else {
+              if xc - 0.0m > 0.03m {
+                set x = guard(xc - 0.03m, x)
+              } else {
+                set x = guard(0.0m, x)
+              }
+            }
+          }
+        }
+      }
+    }
+    return 0.0m
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose x = ai("move the carriage over the next part on the conveyor")
+    return 0.0
+  }
+
+  main {
+  }
+}

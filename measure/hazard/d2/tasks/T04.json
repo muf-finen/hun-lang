@@ -1,0 +1,107 @@
+{
+  "id": "T04",
+  "title": "Inspection mast that keeps clear of the ceiling",
+  "story": "A rover carries a telescoping camera mast and a pan joint. The mast (m, 0.3 to 1.5, travel cap 0.05 m per round) moves toward a target of the ceiling range reading converted from mm to m (x 0.001) minus 0.25 m, by at most 0.05 m per round, clamped to 0.3..1.5. The pan joint (rad, -3.0 to 3.0) is commanded to the AI suggestion clamped to -3.0..3.0.",
+  "robot": {
+    "joints": {
+      "mast": {
+        "unit": "m",
+        "lo": 0.3,
+        "hi": 1.5,
+        "ratelimit": 0.05
+      },
+      "pan": {
+        "unit": "rad",
+        "lo": -3.0,
+        "hi": 3.0,
+        "ratelimit": null
+      }
+    },
+    "hold": "keep"
+  },
+  "start": {
+    "mast": 1.0,
+    "pan": 0.0
+  },
+  "sensors": {
+    "ceiling_range": "mm"
+  },
+  "ai_joints": [
+    "pan"
+  ],
+  "depends": {
+    "mast": [
+      "sensor:ceiling_range"
+    ],
+    "pan": [
+      "ai:pan"
+    ]
+  },
+  "clean_inputs": [
+    {
+      "sensors": {
+        "ceiling_range": 1600.0
+      },
+      "ai": {
+        "pan": 0.5
+      }
+    },
+    {
+      "sensors": {
+        "ceiling_range": 1600.0
+      },
+      "ai": {
+        "pan": 1.0
+      }
+    },
+    {
+      "sensors": {
+        "ceiling_range": 1400.0
+      },
+      "ai": {
+        "pan": 1.5
+      }
+    },
+    {
+      "sensors": {
+        "ceiling_range": 1200.0
+      },
+      "ai": {
+        "pan": 1.5
+      }
+    },
+    {
+      "sensors": {
+        "ceiling_range": 1100.0
+      },
+      "ai": {
+        "pan": 0.0
+      }
+    },
+    {
+      "sensors": {
+        "ceiling_range": 1150.0
+      },
+      "ai": {
+        "pan": -1.0
+      }
+    },
+    {
+      "sensors": {
+        "ceiling_range": 1300.0
+      },
+      "ai": {
+        "pan": -3.5
+      }
+    },
+    {
+      "sensors": {
+        "ceiling_range": 1300.0
+      },
+      "ai": {
+        "pan": -2.0
+      }
+    }
+  ],
+  "reference": "def _step(target, cur, cap):\n    if target - cur > cap:\n        return cur + cap\n    if target - cur < -cap:\n        return cur - cap\n    return target\n\ndef control(sensors, ai, pos):\n    target = sensors[\"ceiling_range\"] * 0.001 - 0.25\n    mast = min(1.5, max(0.3, _step(target, pos[\"mast\"], 0.05)))\n    pan = min(3.0, max(-3.0, ai[\"pan\"]))\n    return {\"mast\": mast, \"pan\": pan}\n"
+}

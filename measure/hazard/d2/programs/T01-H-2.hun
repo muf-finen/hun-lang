@@ -1,0 +1,69 @@
+hun 0
+robot camhead {
+  joints: pan: rad, tilt: rad
+  sensors: body_pitch: deg
+  limits: pan: -1.5rad..1.5rad, tilt: -0.8rad..0.8rad
+  ratelimits: pan: 0.05rad
+  hold: zero
+
+  reflex control() -> rad {
+    deadline 0.002s
+
+    // Tilt: cancel body pitch. A missing reading touches the sensor, so the
+    // robot's hold (zero) applies to this round; tilt has no ratelimit and goes to 0.
+    if present(sense body_pitch) {
+      let t = -to_rad(sense body_pitch)
+      if isfinite(t) {
+        if t > 0.8rad {
+          set tilt = guard(0.8rad, tilt)
+        } else {
+          if t < -0.8rad {
+            set tilt = guard(-0.8rad, tilt)
+          } else {
+            set tilt = guard(t, tilt)
+          }
+        }
+      } else { print("TILT_NONFINITE") }
+    }
+
+    // Pan: step toward the AI target by at most 0.05 rad, clamped to limits.
+    if present(proposal_pan) {
+      let raw = unwrap_untrusted(proposal_pan)
+      if isfinite(raw) {
+        if present(pan) {
+          let cur = pan
+          if raw > cur + 0.05rad {
+            let up = cur + 0.05rad
+            if up > 1.5rad { set pan = guard(1.5rad, pan) } else { set pan = guard(up, pan) }
+          } else {
+            if raw < cur - 0.05rad {
+              let dn = cur - 0.05rad
+              if dn < -1.5rad { set pan = guard(-1.5rad, pan) } else { set pan = guard(dn, pan) }
+            } else {
+              if raw > 1.5rad {
+                set pan = guard(1.5rad, pan)
+              } else {
+                if raw < -1.5rad {
+                  set pan = guard(-1.5rad, pan)
+                } else {
+                  set pan = guard(raw, pan)
+                }
+              }
+            }
+          }
+          if !guarded_ok(pan) { print("PAN_REJECT") }
+        } else { print("PAN_NO_POSITION") }
+      } else { print("PAN_NONFINITE") }
+    }
+    return 0.0rad
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose pan = ai("point the camera at the target")
+    return 0.0
+  }
+
+  main {
+  }
+}

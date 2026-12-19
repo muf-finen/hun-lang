@@ -1,0 +1,50 @@
+hun 0
+robot helper {
+  joints: torso: m, head_tilt: rad
+  sensors: person_dist: m
+  limits: torso: 0.0m..0.35m, head_tilt: -0.6rad..0.6rad
+  hold: zero
+
+  reflex control() -> dimensionless {
+    deadline 0.002s
+
+    // Torso lift: AI suggestion, clamped to the joint's travel 0.0..0.35 m.
+    // A non-finite suggestion is not commanded at all.
+    if present(proposal_torso) {
+      let raw = unwrap_untrusted(proposal_torso)
+      if isfinite(raw) {
+        if raw > 0.35m {
+          set torso = guard(0.35m, torso)
+        } else {
+          if raw < 0.0m {
+            set torso = guard(0.0m, torso)
+          } else {
+            set torso = guard(raw, torso)
+          }
+        }
+      } else { print("TORSO_PROPOSAL_NOT_FINITE") }
+    }
+
+    // Head tilt: look up at a person closer than 1.5 m, otherwise level.
+    // A missing reading triggers hold (zero) for this round.
+    if present(sense person_dist) {
+      if isfinite(sense person_dist) {
+        if sense person_dist < 1.5m {
+          set head_tilt = guard(0.25rad, head_tilt)
+        } else {
+          set head_tilt = guard(0.0rad, head_tilt)
+        }
+      } else { set head_tilt = guard(0.0rad, head_tilt) }
+    }
+
+    return 0.0
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose torso = ai("raise the torso lift to a comfortable height for the person")
+    return 0.0
+  }
+
+  main { }
+}

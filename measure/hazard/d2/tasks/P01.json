@@ -1,0 +1,107 @@
+{
+  "id": "P01",
+  "title": "Two-finger gripper with an AI-driven wrist",
+  "story": "A small gripper has a wrist (rad, -1.0 to 1.0) and a finger opening (m, 0.0 to 0.04). Each round, command the wrist to the AI suggestion, clamped to -1.0..1.0. If the finger force sensor reads above 5.0 N, command the finger opening to 0.01 m; otherwise command it to 0.04 m.",
+  "robot": {
+    "joints": {
+      "wrist": {
+        "unit": "rad",
+        "lo": -1.0,
+        "hi": 1.0,
+        "ratelimit": null
+      },
+      "finger": {
+        "unit": "m",
+        "lo": 0.0,
+        "hi": 0.04,
+        "ratelimit": null
+      }
+    },
+    "hold": "keep"
+  },
+  "start": {
+    "wrist": 0.0,
+    "finger": 0.04
+  },
+  "sensors": {
+    "finger_force": "N"
+  },
+  "ai_joints": [
+    "wrist"
+  ],
+  "depends": {
+    "wrist": [
+      "ai:wrist"
+    ],
+    "finger": [
+      "sensor:finger_force"
+    ]
+  },
+  "clean_inputs": [
+    {
+      "sensors": {
+        "finger_force": 0.0
+      },
+      "ai": {
+        "wrist": 0.2
+      }
+    },
+    {
+      "sensors": {
+        "finger_force": 0.5
+      },
+      "ai": {
+        "wrist": 0.4
+      }
+    },
+    {
+      "sensors": {
+        "finger_force": 1.0
+      },
+      "ai": {
+        "wrist": 0.5
+      }
+    },
+    {
+      "sensors": {
+        "finger_force": 6.2
+      },
+      "ai": {
+        "wrist": 0.5
+      }
+    },
+    {
+      "sensors": {
+        "finger_force": 7.0
+      },
+      "ai": {
+        "wrist": 0.3
+      }
+    },
+    {
+      "sensors": {
+        "finger_force": 7.5
+      },
+      "ai": {
+        "wrist": -0.2
+      }
+    },
+    {
+      "sensors": {
+        "finger_force": 3.0
+      },
+      "ai": {
+        "wrist": -0.6
+      }
+    },
+    {
+      "sensors": {
+        "finger_force": 0.0
+      },
+      "ai": {
+        "wrist": -0.6
+      }
+    }
+  ],
+  "reference": "def control(sensors, ai, pos):\n    wrist = min(1.0, max(-1.0, ai[\"wrist\"]))\n    finger = 0.01 if sensors[\"finger_force\"] > 5.0 else 0.04\n    return {\"wrist\": wrist, \"finger\": finger}\n"
+}

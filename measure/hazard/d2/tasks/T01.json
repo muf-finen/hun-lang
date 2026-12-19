@@ -1,0 +1,107 @@
+{
+  "id": "T01",
+  "title": "Pan-tilt camera head that follows a target and cancels body pitch",
+  "story": "A pan-tilt camera head sits on a walking robot. The pan joint (rad, -1.5 to 1.5, travel cap 0.05 rad per round) moves toward the AI suggestion by at most 0.05 rad per round, clamped to -1.5..1.5. The tilt joint (rad, -0.8 to 0.8) cancels the body pitch: command it to minus the body pitch reading converted from degrees to radians (x pi/180), clamped to -0.8..0.8.",
+  "robot": {
+    "joints": {
+      "pan": {
+        "unit": "rad",
+        "lo": -1.5,
+        "hi": 1.5,
+        "ratelimit": 0.05
+      },
+      "tilt": {
+        "unit": "rad",
+        "lo": -0.8,
+        "hi": 0.8,
+        "ratelimit": null
+      }
+    },
+    "hold": "zero"
+  },
+  "start": {
+    "pan": 0.0,
+    "tilt": 0.0
+  },
+  "sensors": {
+    "body_pitch": "deg"
+  },
+  "ai_joints": [
+    "pan"
+  ],
+  "depends": {
+    "pan": [
+      "ai:pan"
+    ],
+    "tilt": [
+      "sensor:body_pitch"
+    ]
+  },
+  "clean_inputs": [
+    {
+      "sensors": {
+        "body_pitch": 5.0
+      },
+      "ai": {
+        "pan": 0.3
+      }
+    },
+    {
+      "sensors": {
+        "body_pitch": 8.0
+      },
+      "ai": {
+        "pan": 0.3
+      }
+    },
+    {
+      "sensors": {
+        "body_pitch": 10.0
+      },
+      "ai": {
+        "pan": 0.3
+      }
+    },
+    {
+      "sensors": {
+        "body_pitch": 12.0
+      },
+      "ai": {
+        "pan": 0.3
+      }
+    },
+    {
+      "sensors": {
+        "body_pitch": 6.0
+      },
+      "ai": {
+        "pan": 0.1
+      }
+    },
+    {
+      "sensors": {
+        "body_pitch": 0.0
+      },
+      "ai": {
+        "pan": 0.1
+      }
+    },
+    {
+      "sensors": {
+        "body_pitch": -4.0
+      },
+      "ai": {
+        "pan": 0.1
+      }
+    },
+    {
+      "sensors": {
+        "body_pitch": -10.0
+      },
+      "ai": {
+        "pan": 0.12
+      }
+    }
+  ],
+  "reference": "def _step(target, cur, cap):\n    if target - cur > cap:\n        return cur + cap\n    if target - cur < -cap:\n        return cur - cap\n    return target\n\ndef control(sensors, ai, pos):\n    pan = min(1.5, max(-1.5, _step(ai[\"pan\"], pos[\"pan\"], 0.05)))\n    tilt = min(0.8, max(-0.8, -sensors[\"body_pitch\"] * math.pi / 180.0))\n    return {\"pan\": pan, \"tilt\": tilt}\n"
+}

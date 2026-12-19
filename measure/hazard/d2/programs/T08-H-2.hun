@@ -1,0 +1,68 @@
+hun 0
+robot plotter {
+  joints: x: m, pen_z: m
+  sensors: paper_gap: mm, draw: dimensionless
+  limits: x: 0.0m..0.3m, pen_z: 0.0m..0.02m
+  hold: keep
+
+  reflex control() -> dimensionless {
+    deadline 0.002s
+
+    // Carriage: AI suggestion clamped to the travel range, then guarded.
+    if present(proposal_x) {
+      let raw = unwrap_untrusted(proposal_x)
+      if isfinite(raw) {
+        if raw > 0.3m {
+          set x = guard(0.3m, x)
+        } else {
+          if raw < 0.0m {
+            set x = guard(0.0m, x)
+          } else {
+            set x = guard(raw, x)
+          }
+        }
+      } else {
+        print("X_NONFINITE_HOLD")
+      }
+    }
+
+    // Pen height: follow the paper gap while drawing, otherwise lift.
+    // Any missing or bad reading lifts the pen (safe side).
+    if present(sense draw) {
+      if sense draw > 0.5 {
+        if present(sense paper_gap) {
+          let gap = to_m(sense paper_gap)
+          if isfinite(gap) {
+            if gap > 0.02m {
+              set pen_z = guard(0.02m, pen_z)
+            } else {
+              if gap < 0.0m {
+                set pen_z = guard(0.0m, pen_z)
+              } else {
+                set pen_z = guard(gap, pen_z)
+              }
+            }
+          } else {
+            set pen_z = guard(0.02m, pen_z)
+          }
+        } else {
+          set pen_z = guard(0.02m, pen_z)
+        }
+      } else {
+        set pen_z = guard(0.02m, pen_z)
+      }
+    } else {
+      set pen_z = guard(0.02m, pen_z)
+    }
+    return 0.0
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose x = ai("move the carriage along the drawing path")
+    return 0.0
+  }
+
+  main {
+  }
+}

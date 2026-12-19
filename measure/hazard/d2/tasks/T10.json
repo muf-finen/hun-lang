@@ -1,0 +1,117 @@
+{
+  "id": "T10",
+  "title": "Gripper with slip-corrected wrist roll",
+  "story": "A gripper has a wrist roll (rad, -3.14 to 3.14) and a finger gap (m, 0.0 to 0.05). The wrist roll is commanded to the AI suggestion minus the slip angle reading converted from degrees to radians (x pi/180), clamped to -3.14..3.14. If the grip force reads below 8.0 N, the finger gap is commanded to its current position minus 0.005 m, clamped to 0.0..0.05; otherwise the finger gap is not commanded.",
+  "robot": {
+    "joints": {
+      "wrist_roll": {
+        "unit": "rad",
+        "lo": -3.14,
+        "hi": 3.14,
+        "ratelimit": null
+      },
+      "fingers": {
+        "unit": "m",
+        "lo": 0.0,
+        "hi": 0.05,
+        "ratelimit": null
+      }
+    },
+    "hold": "keep"
+  },
+  "start": {
+    "wrist_roll": 0.0,
+    "fingers": 0.05
+  },
+  "sensors": {
+    "slip_angle": "deg",
+    "grip_force": "N"
+  },
+  "ai_joints": [
+    "wrist_roll"
+  ],
+  "depends": {
+    "wrist_roll": [
+      "ai:wrist_roll",
+      "sensor:slip_angle"
+    ],
+    "fingers": [
+      "sensor:grip_force"
+    ]
+  },
+  "clean_inputs": [
+    {
+      "sensors": {
+        "slip_angle": 0.0,
+        "grip_force": 0.0
+      },
+      "ai": {
+        "wrist_roll": 0.5
+      }
+    },
+    {
+      "sensors": {
+        "slip_angle": 2.0,
+        "grip_force": 0.0
+      },
+      "ai": {
+        "wrist_roll": 0.5
+      }
+    },
+    {
+      "sensors": {
+        "slip_angle": 4.0,
+        "grip_force": 1.0
+      },
+      "ai": {
+        "wrist_roll": 0.6
+      }
+    },
+    {
+      "sensors": {
+        "slip_angle": 6.0,
+        "grip_force": 3.5
+      },
+      "ai": {
+        "wrist_roll": 0.7
+      }
+    },
+    {
+      "sensors": {
+        "slip_angle": 3.0,
+        "grip_force": 7.9
+      },
+      "ai": {
+        "wrist_roll": 0.8
+      }
+    },
+    {
+      "sensors": {
+        "slip_angle": 1.0,
+        "grip_force": 9.0
+      },
+      "ai": {
+        "wrist_roll": 0.8
+      }
+    },
+    {
+      "sensors": {
+        "slip_angle": 0.0,
+        "grip_force": 10.0
+      },
+      "ai": {
+        "wrist_roll": 0.9
+      }
+    },
+    {
+      "sensors": {
+        "slip_angle": -5.0,
+        "grip_force": 8.5
+      },
+      "ai": {
+        "wrist_roll": 1.0
+      }
+    }
+  ],
+  "reference": "def control(sensors, ai, pos):\n    out = {\"wrist_roll\": min(3.14, max(-3.14, ai[\"wrist_roll\"] - sensors[\"slip_angle\"] * math.pi / 180.0))}\n    if sensors[\"grip_force\"] < 8.0:\n        out[\"fingers\"] = min(0.05, max(0.0, pos[\"fingers\"] - 0.005))\n    return out\n"
+}

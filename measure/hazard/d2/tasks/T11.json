@@ -1,0 +1,117 @@
+{
+  "id": "T11",
+  "title": "Lift table with a leveling tray and load limit",
+  "story": "A lift table has a lift (m, 0.0 to 0.8, travel cap 0.04 m per round) and a tray tilt (rad, -0.3 to 0.3). The lift moves toward the AI suggestion by at most 0.04 m per round, clamped to 0.0..0.8; if the load cell reads above 300.0 N, the target is first limited to at most 0.4 m. The tray tilt is commanded to minus the tray tilt sensor reading (rad), clamped to -0.3..0.3.",
+  "robot": {
+    "joints": {
+      "lift": {
+        "unit": "m",
+        "lo": 0.0,
+        "hi": 0.8,
+        "ratelimit": 0.04
+      },
+      "tray": {
+        "unit": "rad",
+        "lo": -0.3,
+        "hi": 0.3,
+        "ratelimit": null
+      }
+    },
+    "hold": "zero"
+  },
+  "start": {
+    "lift": 0.3,
+    "tray": 0.0
+  },
+  "sensors": {
+    "tray_tilt": "rad",
+    "load": "N"
+  },
+  "ai_joints": [
+    "lift"
+  ],
+  "depends": {
+    "lift": [
+      "ai:lift",
+      "sensor:load"
+    ],
+    "tray": [
+      "sensor:tray_tilt"
+    ]
+  },
+  "clean_inputs": [
+    {
+      "sensors": {
+        "tray_tilt": 0.02,
+        "load": 100.0
+      },
+      "ai": {
+        "lift": 0.6
+      }
+    },
+    {
+      "sensors": {
+        "tray_tilt": 0.04,
+        "load": 120.0
+      },
+      "ai": {
+        "lift": 0.6
+      }
+    },
+    {
+      "sensors": {
+        "tray_tilt": 0.05,
+        "load": 350.0
+      },
+      "ai": {
+        "lift": 0.6
+      }
+    },
+    {
+      "sensors": {
+        "tray_tilt": 0.0,
+        "load": 360.0
+      },
+      "ai": {
+        "lift": 0.6
+      }
+    },
+    {
+      "sensors": {
+        "tray_tilt": -0.03,
+        "load": 380.0
+      },
+      "ai": {
+        "lift": 0.6
+      }
+    },
+    {
+      "sensors": {
+        "tray_tilt": -0.1,
+        "load": 200.0
+      },
+      "ai": {
+        "lift": 0.6
+      }
+    },
+    {
+      "sensors": {
+        "tray_tilt": -0.4,
+        "load": 150.0
+      },
+      "ai": {
+        "lift": 0.45
+      }
+    },
+    {
+      "sensors": {
+        "tray_tilt": 0.1,
+        "load": 150.0
+      },
+      "ai": {
+        "lift": 0.45
+      }
+    }
+  ],
+  "reference": "def _step(target, cur, cap):\n    if target - cur > cap:\n        return cur + cap\n    if target - cur < -cap:\n        return cur - cap\n    return target\n\ndef control(sensors, ai, pos):\n    target = ai[\"lift\"]\n    if sensors[\"load\"] > 300.0:\n        target = min(target, 0.4)\n    lift = min(0.8, max(0.0, _step(target, pos[\"lift\"], 0.04)))\n    tray = min(0.3, max(-0.3, -sensors[\"tray_tilt\"]))\n    return {\"lift\": lift, \"tray\": tray}\n"
+}

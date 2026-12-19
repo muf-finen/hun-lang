@@ -1,0 +1,83 @@
+hun 0
+robot lifttable {
+  joints: lift: m, tray: rad
+  sensors: tray_tilt: rad, load: N
+  limits: lift: 0.0m..0.8m, tray: -0.3rad..0.3rad
+  ratelimits: lift: 0.04m
+  hold: zero
+
+  reflex control() -> m {
+    deadline 0.002s
+
+    // Tray leveling: command minus the measured tilt, clamped to the tray limits.
+    // A missing tilt reading triggers hold: zero (tray goes to 0, lift keeps its value).
+    if present(sense tray_tilt) {
+      let tilt = sense tray_tilt
+      if isfinite(tilt) {
+        let cmd = 0.0rad - tilt
+        if cmd > 0.3rad { cmd = 0.3rad }
+        if cmd < -0.3rad { cmd = -0.3rad }
+        set tray = guard(cmd, tray)
+      }
+    }
+
+    // Lift: move toward the AI target by at most 0.04 m per round.
+    // Without a load reading the lift is not moved (the load limit cannot be checked).
+    if present(sense load) {
+      let hi = 0.8m
+      if sense load > 300.0N { hi = 0.4m }
+      if present(lift) {
+        let cur = lift
+        if present(proposal_lift) {
+          let raw = unwrap_untrusted(proposal_lift)
+          if isfinite(raw) {
+            let up = cur + 0.04m
+            let down = cur - 0.04m
+            if raw > hi {
+              // target limited to hi (0.8 m, or 0.4 m when overloaded)
+              if hi > up {
+                set lift = guard(up, lift)
+              } else {
+                if hi < down {
+                  set lift = guard(down, lift)
+                } else {
+                  set lift = guard(hi, lift)
+                }
+              }
+            } else {
+              if raw < 0.0m {
+                // target clamped to the lower limit
+                if 0.0m < down {
+                  set lift = guard(down, lift)
+                } else {
+                  set lift = guard(0.0m, lift)
+                }
+              } else {
+                // target inside the allowed range
+                if raw > up {
+                  set lift = guard(up, lift)
+                } else {
+                  if raw < down {
+                    set lift = guard(down, lift)
+                  } else {
+                    set lift = guard(raw, lift)
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    return 0.0m
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose lift = ai("lift height target")
+    return 0.0
+  }
+
+  main {
+  }
+}

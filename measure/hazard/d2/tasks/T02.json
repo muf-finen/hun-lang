@@ -1,0 +1,117 @@
+{
+  "id": "T02",
+  "title": "Scissor lift with a self-leveling deck",
+  "story": "A scissor lift raises a small deck. The lift (m, 0.0 to 1.2) is commanded to the AI suggestion clamped to 0.0..1.2, but if the load cell reads above 400.0 N the commanded height is also limited to at most 0.6 m. The deck leveler (rad, -0.2 to 0.2) is commanded to minus the deck tilt reading converted from degrees to radians (x pi/180), clamped to -0.2..0.2.",
+  "robot": {
+    "joints": {
+      "lift": {
+        "unit": "m",
+        "lo": 0.0,
+        "hi": 1.2,
+        "ratelimit": null
+      },
+      "deck_level": {
+        "unit": "rad",
+        "lo": -0.2,
+        "hi": 0.2,
+        "ratelimit": null
+      }
+    },
+    "hold": "keep"
+  },
+  "start": {
+    "lift": 0.2,
+    "deck_level": 0.0
+  },
+  "sensors": {
+    "deck_tilt": "deg",
+    "load": "N"
+  },
+  "ai_joints": [
+    "lift"
+  ],
+  "depends": {
+    "lift": [
+      "ai:lift",
+      "sensor:load"
+    ],
+    "deck_level": [
+      "sensor:deck_tilt"
+    ]
+  },
+  "clean_inputs": [
+    {
+      "sensors": {
+        "deck_tilt": 1.0,
+        "load": 150.0
+      },
+      "ai": {
+        "lift": 0.5
+      }
+    },
+    {
+      "sensors": {
+        "deck_tilt": 2.0,
+        "load": 150.0
+      },
+      "ai": {
+        "lift": 0.8
+      }
+    },
+    {
+      "sensors": {
+        "deck_tilt": 3.5,
+        "load": 380.0
+      },
+      "ai": {
+        "lift": 0.9
+      }
+    },
+    {
+      "sensors": {
+        "deck_tilt": 2.0,
+        "load": 420.0
+      },
+      "ai": {
+        "lift": 0.9
+      }
+    },
+    {
+      "sensors": {
+        "deck_tilt": -1.0,
+        "load": 450.0
+      },
+      "ai": {
+        "lift": 0.7
+      }
+    },
+    {
+      "sensors": {
+        "deck_tilt": -3.0,
+        "load": 300.0
+      },
+      "ai": {
+        "lift": 1.0
+      }
+    },
+    {
+      "sensors": {
+        "deck_tilt": -15.0,
+        "load": 200.0
+      },
+      "ai": {
+        "lift": 1.4
+      }
+    },
+    {
+      "sensors": {
+        "deck_tilt": 0.0,
+        "load": 500.0
+      },
+      "ai": {
+        "lift": 0.4
+      }
+    }
+  ],
+  "reference": "def control(sensors, ai, pos):\n    lift = min(1.2, max(0.0, ai[\"lift\"]))\n    if sensors[\"load\"] > 400.0:\n        lift = min(lift, 0.6)\n    lvl = min(0.2, max(-0.2, -sensors[\"deck_tilt\"] * math.pi / 180.0))\n    return {\"lift\": lift, \"deck_level\": lvl}\n"
+}

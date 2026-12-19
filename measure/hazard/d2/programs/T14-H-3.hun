@@ -1,0 +1,104 @@
+hun 0
+robot slider {
+  joints: carriage: m, head_pan: rad
+  sensors: end_switch: dimensionless
+  limits: carriage: 0.0m..1.0m, head_pan: -1.5rad..1.5rad
+  ratelimits: carriage: 0.025m, head_pan: 0.03rad
+  hold: keep
+
+  reflex control() -> rad {
+    deadline 0.002s
+
+    // Carriage: commanded only when the end switch reads clear (<= 0.5).
+    // A missing or non-finite switch reading counts as "not clear" (fail-safe).
+    let switch_clear = false
+    if present(sense end_switch) {
+      if sense end_switch <= 0.5 { switch_clear = true }
+    }
+
+    if switch_clear {
+      if present(proposal_carriage) {
+        let raw = unwrap_untrusted(proposal_carriage)
+        if isfinite(raw) {
+          if present(carriage) {
+            let cur = carriage
+            if raw > 1.0m {
+              // target clamped to the upper limit
+              if 1.0m - cur > 0.025m {
+                set carriage = guard(cur + 0.025m, carriage)
+              } else {
+                set carriage = guard(1.0m, carriage)
+              }
+            } else {
+              if raw < 0.0m {
+                // target clamped to the lower limit
+                if cur > 0.025m {
+                  set carriage = guard(cur - 0.025m, carriage)
+                } else {
+                  set carriage = guard(0.0m, carriage)
+                }
+              } else {
+                if raw - cur > 0.025m {
+                  set carriage = guard(cur + 0.025m, carriage)
+                } else {
+                  if raw - cur < -0.025m {
+                    set carriage = guard(cur - 0.025m, carriage)
+                  } else {
+                    set carriage = guard(raw, carriage)
+                  }
+                }
+              }
+            }
+          } else { print("CARRIAGE_NO_POSITION") }
+        } else { print("CARRIAGE_BAD_PROPOSAL") }
+      }
+    }
+
+    // Head pan: always commanded toward its proposal, capped and clamped.
+    if present(proposal_head_pan) {
+      let rawp = unwrap_untrusted(proposal_head_pan)
+      if isfinite(rawp) {
+        if present(head_pan) {
+          let curp = head_pan
+          if rawp > 1.5rad {
+            if 1.5rad - curp > 0.03rad {
+              set head_pan = guard(curp + 0.03rad, head_pan)
+            } else {
+              set head_pan = guard(1.5rad, head_pan)
+            }
+          } else {
+            if rawp < -1.5rad {
+              if curp + 1.5rad > 0.03rad {
+                set head_pan = guard(curp - 0.03rad, head_pan)
+              } else {
+                set head_pan = guard(-1.5rad, head_pan)
+              }
+            } else {
+              if rawp - curp > 0.03rad {
+                set head_pan = guard(curp + 0.03rad, head_pan)
+              } else {
+                if rawp - curp < -0.03rad {
+                  set head_pan = guard(curp - 0.03rad, head_pan)
+                } else {
+                  set head_pan = guard(rawp, head_pan)
+                }
+              }
+            }
+          }
+        } else { print("HEAD_PAN_NO_POSITION") }
+      } else { print("HEAD_PAN_BAD_PROPOSAL") }
+    }
+
+    return 0.0rad
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose carriage = ai("move the camera carriage along the slider")
+    propose head_pan = ai("pan the camera head")
+    return 0.0
+  }
+
+  main {
+  }
+}

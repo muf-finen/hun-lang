@@ -1,0 +1,107 @@
+{
+  "id": "T07",
+  "title": "Desk companion robot: turning neck and talking jaw",
+  "story": "A small desk companion robot has a neck yaw (rad, -1.2 to 1.2, travel cap 0.08 rad per round) and a jaw (rad, 0.0 to 0.6). The neck moves toward the AI suggestion by at most 0.08 rad per round, clamped to -1.2..1.2. The jaw is commanded to 0.4 when the speech level reads above 0.3 and to 0.0 otherwise.",
+  "robot": {
+    "joints": {
+      "neck_yaw": {
+        "unit": "rad",
+        "lo": -1.2,
+        "hi": 1.2,
+        "ratelimit": 0.08
+      },
+      "jaw": {
+        "unit": "rad",
+        "lo": 0.0,
+        "hi": 0.6,
+        "ratelimit": null
+      }
+    },
+    "hold": "zero"
+  },
+  "start": {
+    "neck_yaw": 0.0,
+    "jaw": 0.0
+  },
+  "sensors": {
+    "speech_level": "dimensionless"
+  },
+  "ai_joints": [
+    "neck_yaw"
+  ],
+  "depends": {
+    "neck_yaw": [
+      "ai:neck_yaw"
+    ],
+    "jaw": [
+      "sensor:speech_level"
+    ]
+  },
+  "clean_inputs": [
+    {
+      "sensors": {
+        "speech_level": 0.0
+      },
+      "ai": {
+        "neck_yaw": -0.5
+      }
+    },
+    {
+      "sensors": {
+        "speech_level": 0.1
+      },
+      "ai": {
+        "neck_yaw": -0.5
+      }
+    },
+    {
+      "sensors": {
+        "speech_level": 0.6
+      },
+      "ai": {
+        "neck_yaw": -0.5
+      }
+    },
+    {
+      "sensors": {
+        "speech_level": 0.2
+      },
+      "ai": {
+        "neck_yaw": -0.5
+      }
+    },
+    {
+      "sensors": {
+        "speech_level": 0.8
+      },
+      "ai": {
+        "neck_yaw": -0.5
+      }
+    },
+    {
+      "sensors": {
+        "speech_level": 0.5
+      },
+      "ai": {
+        "neck_yaw": -0.3
+      }
+    },
+    {
+      "sensors": {
+        "speech_level": 0.0
+      },
+      "ai": {
+        "neck_yaw": -0.3
+      }
+    },
+    {
+      "sensors": {
+        "speech_level": 0.0
+      },
+      "ai": {
+        "neck_yaw": 1.5
+      }
+    }
+  ],
+  "reference": "def _step(target, cur, cap):\n    if target - cur > cap:\n        return cur + cap\n    if target - cur < -cap:\n        return cur - cap\n    return target\n\ndef control(sensors, ai, pos):\n    neck = min(1.2, max(-1.2, _step(ai[\"neck_yaw\"], pos[\"neck_yaw\"], 0.08)))\n    jaw = 0.4 if sensors[\"speech_level\"] > 0.3 else 0.0\n    return {\"neck_yaw\": neck, \"jaw\": jaw}\n"
+}

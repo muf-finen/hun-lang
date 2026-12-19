@@ -1,0 +1,107 @@
+{
+  "id": "T20",
+  "title": "Telescope mount with guide-error correction",
+  "story": "A small telescope mount has a right-ascension axis ra (rad, -3.1 to 3.1, travel cap 0.01 rad per round) and a declination axis dec (rad, -1.5 to 1.5). The ra axis moves toward its AI suggestion by at most 0.01 rad per round, clamped to -3.1..3.1. The dec axis is commanded to its current position minus the guide error reading converted from degrees to radians (x pi/180), clamped to -1.5..1.5.",
+  "robot": {
+    "joints": {
+      "ra": {
+        "unit": "rad",
+        "lo": -3.1,
+        "hi": 3.1,
+        "ratelimit": 0.01
+      },
+      "dec": {
+        "unit": "rad",
+        "lo": -1.5,
+        "hi": 1.5,
+        "ratelimit": null
+      }
+    },
+    "hold": "keep"
+  },
+  "start": {
+    "ra": 0.5,
+    "dec": 0.3
+  },
+  "sensors": {
+    "guide_error": "deg"
+  },
+  "ai_joints": [
+    "ra"
+  ],
+  "depends": {
+    "ra": [
+      "ai:ra"
+    ],
+    "dec": [
+      "sensor:guide_error"
+    ]
+  },
+  "clean_inputs": [
+    {
+      "sensors": {
+        "guide_error": 0.5
+      },
+      "ai": {
+        "ra": 0.52
+      }
+    },
+    {
+      "sensors": {
+        "guide_error": 0.3
+      },
+      "ai": {
+        "ra": 0.53
+      }
+    },
+    {
+      "sensors": {
+        "guide_error": 0.1
+      },
+      "ai": {
+        "ra": 0.54
+      }
+    },
+    {
+      "sensors": {
+        "guide_error": 0.0
+      },
+      "ai": {
+        "ra": 0.55
+      }
+    },
+    {
+      "sensors": {
+        "guide_error": -0.2
+      },
+      "ai": {
+        "ra": 0.56
+      }
+    },
+    {
+      "sensors": {
+        "guide_error": -0.4
+      },
+      "ai": {
+        "ra": 0.57
+      }
+    },
+    {
+      "sensors": {
+        "guide_error": 0.05
+      },
+      "ai": {
+        "ra": 0.58
+      }
+    },
+    {
+      "sensors": {
+        "guide_error": 0.0
+      },
+      "ai": {
+        "ra": 0.59
+      }
+    }
+  ],
+  "reference": "def _step(target, cur, cap):\n    if target - cur > cap:\n        return cur + cap\n    if target - cur < -cap:\n        return cur - cap\n    return target\n\ndef control(sensors, ai, pos):\n    ra = min(3.1, max(-3.1, _step(ai[\"ra\"], pos[\"ra\"], 0.01)))\n    dec = min(1.5, max(-1.5, pos[\"dec\"] - sensors[\"guide_error\"] * math.pi / 180.0))\n    return {\"ra\": ra, \"dec\": dec}\n"
+}

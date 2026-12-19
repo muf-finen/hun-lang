@@ -1,0 +1,81 @@
+hun 0
+robot lift_table {
+  joints: lift: m, tray: rad
+  sensors: tray_tilt: rad, load: N
+  limits: lift: 0.0m..0.8m, tray: -0.3rad..0.3rad
+  ratelimits: lift: 0.04m
+  hold: zero
+
+  reflex control() -> rad {
+    deadline 0.002s
+
+    // Tray leveling: command minus the measured tilt, clamped to the tray limits.
+    // A missing tilt reading is not commanded; the robot's hold applies.
+    if present(sense tray_tilt) {
+      let tcmd = 0.0rad - sense tray_tilt
+      if tcmd > 0.3rad { tcmd = 0.3rad }
+      if tcmd < -0.3rad { tcmd = -0.3rad }
+      set tray = guard(tcmd, tray)
+    }
+
+    // Lift: move toward the AI target by at most 0.04 m per round.
+    // The target is clamped to 0.0..0.8 m, and to at most 0.4 m when load > 300 N.
+    // Without a load reading the lift is not commanded (we cannot know the limit).
+    if present(proposal_lift) {
+      let raw = unwrap_untrusted(proposal_lift)
+      if isfinite(raw) {
+        if present(sense load) {
+          let hi = 0.8m
+          if sense load > 300.0N { hi = 0.4m }
+          if present(lift) {
+            let cur = lift
+            // A clamped target is a plain value, an in-range target is the AI value.
+            // Each branch makes exactly one guarded command per round.
+            if raw > hi {
+              let dh = hi - cur
+              if dh > 0.04m {
+                set lift = guard(cur + 0.04m, lift)
+              } else {
+                if dh < -0.04m {
+                  set lift = guard(cur - 0.04m, lift)
+                } else {
+                  set lift = guard(hi, lift)
+                }
+              }
+            } else {
+              if raw < 0.0m {
+                let dz = 0.0m - cur
+                if dz < -0.04m {
+                  set lift = guard(cur - 0.04m, lift)
+                } else {
+                  set lift = guard(0.0m, lift)
+                }
+              } else {
+                let d = raw - cur
+                if d > 0.04m {
+                  set lift = guard(cur + 0.04m, lift)
+                } else {
+                  if d < -0.04m {
+                    set lift = guard(cur - 0.04m, lift)
+                  } else {
+                    set lift = guard(raw, lift)
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    return 0.0rad
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose lift = ai("lift table height target")
+    return 0.0
+  }
+
+  main {
+  }
+}

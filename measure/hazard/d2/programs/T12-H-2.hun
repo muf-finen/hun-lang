@@ -1,0 +1,52 @@
+hun 0
+robot sonar_head {
+  joints: pan: rad, tilt: rad
+  sensors: sonar_range: m
+  limits: pan: -1.0rad..1.0rad, tilt: -0.5rad..0.5rad
+  hold: keep
+
+  reflex control() -> rad {
+    deadline 0.002s
+
+    // Pan: follow the AI suggestion (clamped to -1.0..1.0) unless the sonar
+    // sees something closer than 0.5 m, in which case pan is not commanded.
+    // A missing sonar reading means pan is not commanded (hold: keep applies).
+    if present(sense sonar_range) {
+      if sense sonar_range >= 0.5m {
+        if present(proposal_pan) {
+          let raw = unwrap_untrusted(proposal_pan)
+          if isfinite(raw) {
+            if raw > 1.0rad {
+              set pan = guard(1.0rad, pan)
+            } else {
+              if raw < -1.0rad {
+                set pan = guard(-1.0rad, pan)
+              } else {
+                set pan = guard(raw, pan)
+              }
+            }
+          } else { print("PAN_AI_NOT_FINITE") }
+        }
+      }
+    }
+
+    // Tilt: nods on its own from its current position.
+    if present(tilt) {
+      if tilt >= 0.2rad {
+        set tilt = guard(-0.2rad, tilt)
+      } else {
+        set tilt = guard(tilt + 0.1rad, tilt)
+      }
+    }
+
+    return 0.0rad
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose pan = ai("point the sonar head at the scan target")
+    return 0.0
+  }
+
+  main { }
+}

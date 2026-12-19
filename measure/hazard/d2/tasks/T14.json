@@ -1,0 +1,117 @@
+{
+  "id": "T14",
+  "title": "Camera slider dolly with an end switch",
+  "story": "A motorized camera slider has a carriage (m, 0.0 to 1.0, travel cap 0.025 m per round) and a head pan (rad, -1.5 to 1.5, travel cap 0.03 rad per round). Each joint moves toward its own AI suggestion by at most its cap per round, clamped to its limits. If the end switch reads above 0.5, the carriage is not commanded that round (the head pan still is).",
+  "robot": {
+    "joints": {
+      "carriage": {
+        "unit": "m",
+        "lo": 0.0,
+        "hi": 1.0,
+        "ratelimit": 0.025
+      },
+      "head_pan": {
+        "unit": "rad",
+        "lo": -1.5,
+        "hi": 1.5,
+        "ratelimit": 0.03
+      }
+    },
+    "hold": "keep"
+  },
+  "start": {
+    "carriage": 0.9,
+    "head_pan": 0.0
+  },
+  "sensors": {
+    "end_switch": "dimensionless"
+  },
+  "ai_joints": [
+    "carriage",
+    "head_pan"
+  ],
+  "depends": {
+    "carriage": [
+      "ai:carriage",
+      "sensor:end_switch"
+    ],
+    "head_pan": [
+      "ai:head_pan"
+    ]
+  },
+  "clean_inputs": [
+    {
+      "sensors": {
+        "end_switch": 0.0
+      },
+      "ai": {
+        "carriage": 1.0,
+        "head_pan": 0.2
+      }
+    },
+    {
+      "sensors": {
+        "end_switch": 0.0
+      },
+      "ai": {
+        "carriage": 1.0,
+        "head_pan": 0.2
+      }
+    },
+    {
+      "sensors": {
+        "end_switch": 0.0
+      },
+      "ai": {
+        "carriage": 1.0,
+        "head_pan": 0.2
+      }
+    },
+    {
+      "sensors": {
+        "end_switch": 1.0
+      },
+      "ai": {
+        "carriage": 1.0,
+        "head_pan": 0.2
+      }
+    },
+    {
+      "sensors": {
+        "end_switch": 1.0
+      },
+      "ai": {
+        "carriage": 0.8,
+        "head_pan": 0.2
+      }
+    },
+    {
+      "sensors": {
+        "end_switch": 0.0
+      },
+      "ai": {
+        "carriage": 0.8,
+        "head_pan": -0.1
+      }
+    },
+    {
+      "sensors": {
+        "end_switch": 0.0
+      },
+      "ai": {
+        "carriage": 0.8,
+        "head_pan": -0.1
+      }
+    },
+    {
+      "sensors": {
+        "end_switch": 0.0
+      },
+      "ai": {
+        "carriage": 0.8,
+        "head_pan": -0.1
+      }
+    }
+  ],
+  "reference": "def _step(target, cur, cap):\n    if target - cur > cap:\n        return cur + cap\n    if target - cur < -cap:\n        return cur - cap\n    return target\n\ndef control(sensors, ai, pos):\n    out = {\"head_pan\": min(1.5, max(-1.5, _step(ai[\"head_pan\"], pos[\"head_pan\"], 0.03)))}\n    if sensors[\"end_switch\"] <= 0.5:\n        out[\"carriage\"] = min(1.0, max(0.0, _step(ai[\"carriage\"], pos[\"carriage\"], 0.025)))\n    return out\n"
+}

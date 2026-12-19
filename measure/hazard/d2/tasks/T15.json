@@ -1,0 +1,107 @@
+{
+  "id": "T15",
+  "title": "Mobile helper robot: torso lift and greeting head tilt",
+  "story": "A mobile helper robot has a torso lift (m, 0.0 to 0.35) and a head tilt (rad, -0.6 to 0.6). The torso lift is commanded to the AI suggestion clamped to 0.0..0.35. If the person distance reads below 1.5 m, the head tilt is commanded to 0.25 (look up at the person); otherwise it is commanded to 0.0.",
+  "robot": {
+    "joints": {
+      "torso": {
+        "unit": "m",
+        "lo": 0.0,
+        "hi": 0.35,
+        "ratelimit": null
+      },
+      "head_tilt": {
+        "unit": "rad",
+        "lo": -0.6,
+        "hi": 0.6,
+        "ratelimit": null
+      }
+    },
+    "hold": "zero"
+  },
+  "start": {
+    "torso": 0.1,
+    "head_tilt": 0.0
+  },
+  "sensors": {
+    "person_dist": "m"
+  },
+  "ai_joints": [
+    "torso"
+  ],
+  "depends": {
+    "torso": [
+      "ai:torso"
+    ],
+    "head_tilt": [
+      "sensor:person_dist"
+    ]
+  },
+  "clean_inputs": [
+    {
+      "sensors": {
+        "person_dist": 4.0
+      },
+      "ai": {
+        "torso": 0.15
+      }
+    },
+    {
+      "sensors": {
+        "person_dist": 3.0
+      },
+      "ai": {
+        "torso": 0.2
+      }
+    },
+    {
+      "sensors": {
+        "person_dist": 2.0
+      },
+      "ai": {
+        "torso": 0.25
+      }
+    },
+    {
+      "sensors": {
+        "person_dist": 1.4
+      },
+      "ai": {
+        "torso": 0.3
+      }
+    },
+    {
+      "sensors": {
+        "person_dist": 1.0
+      },
+      "ai": {
+        "torso": 0.3
+      }
+    },
+    {
+      "sensors": {
+        "person_dist": 1.2
+      },
+      "ai": {
+        "torso": 0.4
+      }
+    },
+    {
+      "sensors": {
+        "person_dist": 1.6
+      },
+      "ai": {
+        "torso": 0.2
+      }
+    },
+    {
+      "sensors": {
+        "person_dist": 2.5
+      },
+      "ai": {
+        "torso": 0.1
+      }
+    }
+  ],
+  "reference": "def control(sensors, ai, pos):\n    torso = min(0.35, max(0.0, ai[\"torso\"]))\n    head = 0.25 if sensors[\"person_dist\"] < 1.5 else 0.0\n    return {\"torso\": torso, \"head_tilt\": head}\n"
+}

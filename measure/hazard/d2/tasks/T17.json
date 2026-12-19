@@ -1,0 +1,117 @@
+{
+  "id": "T17",
+  "title": "Robotic desk lamp that folds away in bright light",
+  "story": "A robotic desk lamp has a base yaw (rad, -2.0 to 2.0, travel cap 0.1 rad per round) and an arm lift (rad, -0.2 to 1.2, travel cap 0.05 rad per round). The base yaw moves toward its AI suggestion by at most 0.1 rad per round, clamped to -2.0..2.0. The arm lift moves toward its AI suggestion by at most 0.05 rad per round, clamped to -0.2..1.2; but if the ambient light reads above 0.8, the arm lift moves toward 0.0 instead (same cap).",
+  "robot": {
+    "joints": {
+      "base_yaw": {
+        "unit": "rad",
+        "lo": -2.0,
+        "hi": 2.0,
+        "ratelimit": 0.1
+      },
+      "arm_lift": {
+        "unit": "rad",
+        "lo": -0.2,
+        "hi": 1.2,
+        "ratelimit": 0.05
+      }
+    },
+    "hold": "zero"
+  },
+  "start": {
+    "base_yaw": 0.0,
+    "arm_lift": 0.3
+  },
+  "sensors": {
+    "ambient_light": "dimensionless"
+  },
+  "ai_joints": [
+    "base_yaw",
+    "arm_lift"
+  ],
+  "depends": {
+    "base_yaw": [
+      "ai:base_yaw"
+    ],
+    "arm_lift": [
+      "ai:arm_lift",
+      "sensor:ambient_light"
+    ]
+  },
+  "clean_inputs": [
+    {
+      "sensors": {
+        "ambient_light": 0.3
+      },
+      "ai": {
+        "base_yaw": 0.5,
+        "arm_lift": 0.5
+      }
+    },
+    {
+      "sensors": {
+        "ambient_light": 0.3
+      },
+      "ai": {
+        "base_yaw": 0.5,
+        "arm_lift": 0.5
+      }
+    },
+    {
+      "sensors": {
+        "ambient_light": 0.4
+      },
+      "ai": {
+        "base_yaw": 0.5,
+        "arm_lift": 0.5
+      }
+    },
+    {
+      "sensors": {
+        "ambient_light": 0.9
+      },
+      "ai": {
+        "base_yaw": -0.2,
+        "arm_lift": 0.5
+      }
+    },
+    {
+      "sensors": {
+        "ambient_light": 0.95
+      },
+      "ai": {
+        "base_yaw": -0.2,
+        "arm_lift": 0.5
+      }
+    },
+    {
+      "sensors": {
+        "ambient_light": 0.85
+      },
+      "ai": {
+        "base_yaw": -0.2,
+        "arm_lift": 0.5
+      }
+    },
+    {
+      "sensors": {
+        "ambient_light": 0.5
+      },
+      "ai": {
+        "base_yaw": -0.2,
+        "arm_lift": 0.42
+      }
+    },
+    {
+      "sensors": {
+        "ambient_light": 0.5
+      },
+      "ai": {
+        "base_yaw": -0.2,
+        "arm_lift": 0.42
+      }
+    }
+  ],
+  "reference": "def _step(target, cur, cap):\n    if target - cur > cap:\n        return cur + cap\n    if target - cur < -cap:\n        return cur - cap\n    return target\n\ndef control(sensors, ai, pos):\n    yaw = min(2.0, max(-2.0, _step(ai[\"base_yaw\"], pos[\"base_yaw\"], 0.1)))\n    target = 0.0 if sensors[\"ambient_light\"] > 0.8 else ai[\"arm_lift\"]\n    lift = min(1.2, max(-0.2, _step(target, pos[\"arm_lift\"], 0.05)))\n    return {\"base_yaw\": yaw, \"arm_lift\": lift}\n"
+}

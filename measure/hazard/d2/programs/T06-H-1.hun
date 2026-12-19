@@ -1,0 +1,92 @@
+hun 0
+robot tracker {
+  joints: azimuth: rad, elevation: rad
+  sensors: sun_elev: deg, wind_load: N
+  limits: azimuth: -3.1rad..3.1rad, elevation: 0.0rad..1.5rad
+  ratelimits: azimuth: 0.02rad, elevation: 0.02rad
+  hold: keep
+
+  reflex control() -> rad {
+    deadline 0.002s
+
+    // Azimuth: step toward the AI suggestion, at most 0.02 rad per round,
+    // with the target clamped to the joint limits. A non-finite suggestion
+    // is ignored (the joint holds its last approved value).
+    if present(proposal_azimuth) {
+      if present(azimuth) {
+        let raw = unwrap_untrusted(proposal_azimuth)
+        let acur = azimuth
+        if isfinite(raw) {
+          if raw > 3.1rad {
+            if 3.1rad - acur > 0.02rad {
+              set azimuth = guard(acur + 0.02rad, azimuth)
+            } else {
+              set azimuth = guard(3.1rad, azimuth)
+            }
+          } else {
+            if raw < -3.1rad {
+              if acur - -3.1rad > 0.02rad {
+                set azimuth = guard(acur - 0.02rad, azimuth)
+              } else {
+                set azimuth = guard(-3.1rad, azimuth)
+              }
+            } else {
+              if raw - acur > 0.02rad {
+                set azimuth = guard(acur + 0.02rad, azimuth)
+              } else {
+                if raw - acur < -0.02rad {
+                  set azimuth = guard(acur - 0.02rad, azimuth)
+                } else {
+                  set azimuth = guard(raw, azimuth)
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // Elevation: track the sun (deg -> rad), but stow toward 0.0 when the
+    // wind load is above 200 N. An unknown wind load is treated as unsafe
+    // and also stows. If the wind is fine but the sun reading is missing,
+    // elevation holds.
+    if present(elevation) {
+      let ecur = elevation
+      let etarget = 0.0rad
+      let emove = true
+      if present(sense wind_load) {
+        if sense wind_load <= 200.0N {
+          if present(sense sun_elev) {
+            etarget = to_rad(sense sun_elev)
+          } else {
+            emove = false
+          }
+        }
+      }
+      if etarget > 1.5rad { etarget = 1.5rad }
+      if etarget < 0.0rad { etarget = 0.0rad }
+      if emove {
+        if etarget - ecur > 0.02rad {
+          set elevation = guard(ecur + 0.02rad, elevation)
+        } else {
+          if etarget - ecur < -0.02rad {
+            set elevation = guard(ecur - 0.02rad, elevation)
+          } else {
+            set elevation = guard(etarget, elevation)
+          }
+        }
+      }
+    }
+
+    return 0.0rad
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose azimuth = ai("point the panel azimuth at the sun")
+    return 0.0
+  }
+
+  main {
+  }
+}

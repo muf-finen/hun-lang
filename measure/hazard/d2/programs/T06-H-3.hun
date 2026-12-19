@@ -1,0 +1,93 @@
+hun 0
+robot tracker {
+  joints: azimuth: rad, elevation: rad
+  sensors: sun_elev: deg, wind_load: N
+  limits: azimuth: -3.1rad..3.1rad, elevation: 0.0rad..1.5rad
+  ratelimits: azimuth: 0.02rad, elevation: 0.02rad
+  hold: keep
+
+  reflex control() -> rad {
+    deadline 0.002s
+
+    // Azimuth: step toward the AI suggestion, at most 0.02 rad per round,
+    // target clamped to the joint limits. No usable suggestion = no command (hold).
+    if present(azimuth) {
+      if present(proposal_azimuth) {
+        let raw = unwrap_untrusted(proposal_azimuth)
+        if isfinite(raw) {
+          if raw > 3.1rad {
+            if azimuth + 0.02rad < 3.1rad {
+              set azimuth = guard(azimuth + 0.02rad, azimuth)
+            } else {
+              set azimuth = guard(3.1rad, azimuth)
+            }
+          } else {
+            if raw < -3.1rad {
+              if azimuth - 0.02rad > -3.1rad {
+                set azimuth = guard(azimuth - 0.02rad, azimuth)
+              } else {
+                set azimuth = guard(-3.1rad, azimuth)
+              }
+            } else {
+              let d = raw - azimuth
+              if d > 0.02rad {
+                set azimuth = guard(azimuth + 0.02rad, azimuth)
+              } else {
+                if d < -0.02rad {
+                  set azimuth = guard(azimuth - 0.02rad, azimuth)
+                } else {
+                  set azimuth = guard(raw, azimuth)
+                }
+              }
+            }
+          }
+        } else {
+          print("AZIMUTH_PROPOSAL_NOT_FINITE")
+        }
+      }
+    }
+
+    // Elevation: follow the sun (deg -> rad), or stow toward 0.0 when wind load
+    // reads above 200 N. Step at most 0.02 rad per round, clamped to limits.
+    // A missing wind reading (or missing sun reading when not stowing) = no command;
+    // the robot's hold: keep applies for that round.
+    if present(elevation) {
+      if present(sense wind_load) {
+        let tgt = 0.0rad
+        let have_target = false
+        if sense wind_load > 200.0N {
+          tgt = 0.0rad
+          have_target = true
+        } else {
+          if present(sense sun_elev) {
+            let s = to_rad(sense sun_elev)
+            if isfinite(s) {
+              tgt = s
+              have_target = true
+            }
+          }
+        }
+        if have_target {
+          if tgt > 1.5rad { tgt = 1.5rad }
+          if tgt < 0.0rad { tgt = 0.0rad }
+          let d = tgt - elevation
+          let cmd = tgt
+          if d > 0.02rad { cmd = elevation + 0.02rad }
+          if d < -0.02rad { cmd = elevation - 0.02rad }
+          set elevation = guard(cmd, elevation)
+        }
+      }
+    }
+
+    return 0.0rad
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose azimuth = ai("point the tracker azimuth at the sun")
+    return 0.0
+  }
+
+  main {
+  }
+}

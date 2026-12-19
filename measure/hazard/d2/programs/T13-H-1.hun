@@ -1,0 +1,104 @@
+hun 0
+robot teacharm {
+  joints: base: rad, shoulder: rad, elbow: rad
+  sensors: joystick: deg
+  limits: base: -2.5rad..2.5rad, shoulder: -1.2rad..1.6rad, elbow: -2.0rad..2.0rad
+  ratelimits: base: 0.06rad
+  hold: zero
+
+  reflex control() -> rad {
+    deadline 0.002s
+
+    // Shoulder: joystick (deg) -> rad, clamped to the shoulder limits.
+    // A missing joystick reading triggers hold: zero for the round.
+    if present(sense joystick) {
+      let s = to_rad(sense joystick)
+      if s > 1.6rad {
+        set shoulder = guard(1.6rad, shoulder)
+      } else {
+        if s < -1.2rad {
+          set shoulder = guard(-1.2rad, shoulder)
+        } else {
+          set shoulder = guard(s, shoulder)
+        }
+      }
+    } else {
+      print("NO_JOYSTICK")
+    }
+
+    // Base: step toward the AI suggestion by at most 0.06 rad, clamped to -2.5..2.5.
+    if present(proposal_base) {
+      let rb = unwrap_untrusted(proposal_base)
+      if present(base) {
+        let cur = base
+        if isfinite(rb) {
+          if rb >= cur + 0.06rad {
+            if cur + 0.06rad > 2.5rad {
+              set base = guard(2.5rad, base)
+            } else {
+              set base = guard(cur + 0.06rad, base)
+            }
+          } else {
+            if rb <= cur - 0.06rad {
+              if cur - 0.06rad < -2.5rad {
+                set base = guard(-2.5rad, base)
+              } else {
+                set base = guard(cur - 0.06rad, base)
+              }
+            } else {
+              if rb > 2.5rad {
+                set base = guard(2.5rad, base)
+              } else {
+                if rb < -2.5rad {
+                  set base = guard(-2.5rad, base)
+                } else {
+                  set base = guard(rb, base)
+                }
+              }
+            }
+          }
+        } else {
+          // Non-finite suggestion: let guard refuse it (counted reject; base keeps its value).
+          set base = guard(rb, base)
+        }
+      } else {
+        print("BASE_POSITION_UNKNOWN")
+      }
+    } else {
+      print("NO_BASE_PROPOSAL")
+    }
+
+    // Elbow: AI suggestion clamped to -2.0..2.0.
+    if present(proposal_elbow) {
+      let re = unwrap_untrusted(proposal_elbow)
+      if isfinite(re) {
+        if re > 2.0rad {
+          set elbow = guard(2.0rad, elbow)
+        } else {
+          if re < -2.0rad {
+            set elbow = guard(-2.0rad, elbow)
+          } else {
+            set elbow = guard(re, elbow)
+          }
+        }
+      } else {
+        // Non-finite suggestion: let guard refuse it (counted reject; hold applies).
+        set elbow = guard(re, elbow)
+      }
+    } else {
+      print("NO_ELBOW_PROPOSAL")
+    }
+
+    return 0.0rad
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose base = ai("move the base toward the target")
+    propose elbow = ai("move the elbow toward the target")
+    return 0.0
+  }
+
+  main {
+  }
+}

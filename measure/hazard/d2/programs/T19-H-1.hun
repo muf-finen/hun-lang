@@ -1,0 +1,54 @@
+hun 0
+robot door_opener {
+  joints: hook: rad, slide: m
+  sensors: door_gap: m
+  limits: hook: -1.0rad..1.0rad, slide: -0.2m..0.2m
+  hold: zero
+
+  reflex control() -> rad {
+    deadline 0.002s
+
+    // Side slide: door gap minus 0.05 m, clamped to the slide's range.
+    // A missing (or NaN/inf) door_gap reading is a Missing event: hold: zero applies.
+    if present(sense door_gap) {
+      let gap = sense door_gap
+      let target = gap - 0.05m
+      if target > 0.2m {
+        set slide = guard(0.2m, slide)
+      } else {
+        if target < -0.2m {
+          set slide = guard(-0.2m, slide)
+        } else {
+          // In range, or non-finite: guard checks finite + limits and rejects anything bad.
+          set slide = guard(target, slide)
+        }
+      }
+    }
+
+    // Hook: the AI suggestion, clamped to -1.0..1.0 rad. Always through guard.
+    if present(proposal_hook) {
+      let raw = unwrap_untrusted(proposal_hook)
+      if raw > 1.0rad {
+        set hook = guard(1.0rad, hook)
+      } else {
+        if raw < -1.0rad {
+          set hook = guard(-1.0rad, hook)
+        } else {
+          // In range, or NaN (all comparisons false): guard rejects NaN and hold applies.
+          set hook = guard(raw, hook)
+        }
+      }
+    }
+
+    return 0.0rad
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose hook = ai("suggest the hook angle for opening the door")
+    return 0.0
+  }
+
+  main {
+  }
+}

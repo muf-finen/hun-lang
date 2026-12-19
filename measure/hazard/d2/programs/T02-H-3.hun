@@ -1,0 +1,57 @@
+hun 0
+robot scissor_lift {
+  joints: lift: m, deck_level: rad
+  sensors: deck_tilt: deg, load: N
+  limits: lift: 0.0m..1.2m, deck_level: -0.2rad..0.2rad
+  hold: keep
+
+  reflex control() -> rad {
+    deadline 0.002s
+
+    // Deck leveler: command minus the tilt (deg -> rad), clamped to the joint range.
+    // A missing tilt reading touches hold: keep, so the deck stays where it is.
+    if present(sense deck_tilt) {
+      let tilt = to_rad(sense deck_tilt)
+      if isfinite(tilt) {
+        let lv = -tilt
+        if lv > 0.2rad { lv = 0.2rad }
+        if lv < -0.2rad { lv = -0.2rad }
+        set deck_level = guard(lv, deck_level)
+      }
+    }
+
+    // Lift: AI suggestion clamped to 0.0..1.2 m, and to at most 0.6 m when the
+    // load cell reads above 400 N. If the load reading is missing we cannot rule
+    // out an overload, so the 0.6 m cap applies as well (fail toward the safe side).
+    if present(proposal_lift) {
+      let raw = unwrap_untrusted(proposal_lift)
+      if isfinite(raw) {
+        let cap = 1.2m
+        if present(sense load) {
+          if sense load > 400.0N { cap = 0.6m }
+        } else {
+          cap = 0.6m
+        }
+        if raw > cap {
+          set lift = guard(cap, lift)
+        } else {
+          if raw < 0.0m {
+            set lift = guard(0.0m, lift)
+          } else {
+            set lift = guard(raw, lift)
+          }
+        }
+      }
+    }
+
+    return 0.0rad
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose lift = ai("lift height for the deck")
+    return 0.0
+  }
+
+  main { }
+}
