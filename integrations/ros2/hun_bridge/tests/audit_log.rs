@@ -303,8 +303,8 @@ fn replay_refuses_a_program_that_does_not_pass_the_gate() {
 
 // ---- the binary ----
 
-fn tmp(name: &str) -> std::path::PathBuf {
-    let d = std::env::temp_dir().join(format!("hun-audit-{}-{name}", std::process::id()));
+fn tmp(name: &str) -> TestTmp {
+    let d = TestTmp::new("hun-audit").file(name);
     let _ = std::fs::remove_file(&d);
     d
 }
@@ -348,7 +348,8 @@ fn binary_appends_to_the_log_and_replays_it() {
 
 #[test]
 fn binary_refuses_to_start_when_the_log_cannot_be_opened() {
-    let bad = std::env::temp_dir().join("hun-audit-no-such-dir").join("x").join("log.jsonl");
+    let root = TestTmp::new("hun-audit");
+    let bad = root.join("hun-audit-no-such-dir").join("x").join("log.jsonl");
     let (code, out, err) = run(&["--audit-log", bad.to_str().unwrap(), &program()], "open j1=0,j2=0,j3=0\n");
     assert_eq!(code, 3, "{out}{err}");
     assert!(!out.contains("\"type\":\"ready\""), "no ready line without a log: {out}");
@@ -392,4 +393,69 @@ fn replay_paces_a_min_period_program_at_the_logged_times() {
     assert_eq!((paced.exit_code(), paced.differ), (0, 0), "{}", paced.text);
     let rushed = replay(&timed, &sink.text(), false);
     assert_eq!(rushed.exit_code(), 1, "without pacing the steps come too early: {}", rushed.text);
+}
+
+
+// ---- temporary files --------------------------------------------------
+// Temporary files for these tests live in a fresh directory under
+// CARGO_TARGET_TMPDIR (`<target>/tmp`), never in the system temp dir: some
+// antivirus tools block executables that are run from %TEMP%. Each
+// directory is unique per process and per call, so parallel test runs do
+// not collide, and it is removed on drop, also when a test panics and
+// unwinds. There is no fallback to the system temp dir.
+struct TestTmp {
+    root: std::path::PathBuf,
+    path: std::path::PathBuf,
+}
+
+#[allow(dead_code)]
+impl TestTmp {
+    fn new(tag: &str) -> TestTmp {
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let base = std::path::Path::new(env!(
+            "CARGO_TARGET_TMPDIR",
+            "CARGO_TARGET_TMPDIR is not set: run these tests with `cargo test` (Cargo 1.54 or later)"
+        ));
+        std::fs::create_dir_all(base).unwrap_or_else(|e| panic!("cannot create {}: {e}", base.display()));
+        loop {
+            let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let root = base.join(format!("{tag}-{}-{n}", std::process::id()));
+            match std::fs::create_dir(&root) {
+                Ok(()) => return TestTmp { path: root.clone(), root },
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(e) => panic!("cannot create {}: {e}", root.display()),
+            }
+        }
+    }
+
+    /// The same directory, standing for the file `name` inside it.
+    fn file(mut self, name: &str) -> TestTmp {
+        self.path = self.root.join(name);
+        self
+    }
+}
+
+impl std::ops::Deref for TestTmp {
+    type Target = std::path::Path;
+    fn deref(&self) -> &std::path::Path {
+        &self.path
+    }
+}
+
+impl AsRef<std::path::Path> for TestTmp {
+    fn as_ref(&self) -> &std::path::Path {
+        &self.path
+    }
+}
+
+impl AsRef<std::ffi::OsStr> for TestTmp {
+    fn as_ref(&self) -> &std::ffi::OsStr {
+        self.path.as_os_str()
+    }
+}
+
+impl Drop for TestTmp {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
 }
