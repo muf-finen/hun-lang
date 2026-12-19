@@ -38,7 +38,9 @@ shapes and checks two oracles:
      stream, so the programs of oracles 1 to 4 for a seed are unchanged.
 
 Deterministic (fixed seed), no network. Needs `rustc` on PATH (or
-HUN_RUSTC). Failing programs are saved under tmp-fuzz/diff/.
+HUN_RUSTC). Generated programs and compiled binaries live in a fresh
+directory under <target>/tmp that is removed at the end, never in the
+system temp dir. Failing programs are saved under tmp-fuzz/diff/.
 Usage: python scripts/diff_fuzz.py [--cases 60] [--seed 20261218] [--jobs 4] [--not-cases 40]
 """
 import argparse, concurrent.futures as cf, json, os, random, re, subprocess, sys, tempfile
@@ -56,6 +58,25 @@ def find_exe():
         if os.path.exists(p):
             return p
     raise SystemExit("hun-interp not built; run: cargo build --release")
+
+def fuzz_tmp_base(exe):
+    """Where this run's programs and compiled binaries go: `<target>/tmp`.
+
+    The binaries are run from there, so it is under Cargo's target dir and
+    never the system temp dir: some antivirus tools block executables that
+    are run from %TEMP%. `<target>` is the nearest directory above the
+    hun-interp binary that holds Cargo's CACHEDIR.TAG. Not finding one is
+    an error, not a fallback.
+    """
+    d = os.path.dirname(os.path.abspath(exe))
+    while not os.path.isfile(os.path.join(d, "CACHEDIR.TAG")):
+        parent = os.path.dirname(d)
+        if parent == d:
+            raise SystemExit(f"no Cargo target dir (with CACHEDIR.TAG) above {exe}; run: cargo build --release")
+        d = parent
+    base = os.path.join(d, "tmp")
+    os.makedirs(base, exist_ok=True)
+    return base
 
 TY_NAME = {"rad": "rad", "bool": "bool", "i32": "i32", "dl": "dimensionless"}
 
@@ -502,7 +523,9 @@ def main():
     save = os.path.join(ROOT, "tmp-fuzz", "diff")
     os.makedirs(save, exist_ok=True)
     bad, stats, ostats, mstats, nstats = [], {}, {}, {}, {}
-    with tempfile.TemporaryDirectory() as tmp:
+    # A fresh directory per run (mkdtemp), removed when the block ends,
+    # also on an exception.
+    with tempfile.TemporaryDirectory(dir=fuzz_tmp_base(exe), prefix="diff-fuzz-") as tmp:
         with cf.ThreadPoolExecutor(max_workers=args.jobs) as ex:
             futs = {ex.submit(check_diff, exe, rustc, s, i, tmp, ai): (i, s) for i, (s, ai) in enumerate(progs)}
             ofuts = {ex.submit(check_origin, exe, rustc, s, i, tmp): (i, s) for i, s in enumerate(origin)}
