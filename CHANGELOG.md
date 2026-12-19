@@ -86,6 +86,17 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   access only; the release job alone can write. `mujoco` and `pillow` are
   pinned to the versions CI already used (4.2.0, 13.0.0).
 
+- **Deep expressions are compile errors at two new places (audit A-11).**
+  Each prefix `-` or `!` now counts toward the nesting limit of 128, as a
+  parenthesis does, and one expression tree may be at most 4,096 levels
+  deep (an operator chain adds one level per operand). Before, 100,000
+  prefix `-` or `!` overflowed the stack, and 120 nested parentheses that
+  each held a 500-operand chain overflowed it after 93 s, although both
+  limits allowed them. A program that nests more than 128 prefix operators
+  and parentheses together, or builds a tree deeper than 4,096 levels, no
+  longer compiles. The error reads `expression nesting too deep (limit
+  128)` or `expression tree too deep (limit 4096 levels)`.
+
 ### Added
 - **HUN against hand-written Rust and Python guards (#53).**
   `cargo run --release --example guard_compare` runs the cube robot
@@ -178,6 +189,23 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   and `SafetyLoop` refuses such names in `joint_to_sensor` and in `source`.
   The bridge itself is unchanged: it already treats one line as one request
   and reports names that are not joints in `unknown_inputs`.
+- **A deep run of prefix operators crashed the host (audit A-11).** 100,000
+  `-` took minutes to check and then ended the CLI with a stack overflow
+  (exit 134) and a C ABI host with SIGSEGV; 400,000 `!` crashed at once.
+  Both are now a compile error (exit 2) in well under a second, through the
+  CLI, `run_source`, `Session::open` and the C ABI.
+- **Checking a deep expression took time quadratic in its depth.** HIR
+  lowering re-typed every subtree from every node: a 16,000-deep chain of
+  `-` took 7 s to `--check`. Lowering now types each node once and gives
+  the same HIR (checked on every `.hun` file in the repo and the audit
+  probes). `src/hir_lower_tests.rs` counts the calls.
+- **`hun_session_open` and `hun_session_close` could abort the host
+  (audit A-12).** They did not catch panics, so when a session's worker
+  thread could not start (an address-space or thread limit) the panic hit
+  the `extern "C"` boundary and the process aborted. `hun_session_open`
+  now returns NULL and `hun_session_close` returns, as `hun_run_json` and
+  `hun_session_step` already did. `tests/ffi_panic_safety.rs` triggers the
+  real failure under `RLIMIT_AS` on Linux.
 - **The `hold: zero` missing-sensor line said every joint was zeroed.**
   Rate-limited joints keep their value under `hold: zero` (D39), but the
   line read `HOLD(zero) (missing sensor)` for them too. It now names both

@@ -31,7 +31,9 @@ int hun_exit_code_for_outcome(const char *outcome);
 /* ---- D40 Session API (stateful; hun_run_json stays stateless) ---- */
 /* Open: parse+gate+seed once. seeds_kv ("joint=value,...") MUST give a
  * finite initial value for every ratelimited joint; missing seed ->
- * NULL (refused, never invented 0). Returns opaque handle or NULL. */
+ * NULL (refused, never invented 0). Returns opaque handle or NULL.
+ * NULL also for a compile error or when the session's worker thread
+ * cannot start; no C ABI function lets a panic reach the caller. */
 void *hun_session_open(const char *source, const char *seeds_kv,
                        const char *sensor_kv);
 /* Step one control round. Returns schema-v1 JSON (free with

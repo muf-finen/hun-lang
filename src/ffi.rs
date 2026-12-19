@@ -10,9 +10,15 @@
 //! int hun_exit_code_for_outcome(const char* outcome); // ok0 compile2 reject3 trap4 else 64
 //! ```
 //!
-//! Panic-safety: inputs are validated (UTF-8, finite parse); any internal
-//! panic is caught and reported as a compile_error-shaped JSON so a host
-//! process can never be taken down by a HUN program.
+//! Panic-safety: inputs are validated (UTF-8, finite parse). Every
+//! function here catches internal panics so none unwinds into the host:
+//! `hun_run_json` answers a compile_error-shaped JSON, `hun_session_step`
+//! a trap-shaped JSON, `hun_session_open` NULL and `hun_session_close`
+//! nothing (audit A-12). This needs the default `panic = "unwind"`, which
+//! Cargo.toml keeps.
+//! Stack overflow is not a panic: it aborts the process, so the parser
+//! bounds every recursion (nesting, prefix operators, expression tree
+//! depth, call depth) with a compile error or trap instead (audit A-11).
 
 use std::collections::HashMap;
 use std::ffi::{CStr, CString};
@@ -323,24 +329,29 @@ pub extern "C" fn hun_session_open(
     let sen_s = if sensor_kv.is_null() { None } else { unsafe { CStr::from_ptr(sensor_kv) }.to_str().ok().map(|s| s.to_string()) };
     let seeds = parse_kv(seeds_s.as_deref());
     let sensors = sensor_kv_map(sen_s.as_deref());
-    let (sess, err) = crate::Session::open(&src, &seeds, &sensors);
-    match (sess, err) {
-        (Some(s), None) => {
-            let gen = NEXT_GEN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            let arc = std::sync::Arc::new(std::sync::Mutex::new(s));
-            let slot = registry_with(|reg| {
-                if let Some(i) = reg.slots.iter().position(|x| x.is_none()) {
-                    reg.slots[i] = Some((gen, arc.clone()));
-                    i
-                } else {
-                    reg.slots.push(Some((gen, arc.clone())));
-                    reg.slots.len() - 1
-                }
-            });
-            handle_pack(slot, gen)
+    // A12: opening starts worker threads; when one cannot start (address
+    // space or thread limit) the library panics, and a panic must not
+    // cross this boundary. The host gets NULL, as for a compile error.
+    let opened = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        match crate::Session::open(&src, &seeds, &sensors) {
+            (Some(s), None) => {
+                let gen = NEXT_GEN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let arc = std::sync::Arc::new(std::sync::Mutex::new(s));
+                let slot = registry_with(|reg| {
+                    if let Some(i) = reg.slots.iter().position(|x| x.is_none()) {
+                        reg.slots[i] = Some((gen, arc.clone()));
+                        i
+                    } else {
+                        reg.slots.push(Some((gen, arc.clone())));
+                        reg.slots.len() - 1
+                    }
+                });
+                handle_pack(slot, gen)
+            }
+            _ => std::ptr::null_mut(),
         }
-        _ => std::ptr::null_mut(),
-    }
+    }));
+    opened.unwrap_or(std::ptr::null_mut())
 }
 
 #[no_mangle]
@@ -380,14 +391,20 @@ pub extern "C" fn hun_session_step(
 #[no_mangle]
 pub extern "C" fn hun_session_close(handle: *mut std::ffi::c_void) {
     if handle.is_null() { return; }
-    let (slot, gen) = handle_unpack(handle);
-    let _taken: Option<std::sync::Arc<std::sync::Mutex<crate::Session>>> = registry_with(|reg| {
-        let matches = reg.slots.get(slot).and_then(|s| s.as_ref()).is_some_and(|(g, _)| *g == gen);
-        if matches { reg.slots[slot].take().map(|(_, a)| a) } else { None }
-    });
-    // Drop outside the lock. Session's Drop closes the worker when the
-    // last Arc drops, so an in-flight step finishes first.
-    // Unknown/stale/double-close: no-op.
+    // A12: close must never panic into the host. Taking the slot and
+    // dropping the session (which joins the worker) both run inside
+    // catch_unwind; a panic there leaves at worst a leaked worker.
+    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let (slot, gen) = handle_unpack(handle);
+        let taken: Option<std::sync::Arc<std::sync::Mutex<crate::Session>>> = registry_with(|reg| {
+            let matches = reg.slots.get(slot).and_then(|s| s.as_ref()).is_some_and(|(g, _)| *g == gen);
+            if matches { reg.slots[slot].take().map(|(_, a)| a) } else { None }
+        });
+        // Drop outside the lock. Session's Drop closes the worker when the
+        // last Arc drops, so an in-flight step finishes first.
+        // Unknown/stale/double-close: no-op.
+        drop(taken);
+    }));
 }
 
 #[no_mangle]
