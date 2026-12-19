@@ -796,12 +796,16 @@ fn main() {
 /// Transpile a HIR-checked program to self-contained Rust source.
 /// Returns Err (never partial source) for any shape outside the slice.
 pub fn transpile(p: &HProgram) -> Result<String, String> {
-    // Reject unsupported function shapes up front (M5 slice discipline):
-    // user fns, multiple reflexes — handled below as hard errors.
+    // D81: the HIR gate admits exactly one reflex with no parameters.
+    // Refuse anything else here too, so a HIR that skipped the gate can
+    // never produce a binary that silently runs only the first reflex.
+    if let Some(msg) = crate::checker::reflex_count_violation(p.reflexes.len()) {
+        return Err(msg);
+    }
+    if let Some(f) = p.reflexes.iter().find(|f| !f.params.is_empty()) {
+        return Err(crate::checker::reflex_params_violation(&f.name));
+    }
     let reflexes: Vec<&HFunc> = p.reflexes.iter().collect();
-    // Interpreter runs only the FIRST reflex (checker.rs run_round);
-    // later reflexes are dead code. Codegen mirrors that exactly
-    // (proven by multi_reflex_matches_interpreter_first_only).
     let mut out = Out::new();
     let mut gen = Gen::new(p);
 

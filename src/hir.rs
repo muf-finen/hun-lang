@@ -187,6 +187,16 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
     if p.reflexes.is_empty() {
         struct_out.push("robot needs at least one reflex (SPEC §2)".into());
     }
+    // D81: exactly one reflex, with no parameters. A second reflex used
+    // to compile and never run; reflex parameters were never bound.
+    if let Some(msg) = crate::checker::reflex_count_violation(p.reflexes.len()) {
+        struct_out.push(msg);
+    }
+    for f in &p.reflexes {
+        if !f.params.is_empty() {
+            struct_out.push(crate::checker::reflex_params_violation(&f.name));
+        }
+    }
     if p.think.is_none() {
         struct_out.push("robot needs exactly one think, found 0 (SPEC §2)".into());
     }
