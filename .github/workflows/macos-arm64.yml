@@ -31,10 +31,11 @@ jobs:
     runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Install Rust (pinned like release.yml)
-        uses: dtolnay/rust-toolchain@1.100.1
+        uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
         with:
+          toolchain: 1.100.1
           targets: x86_64-apple-darwin,aarch64-apple-darwin
       - name: Build x86_64 and aarch64
         run: |
@@ -55,7 +56,7 @@ jobs:
           # The universal binary's x86_64 slice runs natively here.
           dist/hun-interp-macos-universal --version
           (cd dist && shasum -a 256 hun-interp-macos-arm64 hun-interp-macos-universal)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: macos-cross-built
           path: dist/*
@@ -66,13 +67,15 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Runner architecture
         run: |
           uname -m
           test "$(uname -m)" = "arm64"
-      - name: Install Rust (stable)
-        uses: dtolnay/rust-toolchain@stable
+      - name: Install Rust (1.100.1)
+        uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
+        with:
+          toolchain: 1.100.1
       - name: Cargo.lock version must match Cargo.toml
         run: python3 scripts/gate_extra.py
       - name: Library and integration tests (native arm64)
@@ -83,7 +86,7 @@ jobs:
         run: python3 scripts/gate_suites.py target/release/hun-interp
       - name: Differential fuzz (generated programs, interpreter vs compiled)
         run: python3 scripts/diff_fuzz.py --cases 150 --jobs 3
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: macos-cross-built
           path: cross

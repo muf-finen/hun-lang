@@ -14,9 +14,11 @@ jobs:
   safety-gates:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Install Rust (stable, MSVC)
-        uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install Rust (1.100.1, MSVC)
+        uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
+        with:
+          toolchain: 1.100.1
       - name: Cargo.lock version must match Cargo.toml (D42/D43)
         shell: pwsh
         run: python scripts/gate_extra.py
@@ -146,9 +148,11 @@ jobs:
   mujoco-friction-demo:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Install Rust (stable, MSVC)
-        uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install Rust (1.100.1, MSVC)
+        uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
+        with:
+          toolchain: 1.100.1
       - name: Build interpreter (release)
         run: cargo build --release
       - name: Install Python deps (project venv, mujoco + pillow)
@@ -177,9 +181,11 @@ jobs:
   install-unix:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Install Rust (stable)
-        uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install Rust (1.100.1)
+        uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
+        with:
+          toolchain: 1.100.1
       - name: Build release
         run: cargo build --release
       - name: install-unix.sh smoke test
@@ -205,11 +211,15 @@ jobs:
   gate-linux:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Install Rust (stable)
-        uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install Rust (1.100.1)
+        uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
+        with:
+          toolchain: 1.100.1
       - name: Cargo.lock version must match Cargo.toml (D42/D43)
         run: python3 scripts/gate_extra.py
+      - name: GitHub Actions are pinned to commit SHAs (H-15)
+        run: python3 scripts/check_action_pins.py
       - name: Project gate (scripts/gate.sh)
         run: bash scripts/gate.sh
       - name: Docs never claim more tests than exist (scripts/check_docs.py)
@@ -227,9 +237,11 @@ jobs:
   ros2-bridge-demo:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Install Rust (stable)
-        uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install Rust (1.100.1)
+        uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
+        with:
+          toolchain: 1.100.1
       - name: Bridge crate tests
         run: cargo test --manifest-path integrations/ros2/hun_bridge/Cargo.toml
       - name: Build the bridge (release)
@@ -249,9 +261,11 @@ jobs:
   m5-differential-linux:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Install Rust (stable)
-        uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install Rust (1.100.1)
+        uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
+        with:
+          toolchain: 1.100.1
       - name: M5 differential (transpiled vs interpreter, all corpus)
         run: cargo test --release --test m5_diff -- --nocapture
       # D55: generated programs with user fns, nested return/break and AI
@@ -277,8 +291,10 @@ jobs:
     runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - name: Install Rust (stable)
-        uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install Rust (1.100.1)
+        uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
+        with:
+          toolchain: 1.100.1
       - name: M5 differential (transpiled vs interpreter, all corpus)
         run: cargo test --release --test m5_diff -- --nocapture
