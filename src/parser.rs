@@ -11,6 +11,7 @@ pub enum Expr {
     Bin(&'static str, Box<Expr>, Box<Expr>, usize),
     Call(String, Vec<Expr>, usize), // sense/present/ai/guard/unwrap_untrusted/to_int/print/fn...
     Index(String, Box<Expr>, usize), // joint[i] / name[i]
+    Not(Box<Expr>, usize),           // D79: prefix `!`, bool -> bool
 }
 
 #[derive(Debug, Clone)]
@@ -101,6 +102,7 @@ fn expr_depth(e: &Expr) -> usize {
             }
             Expr::Call(_, args, _) => stack.extend(args.iter().map(|a| (a, d + 1))),
             Expr::Index(_, i, _) => stack.push((i, d + 1)),
+            Expr::Not(x, _) => stack.push((x, d + 1)),
             Expr::Num(..) | Expr::StrLit(..) | Expr::Var(..) => {}
         }
     }
@@ -410,11 +412,12 @@ impl<'a> P<'a> {
             return Ok(Expr::Bin("*", Box::new(Expr::Num(-1.0, String::new(), true, ln)), Box::new(e), ln));
         }
         if self.eat_sym("!") {
-            // `!` only meaningful before present(...) in old style; parse as not-call marker via Bin("!", .., 0)
+            // D79: logical NOT. Before D79 the `!` was read and dropped,
+            // so `!x` meant `x` (audit A-03). The operand must be bool;
+            // the HIR gate rejects anything else.
             let ln = self.line();
             let e = self.parse_unary()?;
-            let _ = ln;
-            return Ok(e);
+            return Ok(Expr::Not(Box::new(e), ln));
         }
         self.parse_atom()
     }
@@ -720,6 +723,18 @@ pub fn format_program(p: &Program) -> String {
                 out.push('[');
                 expr(idx, out);
                 out.push(']');
+            }
+            Expr::Not(x, _) => {
+                // D79: `!` binds tighter than every binary operator, so a
+                // binary operand needs its parentheses back.
+                out.push('!');
+                if matches!(**x, Expr::Bin(..)) {
+                    out.push('(');
+                    expr(x, out);
+                    out.push(')');
+                } else {
+                    expr(x, out);
+                }
             }
         }
     }
