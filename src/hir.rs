@@ -260,6 +260,10 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
         if !(lo < hi) {
             struct_out.push(format!("limits for '{n}': lo must be < hi"));
         }
+        // D84: an infinite bound makes the row no limit at all.
+        if let Some(msg) = crate::checker::limits_finite_violation(n, *lo, *hi) {
+            struct_out.push(msg);
+        }
     }
     // M3/2c-B5: ratelimits parity — mirror check_program exactly:
     // known joint, value > 0 and finite, at most one row per joint.

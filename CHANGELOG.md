@@ -5,6 +5,26 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ## [Unreleased]
 
+Breaking:
+- A `limits` row with an infinite bound, written as `inf` or reached by
+  overflow such as `1e309rad`, is a compile error (D84). Before, it
+  compiled and `guard` accepted every finite value for that joint. Found
+  by both audits of v0.11.0 (F01, F-04).
+
+### Fixed
+- The `--compile` binary now traps with HOLD after 10 consecutive reflex
+  overruns, as the interpreter does (SPEC section 5, D94). Before, it only
+  counted overruns: a compiled reflex that overran every round ended `ok`
+  where the interpreter trapped. Found on the arm64 CI runner under Rust
+  1.100.1. The trap reason is identical in both engines.
+- `--compile` writes deadlines as float literals, so a whole-number
+  deadline such as `deadline 1.0s` no longer produces Rust that rustc
+  refuses (D94).
+- The interpreter now traps `i32 overflow` on `i32::MIN / -1` (H-07). It used to
+  return 2147483648 and end `ok`, while the `--compile` binary trapped. SPEC section 3
+  says i32 overflow is trap + HOLD, so the interpreter was wrong. Pinned by
+  `tests/i32_div_overflow.rs` and the new corpus program `examples/i32_div_overflow.hun`.
+
 ## [0.11.0] - 2026-12-19
 Alpha (0.x): interpreter and simulation evidence only; not hard real-time,
 not hardware safety. MINOR bump with breaking language changes, each with a
