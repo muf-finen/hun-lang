@@ -1595,6 +1595,17 @@ pub fn implicit_flow_violations(p: &HProgram) -> Vec<String> {
     cx.out
 }
 
+// Test-only count of `ty_of` calls on this thread: the unit tests in
+// `hir_lower_tests.rs` use it to show lowering types each node once.
+#[cfg(test)]
+thread_local! {
+    pub(crate) static TY_OF_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+#[path = "hir_lower_tests.rs"]
+mod hir_lower_tests;
+
 /// Lower a *checked* robot (checker already passed) into typed HIR.
 /// Type annotation re-runs the checker's own type inference read-only:
 /// nodes the checker would reject never reach here in the CLI/lib flow
@@ -1606,7 +1617,15 @@ pub fn lower(r: &Robot) -> HProgram {
     // therefore annotates with a conservative local re-derivation for the
     // common cases and `Unknown` elsewhere. Behaviour is unchanged because
     // execution still runs the AST until a later milestone switches it.
-    fn ty_of(e: &Expr, env: &std::collections::HashMap<String, Ty>, r: &Robot) -> Ty {
+    //
+    // `sub` holds the types this function gives the node's children, in
+    // order (Bin: left, right; Call: the arguments; Index: the index).
+    // `lower_expr` types each child once and passes them in, so lowering
+    // is linear in expression size (audit A-11: re-typing every subtree
+    // from every node made it quadratic in depth).
+    fn ty_of(e: &Expr, sub: &[Ty], env: &std::collections::HashMap<String, Ty>, r: &Robot) -> Ty {
+        #[cfg(test)]
+        TY_OF_CALLS.with(|c| c.set(c.get() + 1));
         match e {
             Expr::Num(_, unit, is_int, _) => {
                 if *is_int && unit.is_empty() {
@@ -1660,12 +1679,12 @@ pub fn lower(r: &Robot) -> HProgram {
                 // provenance from the env-seeded Untrusted type —
                 // derived inside lower() alone (no checker pass), so
                 // the HIR set-site can read F64P off the node itself.
-                "unwrap_untrusted" => match args.first() {
-                    Some(a) => match ty_of(a, env, r) {
+                "unwrap_untrusted" => match (args.first(), sub.first()) {
+                    (Some(_), Some(t)) => match t.clone() {
                         Ty::Untrusted(j, u) if !j.is_empty() => Ty::F64P(u, j),
                         _ => Ty::Unknown,
                     },
-                    None => Ty::Unknown,
+                    _ => Ty::Unknown,
                 },
                 "isfinite" => Ty::Bool,
                 "to_rad" => Ty::F64("rad".into()),
@@ -1684,7 +1703,7 @@ pub fn lower(r: &Robot) -> HProgram {
                     .map(|f| crate::checker::ty_of_annotation(&f.ret))
                     .unwrap_or(Ty::Unknown),
             },
-            Expr::Bin(op, l, rr, _) => match *op {
+            Expr::Bin(op, _, _, _) => match *op {
                 ">" | "<" | ">=" | "<=" | "==" | "!=" | "&&" | "||" => Ty::Bool,
                 // B7b: mirror checker ty_of_bin result-unit rules for the
                 // two ops where the result is not simply the left type.
@@ -1694,7 +1713,7 @@ pub fn lower(r: &Robot) -> HProgram {
                 // Unknown operands stay Unknown (fail-open at set-site,
                 // gated by the AST checker until B8 lands).
                 "*" => {
-                    let (lt, rt) = (ty_of(l, env, r), ty_of(rr, env, r));
+                    let (lt, rt) = (sub[0].clone(), sub[1].clone());
                     // K-02/D24: proposal scaled by dimensionless keeps origin
                     // (mirrors checker + binop_violations; anything else
                     // involving F64P stays Unknown -> fail-closed at set-site).
@@ -1726,7 +1745,7 @@ pub fn lower(r: &Robot) -> HProgram {
                     }
                 }
                 "/" => {
-                    let (lt, rt) = (ty_of(l, env, r), ty_of(rr, env, r));
+                    let (lt, rt) = (sub[0].clone(), sub[1].clone());
                     // K-02/D24 mirror for '/'.
                     fn f64p_of(t: &Ty) -> Option<(&str, &str)> {
                         match t { Ty::F64P(u, o) => Some((u.as_str(), o.as_str())), _ => None }
@@ -1767,7 +1786,7 @@ pub fn lower(r: &Robot) -> HProgram {
                 // parity rejects the mix from operand types anyway).
                 // Mismatched units also stay Unknown (checker-owned).
                 "+" | "-" => {
-                    let (lt, rt) = (ty_of(l, env, r), ty_of(rr, env, r));
+                    let (lt, rt) = (sub[0].clone(), sub[1].clone());
                     fn unit_of(t: &Ty) -> Option<&str> {
                         match t { Ty::F64(u) => Some(u.as_str()), Ty::F64P(u, _) => Some(u.as_str()), _ => None }
                     }
@@ -1785,30 +1804,40 @@ pub fn lower(r: &Robot) -> HProgram {
                         _ => Ty::Unknown,
                     }
                 }
-                _ => ty_of(l, env, r),
+                _ => sub[0].clone(),
             },
         }
     }
 
     fn lower_expr(e: &Expr, env: &std::collections::HashMap<String, Ty>, r: &Robot) -> HExpr {
-        let mut ty = ty_of(e, env, r);
-        let (kind, line) = match e {
-            Expr::Num(v, u, i, ln) => (HExprKind::Num(*v, u.clone(), *i), *ln),
-            Expr::StrLit(s, ln) => (HExprKind::StrLit(s.clone()), *ln),
-            Expr::Var(n, ln) => (HExprKind::Var(n.clone()), *ln),
-            Expr::Bin(op, l, rr, ln) => (
-                HExprKind::Bin(op, Box::new(lower_expr(l, env, r)), Box::new(lower_expr(rr, env, r))),
-                *ln,
-            ),
-            Expr::Call(n, args, ln) => (
-                HExprKind::Call(n.clone(), args.iter().map(|a| lower_expr(a, env, r)).collect()),
-                *ln,
-            ),
-            Expr::Index(n, idx, ln) => (
-                HExprKind::Index(n.clone(), Box::new(lower_expr(idx, env, r))),
-                *ln,
-            ),
+        lower_expr_typed(e, env, r).0
+    }
+
+    /// Lower `e` and also answer `ty_of(e)`, the type its parent reads.
+    /// That differs from the node's own `ty` only for `guard(...)`, which
+    /// the parent sees as Unknown (as `ty_of` always did) while the node
+    /// itself carries Guarded (B9).
+    fn lower_expr_typed(e: &Expr, env: &std::collections::HashMap<String, Ty>, r: &Robot) -> (HExpr, Ty) {
+        let ((kind, line), sub) = match e {
+            Expr::Num(v, u, i, ln) => ((HExprKind::Num(*v, u.clone(), *i), *ln), Vec::new()),
+            Expr::StrLit(s, ln) => ((HExprKind::StrLit(s.clone()), *ln), Vec::new()),
+            Expr::Var(n, ln) => ((HExprKind::Var(n.clone()), *ln), Vec::new()),
+            Expr::Bin(op, l, rr, ln) => {
+                let (hl, tl) = lower_expr_typed(l, env, r);
+                let (hr, tr) = lower_expr_typed(rr, env, r);
+                ((HExprKind::Bin(op, Box::new(hl), Box::new(hr)), *ln), vec![tl, tr])
+            }
+            Expr::Call(n, args, ln) => {
+                let (hargs, targs): (Vec<HExpr>, Vec<Ty>) = args.iter().map(|a| lower_expr_typed(a, env, r)).unzip();
+                ((HExprKind::Call(n.clone(), hargs), *ln), targs)
+            }
+            Expr::Index(n, idx, ln) => {
+                let (hi, ti) = lower_expr_typed(idx, env, r);
+                ((HExprKind::Index(n.clone(), Box::new(hi)), *ln), vec![ti])
+            }
         };
+        let parent_ty = ty_of(e, &sub, env, r);
+        let mut ty = parent_ty.clone();
         // B9: a guard(...) call node carries Guarded(joint, unit) so a
         // `let g = guard(x, elbow)` binding records the guarded joint in
         // the lowered env, and `set elbow = g` can be decided at the
@@ -1822,7 +1851,7 @@ pub fn lower(r: &Robot) -> HProgram {
                 }
             }
         }
-        HExpr { ty, kind, line }
+        (HExpr { ty, kind, line }, parent_ty)
     }
 
     fn lower_stmts(
