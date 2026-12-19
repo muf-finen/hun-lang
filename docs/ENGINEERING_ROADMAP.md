@@ -2,6 +2,21 @@
 
 This is the execution plan for Phase 5 of the owner's mandate. It orders the work from `docs/PROJECT_AUDIT.md` (finding IDs A-01 to A-37) by safety impact. It does not replace `ROADMAP.md`, which keeps the product roadmap and the approved issue order; when Phase 5A is done, its results go into `ROADMAP.md` and this file records what was done.
 
+## Status (2026-12-19)
+
+Batch 1 (no change to what valid programs mean, plus D77) is merged into `main` on the owner's word, each PR green on CI first:
+
+| PR | Steps | Findings closed |
+|---|---|---|
+| #104 | 5A-1 | A-05 |
+| #105 | 5A-7 | A-25; A-01 now traps at `guard` instead of moving the motor (the gate hole stays open, 5A-6) |
+| #101 | 5A-8 | A-09 |
+| #102 | 5B-4 (part), 5B-7, 5B-8 (part) | A-13 (incomplete sessions are named), A-23, A-27 to A-31 |
+| #103 | Q-2, Q-3, Q-7 | A-19, A-20, A-32 (except SHA pinning) |
+| #100 | 5B-1, 5B-2 | A-11, A-12 (D77 approved by the owner) |
+
+Still open: 5A-2 to 5A-6, 5B-3, 5B-5, 5B-6, Q-1, Q-4 to Q-6, Q-8, Q-9, and all of 5P and 5W.
+
 ## Rules for every item
 
 - One finding, one branch, one PR. Failing test first, raw first-run output saved, smallest fix, gate, docs updated in the same PR (AGENTS.md loop).
