@@ -194,6 +194,15 @@ close
 A malformed line gets `{"type":"error",...}` and runs no control round. The
 `commands` in a `step` reply are exactly HUN's guarded motor values.
 
+Names are `A-Z a-z 0-9 _`. The protocol has no escaping and no request id,
+so a host must never write text it did not check into a request: a name
+holding a line ending becomes a second request, and every reply after it
+belongs to the wrong request. `hun_bridge_client.py` keeps an AI proposal
+only for a joint named in the `ready` line and drops any other name
+(counted in `SafetyLoop.dropped_proposal_names`; the node logs the count,
+not the name). `HunBridge.step` raises `BridgeError` and sends nothing for
+a name or source label the protocol cannot carry.
+
 A `step` may carry a third field, a label for where the proposals came
 from: `step j1=0.1;q1=0,q2=0,q3=0;planner-v2`. It is 1 to 64 characters
 from `A-Z a-z 0-9 _ . : / -`. HUN does not use it; the audit log records
