@@ -1836,7 +1836,14 @@ impl<'a> Interp<'a> {
             }
             ("/", Val::I(x), Val::I(y)) => {
                 if *y == 0 { self.trap(format!("line {ln}: division by zero at runtime")); Ok(Val::Missing) }
-                else { Ok(Val::I(x / y)) }
+                else {
+                    // Val::I holds an i64, so the only quotient outside the
+                    // i32 range is i32::MIN / -1 (= 2147483648): trap like
+                    // the `+ - *` arms (SPEC section 3; H-07).
+                    let z = x / y;
+                    if z >= i32::MIN as i64 && z <= i32::MAX as i64 { Ok(Val::I(z)) }
+                    else { self.trap(format!("line {ln}: i32 overflow")); Ok(Val::Missing) }
+                }
             }
             (">", Val::F(x, _), Val::F(y, _)) => Ok(Val::B(x > y)),
             ("<", Val::F(x, _), Val::F(y, _)) => Ok(Val::B(x < y)),

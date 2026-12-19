@@ -5,6 +5,12 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ## [Unreleased]
 
+### Fixed
+- The interpreter now traps `i32 overflow` on `i32::MIN / -1` (H-07). It used to
+  return 2147483648 and end `ok`, while the `--compile` binary trapped. SPEC section 3
+  says i32 overflow is trap + HOLD, so the interpreter was wrong. Pinned by
+  `tests/i32_div_overflow.rs` and the new corpus program `examples/i32_div_overflow.hun`.
+
 ## [0.11.0] - 2026-12-19
 Alpha (0.x): interpreter and simulation evidence only; not hard real-time,
 not hardware safety. MINOR bump with breaking language changes, each with a
