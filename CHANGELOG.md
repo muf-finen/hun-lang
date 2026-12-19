@@ -47,6 +47,17 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   the first, so `think` could set a motor through a fn (audit A-02), and a
   fn named like a builtin never ran. Programs with unique fn names, and fns
   named like a joint, sensor, reflex or think, are unchanged.
+- **Breaking: a robot with more than one `reflex`, or a reflex with
+  parameters, no longer compiles (D81).** Before, only the first reflex ran:
+  every later reflex compiled, passed `--check` and `--compile`, and never
+  executed, so a safety stop written in it did nothing. A reflex parameter
+  compiled and trapped as soon as the reflex read it, because nothing binds
+  it. Now both are compile errors (`only one reflex is supported`,
+  `must not have parameters`) in the CLI, `--check`, `--compile`,
+  `run_source`, `Session::open`, `SafetyCore::load` and the C ABI. Programs
+  with exactly one reflex and no reflex parameters are unchanged; no `.hun`
+  file in the repo changed outcome. To migrate, merge the reflex bodies into
+  one reflex and read inputs with `sense(...)`.
 - **`min_period:` counts from the release of the previous step's commands
   (D75).** Before, it ran from the start of one step to the start of the
   next, so a step slower than `min_period` let the next step through at

@@ -744,10 +744,30 @@ pub fn hold_zero_violation(joint: &str, lo: f64, hi: f64, unit: &str, ratelimite
     ))
 }
 
+/// D81: a robot has exactly one reflex. Before D81 every reflex after the
+/// first compiled and never ran. `None` when `n <= 1` (zero is reported
+/// separately as "needs at least one reflex").
+pub fn reflex_count_violation(n: usize) -> Option<String> {
+    if n > 1 {
+        Some(format!("robot has {n} reflexes; only one reflex is supported (SPEC §2, D81). Put every reflex check in one reflex, or move shared code into a fn it calls"))
+    } else {
+        None
+    }
+}
+
+/// D81: a reflex takes no parameters (nothing would bind them; they used
+/// to compile and then trap as unknown variables).
+pub fn reflex_params_violation(name: &str) -> String {
+    format!("reflex '{name}' must not have parameters (SPEC §2, D81); read inputs with sense(...) inside the reflex")
+}
+
 pub fn check_program(prog: &Program) -> Result<(), CheckError> {
     let r = &prog.robot;
     if r.joints.is_empty() { return Err(CheckError("robot needs at least one joint (SPEC §2)".into())); }
     if r.reflexes.is_empty() { return Err(CheckError("robot needs at least one reflex (SPEC §2)".into())); }
+    // D81 parity with hir::effect_violations.
+    if let Some(msg) = reflex_count_violation(r.reflexes.len()) { return Err(CheckError(msg)); }
+    if let Some(f) = r.reflexes.iter().find(|f| !f.params.is_empty()) { return Err(CheckError(reflex_params_violation(&f.name))); }
     if r.thinks.len() != 1 { return Err(CheckError(format!("robot needs exactly one think, found {} (SPEC §2)", r.thinks.len()))); }
     // D80 parity with the parser: one name, one fn, none named like a builtin.
     for (i, f) in r.fns.iter().enumerate() {
@@ -1148,7 +1168,7 @@ impl<'a> Interp<'a> {
             let el = start.elapsed().as_secs_f64();
             if el > t.deadline_s { self.overruns += 1; }
         }
-        // reflex (first)
+        // reflex (D81: the compile gate admits exactly one)
         if self.alive {
             if let Some(rf) = self.robot.reflexes.first() {
                 let start = std::time::Instant::now();

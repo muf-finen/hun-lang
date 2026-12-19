@@ -23,12 +23,13 @@ robot <name> {
   min_period: <seconds>s                // optional, after ratelimits; the shortest time between Session steps (D67)
   hold: keep | zero                     // optional, default keep (section 11)
   fn <name>(<params>) -> <type> { <statements> }   // optional, before reflex (section 7); names unique, never a builtin's name (D80)
-  reflex <name>(<params>) -> <return type> { <statements> }   // at least 1; the first statement is deadline
+  reflex <name>() -> <return type> { <statements> }   // exactly 1, no parameters (D81); the first statement is deadline
   think  <name>() -> <return type> { <statements> }               // exactly 1
   main { <statements> }
 }
 ```
-The order `joints < sensors < limits < ratelimits < min_period < hold < fn* < reflex* < think < main` is mandatory; any other order is a compile error.
+The order `joints < sensors < limits < ratelimits < min_period < hold < fn* < reflex < think < main` is mandatory; any other order is a compile error.
+A robot has exactly one `reflex` (D81). Zero reflexes, a second reflex (with any name, the same one included) and a reflex with parameters are compile errors at every entry point (CLI, `--check`, `--compile`, the Rust API and the C ABI). Before D81 a second reflex compiled and never ran, and a reflex parameter compiled and then trapped because nothing binds it. Put every reflex check in the one reflex; shared code can go in a `fn` it calls. A reflex reads its inputs with `sense(...)`.
 
 ## 3. Types, units and arithmetic (v0.2: units are physical dimensions, and valid unit products are allowed)
 Base units: `rad m s N kg` + dimensionless (kg was added additively in B87/D20). Printable compound units: `m/s rad/s J m/s2 kg/s N/s rad/s2` (J = N·m, work/energy; m/s2 = acceleration = N/kg, B87; kg/s and N/s were added additively in D27 as rates per time in the same way as m/s; rad/s2 was added in D29).
@@ -183,7 +184,7 @@ Syntax notes: statements are separated by a newline or `;` (`;` may be used anyw
 ## 9. Errors: compile error vs reject vs trap+HOLD (decision table)
 compile error (with line): wrong file header, structure out of order, missing limits or wrong unit, missing deadline,
 mixed units, Untrusted or unguarded value used with set, ai in the wrong context, sense in the wrong context, unbounded while,
-literal index out of range, Missing used outside present (including a joint's current value before its first successful guard, and printing a possibly Missing value directly), division by a zero literal, comparing different units or different origins, a unit converter given the wrong source unit, wrong kind of argument to `isfinite`, `hold: zero` on a robot where a joint without `ratelimits` has limits that do not contain 0 (D72, section 11), an expression nested more than 128 levels deep (parentheses, calls and prefix `-`/`!` counted together), an expression tree more than 4,096 levels deep (D77), a `guard` argument that mixes two AI-sourced joint readbacks the HIR path can see (D78, section 6), `!` on a value that is not a `bool` (D79), two `fn` with the same name or a `fn` named like a builtin call (D80, section 7)
+literal index out of range, Missing used outside present (including a joint's current value before its first successful guard, and printing a possibly Missing value directly), division by a zero literal, comparing different units or different origins, a unit converter given the wrong source unit, wrong kind of argument to `isfinite`, `hold: zero` on a robot where a joint without `ratelimits` has limits that do not contain 0 (D72, section 11), an expression nested more than 128 levels deep (parentheses, calls and prefix `-`/`!` counted together), an expression tree more than 4,096 levels deep (D77), a `guard` argument that mixes two AI-sourced joint readbacks the HIR path can see (D78, section 6), `!` on a value that is not a `bool` (D79), two `fn` with the same name or a `fn` named like a builtin call (D80, section 7), a robot with no reflex or more than one reflex, a reflex with parameters (D81, section 2)
 reject (at run time, continues): guard sees a value out of range or not finite, or a value bound to another joint's AI origin or to two AI origins (D38.2, D78) → that joint is not commanded that round, hold applies + rejects counted
 Run-level outcome (the same rule as the exit code): `trap` if there was a trap in this run; otherwise `reject` (rc 3) if there was at least one guard reject in this run, **even if the program checked `guarded_ok` and later drove the joint with another correct value** (a successful fallback at the motor does not change the run-level outcome; observe the fallback through the motors or printed lines, not the outcome). A program that wants outcome `ok` must not cause any guard reject in that run
 trap+HOLD (at run time, stops the whole program per section 11): run-time division by zero, i32 overflow, failed to_int,

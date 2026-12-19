@@ -210,7 +210,7 @@ The last command prints `gate suites: 60/60 files match expected (outcome kind +
 | | |
 |---|---|
 | **Implemented and tested** | Lexer, parser, unit and provenance checker, HIR effect gate, interpreter. CLI with `--json`, `--check`, `--fmt` and `--compile`. Typed Rust safety API and stateful `Session`. C ABI. `AiProvider` seam for a host-supplied model. Release binaries for Windows, Linux and macOS (x86-64) |
-| **Experimental** | ROS 2 bridge and safety node (offline and stub-tested only). `.hun → Rust` transpiler (M5 slice 1). Multi-reflex programs mirror the interpreter's first-reflex-only runtime, a documented divergence. macOS arm64 builds are tested weekly but not released |
+| **Experimental** | ROS 2 bridge and safety node (offline and stub-tested only). `.hun → Rust` transpiler (M5 slice 1). macOS arm64 builds are tested weekly but not released |
 | **Known gaps** | Index syntax `name[i]` is rejected by the lexer. An AI value can still influence another joint by one bit per round through `present()`, `guarded_ok()` or `overruns()` (D53). Deadlines are measured on the wall clock. `ratelimits` caps travel per control round, not per second, so the host's loop rate sets the real speed unless the robot declares `min_period:` (D67), which lets a `Session` reject steps that come too fast. A `Session` does nothing when the host stops stepping, so keep a command timeout in the driver. In-process host code is trusted: HUN is not a sandbox. Full list: [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md) |
 | **Not available** | Native machine code, calling C libraries from HUN, multi-robot programs, a bundled AI model or API key, perception, memory and planning layers, hard real-time guarantees, any hardware support |
 
