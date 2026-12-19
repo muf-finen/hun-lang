@@ -21,7 +21,10 @@ extern "C" {
 char *hun_run_json(const char *source, int rounds,
                    const char *ai_kv, const char *sensor_kv);
 
-/* Release a string returned by hun_run_json(). NULL-safe. */
+/* Release a string returned by hun_run_json() or hun_session_step().
+ * NULL-safe. Free each returned string exactly once: freeing the same
+ * pointer twice, or a pointer not returned by this library, is undefined
+ * behaviour. Do not use the string after freeing it. */
 void hun_free_string(char *p);
 
 /* Map an outcome string to the CLI exit code: ok=0 compile_error=2

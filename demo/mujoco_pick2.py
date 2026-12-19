@@ -65,7 +65,8 @@ NOT lift: pinch contact is strong (sumN ~77) but the first lift step
 flings the cube in +X (cube x -> ~5.0), and a 10 s slow ramp only
 slides it along the floor (lift -0.000). So the stiff-contact fix is
 verified in the rig and recorded here as NOT yet transferred to the
-arm; the demo default remains the disclosed weld mode. No constant
+arm; the demo default was then the disclosed weld mode (the default is
+now friction, see the final note below). No constant
 was tuned silently to force a pass.
 
 Arm-transfer root cause (measured, same date): one IK lift step
@@ -75,7 +76,7 @@ kp=20000), flinging the cube in +X before friction can carry it —
 even with a vertical (x-locked) lift target and even under a 20 s
 quasi-static ramp the cube only slides (lift -0.000). The remaining
 work is arm trajectory/actuator softening, not contact parameters.
-Recorded here; demo default stays weld mode.
+Recorded here; the demo default was still weld mode at this point.
 
 Actuator-softening trials (measured, same date): softening the shoulder
 (kp 1500-3000, kv 150-200, forcerange 1000) or softening only after the
@@ -84,8 +85,9 @@ and the arm still descends to the cube (descend error ~0.02 m), but the
 cube still does not lift (lift -0.000 in all variants tried). So the
 velocity spike is real and fixable, yet friction lift in the full arm
 still does not occur with these contact parameters — the isolated-rig
-success does not transfer by gain tuning alone. Recorded here; weld
-mode remains the demo default and friction mode remains measured-failing.
+success does not transfer by gain tuning alone. Recorded here; at this
+point weld mode was the demo default and friction mode was
+measured-failing (superseded by the final note below).
 
 FRICTION LIFT ACHIEVED in the full arm (measured, same date, final):
 the missing piece was pinch force, not gains. With the soft shoulder
@@ -94,8 +96,9 @@ the missing piece was pinch force, not gains. With the soft shoulder
 aside), while grip=0.02 (which survives the guard's 0.01 rounding —
 0.015 does not) pinches at sumN ~21 and the ramped lift carries the
 cube: `GRASP=friction` run ends cube_lift=+0.066 m, RESULT PASS,
-weld_active=0. Demo default remains weld (more robust), friction mode
-now lifts too. Both numbers are from the same unedited run path.
+weld_active=0. The demo default is FRICTION (GRASP unset means friction,
+see main()); GRASP=weld is the rigid, disclosed alternative. Both
+numbers are from the same unedited run path.
 
 Run: .venv\\Scripts\\python demo\\mujoco_pick2.py
 """
