@@ -108,6 +108,7 @@ fn expr_line(e: &Expr) -> usize {
         Expr::Bin(_, _, _, ln) => *ln,
         Expr::Call(_, _, ln) => *ln,
         Expr::Index(_, _, ln) => *ln,
+        Expr::Not(_, ln) => *ln,
     }
 }
 
@@ -181,6 +182,11 @@ impl<'a> Ctx<'a> {
             }
             Expr::Call(name, args, ln) => self.ty_of_call(name, args, *ln),
             Expr::Bin(op, l, r, ln) => self.ty_of_bin(op, l, r, *ln),
+            // D79: `!` takes a bool and gives a bool. Mirror of the HIR rule.
+            Expr::Not(x, ln) => match self.ty_of_expr(x)? {
+                Ty::Bool => Ok(Ty::Bool),
+                t => Err(ce(*ln, format!("`!` needs a bool operand, got {t:?}"))),
+            },
         }
     }
 
@@ -1373,6 +1379,14 @@ impl<'a> Interp<'a> {
             }
             Expr::Call(name, args, ln) => self.eval_call(name, args, env, mode, *ln),
             Expr::Bin(op, l, r, ln) => self.eval_bin(op, l, r, env, mode, *ln),
+            // D79: logical NOT. The gate only lets a bool through; anything
+            // else here is a runtime type error (fails closed), unless a
+            // trap already stopped evaluation (then every value is Missing).
+            Expr::Not(x, ln) => match self.eval(x, env, mode)? {
+                Val::B(b) => Ok(Val::B(!b)),
+                _ if !self.alive => Ok(Val::Missing),
+                v => Err(format!("line {ln}: runtime type error for '!': {v:?}")),
+            },
         }
     }
 

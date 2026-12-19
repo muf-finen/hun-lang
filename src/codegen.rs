@@ -428,6 +428,11 @@ impl<'a> Gen<'a> {
             }
             HExprKind::Bin(op, l, r) => self.bin_expr(out, e, op, l, r),
             HExprKind::Call(name, args) => self.call_expr(out, e, name, args),
+            // D79: mirror of the interpreter's `Expr::Not` arm.
+            HExprKind::Not(x) => {
+                let xs = self.expr(out, x);
+                format!("{{ match {} {{ Val::B(b) => Val::B(!b), _ if !ctx.alive => Val::Missing, v => return Err(format!(\"line {}: runtime type error for '!': {{:?}}\", v)), }} }}", xs, e.line)
+            }
         }
     }
 

@@ -23,6 +23,21 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   bits and then guard its readback for another joint (now rejected). No
   `.hun` file in the repo, the examples or the safety suites changes
   outcome. The `--compile` binary does the same.
+- **Breaking: prefix `!` is a logical NOT (D79, audit A-03).** Before, the
+  parser read `!` and dropped it, so `!x` meant `x`: `if !present(sense f)
+  { stop }` stopped on every good reading and never on a missing one, and
+  an interlock written `if !(sense force > 5.0N) { move }` moved only when
+  the force was above 5 N. Now `!` negates a bool, and `!` on anything
+  else (`!1.0rad`, `!0`, a possibly Missing value) is a compile error.
+  `!present(x)` does not let the program read `x` in either branch. The
+  programs that change are exactly those that use `!` (not `!=`): one whose
+  operand is a bool now takes the other branch or prints the other value,
+  and one whose operand is not a bool no longer compiles. No `.hun` file,
+  example or test in the repo used `!`; all 182 `.hun` files give the same
+  `--check`, run and `--fmt` result as before. `--fmt` prints `!`, and
+  `--compile` builds the same NOT. `scripts/diff_fuzz.py` adds 40 programs
+  that use `!` (`--not-cases`) and two D53 shapes that steer through it;
+  the programs it made before for a given seed are unchanged.
 - **`min_period:` counts from the release of the previous step's commands
   (D75).** Before, it ran from the start of one step to the start of the
   next, so a step slower than `min_period` let the next step through at

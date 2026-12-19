@@ -32,10 +32,14 @@ shapes and checks two oracles:
      still holds an AI value, wrist must not move; both engines must agree.
      It uses its own random stream, so the programs of oracles 1-3 for a
      given seed are the same as before it was added.
+  5. Logical NOT (D79): --not-cases extra programs from the same generator
+     with some bool expressions wrapped in `!`, checked like oracle 1, plus
+     fixed D53 pairs that steer through `!`. They use their own random
+     stream, so the programs of oracles 1 to 4 for a seed are unchanged.
 
 Deterministic (fixed seed), no network. Needs `rustc` on PATH (or
 HUN_RUSTC). Failing programs are saved under tmp-fuzz/diff/.
-Usage: python scripts/diff_fuzz.py [--cases 60] [--seed 20261218] [--jobs 4]
+Usage: python scripts/diff_fuzz.py [--cases 60] [--seed 20261218] [--jobs 4] [--not-cases 40]
 """
 import argparse, concurrent.futures as cf, json, os, random, re, subprocess, sys, tempfile
 
@@ -64,8 +68,12 @@ class Gen:
     isfinite, ||, ==/!=, rad/s * s, to_rad(deg), present(joint) reads,
     guarded_ok, multi-value print, hold: zero and ratelimits headers.
     """
-    def __init__(self, rng):
+    def __init__(self, rng, not_rng=None):
         self.rng = rng
+        # D79: when set, some bool expressions are wrapped in `!`. The draw
+        # comes from this separate stream, never from self.rng, so programs
+        # generated without it stay byte-identical for a given seed.
+        self.not_rng = not_rng
         self.fns = []  # (name, [(param, ty)], ret_ty)
         self.n = 0
 
@@ -86,6 +94,12 @@ class Gen:
         return str(r.randrange(0, 4))
 
     def expr(self, ty, scope, depth):
+        e = self.expr_plain(ty, scope, depth)
+        if ty == "bool" and self.not_rng is not None and self.not_rng.random() < 0.3:
+            return f"!{e}" if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", e) else f"!({e})"
+        return e
+
+    def expr_plain(self, ty, scope, depth):
         r = self.rng
         vs = [n for n, t in scope.items() if t == ty]
         opts = ["lit"]
@@ -201,8 +215,8 @@ def gen_header(rng):
         h += f"  hold: {rng.choice(['keep', 'zero'])}\n"
     return h
 
-def gen_program(rng):
-    g = Gen(rng)
+def gen_program(rng, not_rng=None):
+    g = Gen(rng, not_rng)
     fns = [g.fn() for _ in range(rng.randrange(1, 4))]
     scope = {}
     pre = g.block(scope, 2, False, None, False, "    ")
@@ -236,7 +250,15 @@ STEER = [
 ]
 
 def gen_steer(rng, target):
-    s = rng.choice(STEER).format()
+    return steer_program(rng.choice(STEER).format(), target)
+
+# D79: the same D53 shapes steered through `!`.
+STEER_NOT = [
+    "if !(o > 0.2rad) { x = 1.0rad }",
+    "let b = !(o > 0.0rad)\n      if !b { x = 0.7rad }",
+]
+
+def steer_program(s, target):
     return (HEADER + "  reflex control() -> rad {\n    deadline 0.002s\n"
             "    if present(proposal_shoulder) {\n      let o = unwrap_untrusted(proposal_shoulder)\n"
             f"      let x = 0.0rad\n      {s}\n      set {target} = guard(x, {target})\n    }}\n"
@@ -462,6 +484,7 @@ def main():
     ap.add_argument("--steer", type=int, default=16)
     ap.add_argument("--origin", type=int, default=24)
     ap.add_argument("--mix", type=int, default=24)
+    ap.add_argument("--not-cases", type=int, default=40)
     args = ap.parse_args()
     exe = find_exe()
     rustc = os.environ.get("HUN_RUSTC") or "rustc"
@@ -472,9 +495,13 @@ def main():
     # Oracle 4 draws from its own stream so oracles 1-3 keep their programs.
     mrng = random.Random(f"mix-{args.seed}")
     mix = [gen_mix(mrng, force_plain=(i % 6 == 5)) for i in range(args.mix)]
+    # D79: own stream (seeded from the seed), drawn after the others.
+    nrng = random.Random(args.seed * 79 + 1)
+    nprogs = [(gen_program(nrng, nrng), nrng.choice(["0.5", "-1.3", "2.9", "nan"])) for _ in range(args.not_cases)]
+    steer += [(steer_program(s, "elbow"), steer_program(s, "shoulder")) for s in STEER_NOT]
     save = os.path.join(ROOT, "tmp-fuzz", "diff")
     os.makedirs(save, exist_ok=True)
-    bad, stats, ostats, mstats = [], {}, {}, {}
+    bad, stats, ostats, mstats, nstats = [], {}, {}, {}, {}
     with tempfile.TemporaryDirectory() as tmp:
         with cf.ThreadPoolExecutor(max_workers=args.jobs) as ex:
             futs = {ex.submit(check_diff, exe, rustc, s, i, tmp, ai): (i, s) for i, (s, ai) in enumerate(progs)}
@@ -488,6 +515,15 @@ def main():
                     p = os.path.join(save, f"mix-m{i}-seed{args.seed}.hun")
                     open(p, "w", encoding="utf-8").write(s)
                     bad.append(f"mix {i}: {why}\n  saved={p}")
+            nfuts = {ex.submit(check_diff, exe, rustc, s, f"n{i}", tmp, ai): (i, s) for i, (s, ai) in enumerate(nprogs)}
+            for fu in cf.as_completed(nfuts):
+                i, s = nfuts[fu]
+                kind, why = fu.result()
+                nstats[kind] = nstats.get(kind, 0) + 1
+                if kind == "FAIL":
+                    p = os.path.join(save, f"not-n{i}-seed{args.seed}.hun")
+                    open(p, "w", encoding="utf-8").write(s)
+                    bad.append(f"not case {i}: {why}\n  saved={p}")
             for fu in cf.as_completed(ofuts):
                 i, s = ofuts[fu]
                 kind, why = fu.result()
@@ -520,13 +556,19 @@ def main():
         bad.append(f"origin cases did not cover both a refused and a plain elbow: {ostats}")
     if args.mix >= 6 and not (mstats.get("refused") and mstats.get("plain")):
         bad.append(f"mix cases did not cover both a refused and a plain wrist: {mstats}")
-    print(f"diff cases={args.cases} seed={args.seed} outcomes={dict(sorted(stats.items()))} steer_pairs={args.steer} origin={dict(sorted(ostats.items()))} mix={dict(sorted(mstats.items()))}")
+    # The NOT cases must use `!` and must not all stop at compile time.
+    if args.not_cases >= 20:
+        with_not = sum(1 for s, _ in nprogs if "!" in s.replace("!=", ""))
+        ran = sum(v for k, v in nstats.items() if k not in ("compile_error", "FAIL"))
+        if with_not < args.not_cases // 2 or ran == 0:
+            bad.append(f"NOT cases too weak: {with_not} of {args.not_cases} use `!`, {ran} ran: {nstats}")
+    print(f"diff cases={args.cases} seed={args.seed} outcomes={dict(sorted(stats.items()))} steer_pairs={args.steer} origin={dict(sorted(ostats.items()))} mix={dict(sorted(mstats.items()))} not={dict(sorted(nstats.items()))}")
     if bad:
         for b in bad[:10]:
             print("BAD " + b)
         print(f"DIFF FUZZ FAIL: {len(bad)}")
         sys.exit(1)
-    print("DIFF FUZZ OK (interpreter == compiled; D53, origin and two-origin properties hold)")
+    print("DIFF FUZZ OK (interpreter == compiled; D53, origin, two-origin and NOT properties hold)")
 
 if __name__ == "__main__":
     main()
