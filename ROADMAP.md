@@ -1,9 +1,11 @@
 # ROADMAP — HUN
 
-Updated 2026-12-18 (v0.10.0). This file is the only place that sets the work order.
+Updated 2026-12-19 (v0.11.0). This file is the only place that sets the work order.
 Do not skip a milestone that has not met its exit criteria. The order may change when the reason is recorded in `DECISIONS.md`.
 
-**Current status (v0.10.0, 2026-12-18):** the owner chose "integration first" on 2026-12-18 (D61). Growing the language is paused. v0.10.0 closes the P0 list from the independent audit of v0.9.0 (PR #77) and the three changes it led to, each approved by the owner: `min_period:` so HUN times session steps itself (D67), a bounded record of spent AI values (D68) and a per-joint outcome in `StepReport` (D69). It also fixes an S5 bug found in review, where an AI value could drive another joint after a second `guard`. M6 has no code and stays paused.
+**Current status (v0.11.0, 2026-12-19):** v0.11.0 closes every critical and high finding of the 2026-12-19 audit (D77 to D82, each approved by the owner) and ships the work from issues #53, #54 and #58 (D72 to D76). Open from that audit: A-15, A-16, A-17 and the repo and website work (`KNOWN_ISSUES.md`). Growing the language stays paused; M6 has no code.
+
+**Status at v0.10.0 (2026-12-18):** the owner chose "integration first" on 2026-12-18 (D61). Growing the language is paused. v0.10.0 closes the P0 list from the independent audit of v0.9.0 (PR #77) and the three changes it led to, each approved by the owner: `min_period:` so HUN times session steps itself (D67), a bounded record of spent AI values (D68) and a per-joint outcome in `StepReport` (D69). It also fixes an S5 bug found in review, where an AI value could drive another joint after a second `guard`. M6 has no code and stays paused.
 
 The earlier status paragraph (v0.6.2) is in the git history of this file.
 
