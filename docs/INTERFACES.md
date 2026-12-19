@@ -126,7 +126,7 @@ The only results the upper layers can read are these (facts from the repo: `Outc
 - `motors` (2 decimals, schema v1) and `motors_exact` (full precision, D41)
 - `reject_reasons` (a reason per occurrence, with line) and the `HOLD` line when present
 - per-joint outcomes for each step: `commanded` (with `from_ai`), `held`, `rejected` (with a reason) or `unchanged`. The typed API returns them in `StepReport` (D69); the C ABI session step and the ROS 2 bridge return them as `"outcomes"` (D71)
-- from the typed API's `StepReport`: `nonfinite_sensors` (readings that were NaN or infinite and so count as Missing, D61/D76) and `unknown_inputs` (names that are neither a joint nor a sensor of the program)
+- from the typed API's `StepReport`: `nonfinite_sensors` (readings that were NaN or infinite and so count as Missing, D61/D76) and `unknown_inputs` (names that are neither a joint nor a sensor of the program); every C ABI reply has the same `unknown_inputs` list (D85)
 - read-only `guarded_ok(joint)` / `overruns()` inside the program (D18/D19)
 - task figures from the simulation (for example `cube_lift`)
 

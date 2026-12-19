@@ -12,8 +12,14 @@ extern "C" {
 
 /* Run HUN source; returns a NUL-terminated JSON string (schema v1).
  * Caller owns it and must release with hun_free_string().
- * ai_kv / sensor_kv: "name=value,name=value" or NULL. A value that is
- * not a number is dropped. A value that reads as NaN or infinite, in any
+ * ai_kv / sensor_kv: "name=value,name=value" or NULL. Since D85 a
+ * string that is not valid UTF-8, an entry without '=' or with an empty
+ * name, a value that is not a number ("9.9rad", "0x10"), a name given
+ * twice and rounds < 0 give outcome "input_error" (exit code 64): no
+ * round runs. A name that is no joint (ai_kv) or no sensor (sensor_kv;
+ * the legacy "ai:<joint>" key is a proposal) is listed in the reply's
+ * "unknown_inputs" ("proposal:<name>", "sensor:<name>", sorted; every
+ * reply has the key) and the round runs. A value that reads as NaN or infinite, in any
  * spelling ("nan", "-nan", "NaN", "inf", "Infinity", "1e999", ...), is
  * an AI proposal that guard rejects, or a missing sensor reading (D76).
  * Never returns NULL except on allocation failure inside CString::new
@@ -25,13 +31,15 @@ char *hun_run_json(const char *source, int rounds,
 void hun_free_string(char *p);
 
 /* Map an outcome string to the CLI exit code: ok=0 compile_error=2
- * reject=3 trap=4, anything else (incl. NULL) = 64. */
+ * reject=3 trap=4 input_error=64 (D85), anything else (incl. NULL) = 64. */
 int hun_exit_code_for_outcome(const char *outcome);
 
 /* ---- D40 Session API (stateful; hun_run_json stays stateless) ---- */
 /* Open: parse+gate+seed once. seeds_kv ("joint=value,...") MUST give a
  * finite initial value for every ratelimited joint; missing seed ->
- * NULL (refused, never invented 0). Returns opaque handle or NULL.
+ * NULL (refused, never invented 0). A seed or sensor string that
+ * cannot be read, or names an unknown joint or sensor, -> NULL (D85):
+ * an open has no reply to list unknown names in. Returns opaque handle or NULL.
  * NULL also for a compile error or when the session's worker thread
  * cannot start; no C ABI function lets a panic reach the caller. */
 void *hun_session_open(const char *source, const char *seeds_kv,
@@ -49,6 +57,9 @@ void *hun_session_open(const char *source, const char *seeds_kv,
  *   {"joint":"j2","outcome":"held","reason":"missing sensor"}
  *   {"joint":"j3","outcome":"rejected","reason":"..."}
  *   {"joint":"j4","outcome":"unchanged"}
+ * "unknown_inputs" (D85) lists the names in ai_kv and sensor_kv that the
+ * program does not declare; a malformed or repeated entry is instead an
+ * "input_error" reply, and the session is left as it was.
  * Read it, not "outcome" alone, before logging an AI target as applied:
  * a hold for a missing sensor leaves "outcome" at "ok". Later versions
  * may add outcome kinds and keys. Treat a kind you do not know, and a
