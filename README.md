@@ -167,7 +167,7 @@ Re-run the listed command before you quote any of these numbers.
 
 | Area | Result | Reproduce |
 |---|---|---|
-| Test suite | 171 tests pass at v0.10.0: library (including the C ABI), binary, author guide, CLI, fault injection, M5 differential, typed safety API, cube robot demo and doctest | `cargo test` |
+| Test suite | 349 tests pass at v0.11.0: library (including the C ABI), binary, author guide, CLI, fault injection, M5 differential, typed safety API, cube robot demo and doctest | `cargo test` |
 | Fault injection | 24 tests feed a `Session` and the C ABI sensor dropouts, NaN and infinite values, overruns, runaway loops, malformed C ABI input and forged handles. No unguarded value reached a motor. Frozen sensors and small sign flips are recorded gaps | [`docs/FAULT_INJECTION.md`](docs/FAULT_INJECTION.md) |
 | ROS 2 demo, offline | 230 simulated ticks with a scripted fake AI: 34 rejected ticks, 11 with a missing sensor, 0 out-of-range commands reach the simulated arm | `python3 integrations/ros2/python/run_demo.py --check` |
 | Timing | A `Session` step has a median of 27 to 44 µs for the three benchmark programs, with tails in milliseconds on a general-purpose OS. Not real-time | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) |

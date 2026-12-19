@@ -66,16 +66,19 @@ Each entry below records what was decided at the time and is not edited afterwar
 | D67 | Step rate measured by HUN (`min_period`) | Approved 2026-12-18; in v0.10.0 |
 | D68 | Bounded record of spent AI values | Approved 2026-12-18; in v0.10.0 |
 | D69 | Per-joint outcome in `StepReport` | Approved 2026-12-18; in v0.10.0 |
-| D71 | Per-joint outcomes in the C ABI session step | Proposed 2026-12-18; for the next release once merged |
-| D74 | Audit log and replay in the ROS 2 bridge (#58) | Proposed 2026-12-18; for the next release once merged |
-| D75 | `min_period` counts from the release of the previous step's commands | Approved by the owner 2026-12-19 (option 1); in draft PR #94 |
-| D76 | A NaN or infinite sensor reading is Missing through the C ABI and the CLI | Approved 2026-12-19; for the next release once merged |
-| D77 | Prefix operators count toward the nesting limit; an expression tree is at most 4,096 levels deep | Approved by the owner 2026-12-19 (audit A-11). It rejects some programs that ran before |
-| D78 | A value that mixes two different AI origins drives no joint; a same-bits plain re-set keeps a joint's AI origin | Approved by the owner 2026-12-19 (audit A-04, A-06, A-07). It rejects some programs that ran before |
-| D79 | Prefix `!` is a logical NOT on a bool | Approved by the owner 2026-12-19 (audit A-03). It changes the meaning of programs that use `!` |
-| D80 | One name, one fn: duplicate fn names and fns named like a builtin are compile errors | Approved by the owner 2026-12-19 (audit A-02). It rejects some programs that ran before |
-| D81 | A robot has exactly one `reflex`, and a reflex takes no parameters | Approved by the owner 2026-12-19 (audit A-08). It rejects programs that compiled before |
-| D82 | Block-scoped names, one type per name, bool conditions, bare sensor and proposal names are possibly Missing | Approved by the owner 2026-12-19 (audit A-01, A-10, A-14, A-26). It rejects some programs that compiled before |
+| D70 | Inline mode: host loop and HUN rounds on one thread | In v0.11.0 (additive API) |
+| D71 | Per-joint outcomes in the C ABI session step | In v0.11.0 |
+| D72 | `hold: zero` must not command a motor outside its limits | Approved by the owner 2026-12-19; in v0.11.0 |
+| D73 | An AI proposal lives for one round | Approved by the owner 2026-12-18; in v0.11.0 |
+| D74 | Audit log and replay in the ROS 2 bridge (#58) | In v0.11.0 |
+| D75 | `min_period` counts from the release of the previous step's commands | Approved by the owner 2026-12-19 (option 1); in v0.11.0 |
+| D76 | A NaN or infinite sensor reading is Missing through the C ABI and the CLI | Approved 2026-12-19; in v0.11.0 |
+| D77 | Prefix operators count toward the nesting limit; an expression tree is at most 4,096 levels deep | Approved by the owner 2026-12-19 (audit A-11). It rejects some programs that ran before; in v0.11.0 |
+| D78 | A value that mixes two different AI origins drives no joint; a same-bits plain re-set keeps a joint's AI origin | Approved by the owner 2026-12-19 (audit A-04, A-06, A-07). It rejects some programs that ran before; in v0.11.0 |
+| D79 | Prefix `!` is a logical NOT on a bool | Approved by the owner 2026-12-19 (audit A-03). It changes the meaning of programs that use `!`; in v0.11.0 |
+| D80 | One name, one fn: duplicate fn names and fns named like a builtin are compile errors | Approved by the owner 2026-12-19 (audit A-02). It rejects some programs that ran before; in v0.11.0 |
+| D81 | A robot has exactly one `reflex`, and a reflex takes no parameters | Approved by the owner 2026-12-19 (audit A-08). It rejects programs that compiled before; in v0.11.0 |
+| D82 | Block-scoped names, one type per name, bool conditions, bare sensor and proposal names are possibly Missing | Approved by the owner 2026-12-19 (audit A-01, A-10, A-14, A-26). It rejects some programs that compiled before; in v0.11.0 |
 
 The "Not yet decided" section below is out of date. For open work see `ROADMAP.md`.
 

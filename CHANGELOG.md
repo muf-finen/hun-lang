@@ -5,6 +5,38 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-19
+Alpha (0.x): interpreter and simulation evidence only; not hard real-time,
+not hardware safety. MINOR bump with breaking language changes, each with a
+DECISIONS entry the owner approved (AGENTS.md invariant 8). Program files
+still start with `hun 0`. Most of this release comes from the 2026-12-19
+audit; it also carries the #53 guard comparison, the bridge audit log (#58)
+and inline mode (D70).
+
+Breaking: a program or host that does one of these worked on v0.10.0 and
+now fails to compile, rejects, or behaves differently:
+- uses `hold: zero` on a joint without `ratelimits` whose limits do not
+  contain 0 (D72, compile error);
+- relies on an AI proposal staying queued through rounds that did not use
+  it (D73, it is now Missing there);
+- runs a fixed-tick host with `min_period:` just under the tick (D75);
+- sends a NaN or infinite sensor reading through the C ABI or the CLI
+  (D76, it is now Missing);
+- nests prefix operators or expressions past the new limits (D77);
+- guards a value that mixes two AI origins (D78, reject);
+- uses prefix `!` (D79, it is now a logical NOT on a bool);
+- declares two `fn` with one name, or a `fn` named like a builtin (D80);
+- declares more than one `reflex`, or a reflex with parameters (D81);
+- reads a `let` name after its block ends, changes a name's type with a
+  second `let`, uses a non-bool `if` condition or `&&`/`||` operand, or
+  reads a bare sensor or `proposal_<joint>` name outside `present(...)`
+  (D82).
+
+None of the `.hun` programs in the repo, the safety suites or the examples
+changed outcome. Two tests that pinned the old behaviour were updated with
+the owner's yes: the multi-reflex test in `tests/m5_diff.rs` (D81) and the
+leaked-name control in `tests/guard_runtime_unit.rs` (D82).
+
 ### Changed
 - **Breaking: a value that mixes two different AI origins drives no joint
   (D78, audit A-04, A-06, A-07).** Before, arithmetic on the readbacks of
@@ -166,6 +198,15 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   128)` or `expression tree too deep (limit 4096 levels)`.
 
 ### Added
+- **Inline mode: the host loop and the HUN rounds can share one thread
+  (D70).** `SafetyCore::run_inline(seeds, body)` opens a session on one
+  64 MiB thread and runs the host's control loop inside `body` with an
+  `InlineController`, so a step no longer crosses to a worker thread. It
+  steps through the same session code as worker mode and reports the same
+  `StepReport` fields; a panic inside a step locks the session with a trap
+  in both modes. In the cube robot demo the median check went from 81 to
+  89 µs to 34 µs on one VM; the longest checks still pass 2 ms there in
+  both modes (`DECISIONS.md` D70). Opt-in, additive API.
 - **HUN against hand-written Rust and Python guards (#53).**
   `cargo run --release --example guard_compare` runs the cube robot
   simulation through a hand-written Python guard and through HUN called
