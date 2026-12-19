@@ -1098,6 +1098,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                 for a in args { check_names(a, scopes, present, p, out); }
             }
             HExprKind::Index(_, i) => check_names(i, scopes, present, p, out),
+            HExprKind::Not(x) => check_names(x, scopes, present, p, out),
             HExprKind::Num(..) | HExprKind::StrLit(_) => {}
         }
     }
