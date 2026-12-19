@@ -46,6 +46,26 @@ fn limits_of<'a>(r: &'a Robot, name: &str) -> Option<(f64, f64)> {
 /// over (by more than this relative epsilon) still rejects.
 fn rate_eps(cap: f64) -> f64 { cap.abs() * 1e-9 + 1e-12 }
 
+/// D78: the AI origin of a value computed from values with two different
+/// AI origins. It lists every source joint, sorted, joined by `,`. A joint
+/// name is an identifier and never holds a `,`, so a mixed origin never
+/// equals a joint name: `guard` rejects it for every joint.
+pub(crate) fn merge_origins(a: &str, b: &str) -> String {
+    let mut v: Vec<&str> = a.split(',').chain(b.split(',')).collect();
+    v.sort_unstable();
+    v.dedup();
+    v.join(",")
+}
+
+/// D78: `'a' and 'b'`, `'a', 'b' and 'c'` for a reject reason.
+pub(crate) fn origin_list(o: &str) -> String {
+    let v: Vec<String> = o.split(',').map(|j| format!("'{j}'")).collect();
+    match v.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
+        _ => v.join(""),
+    }
+}
+
 fn has_ratelimit(r: &Robot, name: &str) -> bool {
     r.ratelimits.iter().any(|(n, _, _)| n == name)
 }
@@ -88,6 +108,7 @@ fn expr_line(e: &Expr) -> usize {
         Expr::Bin(_, _, _, ln) => *ln,
         Expr::Call(_, _, ln) => *ln,
         Expr::Index(_, _, ln) => *ln,
+        Expr::Not(_, ln) => *ln,
     }
 }
 
@@ -161,6 +182,11 @@ impl<'a> Ctx<'a> {
             }
             Expr::Call(name, args, ln) => self.ty_of_call(name, args, *ln),
             Expr::Bin(op, l, r, ln) => self.ty_of_bin(op, l, r, *ln),
+            // D79: `!` takes a bool and gives a bool. Mirror of the HIR rule.
+            Expr::Not(x, ln) => match self.ty_of_expr(x)? {
+                Ty::Bool => Ok(Ty::Bool),
+                t => Err(ce(*ln, format!("`!` needs a bool operand, got {t:?}"))),
+            },
         }
     }
 
@@ -718,11 +744,40 @@ pub fn hold_zero_violation(joint: &str, lo: f64, hi: f64, unit: &str, ratelimite
     ))
 }
 
+/// D81: a robot has exactly one reflex. Before D81 every reflex after the
+/// first compiled and never ran. `None` when `n <= 1` (zero is reported
+/// separately as "needs at least one reflex").
+pub fn reflex_count_violation(n: usize) -> Option<String> {
+    if n > 1 {
+        Some(format!("robot has {n} reflexes; only one reflex is supported (SPEC §2, D81). Put every reflex check in one reflex, or move shared code into a fn it calls"))
+    } else {
+        None
+    }
+}
+
+/// D81: a reflex takes no parameters (nothing would bind them; they used
+/// to compile and then trap as unknown variables).
+pub fn reflex_params_violation(name: &str) -> String {
+    format!("reflex '{name}' must not have parameters (SPEC §2, D81); read inputs with sense(...) inside the reflex")
+}
+
 pub fn check_program(prog: &Program) -> Result<(), CheckError> {
     let r = &prog.robot;
     if r.joints.is_empty() { return Err(CheckError("robot needs at least one joint (SPEC §2)".into())); }
     if r.reflexes.is_empty() { return Err(CheckError("robot needs at least one reflex (SPEC §2)".into())); }
+    // D81 parity with hir::effect_violations.
+    if let Some(msg) = reflex_count_violation(r.reflexes.len()) { return Err(CheckError(msg)); }
+    if let Some(f) = r.reflexes.iter().find(|f| !f.params.is_empty()) { return Err(CheckError(reflex_params_violation(&f.name))); }
     if r.thinks.len() != 1 { return Err(CheckError(format!("robot needs exactly one think, found {} (SPEC §2)", r.thinks.len()))); }
+    // D80 parity with the parser: one name, one fn, none named like a builtin.
+    for (i, f) in r.fns.iter().enumerate() {
+        if let Some(first) = r.fns[..i].iter().find(|g| g.name == f.name) {
+            return Err(CheckError(format!("line {}: duplicate fn '{}': already declared at line {} (D80: each fn needs its own name)", f.line, f.name, first.line)));
+        }
+        if crate::hir::BUILTIN_CALLS.contains(&f.name.as_str()) {
+            return Err(CheckError(format!("line {}: fn '{}' uses the name of a builtin (D80)", f.line, f.name)));
+        }
+    }
     // duplicate joints/sensors
     for (i, (n, _)) in r.joints.iter().enumerate() {
         if r.joints[..i].iter().any(|(m, _)| m == n) { return Err(CheckError(format!("duplicate joint '{n}'"))); }
@@ -1113,7 +1168,7 @@ impl<'a> Interp<'a> {
             let el = start.elapsed().as_secs_f64();
             if el > t.deadline_s { self.overruns += 1; }
         }
-        // reflex (first)
+        // reflex (D81: the compile gate admits exactly one)
         if self.alive {
             if let Some(rf) = self.robot.reflexes.first() {
                 let start = std::time::Instant::now();
@@ -1217,10 +1272,17 @@ impl<'a> Interp<'a> {
                 match v {
                     // Rejected guard = NaN sentinel: motor keeps its last guarded value (HOLD, SPEC §11).
                     Val::Guarded(x, _, _) if x.is_nan() => {}
-                    Val::Guarded(x, ref gj, _) | Val::GuardedAi(x, ref gj, _) => { let origin = matches!(&v, Val::GuardedAi(..)); let gj = gj.clone(); if gj != *joint { return Err(format!("line {ln}: runtime: guarded value for joint '{gj}' cannot set '{joint}'")); } self.motors.insert(joint.clone(), x);
+                    Val::Guarded(x, ref gj, _) | Val::GuardedAi(x, ref gj, _) => { let origin = matches!(&v, Val::GuardedAi(..)); let gj = gj.clone(); if gj != *joint { return Err(format!("line {ln}: runtime: guarded value for joint '{gj}' cannot set '{joint}'")); }
+                        // D78: a plain value with the same bits as the AI
+                        // value the joint already holds is the same physical
+                        // command, so the joint keeps its AI origin. Before,
+                        // a loop that guessed the value cleared the origin.
+                        let same_bits = self.motors.get(joint).is_some_and(|pv| pv.to_bits() == x.to_bits());
+                        let kept_ai = !origin && same_bits && self.motor_origin.contains_key(joint.as_str());
+                        self.motors.insert(joint.clone(), x);
                         // D38.2: the joint now reads back with the origin of
                         // the value it holds (D69 review: set, not guard).
-                        let from_ai = origin;
+                        let from_ai = origin || kept_ai;
                         if from_ai { self.motor_origin.insert(joint.clone(), joint.clone()); } else { self.motor_origin.remove(joint.as_str()); }
                         self.joint_events.insert(joint.clone(), JointEvent::Commanded { from_ai }); }
                     _ => return Err(format!("line {ln}: set motor received non-guarded value at runtime")),
@@ -1346,6 +1408,14 @@ impl<'a> Interp<'a> {
             }
             Expr::Call(name, args, ln) => self.eval_call(name, args, env, mode, *ln),
             Expr::Bin(op, l, r, ln) => self.eval_bin(op, l, r, env, mode, *ln),
+            // D79: logical NOT. The gate only lets a bool through; anything
+            // else here is a runtime type error (fails closed), unless a
+            // trap already stopped evaluation (then every value is Missing).
+            Expr::Not(x, ln) => match self.eval(x, env, mode)? {
+                Val::B(b) => Ok(Val::B(!b)),
+                _ if !self.alive => Ok(Val::Missing),
+                v => Err(format!("line {ln}: runtime type error for '!': {v:?}")),
+            },
         }
     }
 
@@ -1432,6 +1502,10 @@ impl<'a> Interp<'a> {
                 // D42: cross-joint origin and spent episode are DIFFERENT
                 // mechanisms and must say so (v0.6.1 conflated them).
                 let cross_bad = value_origin.as_deref().is_some_and(|o| o != jt);
+                // D78: a value mixing two AI origins drives no joint (a
+                // mixed origin never equals a joint name, so cross_bad is
+                // set too; this picks the reason).
+                let mixed_bad = value_origin.as_deref().is_some_and(|o| o.contains(','));
                 // D68: an episode from an earlier round is spent as well.
                 let spent_bad = value_episode.is_some_and(|e| e <= self.fj_round_base || self.spent_fj.contains(&(jt.clone(), e)));
                 let origin_bad = cross_bad || spent_bad;
@@ -1475,6 +1549,8 @@ impl<'a> Interp<'a> {
                     self.guard_last_ok.insert(jt.clone(), false);
                     let reason = if !x.is_finite() {
                         format!("line {ln}: joint '{jt}' value is not finite")
+                    } else if mixed_bad {
+                        format!("line {ln}: joint '{jt}' value mixes the AI origins of joints {} [hint: a value computed from two different AI proposals may drive no joint; guard each AI value for its own joint]", origin_list(value_origin.as_deref().unwrap_or("")))
                     } else if spent_bad {
                         format!("line {ln}: joint '{jt}' value already spent this proposal's one command (consume once per proposal: this unwrapped value already drove a motor) [hint: compute the final value before the single set, or wait for a new proposal next round]")
                     } else if cross_bad {
@@ -1678,7 +1754,11 @@ impl<'a> Interp<'a> {
                     // value being transformed); spent-check still applies.
                     Some(a)
                 }
-                _ => None,
+                // D78: two different origins fail closed. The result
+                // carries both (`guard` rejects it for every joint);
+                // before, it became a plain value.
+                (Some(a), Some(b)) => Some((merge_origins(&a.0, &b.0), a.1)),
+                (None, None) => None,
             }
         };
         // Take the values by move: only FJ changes shape, everything else
