@@ -21,10 +21,21 @@
 //! (a line that is not a complete record, a broken chain) or the program
 //! does not pass HUN's compile gate, 64 usage.
 //!
+//! What the chain cannot show: records cut from the end of a session, or
+//! a whole session removed, leave a chain that still checks out. The
+//! replay names every session that has no `close` record as incomplete,
+//! in its own line and in the summary (A-13). That alone does not change
+//! the exit code, because a bridge whose host closes stdin without
+//! sending `close` (or that crashes or loses power) also leaves no
+//! `close`. A session removed whole leaves no trace at all.
+//!
 //! Timing: a program with `min_period:` (D67) rejects steps that come too
 //! early, so when asked to pace, the replay waits until each step's
 //! logged time since `open`. A step logged within about a millisecond of
-//! `min_period` can still come out differently.
+//! `min_period` can still come out differently. Each wait is at most
+//! `min_period` (A-30): any wait that long gives the same verdict as a
+//! longer one, so a long idle gap or a forged `t_mono_ns` cannot stall
+//! the replay.
 
 use crate::audit::sha256_hex;
 use crate::json::{parse, Value};
@@ -43,6 +54,8 @@ pub struct ReplayReport {
     pub sessions: usize,
     pub steps: usize,
     pub differ: usize,
+    /// Sessions with no `close` record (A-13).
+    pub incomplete: usize,
     /// A line was not a record, or the chain or `seq` did not hold.
     pub damaged: bool,
     /// Nothing could be replayed (the program does not pass the gate).
@@ -70,6 +83,33 @@ struct Session {
     ctl: Option<SafetyController>,
     /// Logged `t_mono_ns` of the open, and when the replay opened.
     opened_at: Option<(f64, Instant)>,
+    /// Time cut from the logged schedule by the `min_period` cap.
+    skipped: Duration,
+    /// The session's `audit_start` line, its number, and whether a
+    /// `close` record has been seen.
+    number: usize,
+    start_line: usize,
+    closed: bool,
+}
+
+/// How long to wait before a step logged `logged_ns` after the open,
+/// `elapsed` after the replay's open, so that the gaps between steps
+/// match the log. A wait is at most `cap` (the program's `min_period`):
+/// the cut is added to `skipped` and taken off later steps' times, so the
+/// steps after a long gap keep their logged spacing.
+fn pace_wait(logged_ns: f64, elapsed: Duration, skipped: &mut Duration, cap: Duration) -> Duration {
+    let since_open = if logged_ns.is_finite() && logged_ns > 0.0 {
+        Duration::try_from_secs_f64(logged_ns / 1e9).unwrap_or(Duration::MAX)
+    } else {
+        Duration::ZERO
+    };
+    let wait = since_open.saturating_sub(*skipped).saturating_sub(elapsed);
+    if wait > cap {
+        *skipped = skipped.saturating_add(wait - cap);
+        cap
+    } else {
+        wait
+    }
 }
 
 impl Session {
@@ -94,7 +134,8 @@ pub fn replay(program_src: &str, log: &str, pace: bool) -> ReplayReport {
         }
     };
     let sha = sha256_hex(program_src.as_bytes());
-    let pace = pace && core.min_period().is_some();
+    let cap = core.min_period();
+    let pace = pace && cap.is_some();
     let mut session: Option<Session> = None;
     let mut prev_line: Option<(usize, &str)> = None;
     let mut next_seq = 0u64;
@@ -125,6 +166,7 @@ pub fn replay(program_src: &str, log: &str, pace: bool) -> ReplayReport {
         if kind == "audit_start" {
             if let Some(mut s) = session.take() {
                 s.close();
+                incomplete_check(&mut r, &s);
             }
             next_seq = 0;
             if rec.get("prev") != Some(&Value::Null) {
@@ -163,7 +205,14 @@ pub fn replay(program_src: &str, log: &str, pace: bool) -> ReplayReport {
                     format!("; logged with HUN {hun}, replaying with HUN {}", hun_interp::VERSION)
                 };
                 r.say(format!("session {} (line {n}): {program_note}{hun_note}", r.sessions));
-                session = Some(Session { ctl: None, opened_at: None });
+                session = Some(Session {
+                    ctl: None,
+                    opened_at: None,
+                    skipped: Duration::ZERO,
+                    number: r.sessions,
+                    start_line: n,
+                    closed: false,
+                });
             }
             "open" => {
                 let Some(s) = session.as_mut() else { continue };
@@ -186,12 +235,18 @@ pub fn replay(program_src: &str, log: &str, pace: bool) -> ReplayReport {
                     (false, Err(_)) => {}
                     (true, Err(e)) => {
                         r.differ += 1;
-                        r.say(format!("open (line {n}): logged opened, replayed refused: {e}"));
+                        if shown < SHOWN {
+                            shown += 1;
+                            r.say(format!("open (line {n}): logged opened, replayed refused: {e}"));
+                        }
                     }
                     (false, Ok(ctl)) => {
                         ctl.close();
                         r.differ += 1;
-                        r.say(format!("open (line {n}): logged refused, replayed opened"));
+                        if shown < SHOWN {
+                            shown += 1;
+                            r.say(format!("open (line {n}): logged refused, replayed opened"));
+                        }
                     }
                 }
             }
@@ -201,7 +256,10 @@ pub fn replay(program_src: &str, log: &str, pace: bool) -> ReplayReport {
                 let Some(s) = session.as_mut() else { continue };
                 let Some(ctl) = s.ctl.as_mut() else {
                     r.differ += 1;
-                    r.say(format!("step {step_no} (line {n}): the replay has no open controller (the open differed)"));
+                    if shown < SHOWN {
+                        shown += 1;
+                        r.say(format!("step {step_no} (line {n}): the replay has no open controller (the open differed)"));
+                    }
                     continue;
                 };
                 let (p, sn) = (
@@ -220,13 +278,12 @@ pub fn replay(program_src: &str, log: &str, pace: bool) -> ReplayReport {
                 for (k, v) in &sn {
                     input = input.sense(k, *v);
                 }
-                if pace {
-                    if let (Some((t_open, at)), Some(t)) = (s.opened_at, rec.get("t_mono_ns").and_then(Value::as_num)) {
-                        let due = at + Duration::from_nanos((t - t_open).max(0.0) as u64);
-                        let now = Instant::now();
-                        if due > now {
-                            std::thread::sleep(due - now);
-                        }
+                if let (true, Some(cap), Some((t_open, at)), Some(t)) =
+                    (pace, cap, s.opened_at, rec.get("t_mono_ns").and_then(Value::as_num))
+                {
+                    let wait = pace_wait(t - t_open, at.elapsed(), &mut s.skipped, cap);
+                    if !wait.is_zero() {
+                        std::thread::sleep(wait);
                     }
                 }
                 let again = parse(&step_json(&ctl.step(&input))).expect("step_json writes JSON");
@@ -251,6 +308,7 @@ pub fn replay(program_src: &str, log: &str, pace: bool) -> ReplayReport {
             "close" => {
                 if let Some(s) = session.as_mut() {
                     s.close();
+                    s.closed = true;
                 }
             }
             // `error` records ran no round; nothing to replay.
@@ -259,6 +317,7 @@ pub fn replay(program_src: &str, log: &str, pace: bool) -> ReplayReport {
     }
     if let Some(mut s) = session.take() {
         s.close();
+        incomplete_check(&mut r, &s);
     }
     if r.differ > shown {
         let more = r.differ - shown;
@@ -266,14 +325,28 @@ pub fn replay(program_src: &str, log: &str, pace: bool) -> ReplayReport {
     }
     let plural = |k: usize, w: &str| if k == 1 { format!("{k} {w}") } else { format!("{k} {w}s") };
     let chain = if r.damaged { "log damaged" } else { "chain ok" };
+    let incomplete = if r.incomplete > 0 { format!(", {}", plural(r.incomplete, "incomplete session")) } else { String::new() };
     let summary = format!(
-        "summary: {}, {}, {} differ, {chain}",
+        "summary: {}, {}, {} differ, {chain}{incomplete}",
         plural(r.sessions, "session"),
         plural(r.steps, "step"),
         r.differ
     );
     r.say(summary);
     r
+}
+
+/// A session that ended with no `close` record: the bridge stopped at
+/// end of input, crashed or lost power, or its last records were removed.
+/// The chain cannot tell these apart (A-13).
+fn incomplete_check(r: &mut ReplayReport, s: &Session) {
+    if !s.closed {
+        r.incomplete += 1;
+        r.say(format!(
+            "session {} (line {}) is incomplete: no close record. The host may have ended without close, the bridge may have stopped, or the last records may have been removed; the chain cannot tell which",
+            s.number, s.start_line
+        ));
+    }
 }
 
 /// What one joint's outcome is, for comparison: kind and AI origin.

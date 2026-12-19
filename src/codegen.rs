@@ -139,23 +139,31 @@ impl Ctx {
         match v {
             Val::FJ(x, u, _, _) if u.is_empty() => {
                 if !x.is_finite() || x.fract() != 0.0 || x > i32::MAX as f64 || x < i32::MIN as f64 {
-                    self.trap(format!("line {line}: to_int failed for {x}")); Val::I(0)
+                    self.trap(format!("line {line}: to_int failed for {x}")); Val::Missing
                 } else { Val::I(x as i64) }
             }
             Val::F(x, u) if u.is_empty() => {
                 if !x.is_finite() || x.fract() != 0.0 || x > i32::MAX as f64 || x < i32::MIN as f64 {
-                    self.trap(format!("line {line}: to_int failed for {x}")); Val::I(0)
+                    self.trap(format!("line {line}: to_int failed for {x}")); Val::Missing
                 } else { Val::I(x as i64) }
             }
             _ => Val::Missing,
         }
     }
     pub fn guard(&mut self, joint: &str, v: Val, line: usize) -> Val {
+        // A-05 mirror: nothing is guarded after a trap.
+        if !self.alive { return Val::Missing; }
         let (x, ju) = match JOINTS.iter().find(|(n, _)| *n == joint) { Some((_, u)) => (v, *u), None => return Val::Missing };
         // D38.2 mirror: FJ readback carries its AI source joint.
         let value_origin: Option<String> = match &x { Val::FJ(_, _, o, _) => Some(o.clone()), _ => None };
         let value_episode: Option<u64> = match &x { Val::FJ(_, _, _, e) => Some(*e), _ => None };
-        let x = match x { Val::F(v, _) => v, Val::FJ(v, _, _, _) => v, Val::I(v) => v as f64, _ => return Val::Missing };
+        let (x, vu) = match x { Val::F(v, u) => (v, u), Val::FJ(v, u, _, _) => (v, u), Val::I(v) => (v as f64, String::new()), _ => return Val::Missing };
+        // A-25 mirror: run-time unit check.
+        if vu != ju {
+            let shown = if vu.is_empty() { "no unit".to_string() } else { format!("unit '{vu}'") };
+            self.trap(format!("line {line}: runtime unit check: a value with {shown} cannot drive joint '{joint}' ({ju})"));
+            return Val::Missing;
+        }
         // D42 mirror: cross-joint origin vs spent-episode say different things.
         let cross_bad = value_origin.as_deref().is_some_and(|o| o != joint);
         let spent_bad = value_episode.is_some_and(|e| e <= self.fj_round_base || self.spent_fj.contains(&(joint.to_string(), e)));
@@ -211,6 +219,8 @@ impl Ctx {
         if value_origin.is_some() { Val::GuardedAi(x, joint.to_string(), ju.to_string()) } else { Val::Guarded(x, joint.to_string(), ju.to_string()) }
     }
     pub fn set_motor(&mut self, joint: &str, line: usize, v: Val) -> Result<(), String> {
+        // A-05 mirror: no motor changes after a trap.
+        if !self.alive { return Ok(()); }
         let origin = matches!(&v, Val::GuardedAi(..));
         match v {
             Val::Guarded(x, _, _) if x.is_nan() => Ok(()),
@@ -242,7 +252,7 @@ impl Ctx {
     }
     pub fn i32_op(&mut self, line: usize, op: &str, a: Val, b: Val) -> Val {
         let (x, y) = match (a, b) { (Val::I(x), Val::I(y)) => (x, y), _ => return Val::Missing };
-        if op == "/" && y == 0 { self.trap(format!("line {line}: division by zero at runtime")); return Val::I(0); }
+        if op == "/" && y == 0 { self.trap(format!("line {line}: division by zero at runtime")); return Val::Missing; }
         let r = match op {
             "+" => x.checked_add(y), "-" => x.checked_sub(y), "*" => x.checked_mul(y),
             "/" => if x == i64::MIN && y == -1 { None } else { Some(x / y) },
@@ -250,7 +260,7 @@ impl Ctx {
         };
         match r {
             Some(z) if z >= i32::MIN as i64 && z <= i32::MAX as i64 => Val::I(z),
-            _ => { self.trap(format!("line {line}: i32 overflow")); Val::I(0) }
+            _ => { self.trap(format!("line {line}: i32 overflow")); Val::Missing }
         }
     }
 }
@@ -649,8 +659,8 @@ fn const_str_array(items: &[(String, String)]) -> String {
 const TAIL: &str = r##"fn parse_kv(flag: &str, kv: &str) -> (String, f64) {
     match kv.split_once('=') {
         Some((k, v)) if !k.trim().is_empty() => {
-            let x = if v == "nan" { f64::NAN } else if v == "inf" { f64::INFINITY }
-                else { match v.parse::<f64>() { Ok(x) if x.is_finite() => x, _ => { eprintln!("hun: bad value for {flag}: '{v}' (expected a bare number, or nan/inf)"); std::process::exit(64); } } };
+            let x = if v == "nan" { f64::NAN } else if v == "inf" { f64::INFINITY } else if v == "-inf" { f64::NEG_INFINITY }
+                else { match v.parse::<f64>() { Ok(x) if x.is_finite() => x, _ => { eprintln!("hun: bad value for {flag}: '{v}' (expected a bare number, or nan/inf/-inf)"); std::process::exit(64); } } };
             (k.to_string(), x)
         }
         _ => { eprintln!("hun: bad value for {flag}: '{kv}' (expected K=V)"); std::process::exit(64); }
@@ -675,7 +685,10 @@ fn print_json(ctx: &Ctx, outcome: &str, rc: i32) -> ! {
     std::process::exit(rc);
 }
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<String> = match std::env::args_os().skip(1).map(|a| a.into_string()).collect::<Result<_, _>>() {
+        Ok(a) => a,
+        Err(bad) => { eprintln!("hun: argument is not valid UTF-8: {}", bad.to_string_lossy()); std::process::exit(64); }
+    };
     if args.len() == 1 && (args[0] == "--help" || args[0] == "-h") {
         println!("HUN interpreter v{} (lexer/parser/checker/interpreter, Rust std only, no LLVM)", VERSION); println!(); println!("USAGE"); println!("  hun <file.hun> [--rounds N] [--sensor NAME=VALUE]... [--ai JOINT=VALUE]... [--json] [--check] [--fmt]"); println!("  --help, -h       show this help"); println!("  --version, -V    show version"); println!(); println!("EXIT CODES"); println!("  0 ok   2 compile_error   3 reject   4 trap   64 usage   66 cannot read file"); return;
     }

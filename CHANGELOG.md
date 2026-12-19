@@ -51,6 +51,27 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   relied on a proposal waiting through rounds it was not used in now sees
   Missing there. Applies to the CLI, the transpiled binary, `Session`, the
   typed API, the C ABI and the bridge.
+- **A `for` bound outside the i32 range is a compile error.** SPEC section 3
+  says integers are i32, but `for i in A..<B` stored its bounds as u32.
+  `for i in 4294967294..<4294967298` wrapped: a release build skipped the
+  loop without a word and a debug build panicked, and
+  `for i in 3000000000..<3000000002` gave a loop variable outside i32. A
+  bound above 2147483647 now gives the same "i32 literal out of range"
+  compile error as any other integer literal. Only programs whose bounds
+  were already outside the SPEC's i32 range are refused.
+- **Every non-finite spelling of a C ABI AI proposal is rejected.**
+  `hun_run_json` and `hun_session_step` used to drop an AI proposal written
+  `NaN`, `-nan`, `Infinity` or `1e999`, so the step came back `ok` with the
+  joint `unchanged`; only `nan`, `inf` and `-inf` reached `guard`. glibc's
+  `printf("%f")` writes `-nan`, so a C host lost the reject. Every value
+  Rust's f64 parser reads as NaN or infinite now reaches `guard` and is
+  rejected with a reason, like `nan`. As a sensor reading it is Missing
+  (D76), as before. Text that is not a number (`abc`, `0x10`) is still
+  dropped, and finite values and seeds are unchanged.
+- **The CLI takes `-inf`.** `--sensor s=-inf` is Missing and `--ai j=-inf`
+  is rejected by `guard`, like `inf`; before, both were usage errors (exit
+  64) although the C ABI accepts `-inf`. `NaN` and `1e999` are still usage
+  errors in the CLI. Binaries built with `--compile` do the same.
 
 - **Deep expressions are compile errors at two new places (audit A-11).**
   Each prefix `-` or `!` now counts toward the nesting limit of 128, as a
@@ -117,6 +138,44 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   catches the v0.9.0 S5 bug, which the older oracles did not.
 
 ### Fixed
+- **A trap no longer lets the statement it happened in command a motor
+  (audit A-05).** `to_int` on a value that is not a whole i32, i32
+  overflow and integer division by zero trapped but returned 0, so the
+  `guard`/`set` around them still ran after HOLD: with `hold: zero` the
+  HOLD line said `a=0.00rad` while the motor was sent 2.5rad, and the
+  typed API locked the session on that value. Now they return Missing,
+  as fuel exhaustion and the call-depth limit already did, and `guard`
+  and `set` do nothing once the program has trapped, in the interpreter
+  and in binaries built with `--compile`. The reported motors always
+  match the HOLD line. No guard after a trap counts a reject any more.
+- **`guard` checks the value's unit at run time (audit A-25), so a value
+  in the wrong unit never reaches a motor (A-01).** SAFETY_CONTRACT S1 said
+  it did, but `guard` dropped the unit and only the compile gate checked
+  it. The gate has a hole: a `let` inside an `if` leaks out of its branch
+  with the type of the other branch, so `if true { let y = 2.0m } else
+  { let y = 0.5rad }` then `set shoulder = guard(y, shoulder)` sent
+  2.00rad to a joint measured in radians. Now a unit that does not match
+  the joint's traps the program (HOLD applies, nothing is commanded),
+  because a mismatch means the gate missed something. The interpreter and
+  binaries built with `--compile` both check it. No valid program changes:
+  across the repo's tests, safety suites, adversarial and example
+  programs, 150 `diff_fuzz` and 300 grammar-fuzz programs, no `guard` ever
+  saw a unit other than its joint's. Closing the gate hole itself
+  (scoped names) is a separate change that needs the owner's decision.
+- **An AI could add requests to the ROS 2 bridge through a JointState
+  name (audit A-09).** `hun_bridge_client.py` wrote every name from
+  `/hun/ai_proposal` into the bridge's line protocol as it came. A name
+  holding a line ending sent a second request: in the audit's reproducer it
+  forged the three sensor readings, so a joint moved while sensor `q2` was
+  missing and should have held, and every later reply was matched to the
+  wrong request. An injected `close` stopped the bridge. The client now
+  keeps an AI proposal only for a joint named in the bridge's `ready` line
+  and drops any other name (counted in `SafetyLoop.dropped_proposal_names`,
+  logged as a count by the node). `HunBridge.step` raises `BridgeError` and
+  sends nothing for a name outside `A-Z a-z 0-9 _` or a bad source label,
+  and `SafetyLoop` refuses such names in `joint_to_sensor` and in `source`.
+  The bridge itself is unchanged: it already treats one line as one request
+  and reports names that are not joints in `unknown_inputs`.
 - **A deep run of prefix operators crashed the host (audit A-11).** 100,000
   `-` took minutes to check and then ended the CLI with a stack overflow
   (exit 134) and a C ABI host with SIGSEGV; 400,000 `!` crashed at once.
@@ -157,6 +216,29 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   C++-mangled names the library does not export, and including the header
   twice repeated them. They are now inside the guard and the `extern "C"`
   block. `tests/c_header.rs` compiles the header as C++ and as C.
+- **`--replay` said "chain ok" when a session's last records, or a whole
+  session, were missing.** The SHA-256 chain cannot show either. The replay
+  now names every session with no `close` record as incomplete, in a line
+  of its own and in the summary (`1 incomplete session`). That alone keeps
+  exit code 0, because a host that ends without `close` leaves the same
+  picture. A session removed whole still leaves no trace; SAFETY_CONTRACT
+  S19/N14, KNOWN_ISSUES and `audit.rs` now say so.
+- **A paced `--replay` slept for whatever `t_mono_ns` said.** A forged
+  `1e300` hung it, and a real hour of idle time took an hour to replay. Each
+  wait is now at most the program's `min_period`, which gives the same
+  verdict as any longer wait, and the steps after a long gap keep their
+  logged spacing.
+- **`--replay` counted printed steps again in "... and N more differing
+  steps"** when the open differed. The count is now only what was not shown.
+- **The CLI panicked (exit 101) on an argument that is not UTF-8.** It is now
+  a usage error, exit 64; binaries built with `--compile` do the same. A bad
+  `--rounds` value no longer says it expects "nan/inf".
+- **The `hun_run_json` fallback reply had fewer keys.** For a NULL source,
+  invalid UTF-8 or a caught panic it now has `motors_exact` and
+  `reject_reasons` like every other reply.
+- **`examples/c_abi_consumer.py` never freed the strings it got.** It now
+  reads each reply with `ctypes.string_at` and releases it with
+  `hun_free_string`, as a C host must.
 
 ## [0.10.0] - 2026-12-18
 Alpha (0.x): interpreter and simulation evidence only; not hard real-time,

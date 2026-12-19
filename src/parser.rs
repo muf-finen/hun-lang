@@ -261,6 +261,14 @@ impl<'a> P<'a> {
                 Tok::Num(v, u, isint) if u.is_empty() && isint => { self.bump(); v as i64 }
                 t => return Err(format!("line {ln}: for bound must be an integer, found {:?}", t)),
             };
+            // A-23 (RT-6): integers are i32 (SPEC s3). A bound outside i32
+            // is the same compile error as any other integer literal out of
+            // range. Without this, bounds near u32::MAX wrapped (the loop
+            // was skipped in release builds and panicked in debug builds)
+            // and the loop variable could leave i32.
+            if start > i32::MAX as i64 || end > i32::MAX as i64 {
+                return Err(format!("line {ln}: i32 literal out of range (overflow) in for bound {start}..<{end}"));
+            }
             if end < start { return Err(format!("line {ln}: for range {start}..<{end} is empty/reversed")); }
             let body = self.parse_block()?;
             return Ok(Stmt::For(var, start as u32, (end - start) as u32, body, ln));

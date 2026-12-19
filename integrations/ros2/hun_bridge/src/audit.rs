@@ -28,9 +28,13 @@
 //! it does not wait for the disk, so a power cut can still lose the last
 //! records.
 //!
-//! The `prev` chain shows that no line in a session was edited, removed
-//! or reordered after it was written. It does not stop someone who can
-//! write the file from rewriting the whole chain: keep the log where the
+//! The `prev` chain shows that no line inside a session was edited,
+//! removed or reordered after it was written. It cannot show that records
+//! were cut from the end of a session, or that a whole session was
+//! removed: what is left still chains. `--replay` names every session
+//! that has no `close` record as incomplete, but a session removed whole
+//! leaves no trace. The chain also does not stop someone who can write
+//! the file from rewriting the whole chain: keep the log where the
 //! robot's software cannot change it if that matters.
 
 use crate::json_str;
