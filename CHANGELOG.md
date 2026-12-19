@@ -6,6 +6,18 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 ## [Unreleased]
 
 ### Changed
+- **A NaN or infinite sensor reading is Missing through the C ABI and the
+  CLI (D76).** `hun_run_json`, `hun_session_step`, `--sensor s=nan` (or `inf`)
+  and binaries built with `--compile` now drop a non-finite sensor reading, so
+  `present(sense s)` is false and the hold policy applies, as the typed API
+  already did (D61). Before, the program got NaN as a present reading, and a
+  range check written with `>` and `<` let it through: in the #53 guard
+  comparison HUN approved waypoints over the C ABI with an encoder reading
+  missing in 19 of 50 runs. Now it stops all 50. A step where that NaN used
+  to reach `guard` and be rejected is now `ok` with a missing-sensor hold.
+  AI proposals, including `--ai j=nan`, are unchanged and still rejected by
+  `guard`. `run_source` and `Session` in Rust are unchanged (`KNOWN_ISSUES.md`).
+
 - **`hold: zero` is a compile error when it would command a joint outside
   its limits (D72).** If a joint without `ratelimits` has limits that do
   not contain 0 (for example a gripper with `0.02m..0.08m`), `hold: zero`

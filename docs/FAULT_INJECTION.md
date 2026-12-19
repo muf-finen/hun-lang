@@ -26,7 +26,7 @@ failure and the docs get updated. They are not safety claims.
 | Sensor dropout | sensor | `hold: zero` zeroes a joint without `ratelimits` | `dropout_zeroes_motor_under_hold_zero` |
 | Sensor dropout | sensor | `hold: zero` keeps a rate-limited joint (D39, S12) | `dropout_keeps_rate_limited_joint_under_hold_zero` |
 | Dropout gap, then a far command | sensor | The rate cap still applies against the last guarded value | `rate_limit_holds_across_a_dropout_gap` |
-| NaN, +Inf, −Inf | sensor, AI, stateless call | Rejected with a reason, motor unchanged | `nonfinite_inputs_are_rejected_and_never_reach_a_motor`, `nonfinite_through_the_stateless_entry_point_rejects` |
+| NaN, +Inf, −Inf | sensor, AI, stateless call | Rejected with a reason, motor unchanged. These tests feed `Session` and `run_source` directly. Through the typed API, the C ABI and the CLI (D76) a non-finite sensor reading is Missing instead: hold, motor unchanged, no reject | `nonfinite_inputs_are_rejected_and_never_reach_a_motor`, `nonfinite_through_the_stateless_entry_point_rejects` |
 | AI goes quiet after a proposal | AI | The old proposal is not replayed | `ai_going_quiet_does_not_replay_the_last_proposal` |
 | AI goes quiet after a proposal that a missing sensor held back | AI and sensor | The held proposal is dropped at the end of its round and never reaches the motor (D73). On v0.10.0 and earlier it was applied in a later step that had every sensor | `a_proposal_held_back_by_a_missing_sensor_is_not_applied_later` (typed API), bridge `a_target_held_back_by_a_missing_sensor_is_not_applied_later` |
 | Sign flip larger than the rate cap | sensor | Rejected | `sign_flip_beyond_the_rate_cap_is_rejected` |

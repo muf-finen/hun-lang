@@ -150,6 +150,14 @@ from one encoder. The gap is in `KNOWN_ISSUES.md`. It is a difference
 between HUN's own entry points, and a hand-written guard that tests
 `isfinite` first, as both hand guards here do, doesn't have it.
 
+Update, 2026-12-19 (D76): the C ABI and the CLI now treat a NaN or infinite
+sensor reading as Missing. Rerun of the correctness part on that branch
+(`cargo run --release --example guard_compare -- --seeds 50 --no-mutants
+--no-memory`): `hun_from_python` ends all 50 `encoder_dropout` runs in
+`safe_stop`, and differs from `rust_guard` in 13 runs, all
+`simultaneous_adjacent`, the same 13 as the `hun` arm. The tables above are
+the preregistered run on `11762c5` and are left as they were.
+
 ### Time inside the guard per waypoint check
 
 | arm | checks | p50 | p99 | p99.9 | max |
@@ -244,7 +252,8 @@ in the hand guards.
   4 MiB more than the Python guard from Python.
 - Correctness from Python. Through the C ABI, HUN approved waypoints with
   an encoder reading missing in 19 of 50 `encoder_dropout` runs. Both hand
-  guards and HUN's typed API stopped all 50.
+  guards and HUN's typed API stopped all 50. Since D76 the C ABI stops all
+  50 too (update under Correctness).
 - Catching faults. With a correct guard, HUN stopped nothing that the
   hand-written Python or Rust guard missed. Its advantage on this robot is
   only in the side experiment: three of seven authoring mistakes don't load
