@@ -68,6 +68,9 @@ pub struct P<'a> {
     /// bounded so a deeply nested file is a compile error, never a stack
     /// overflow of the host process.
     depth: usize,
+    /// How many `parse_expr` calls are active; 0 means the next one parses
+    /// a whole statement-level expression, whose tree depth is checked.
+    expr_nest: usize,
 }
 
 const MAX_PARSE_DEPTH: usize = 128;
@@ -76,6 +79,33 @@ const MAX_PARSE_DEPTH: usize = 128;
 /// host stack on drop/eval even though parsing is iterative (H-HUN-05,
 /// found by the M2 memory/unwrap PoC). Exceeding it is a compile error.
 const MAX_CHAIN_OPERANDS: usize = 512;
+/// Max depth of one expression tree (audit A-11). The two limits above
+/// still allowed 128 nested parentheses each holding a 511-operand chain,
+/// a tree about 65,000 levels deep, which overflowed the 64 MiB worker
+/// stack in the checker or the interpreter (from about 7,000 levels in a
+/// debug build). Every pass walks expressions recursively, so the whole
+/// tree is bounded here, once, right after it is parsed.
+const MAX_EXPR_DEPTH: usize = 4096;
+
+/// Depth of an expression tree, counted without recursion (the tree
+/// being measured may be too deep to recurse over).
+fn expr_depth(e: &Expr) -> usize {
+    let mut max = 0;
+    let mut stack: Vec<(&Expr, usize)> = vec![(e, 1)];
+    while let Some((e, d)) = stack.pop() {
+        max = max.max(d);
+        match e {
+            Expr::Bin(_, l, r, _) => {
+                stack.push((l, d + 1));
+                stack.push((r, d + 1));
+            }
+            Expr::Call(_, args, _) => stack.extend(args.iter().map(|a| (a, d + 1))),
+            Expr::Index(_, i, _) => stack.push((i, d + 1)),
+            Expr::Num(..) | Expr::StrLit(..) | Expr::Var(..) => {}
+        }
+    }
+    max
+}
 
 impl<'a> P<'a> {
     fn cur(&self) -> &Tok { &self.toks[self.pos.min(self.toks.len() - 1)].tok }
@@ -277,7 +307,18 @@ impl<'a> P<'a> {
         Ok(s)
     }
 
-    fn parse_expr(&mut self) -> Result<Expr, String> { self.parse_or() }
+    fn parse_expr(&mut self) -> Result<Expr, String> {
+        let top = self.expr_nest == 0;
+        let at = if top { self.lc() } else { String::new() };
+        self.expr_nest += 1;
+        let r = self.parse_or();
+        self.expr_nest -= 1;
+        let e = r?;
+        if top && expr_depth(&e) > MAX_EXPR_DEPTH {
+            return Err(format!("line {at}: expression tree too deep (limit {MAX_EXPR_DEPTH} levels)"));
+        }
+        Ok(e)
+    }
     fn parse_or(&mut self) -> Result<Expr, String> {
         let mut l = self.parse_and()?;
         let mut n = 0usize;
@@ -337,7 +378,24 @@ impl<'a> P<'a> {
         }
         Ok(l)
     }
+    /// A prefix operator recurses once per operator, so each one counts
+    /// against the same nesting limit as a parenthesis (audit A-11): a
+    /// long run of `-` or `!` is a compile error, never a stack overflow.
     fn parse_unary(&mut self) -> Result<Expr, String> {
+        if !self.is_sym("-") && !self.is_sym("!") {
+            return self.parse_atom();
+        }
+        self.depth += 1;
+        if self.depth > MAX_PARSE_DEPTH {
+            self.depth -= 1;
+            return Err(format!("line {}: expression nesting too deep (limit {MAX_PARSE_DEPTH})", self.lc()));
+        }
+        let r = self.parse_unary_inner();
+        self.depth -= 1;
+        r
+    }
+
+    fn parse_unary_inner(&mut self) -> Result<Expr, String> {
         if self.eat_sym("-") {
             let ln = self.line();
             let e = self.parse_unary()?;
@@ -435,7 +493,7 @@ impl<'a> P<'a> {
 
 pub fn parse(src: &str) -> Result<Program, String> {
     let toks = lex(src)?;
-    let mut p = P { toks: &toks, pos: 0, depth: 0 };
+    let mut p = P { toks: &toks, pos: 0, depth: 0, expr_nest: 0 };
     // line 1: `hun 0`
     if !p.eat_id("hun") { return Err(format!("line {}: first line must be `hun 0`", p.lc())); }
     match p.cur().clone() {
