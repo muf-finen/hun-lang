@@ -92,6 +92,11 @@ pub enum HStmtKind {
     Unresolved(String),
 }
 
+/// Every call name that is a builtin. A call to one of these always runs
+/// the builtin in the interpreter and in the compiled binary, so the parser
+/// refuses a user `fn` with one of these names (D80).
+pub const BUILTIN_CALLS: &[&str] = &["sense", "present", "ai", "guard", "guarded_ok", "overruns", "unwrap_untrusted", "to_int", "isfinite", "to_rad", "to_deg", "to_m", "to_mm", "print", "__true", "__false"];
+
 #[derive(Debug, Clone)]
 pub struct HFunc {
     pub name: String,
@@ -184,6 +189,16 @@ pub fn count_nodes(p: &HProgram) -> usize {
 /// checker until the type layer lands.
 pub fn effect_violations(p: &HProgram) -> Vec<String> {
     let mut struct_out: Vec<String> = Vec::new();
+    // D80 parity with the parser (which reports the lines): one name, one
+    // fn, and no fn named like a builtin.
+    for (i, f) in p.fns.iter().enumerate() {
+        if p.fns[..i].iter().any(|g| g.name == f.name) {
+            struct_out.push(format!("duplicate fn '{}' (D80: each fn needs its own name)", f.name));
+        }
+        if BUILTIN_CALLS.contains(&f.name.as_str()) {
+            struct_out.push(format!("fn '{}' uses the name of a builtin (D80)", f.name));
+        }
+    }
     if p.joints.is_empty() {
         struct_out.push("robot needs at least one joint (SPEC §2)".into());
     }
@@ -412,7 +427,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                 // where the checker also leaves them to the next gate.
                 {
                     use crate::checker::Ty;
-                    const BUILTINS: &[&str] = &["sense", "present", "ai", "guard", "guarded_ok", "overruns", "unwrap_untrusted", "to_int", "isfinite", "to_rad", "to_deg", "to_m", "to_mm", "print", "__true", "__false"];
+                    const BUILTINS: &[&str] = BUILTIN_CALLS;
                     let is_user_fn = p.fns.iter().any(|f| &f.name == name);
                     if !BUILTINS.contains(&name.as_str()) && !is_user_fn {
                         out.push(format!("line {}: unknown call '{name}'", e.line));
