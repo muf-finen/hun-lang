@@ -12,6 +12,12 @@ Breaking:
   by both audits of v0.11.0 (F01, F-04).
 
 ### Fixed
+- `demo/mujoco_pick2.py` drives the simulator from `motors_exact`, not the
+  2-decimal `motors` text (H-12). It strips exactly the joint's declared unit
+  and stops on a mismatch or a missing value. Before, a regex that kept
+  digits turned `0.50rad/s2` into 0.502, and 0.078 m (approved by `guard`)
+  was read as `0.08m`. The parser is `demo/hun_motors.py`, tested by
+  `demo/test_hun_motors.py` in CI.
 - Run-time `/` traps with `unit algebra not supported: <u>/<v>` when the
   quotient's unit is not in the table (H-08). Before, it kept the
   numerator's unit, so `1.0rad / 1.0m` reached `guard` as an angle. Only a

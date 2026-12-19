@@ -218,6 +218,8 @@ jobs:
           toolchain: 1.100.1
       - name: Cargo.lock version must match Cargo.toml (D42/D43)
         run: python3 scripts/gate_extra.py
+      - name: Demo bridge reads exact guarded values (H-12)
+        run: python3 -m unittest discover -s demo -p "test_*.py"
       - name: GitHub Actions are pinned to commit SHAs (H-15)
         run: python3 scripts/check_action_pins.py
       - name: Project gate (scripts/gate.sh)
