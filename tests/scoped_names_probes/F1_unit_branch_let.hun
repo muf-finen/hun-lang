@@ -1,0 +1,13 @@
+hun 0
+robot r {
+  joints: shoulder: rad, grip: m
+  limits: shoulder: -3.0rad..3.0rad, grip: 0.0m..0.08m
+  reflex c() -> rad { deadline 0.002s
+    return 0.0rad }
+  think t() -> dimensionless { deadline 0.1s
+    return 0.0 }
+  main {
+    if true { let y = 2.0m } else { let y = 0.5rad }
+    set shoulder = guard(y, shoulder)
+  }
+}
