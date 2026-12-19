@@ -46,6 +46,26 @@ fn limits_of<'a>(r: &'a Robot, name: &str) -> Option<(f64, f64)> {
 /// over (by more than this relative epsilon) still rejects.
 fn rate_eps(cap: f64) -> f64 { cap.abs() * 1e-9 + 1e-12 }
 
+/// D78: the AI origin of a value computed from values with two different
+/// AI origins. It lists every source joint, sorted, joined by `,`. A joint
+/// name is an identifier and never holds a `,`, so a mixed origin never
+/// equals a joint name: `guard` rejects it for every joint.
+pub(crate) fn merge_origins(a: &str, b: &str) -> String {
+    let mut v: Vec<&str> = a.split(',').chain(b.split(',')).collect();
+    v.sort_unstable();
+    v.dedup();
+    v.join(",")
+}
+
+/// D78: `'a' and 'b'`, `'a', 'b' and 'c'` for a reject reason.
+pub(crate) fn origin_list(o: &str) -> String {
+    let v: Vec<String> = o.split(',').map(|j| format!("'{j}'")).collect();
+    match v.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
+        _ => v.join(""),
+    }
+}
+
 fn has_ratelimit(r: &Robot, name: &str) -> bool {
     r.ratelimits.iter().any(|(n, _, _)| n == name)
 }
@@ -1223,10 +1243,17 @@ impl<'a> Interp<'a> {
                 match v {
                     // Rejected guard = NaN sentinel: motor keeps its last guarded value (HOLD, SPEC §11).
                     Val::Guarded(x, _, _) if x.is_nan() => {}
-                    Val::Guarded(x, ref gj, _) | Val::GuardedAi(x, ref gj, _) => { let origin = matches!(&v, Val::GuardedAi(..)); let gj = gj.clone(); if gj != *joint { return Err(format!("line {ln}: runtime: guarded value for joint '{gj}' cannot set '{joint}'")); } self.motors.insert(joint.clone(), x);
+                    Val::Guarded(x, ref gj, _) | Val::GuardedAi(x, ref gj, _) => { let origin = matches!(&v, Val::GuardedAi(..)); let gj = gj.clone(); if gj != *joint { return Err(format!("line {ln}: runtime: guarded value for joint '{gj}' cannot set '{joint}'")); }
+                        // D78: a plain value with the same bits as the AI
+                        // value the joint already holds is the same physical
+                        // command, so the joint keeps its AI origin. Before,
+                        // a loop that guessed the value cleared the origin.
+                        let same_bits = self.motors.get(joint).is_some_and(|pv| pv.to_bits() == x.to_bits());
+                        let kept_ai = !origin && same_bits && self.motor_origin.contains_key(joint.as_str());
+                        self.motors.insert(joint.clone(), x);
                         // D38.2: the joint now reads back with the origin of
                         // the value it holds (D69 review: set, not guard).
-                        let from_ai = origin;
+                        let from_ai = origin || kept_ai;
                         if from_ai { self.motor_origin.insert(joint.clone(), joint.clone()); } else { self.motor_origin.remove(joint.as_str()); }
                         self.joint_events.insert(joint.clone(), JointEvent::Commanded { from_ai }); }
                     _ => return Err(format!("line {ln}: set motor received non-guarded value at runtime")),
@@ -1446,6 +1473,10 @@ impl<'a> Interp<'a> {
                 // D42: cross-joint origin and spent episode are DIFFERENT
                 // mechanisms and must say so (v0.6.1 conflated them).
                 let cross_bad = value_origin.as_deref().is_some_and(|o| o != jt);
+                // D78: a value mixing two AI origins drives no joint (a
+                // mixed origin never equals a joint name, so cross_bad is
+                // set too; this picks the reason).
+                let mixed_bad = value_origin.as_deref().is_some_and(|o| o.contains(','));
                 // D68: an episode from an earlier round is spent as well.
                 let spent_bad = value_episode.is_some_and(|e| e <= self.fj_round_base || self.spent_fj.contains(&(jt.clone(), e)));
                 let origin_bad = cross_bad || spent_bad;
@@ -1489,6 +1520,8 @@ impl<'a> Interp<'a> {
                     self.guard_last_ok.insert(jt.clone(), false);
                     let reason = if !x.is_finite() {
                         format!("line {ln}: joint '{jt}' value is not finite")
+                    } else if mixed_bad {
+                        format!("line {ln}: joint '{jt}' value mixes the AI origins of joints {} [hint: a value computed from two different AI proposals may drive no joint; guard each AI value for its own joint]", origin_list(value_origin.as_deref().unwrap_or("")))
                     } else if spent_bad {
                         format!("line {ln}: joint '{jt}' value already spent this proposal's one command (consume once per proposal: this unwrapped value already drove a motor) [hint: compute the final value before the single set, or wait for a new proposal next round]")
                     } else if cross_bad {
@@ -1692,7 +1725,11 @@ impl<'a> Interp<'a> {
                     // value being transformed); spent-check still applies.
                     Some(a)
                 }
-                _ => None,
+                // D78: two different origins fail closed. The result
+                // carries both (`guard` rejects it for every joint);
+                // before, it became a plain value.
+                (Some(a), Some(b)) => Some((merge_origins(&a.0, &b.0), a.1)),
+                (None, None) => None,
             }
         };
         // Take the values by move: only FJ changes shape, everything else

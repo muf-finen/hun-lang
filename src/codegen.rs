@@ -28,6 +28,29 @@ pub fn format_val(v: &Val) -> String {
         Val::Str(s) => s.clone(),
     }
 }
+// D78 mirror: a value computed from two different AI origins carries
+// both, sorted and joined by ','; guard rejects it for every joint.
+pub fn merge_origins(a: &str, b: &str) -> String {
+    let mut v: Vec<&str> = a.split(',').chain(b.split(',')).collect();
+    v.sort_unstable();
+    v.dedup();
+    v.join(",")
+}
+pub fn origin_list(o: &str) -> String {
+    let v: Vec<String> = o.split(',').map(|j| format!("'{j}'")).collect();
+    match v.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
+        _ => v.join(""),
+    }
+}
+// D38.2/D78 mirror: the AI origin of an arithmetic result.
+pub fn mix_fj(a: &Val, b: &Val) -> Option<(String, u64)> {
+    match (a, b) {
+        (Val::FJ(_, _, o, e), Val::FJ(_, _, o2, _)) => Some(if o == o2 { (o.clone(), *e) } else { (merge_origins(o, o2), *e) }),
+        (Val::FJ(_, _, o, e), _) | (_, Val::FJ(_, _, o, e)) => Some((o.clone(), *e)),
+        _ => None,
+    }
+}
 pub struct Ctx {
     pub out: Vec<String>, pub holds: Vec<String>, pub rejects: u64, pub overruns: u64,
     pub alive: bool, pub trap: Option<String>, pub motors: HashMap<String, f64>,
@@ -166,6 +189,7 @@ impl Ctx {
         }
         // D42 mirror: cross-joint origin vs spent-episode say different things.
         let cross_bad = value_origin.as_deref().is_some_and(|o| o != joint);
+        let mixed_bad = value_origin.as_deref().is_some_and(|o| o.contains(','));
         let spent_bad = value_episode.is_some_and(|e| e <= self.fj_round_base || self.spent_fj.contains(&(joint.to_string(), e)));
         let origin_bad = cross_bad || spent_bad;
         let (lo, hi) = LIMITS.iter().find(|(n, _, _)| *n == joint).map(|(_, lo, hi)| (*lo, *hi)).unwrap_or((f64::MIN, f64::MAX));
@@ -187,6 +211,8 @@ impl Ctx {
             self.rejects += 1; self.guard_ok.insert(joint.to_string(), false);
             let reason = if !x.is_finite() {
                 let _ = 0; format!("line {line}: joint '{joint}' value is not finite")
+            } else if mixed_bad {
+                format!("line {line}: joint '{joint}' value mixes the AI origins of joints {} [hint: a value computed from two different AI proposals may drive no joint; guard each AI value for its own joint]", origin_list(value_origin.as_deref().unwrap_or("")))
             } else if spent_bad {
                 format!("line {line}: joint '{joint}' value already spent this proposal's one command (consume once per proposal: this unwrapped value already drove a motor) [hint: compute the final value before the single set, or wait for a new proposal next round]")
             } else if cross_bad {
@@ -244,7 +270,9 @@ impl Ctx {
                     self.reject_reasons.push(format!("line {line}: MULTI_SET joint '{joint}' commanded again this round (last command wins; recorded, not silent)"));
                 }
                 self.commanded_round.entry(joint.to_string()).or_insert(ai_second);
-                if origin { self.motor_origin.insert(joint.to_string(), joint.to_string()); } else { self.motor_origin.remove(joint); }
+                // D78 mirror: a plain re-set of the same bits keeps the AI origin.
+                let kept_ai = !origin && !changed && self.motor_origin.contains_key(joint);
+                if origin || kept_ai { self.motor_origin.insert(joint.to_string(), joint.to_string()); } else { self.motor_origin.remove(joint); }
                 self.motors.insert(joint.to_string(), x); Ok(())
             }
             _ => Err(format!("line {line}: set motor received non-guarded value at runtime")),
@@ -449,7 +477,7 @@ impl<'a> Gen<'a> {
                 } else {
                     format!("unit_product({}, {}, {:?})", rust_str(&lu), rust_str(&ru), op)
                 };
-                format!("{{ let a = {}; let b = {}; let fj = match (&a, &b) {{ (Val::FJ(_, _, o, e), Val::F(_, _)) => Some((o.clone(), *e)), (Val::F(_, _), Val::FJ(_, _, o, e)) => Some((o.clone(), *e)), (Val::FJ(_, _, o, e), Val::I(_)) => Some((o.clone(), *e)), (Val::I(_), Val::FJ(_, _, o, e)) => Some((o.clone(), *e)), (Val::FJ(_, _, o, e), Val::FJ(_, _, o2, _)) if o == o2 => Some((o.clone(), *e)), _ => None }}; let a2 = match a {{ Val::FJ(x, u, _, _) => Val::F(x, u), v => v }}; let b2 = match b {{ Val::FJ(x, u, _, _) => Val::F(x, u), v => v }}; let r = match (a2, b2) {{ (Val::F(x, _), Val::F(y, _)) => {{ if \"{}\" == \"/\" && y == 0.0 {{ ctx.trap(format!(\"line {}: division by zero at runtime\")); Val::Missing }} else {{ Val::F(x {} y, {}) }} }}, (Val::F(x, _), Val::I(y)) => Val::F(x {} y as f64, {}), (Val::I(x), Val::F(y, _)) => Val::F(x as f64 {} y, {}), _ => Val::Missing }}; match (r, fj) {{ (Val::F(x, u), Some((o, e))) => Val::FJ(x, u, o, e), (v, _) => v }} }}", ls, rs, op, e.line, op, unit_expr, op, unit_expr, op, unit_expr)
+                format!("{{ let a = {}; let b = {}; let fj = mix_fj(&a, &b); let a2 = match a {{ Val::FJ(x, u, _, _) => Val::F(x, u), v => v }}; let b2 = match b {{ Val::FJ(x, u, _, _) => Val::F(x, u), v => v }}; let r = match (a2, b2) {{ (Val::F(x, _), Val::F(y, _)) => {{ if \"{}\" == \"/\" && y == 0.0 {{ ctx.trap(format!(\"line {}: division by zero at runtime\")); Val::Missing }} else {{ Val::F(x {} y, {}) }} }}, (Val::F(x, _), Val::I(y)) => Val::F(x {} y as f64, {}), (Val::I(x), Val::F(y, _)) => Val::F(x as f64 {} y, {}), _ => Val::Missing }}; match (r, fj) {{ (Val::F(x, u), Some((o, e))) => Val::FJ(x, u, o, e), (v, _) => v }} }}", ls, rs, op, e.line, op, unit_expr, op, unit_expr, op, unit_expr)
             }
             ">" | "<" | ">=" | "<=" | "==" | "!=" => {
                 format!("{{ let a = {}; let b = {}; let num = |v: &Val| match v {{ Val::F(x, _) => Some(*x), Val::FJ(x, _, _, _) => Some(*x), _ => None }}; match (num(&a), num(&b)) {{ (Some(x), Some(y)) => Val::B(x {} y), _ => match (&a, &b) {{ (Val::I(x), Val::I(y)) => Val::B(x {} y), (Val::B(x), Val::B(y)) => Val::B(x {} y), _ => Val::Missing }} }} }}", ls, rs, op, op, op)

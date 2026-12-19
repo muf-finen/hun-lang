@@ -25,10 +25,17 @@ shapes and checks two oracles:
      review). So the check cannot pass by doing nothing, the run also
      fails unless some cases refuse elbow for the AI origin and some
      drive elbow with a plain value.
-  4. Logical NOT (D79): --not-cases extra programs from the same generator
+  4. Two-origin property (S5, D78): shoulder and elbow each get their own
+     AI proposal (or a plain value, or the AI value then a plain re-set),
+     and a readback mix of the two (`shoulder - elbow`, or an unwrapped
+     proposal plus `elbow - elbow`) is guarded for wrist. If either joint
+     still holds an AI value, wrist must not move; both engines must agree.
+     It uses its own random stream, so the programs of oracles 1-3 for a
+     given seed are the same as before it was added.
+  5. Logical NOT (D79): --not-cases extra programs from the same generator
      with some bool expressions wrapped in `!`, checked like oracle 1, plus
      fixed D53 pairs that steer through `!`. They use their own random
-     stream, so the programs of oracles 1 to 3 for a seed are unchanged.
+     stream, so the programs of oracles 1 to 4 for a seed are unchanged.
 
 Deterministic (fixed seed), no network. Needs `rustc` on PATH (or
 HUN_RUSTC). Failing programs are saved under tmp-fuzz/diff/.
@@ -296,6 +303,74 @@ def gen_origin(rng):
             "  think p() -> dimensionless {\n    deadline 0.5s\n    propose shoulder = ai(\"x\")\n    return 0.0\n  }\n"
             "  main { print(1) }\n}\n")
 
+# Two-origin property (oracle 4, D78). Each AI joint gets its own value,
+# and the plain literals differ from both, so no mix is 0.
+MIX_AI = {"shoulder": "0.7", "elbow": "0.3"}
+MIX_PLAIN = {"shoulder": ["0.10rad", "-0.40rad"], "elbow": ["0.25rad", "-0.55rad"]}
+MIX_READ = {j: [j, f"({j} + 0.0rad)", f"({j} * 1.0)"] for j in MIX_AI}
+MIX_EXPR = ["{s} - {e}", "{s} + {e}", "{e} - {s}", "{s} - {e} + {e}", "({s} - {e}) * 0.5", "{s} + ({e} - {e})"]
+
+def gen_mix(rng, force_plain=False):
+    """(source, ai_joints, launder): a reflex that commands shoulder and
+    elbow, then guards a mix of their readbacks for wrist. ai_joints is the
+    set of joints that still hold an AI value when wrist is guarded.
+    launder: shoulder is guarded from its own proposal plus `elbow - elbow`
+    (audit RT-2), which must never move shoulder off a plain value. Each
+    joint's commands sit in their own `if present(...)` block, as in the
+    audit probes, so most mixes reach the run-time check in `guard`."""
+    blocks, ai_joints = [], set()
+    modes = {j: ("plain" if force_plain else rng.choice(["ai", "ai", "ai_same", "ai_plain", "plain"])) for j in ("elbow", "shoulder")}
+    launder = (not force_plain) and modes["elbow"] != "plain" and rng.random() < 0.25
+    for j in ("elbow", "shoulder"):
+        m = modes[j]
+        if j == "shoulder" and launder:
+            blocks.append("    if present(proposal_shoulder) {\n      if present(elbow) {\n"
+                          "        let o = unwrap_untrusted(proposal_shoulder)\n"
+                          "        set shoulder = guard(o + (elbow - elbow), shoulder)\n      }\n    }")
+            continue
+        if m == "plain":
+            blocks.append(f"    set {j} = guard({rng.choice(MIX_PLAIN[j])}, {j})")
+            continue
+        body = [f"      set {j} = guard(unwrap_untrusted(proposal_{j}), {j})"]
+        ai_joints.add(j)
+        if m == "ai_same":
+            # The same bits as the AI value (audit RT-4): the joint keeps it.
+            body.append(f"      set {j} = guard({MIX_AI[j]}rad, {j})")
+        elif m == "ai_plain":
+            # A different plain value in the same round is refused (D41).
+            body.append(f"      set {j} = guard({rng.choice(MIX_PLAIN[j])}, {j})")
+        blocks.append(f"    if present(proposal_{j}) {{\n" + "\n".join(body) + "\n    }")
+    mix = rng.choice(MIX_EXPR).format(s=rng.choice(MIX_READ["shoulder"]), e=rng.choice(MIX_READ["elbow"]))
+    use = f"let _v = drive({mix})" if rng.random() < 0.5 else f"set wrist = guard({mix}, wrist)"
+    src = ("hun 0\nrobot r {\n  joints: shoulder: rad, elbow: rad, wrist: rad\n"
+           "  limits: shoulder: -3.0rad..3.0rad, elbow: -3.0rad..3.0rad, wrist: -3.0rad..3.0rad\n"
+           f"  hold: {rng.choice(['keep', 'zero'])}\n"
+           "  fn drive(x: rad) -> rad {\n    set wrist = guard(x, wrist)\n    return 0.0rad\n  }\n"
+           "  reflex c() -> rad {\n    deadline 0.5s\n"
+           + "\n".join(blocks) + "\n"
+           f"    if present(shoulder) {{\n      if present(elbow) {{\n        {use}\n      }}\n    }}\n"
+           "    return 0.0rad\n  }\n"
+           "  think p() -> dimensionless {\n    deadline 0.5s\n    propose shoulder = ai(\"s\")\n    propose elbow = ai(\"e\")\n    return 0.0\n  }\n"
+           "  main { print(1) }\n}\n")
+    return src, ai_joints, launder
+
+def mix_result(out, ai_joints, launder):
+    """('BAD', why) if a value derived from AI moved wrist (or, for the
+    launder shape, moved shoulder), else 'refused', 'plain' or 'other'."""
+    d = json.loads(out)
+    motors = d.get("motors", {})
+    wrist = motors.get("wrist")
+    if launder and motors.get("shoulder") not in (None, "0.00rad"):
+        return ("BAD", f"shoulder took its AI value mixed with elbow's: {motors.get('shoulder')}")
+    if ai_joints and wrist not in (None, "0.00rad"):
+        return ("BAD", f"wrist moved to {wrist} from readbacks of AI joints {sorted(ai_joints)}")
+    reasons = d.get("reject_reasons", [])
+    if any("'wrist' value mixes the AI origins" in r or "'wrist' value carries another joint's AI origin" in r for r in reasons):
+        return ("refused", None)
+    if wrist is not None and wrist != "0.00rad":
+        return ("plain", None)
+    return ("other", None)
+
 def origin_result(out):
     """('BAD', why) if the AI value reached elbow, else the kind of case:
     'refused' (elbow rejected for the AI origin), 'plain' (elbow moved to
@@ -370,6 +445,37 @@ def check_origin(exe, rustc, src, idx, tmp):
         return ("FAIL", f"engines differ: interp rc={irc} {iout}\n  compiled rc={grc} {gout}")
     return (kind, None)
 
+def check_mix(exe, rustc, case, idx, tmp):
+    """(kind, why) for one oracle-4 program."""
+    src, ai_joints, launder = case
+    f = os.path.join(tmp, f"m{idx}.hun")
+    open(f, "w", encoding="utf-8").write(src)
+    args = ["--rounds", "2", "--ai", f"shoulder={MIX_AI['shoulder']}", "--ai", f"elbow={MIX_AI['elbow']}", "--json"]
+    irc, iout, _ = run([exe, f] + args)
+    rs = os.path.join(tmp, f"m{idx}.rs")
+    if irc == 2:
+        # The compile gate may refuse an AI mix it can see (D38.2, D78);
+        # a program with no AI value left must compile.
+        if not (ai_joints or launder):
+            return ("FAIL", f"interp compile_error with no AI joint: {iout}")
+        crc, cout, cerr = run([exe, f, "--compile", rs])
+        return ("compile_refused", None) if crc == 2 else ("FAIL", f"interp compile_error but --compile rc={crc}")
+    kind, why = mix_result(iout, ai_joints, launder)
+    if why:
+        return ("FAIL", f"interp: {why}\n  {iout}")
+    crc, cout, cerr = run([exe, f, "--compile", rs])
+    if crc != 0:
+        return ("FAIL", f"--compile rc={crc}: {cout} {cerr}")
+    binp = os.path.join(tmp, f"m{idx}.bin")
+    r = subprocess.run([rustc, "-O", rs, "-o", binp], capture_output=True, text=True)
+    if r.returncode != 0:
+        return ("FAIL", f"rustc failed: {r.stderr[:400]}")
+    grc, gout, _ = run([binp, f] + args)
+    a, b = norm(iout), norm(gout)
+    if a is None or b is None or a != b or irc != grc:
+        return ("FAIL", f"engines differ: interp rc={irc} {iout}\n  compiled rc={grc} {gout}")
+    return (kind, None)
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cases", type=int, default=60)
@@ -377,6 +483,7 @@ def main():
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--steer", type=int, default=16)
     ap.add_argument("--origin", type=int, default=24)
+    ap.add_argument("--mix", type=int, default=24)
     ap.add_argument("--not-cases", type=int, default=40)
     args = ap.parse_args()
     exe = find_exe()
@@ -385,17 +492,29 @@ def main():
     progs = [(gen_program(rng), rng.choice(["0.5", "-1.3", "2.9", "nan"])) for _ in range(args.cases)]
     steer = [(gen_steer(rng, "elbow"), gen_steer(rng, "shoulder")) for _ in range(args.steer)]
     origin = [gen_origin(rng) for _ in range(args.origin)]
+    # Oracle 4 draws from its own stream so oracles 1-3 keep their programs.
+    mrng = random.Random(f"mix-{args.seed}")
+    mix = [gen_mix(mrng, force_plain=(i % 6 == 5)) for i in range(args.mix)]
     # D79: own stream (seeded from the seed), drawn after the others.
     nrng = random.Random(args.seed * 79 + 1)
     nprogs = [(gen_program(nrng, nrng), nrng.choice(["0.5", "-1.3", "2.9", "nan"])) for _ in range(args.not_cases)]
     steer += [(steer_program(s, "elbow"), steer_program(s, "shoulder")) for s in STEER_NOT]
     save = os.path.join(ROOT, "tmp-fuzz", "diff")
     os.makedirs(save, exist_ok=True)
-    bad, stats, ostats, nstats = [], {}, {}, {}
+    bad, stats, ostats, mstats, nstats = [], {}, {}, {}, {}
     with tempfile.TemporaryDirectory() as tmp:
         with cf.ThreadPoolExecutor(max_workers=args.jobs) as ex:
             futs = {ex.submit(check_diff, exe, rustc, s, i, tmp, ai): (i, s) for i, (s, ai) in enumerate(progs)}
             ofuts = {ex.submit(check_origin, exe, rustc, s, i, tmp): (i, s) for i, s in enumerate(origin)}
+            mfuts = {ex.submit(check_mix, exe, rustc, c, i, tmp): (i, c[0]) for i, c in enumerate(mix)}
+            for fu in cf.as_completed(mfuts):
+                i, s = mfuts[fu]
+                kind, why = fu.result()
+                mstats[kind] = mstats.get(kind, 0) + 1
+                if kind == "FAIL":
+                    p = os.path.join(save, f"mix-m{i}-seed{args.seed}.hun")
+                    open(p, "w", encoding="utf-8").write(s)
+                    bad.append(f"mix {i}: {why}\n  saved={p}")
             nfuts = {ex.submit(check_diff, exe, rustc, s, f"n{i}", tmp, ai): (i, s) for i, (s, ai) in enumerate(nprogs)}
             for fu in cf.as_completed(nfuts):
                 i, s = nfuts[fu]
@@ -435,19 +554,21 @@ def main():
     # means the generator has drifted; with fewer it can happen by chance.
     if args.origin >= 20 and not (ostats.get("refused") and ostats.get("plain")):
         bad.append(f"origin cases did not cover both a refused and a plain elbow: {ostats}")
+    if args.mix >= 6 and not (mstats.get("refused") and mstats.get("plain")):
+        bad.append(f"mix cases did not cover both a refused and a plain wrist: {mstats}")
     # The NOT cases must use `!` and must not all stop at compile time.
     if args.not_cases >= 20:
         with_not = sum(1 for s, _ in nprogs if "!" in s.replace("!=", ""))
         ran = sum(v for k, v in nstats.items() if k not in ("compile_error", "FAIL"))
         if with_not < args.not_cases // 2 or ran == 0:
             bad.append(f"NOT cases too weak: {with_not} of {args.not_cases} use `!`, {ran} ran: {nstats}")
-    print(f"diff cases={args.cases} seed={args.seed} outcomes={dict(sorted(stats.items()))} steer_pairs={args.steer} origin={dict(sorted(ostats.items()))} not={dict(sorted(nstats.items()))}")
+    print(f"diff cases={args.cases} seed={args.seed} outcomes={dict(sorted(stats.items()))} steer_pairs={args.steer} origin={dict(sorted(ostats.items()))} mix={dict(sorted(mstats.items()))} not={dict(sorted(nstats.items()))}")
     if bad:
         for b in bad[:10]:
             print("BAD " + b)
         print(f"DIFF FUZZ FAIL: {len(bad)}")
         sys.exit(1)
-    print("DIFF FUZZ OK (interpreter == compiled; D53, origin and NOT properties hold)")
+    print("DIFF FUZZ OK (interpreter == compiled; D53, origin, two-origin and NOT properties hold)")
 
 if __name__ == "__main__":
     main()

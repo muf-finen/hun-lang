@@ -1053,7 +1053,9 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                             HExprKind::Bin(op, l, r) if matches!(*op, "+" | "-" | "*" | "/") => {
                                 let lo = guard_arg_origin(l, var_origins, ai_joints, p);
                                 let ro = guard_arg_origin(r, var_origins, ai_joints, p);
-                                match (lo, ro) { (Some(a), None) | (None, Some(a)) => Some(a), (Some(a), Some(b)) if a == b => Some(a), _ => None }
+                                // D78: two different origins fail closed (the
+                                // result carries both, so no joint takes it).
+                                match (lo, ro) { (Some(a), None) | (None, Some(a)) => Some(a), (Some(a), Some(b)) if a == b => Some(a), (Some(a), Some(b)) => Some(crate::checker::merge_origins(&a, &b)), (None, None) => None }
                             }
                             HExprKind::Call(n, inner) if n == "unwrap_untrusted" && inner.len() == 1 => {
                                 match &inner[0].kind {
@@ -1072,7 +1074,9 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                     if is_guard {
                         if let HExprKind::Call(_, ga) = &e.kind {
                             if let Some(src) = guard_arg_origin(&ga[0], var_origins, ai_joints, p) {
-                                if src != *joint {
+                                if src.contains(',') {
+                                    out.push(format!("line {}: value mixes the AI origins of joints {} and cannot drive joint '{joint}': a value computed from two different AI proposals may drive no joint (SPEC section 6, D78)", s.line, crate::checker::origin_list(&src)));
+                                } else if src != *joint {
                                     out.push(format!("line {}: value read back from joint '{src}' (AI-sourced) cannot drive joint '{joint}': its AI origin is '{src}' (SPEC section 6, D38)", s.line));
                                 }
                             }
