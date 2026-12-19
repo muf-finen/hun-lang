@@ -106,6 +106,16 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   catches the v0.9.0 S5 bug, which the older oracles did not.
 
 ### Fixed
+- **A trap no longer lets the statement it happened in command a motor
+  (audit A-05).** `to_int` on a value that is not a whole i32, i32
+  overflow and integer division by zero trapped but returned 0, so the
+  `guard`/`set` around them still ran after HOLD: with `hold: zero` the
+  HOLD line said `a=0.00rad` while the motor was sent 2.5rad, and the
+  typed API locked the session on that value. Now they return Missing,
+  as fuel exhaustion and the call-depth limit already did, and `guard`
+  and `set` do nothing once the program has trapped, in the interpreter
+  and in binaries built with `--compile`. The reported motors always
+  match the HOLD line. No guard after a trap counts a reject any more.
 - **The `hold: zero` missing-sensor line said every joint was zeroed.**
   Rate-limited joints keep their value under `hold: zero` (D39), but the
   line read `HOLD(zero) (missing sensor)` for them too. It now names both
