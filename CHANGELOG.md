@@ -130,6 +130,20 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   programs, 150 `diff_fuzz` and 300 grammar-fuzz programs, no `guard` ever
   saw a unit other than its joint's. Closing the gate hole itself
   (scoped names) is a separate change that needs the owner's decision.
+- **An AI could add requests to the ROS 2 bridge through a JointState
+  name (audit A-09).** `hun_bridge_client.py` wrote every name from
+  `/hun/ai_proposal` into the bridge's line protocol as it came. A name
+  holding a line ending sent a second request: in the audit's reproducer it
+  forged the three sensor readings, so a joint moved while sensor `q2` was
+  missing and should have held, and every later reply was matched to the
+  wrong request. An injected `close` stopped the bridge. The client now
+  keeps an AI proposal only for a joint named in the bridge's `ready` line
+  and drops any other name (counted in `SafetyLoop.dropped_proposal_names`,
+  logged as a count by the node). `HunBridge.step` raises `BridgeError` and
+  sends nothing for a name outside `A-Z a-z 0-9 _` or a bad source label,
+  and `SafetyLoop` refuses such names in `joint_to_sensor` and in `source`.
+  The bridge itself is unchanged: it already treats one line as one request
+  and reports names that are not joints in `unknown_inputs`.
 - **The `hold: zero` missing-sensor line said every joint was zeroed.**
   Rate-limited joints keep their value under `hold: zero` (D39), but the
   line read `HOLD(zero) (missing sensor)` for them too. It now names both

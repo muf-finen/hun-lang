@@ -189,6 +189,9 @@ jobs:
       # difference, and against a narrower limit with the right ones.
       - name: Audit log and replay (#58)
         run: python3 integrations/ros2/tests/test_audit_log.py
+      # A-09: AI-controlled JointState names never reach the line protocol.
+      - name: AI names cannot inject bridge requests (A-09)
+        run: python3 integrations/ros2/tests/test_name_injection.py
 
   m5-differential-linux:
     runs-on: ubuntu-latest
