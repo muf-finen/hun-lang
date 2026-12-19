@@ -2,6 +2,21 @@
 
 Updated 2026-12-18 (v0.10.0). Open items only. For closed items see `CHANGELOG.md`.
 
+## Found by the 2026-12-19 audit (open)
+
+Details, reproducers and the fix plan are in `docs/PROJECT_AUDIT.md` and `docs/ENGINEERING_ROADMAP.md`. In every case below the target joint's limits and rate cap still hold; what breaks is the rule named.
+
+- **A value in the wrong unit can reach a motor (A-01).** A `let` inside an `if` leaks out of the branch with the type of the last branch, and `guard` does not check units at run time. Avoid declaring a name in both branches of an `if` and using it after.
+- **`think` can set a motor through a duplicate `fn` name (A-02).** The effect check reads the last `fn f`, the interpreter runs the first. Do not declare two functions with the same name.
+- **Prefix `!` is ignored (A-03).** `!x` means `x`. Do not use `!`; write the `else` branch instead.
+- **Two AI origins in one expression cancel (A-04, A-06, A-07).** `a - b`, where `a` and `b` were commanded from their own proposals, is treated as a plain value and can drive a third joint. A same-value second `set` also clears a joint's AI origin.
+- **After a trap, the current statement still runs (A-05).** `to_int` failure, i32 overflow and integer division by zero trap but return 0, so the enclosing `guard`/`set` can command the motor after HOLD.
+- **Only the first `reflex` runs (A-08).** Later reflexes compile and never execute.
+- **The ROS 2 client writes AI-supplied joint names into the bridge protocol unchecked (A-09).** A name with a newline can inject a bridge request.
+- **`--replay` cannot see records removed from the end of a log or whole sessions removed (A-13).** It reports `chain ok`.
+- **Deep chains of unary `-` overflow the host stack (A-11).** Only parentheses have a depth limit.
+- **`if` conditions are not type-checked (A-14); `ratelimits` in `rad/s` means per round (A-15); joint limits accept infinite bounds (A-16).**
+
 ## Safety
 - (K-01 closed 2026-12-13, see `CHANGELOG.md`: `hold: zero` really sets the motor to 0 on a reject, and all motors on a trap; `keep` keeps the previous value.)
 
