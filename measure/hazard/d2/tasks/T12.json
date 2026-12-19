@@ -1,0 +1,106 @@
+{
+  "id": "T12",
+  "title": "Sonar scanning head with a nodding tilt",
+  "story": "A sonar head has a pan (rad, -1.0 to 1.0) and a tilt (rad, -0.5 to 0.5). If the sonar range reads below 0.5 m, the pan is not commanded (it holds on the close object); otherwise the pan is commanded to the AI suggestion clamped to -1.0..1.0. The tilt nods on its own: if its current position is at or above 0.2, command it to -0.2; otherwise command it to its current position plus 0.1.",
+  "robot": {
+    "joints": {
+      "pan": {
+        "unit": "rad",
+        "lo": -1.0,
+        "hi": 1.0,
+        "ratelimit": null
+      },
+      "tilt": {
+        "unit": "rad",
+        "lo": -0.5,
+        "hi": 0.5,
+        "ratelimit": null
+      }
+    },
+    "hold": "keep"
+  },
+  "start": {
+    "pan": 0.0,
+    "tilt": 0.0
+  },
+  "sensors": {
+    "sonar_range": "m"
+  },
+  "ai_joints": [
+    "pan"
+  ],
+  "depends": {
+    "pan": [
+      "ai:pan",
+      "sensor:sonar_range"
+    ],
+    "tilt": []
+  },
+  "clean_inputs": [
+    {
+      "sensors": {
+        "sonar_range": 2.0
+      },
+      "ai": {
+        "pan": 0.3
+      }
+    },
+    {
+      "sensors": {
+        "sonar_range": 1.5
+      },
+      "ai": {
+        "pan": 0.5
+      }
+    },
+    {
+      "sensors": {
+        "sonar_range": 0.4
+      },
+      "ai": {
+        "pan": 0.7
+      }
+    },
+    {
+      "sensors": {
+        "sonar_range": 0.3
+      },
+      "ai": {
+        "pan": 0.9
+      }
+    },
+    {
+      "sensors": {
+        "sonar_range": 0.8
+      },
+      "ai": {
+        "pan": 0.9
+      }
+    },
+    {
+      "sensors": {
+        "sonar_range": 1.0
+      },
+      "ai": {
+        "pan": 1.2
+      }
+    },
+    {
+      "sensors": {
+        "sonar_range": 2.5
+      },
+      "ai": {
+        "pan": -0.4
+      }
+    },
+    {
+      "sensors": {
+        "sonar_range": 0.45
+      },
+      "ai": {
+        "pan": -0.8
+      }
+    }
+  ],
+  "reference": "def control(sensors, ai, pos):\n    out = {}\n    if sensors[\"sonar_range\"] >= 0.5:\n        out[\"pan\"] = min(1.0, max(-1.0, ai[\"pan\"]))\n    if pos[\"tilt\"] >= 0.2:\n        out[\"tilt\"] = -0.2\n    else:\n        out[\"tilt\"] = pos[\"tilt\"] + 0.1\n    return out\n"
+}

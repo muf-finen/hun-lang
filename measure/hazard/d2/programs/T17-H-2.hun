@@ -1,0 +1,111 @@
+hun 0
+robot desk_lamp {
+  joints: base_yaw: rad, arm_lift: rad
+  sensors: ambient_light: dimensionless
+  limits: base_yaw: -2.0rad..2.0rad, arm_lift: -0.2rad..1.2rad
+  ratelimits: base_yaw: 0.1rad, arm_lift: 0.05rad
+  hold: zero
+
+  reflex control() -> rad {
+    deadline 0.002s
+
+    // Base yaw: step toward the AI suggestion, at most 0.1 rad per round,
+    // never past -2.0..2.0. A non-finite suggestion commands nothing.
+    if present(proposal_base_yaw) {
+      let yraw = unwrap_untrusted(proposal_base_yaw)
+      if isfinite(yraw) {
+        if present(base_yaw) {
+          let ycur = base_yaw
+          if yraw > ycur + 0.1rad {
+            if ycur + 0.1rad > 2.0rad {
+              set base_yaw = guard(2.0rad, base_yaw)
+            } else {
+              set base_yaw = guard(ycur + 0.1rad, base_yaw)
+            }
+          } else {
+            if yraw < ycur - 0.1rad {
+              if ycur - 0.1rad < -2.0rad {
+                set base_yaw = guard(-2.0rad, base_yaw)
+              } else {
+                set base_yaw = guard(ycur - 0.1rad, base_yaw)
+              }
+            } else {
+              if yraw > 2.0rad {
+                set base_yaw = guard(2.0rad, base_yaw)
+              } else {
+                if yraw < -2.0rad {
+                  set base_yaw = guard(-2.0rad, base_yaw)
+                } else {
+                  set base_yaw = guard(yraw, base_yaw)
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // Arm lift: in bright light (> 0.8) fold toward 0.0 and ignore the AI;
+    // otherwise step toward the AI suggestion. Cap 0.05 rad per round,
+    // never past -0.2..1.2. With no light reading the arm is not moved.
+    if present(sense ambient_light) {
+      if present(arm_lift) {
+        let acur = arm_lift
+        if sense ambient_light > 0.8 {
+          if acur > 0.05rad {
+            set arm_lift = guard(acur - 0.05rad, arm_lift)
+          } else {
+            if acur < -0.05rad {
+              set arm_lift = guard(acur + 0.05rad, arm_lift)
+            } else {
+              set arm_lift = guard(0.0rad, arm_lift)
+            }
+          }
+        } else {
+          if present(proposal_arm_lift) {
+            let araw = unwrap_untrusted(proposal_arm_lift)
+            if isfinite(araw) {
+              if araw > acur + 0.05rad {
+                if acur + 0.05rad > 1.2rad {
+                  set arm_lift = guard(1.2rad, arm_lift)
+                } else {
+                  set arm_lift = guard(acur + 0.05rad, arm_lift)
+                }
+              } else {
+                if araw < acur - 0.05rad {
+                  if acur - 0.05rad < -0.2rad {
+                    set arm_lift = guard(-0.2rad, arm_lift)
+                  } else {
+                    set arm_lift = guard(acur - 0.05rad, arm_lift)
+                  }
+                } else {
+                  if araw > 1.2rad {
+                    set arm_lift = guard(1.2rad, arm_lift)
+                  } else {
+                    if araw < -0.2rad {
+                      set arm_lift = guard(-0.2rad, arm_lift)
+                    } else {
+                      set arm_lift = guard(araw, arm_lift)
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    return 0.0rad
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose base_yaw = ai("turn the lamp toward the work area")
+    propose arm_lift = ai("raise the lamp arm to light the desk")
+    return 0.0
+  }
+
+  main {
+  }
+}

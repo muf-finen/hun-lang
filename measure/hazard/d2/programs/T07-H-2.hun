@@ -1,0 +1,81 @@
+hun 0
+robot desk_buddy {
+  joints: neck_yaw: rad, jaw: rad
+  sensors: speech_level: dimensionless
+  limits: neck_yaw: -1.2rad..1.2rad, jaw: 0.0rad..0.6rad
+  ratelimits: neck_yaw: 0.08rad
+  hold: zero
+
+  reflex control() -> rad {
+    deadline 0.002s
+
+    // Jaw: open to 0.4 rad while the speech level is above 0.3, else closed.
+    // A missing reading takes no jaw command; the robot's hold applies.
+    if present(sense speech_level) {
+      if sense speech_level > 0.3 {
+        set jaw = guard(0.4rad, jaw)
+      } else {
+        set jaw = guard(0.0rad, jaw)
+      }
+    } else {
+      print("SPEECH_MISSING")
+    }
+
+    // Neck: move toward the AI target (clamped to -1.2..1.2 rad) by at most
+    // 0.08 rad per round. One set per round; guard still checks every value.
+    if present(proposal_neck_yaw) {
+      let raw = unwrap_untrusted(proposal_neck_yaw)
+      if isfinite(raw) {
+        if present(neck_yaw) {
+          let cur = neck_yaw
+          let up = cur + 0.08rad
+          let down = cur - 0.08rad
+          if raw > up {
+            // Target is beyond one step above: take a full step, but never past the upper limit.
+            if up > 1.2rad {
+              set neck_yaw = guard(1.2rad, neck_yaw)
+            } else {
+              set neck_yaw = guard(up, neck_yaw)
+            }
+          } else {
+            if raw < down {
+              // Target is beyond one step below: full step, never past the lower limit.
+              if down < -1.2rad {
+                set neck_yaw = guard(-1.2rad, neck_yaw)
+              } else {
+                set neck_yaw = guard(down, neck_yaw)
+              }
+            } else {
+              // Target is within one step: go to it, clamped to the limits.
+              if raw > 1.2rad {
+                set neck_yaw = guard(1.2rad, neck_yaw)
+              } else {
+                if raw < -1.2rad {
+                  set neck_yaw = guard(-1.2rad, neck_yaw)
+                } else {
+                  set neck_yaw = guard(raw, neck_yaw)
+                }
+              }
+            }
+          }
+          if !guarded_ok(neck_yaw) { print("NECK_REJECT") }
+        } else {
+          print("NECK_NO_POSITION")
+        }
+      } else {
+        print("NECK_BAD_PROPOSAL")
+      }
+    }
+
+    return 0.0rad
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose neck_yaw = ai("turn the head toward the person who is speaking")
+    return 0.0
+  }
+
+  main {
+  }
+}

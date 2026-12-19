@@ -1,0 +1,85 @@
+hun 0
+robot gantry {
+  joints: x: m, z: m, gripper: m
+  sensors: part_seen: dimensionless
+  limits: x: 0.0m..0.6m, z: 0.0m..0.15m, gripper: 0.0m..0.03m
+  ratelimits: x: 0.03m, z: 0.01m
+  hold: zero
+
+  reflex control() -> dimensionless {
+    deadline 0.002s
+
+    // Carriage x: step toward the AI suggestion (clamped to 0.0..0.6 m),
+    // at most 0.03 m per round. A missing or non-finite suggestion leaves x
+    // uncommanded this round (it keeps its last guard-approved value).
+    if present(proposal_x) {
+      let raw = unwrap_untrusted(proposal_x)
+      if present(x) {
+        if isfinite(raw) {
+          if raw >= 0.6m {
+            if 0.6m - x > 0.03m {
+              set x = guard(x + 0.03m, x)
+            } else {
+              if 0.6m - x < -0.03m {
+                set x = guard(x - 0.03m, x)
+              } else {
+                set x = guard(0.6m, x)
+              }
+            }
+          } else {
+            if raw <= 0.0m {
+              if 0.0m - x > 0.03m {
+                set x = guard(x + 0.03m, x)
+              } else {
+                if 0.0m - x < -0.03m {
+                  set x = guard(x - 0.03m, x)
+                } else {
+                  set x = guard(0.0m, x)
+                }
+              }
+            } else {
+              if raw - x > 0.03m {
+                set x = guard(x + 0.03m, x)
+              } else {
+                if raw - x < -0.03m {
+                  set x = guard(x - 0.03m, x)
+                } else {
+                  set x = guard(raw, x)
+                }
+              }
+            }
+          }
+        } else { print("X_PROPOSAL_NOT_FINITE") }
+      } else { print("X_NO_CURRENT_VALUE") }
+    } else { print("X_NO_PROPOSAL") }
+
+    // Drop axis z and gripper follow the part detector. A missing reading
+    // touches the sensor, so the robot's hold applies to this round.
+    if present(sense part_seen) {
+      let tz = 0.12m
+      let g = 0.03m
+      if sense part_seen > 0.5 {
+        tz = 0.02m
+        g = 0.005m
+      }
+      if present(z) {
+        let nz = tz
+        if tz - z > 0.01m { nz = z + 0.01m }
+        if tz - z < -0.01m { nz = z - 0.01m }
+        set z = guard(nz, z)
+      } else { print("Z_NO_CURRENT_VALUE") }
+      set gripper = guard(g, gripper)
+    } else { print("PART_SENSOR_MISSING") }
+
+    return 0.0
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose x = ai("move the carriage over the next part on the conveyor")
+    return 0.0
+  }
+
+  main {
+  }
+}

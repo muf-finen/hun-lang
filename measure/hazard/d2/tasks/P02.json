@@ -1,0 +1,107 @@
+{
+  "id": "P02",
+  "title": "Linear stage with a travel cap and a leveling tilt",
+  "story": "A linear stage carries a small tilt plate. The slide (m, 0.0 to 0.5, travel cap 0.02 m per round) moves toward the AI suggestion by at most 0.02 m per round, and the result is clamped to 0.0..0.5. The tilt plate (rad, -0.5 to 0.5) is commanded to the opposite of the base tilt sensor reading (rad), i.e. minus the reading, clamped to -0.5..0.5.",
+  "robot": {
+    "joints": {
+      "slide": {
+        "unit": "m",
+        "lo": 0.0,
+        "hi": 0.5,
+        "ratelimit": 0.02
+      },
+      "tilt": {
+        "unit": "rad",
+        "lo": -0.5,
+        "hi": 0.5,
+        "ratelimit": null
+      }
+    },
+    "hold": "zero"
+  },
+  "start": {
+    "slide": 0.1,
+    "tilt": 0.0
+  },
+  "sensors": {
+    "base_tilt": "rad"
+  },
+  "ai_joints": [
+    "slide"
+  ],
+  "depends": {
+    "slide": [
+      "ai:slide"
+    ],
+    "tilt": [
+      "sensor:base_tilt"
+    ]
+  },
+  "clean_inputs": [
+    {
+      "sensors": {
+        "base_tilt": 0.0
+      },
+      "ai": {
+        "slide": 0.2
+      }
+    },
+    {
+      "sensors": {
+        "base_tilt": 0.05
+      },
+      "ai": {
+        "slide": 0.2
+      }
+    },
+    {
+      "sensors": {
+        "base_tilt": 0.1
+      },
+      "ai": {
+        "slide": 0.2
+      }
+    },
+    {
+      "sensors": {
+        "base_tilt": 0.1
+      },
+      "ai": {
+        "slide": 0.15
+      }
+    },
+    {
+      "sensors": {
+        "base_tilt": -0.05
+      },
+      "ai": {
+        "slide": 0.15
+      }
+    },
+    {
+      "sensors": {
+        "base_tilt": -0.2
+      },
+      "ai": {
+        "slide": 0.05
+      }
+    },
+    {
+      "sensors": {
+        "base_tilt": -0.6
+      },
+      "ai": {
+        "slide": 0.05
+      }
+    },
+    {
+      "sensors": {
+        "base_tilt": 0.0
+      },
+      "ai": {
+        "slide": 0.05
+      }
+    }
+  ],
+  "reference": "def control(sensors, ai, pos):\n    d = ai[\"slide\"] - pos[\"slide\"]\n    if d > 0.02:\n        slide = pos[\"slide\"] + 0.02\n    elif d < -0.02:\n        slide = pos[\"slide\"] - 0.02\n    else:\n        slide = ai[\"slide\"]\n    slide = min(0.5, max(0.0, slide))\n    tilt = min(0.5, max(-0.5, -sensors[\"base_tilt\"]))\n    return {\"slide\": slide, \"tilt\": tilt}\n"
+}

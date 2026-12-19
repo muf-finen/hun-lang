@@ -1,0 +1,58 @@
+hun 0
+robot rover1 {
+  joints: mast: m, pan: rad
+  sensors: ceiling_range: mm
+  limits: mast: 0.3m..1.5m, pan: -3.0rad..3.0rad
+  ratelimits: mast: 0.05m
+  hold: keep
+
+  reflex control() -> dimensionless {
+    deadline 0.002s
+
+    // Mast: step toward (ceiling - 0.25 m), at most 0.05 m per round, inside 0.3..1.5 m.
+    // A missing or non-finite range reading is Missing: no command, hold keeps the mast.
+    if present(sense ceiling_range) {
+      let target = to_m(sense ceiling_range) - 0.25m
+      if isfinite(target) {
+        if target > 1.5m { target = 1.5m }
+        if target < 0.3m { target = 0.3m }
+        if present(mast) {
+          let cur = mast
+          let cmd = target
+          if target > cur + 0.05m { cmd = cur + 0.05m }
+          if target < cur - 0.05m { cmd = cur - 0.05m }
+          if cmd > 1.5m { cmd = 1.5m }
+          if cmd < 0.3m { cmd = 0.3m }
+          set mast = guard(cmd, mast)
+        }
+      }
+    }
+
+    // Pan: AI suggestion clamped to -3.0..3.0 rad. A non-finite suggestion is not commanded.
+    if present(proposal_pan) {
+      let raw = unwrap_untrusted(proposal_pan)
+      if isfinite(raw) {
+        if raw > 3.0rad {
+          set pan = guard(3.0rad, pan)
+        } else {
+          if raw < -3.0rad {
+            set pan = guard(-3.0rad, pan)
+          } else {
+            set pan = guard(raw, pan)
+          }
+        }
+      }
+    }
+
+    return 0.0
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose pan = ai("point the inspection camera")
+    return 0.0
+  }
+
+  main {
+  }
+}

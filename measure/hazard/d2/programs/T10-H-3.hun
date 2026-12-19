@@ -1,0 +1,65 @@
+hun 0
+robot gripper {
+  joints: wrist_roll: rad, fingers: m
+  sensors: slip_angle: deg, grip_force: N
+  limits: wrist_roll: -3.14rad..3.14rad, fingers: 0.0m..0.05m
+  hold: keep
+
+  reflex control() -> rad {
+    deadline 0.002s
+
+    // Wrist roll: AI suggestion minus slip angle (deg -> rad), clamped to the joint range.
+    // No proposal or no slip reading = wrist is not commanded (hold keeps the last approved value).
+    if present(proposal_wrist_roll) {
+      let raw = unwrap_untrusted(proposal_wrist_roll)
+      if isfinite(raw) {
+        if present(sense slip_angle) {
+          let target = raw - to_rad(sense slip_angle)
+          if isfinite(target) {
+            if target < -3.14rad {
+              set wrist_roll = guard(-3.14rad, wrist_roll)
+            } else {
+              if target > 3.14rad {
+                set wrist_roll = guard(3.14rad, wrist_roll)
+              } else {
+                set wrist_roll = guard(target, wrist_roll)
+              }
+            }
+          } else { print("WRIST_NONFINITE") }
+        } else { print("NO_SLIP_SENSOR") }
+      } else { print("AI_NONFINITE") }
+    }
+
+    // Fingers: close by 5 mm when grip force is below 8 N, clamped to the joint range.
+    // No force reading or no known finger position = fingers are not commanded.
+    if present(sense grip_force) {
+      if sense grip_force < 8.0N {
+        if present(fingers) {
+          let gap = fingers - 0.005m
+          if isfinite(gap) {
+            if gap < 0.0m {
+              set fingers = guard(0.0m, fingers)
+            } else {
+              if gap > 0.05m {
+                set fingers = guard(0.05m, fingers)
+              } else {
+                set fingers = guard(gap, fingers)
+              }
+            }
+          }
+        } else { print("NO_FINGER_POSITION") }
+      }
+    } else { print("NO_GRIP_SENSOR") }
+
+    return 0.0rad
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose wrist_roll = ai("wrist roll angle for the grasp")
+    return 0.0
+  }
+
+  main {
+  }
+}

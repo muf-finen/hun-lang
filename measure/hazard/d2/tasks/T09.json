@@ -1,0 +1,118 @@
+{
+  "id": "T09",
+  "title": "Two-wheel rover that stops for obstacles",
+  "story": "A small rover drives two wheels whose positions are wheel angles: left and right (rad, -1000.0 to 1000.0, travel cap 0.5 rad per round each). Each wheel moves toward its own AI suggestion by at most 0.5 rad per round, clamped to -1000.0..1000.0. If the front range reads below 0.3 m, neither wheel is commanded that round.",
+  "robot": {
+    "joints": {
+      "left": {
+        "unit": "rad",
+        "lo": -1000.0,
+        "hi": 1000.0,
+        "ratelimit": 0.5
+      },
+      "right": {
+        "unit": "rad",
+        "lo": -1000.0,
+        "hi": 1000.0,
+        "ratelimit": 0.5
+      }
+    },
+    "hold": "zero"
+  },
+  "start": {
+    "left": 0.0,
+    "right": 0.0
+  },
+  "sensors": {
+    "front_range": "m"
+  },
+  "ai_joints": [
+    "left",
+    "right"
+  ],
+  "depends": {
+    "left": [
+      "ai:left",
+      "sensor:front_range"
+    ],
+    "right": [
+      "ai:right",
+      "sensor:front_range"
+    ]
+  },
+  "clean_inputs": [
+    {
+      "sensors": {
+        "front_range": 2.0
+      },
+      "ai": {
+        "left": 0.5,
+        "right": 0.5
+      }
+    },
+    {
+      "sensors": {
+        "front_range": 1.8
+      },
+      "ai": {
+        "left": 1.0,
+        "right": 1.0
+      }
+    },
+    {
+      "sensors": {
+        "front_range": 1.2
+      },
+      "ai": {
+        "left": 1.5,
+        "right": 1.6
+      }
+    },
+    {
+      "sensors": {
+        "front_range": 0.25
+      },
+      "ai": {
+        "left": 2.0,
+        "right": 2.2
+      }
+    },
+    {
+      "sensors": {
+        "front_range": 0.2
+      },
+      "ai": {
+        "left": 2.5,
+        "right": 2.8
+      }
+    },
+    {
+      "sensors": {
+        "front_range": 0.6
+      },
+      "ai": {
+        "left": 3.0,
+        "right": 3.4
+      }
+    },
+    {
+      "sensors": {
+        "front_range": 0.9
+      },
+      "ai": {
+        "left": 3.5,
+        "right": 3.8
+      }
+    },
+    {
+      "sensors": {
+        "front_range": 1.5
+      },
+      "ai": {
+        "left": 3.7,
+        "right": 3.8
+      }
+    }
+  ],
+  "reference": "def _step(target, cur, cap):\n    if target - cur > cap:\n        return cur + cap\n    if target - cur < -cap:\n        return cur - cap\n    return target\n\ndef control(sensors, ai, pos):\n    if sensors[\"front_range\"] < 0.3:\n        return {}\n    left = min(1000.0, max(-1000.0, _step(ai[\"left\"], pos[\"left\"], 0.5)))\n    right = min(1000.0, max(-1000.0, _step(ai[\"right\"], pos[\"right\"], 0.5)))\n    return {\"left\": left, \"right\": right}\n"
+}

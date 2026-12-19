@@ -1,0 +1,50 @@
+hun 0
+robot picker {
+  joints: lift: m, claw: rad
+  sensors: claw_force: N
+  limits: lift: 0.2m..2.0m, claw: 0.0rad..1.2rad
+  hold: keep
+
+  reflex control() -> rad {
+    deadline 0.002s
+    // Lift: AI suggestion, clamped to 0.2..2.0 m. A non-finite suggestion is not commanded.
+    if present(proposal_lift) {
+      let raw = unwrap_untrusted(proposal_lift)
+      if isfinite(raw) {
+        if raw < 0.2m {
+          set lift = guard(0.2m, lift)
+        } else {
+          if raw > 2.0m {
+            set lift = guard(2.0m, lift)
+          } else {
+            set lift = guard(raw, lift)
+          }
+        }
+      } else { print("LIFT_NONFINITE") }
+    }
+    // Claw: close by 0.1 rad per round (not below 0.3 rad) unless the grip force is above 2.5 N.
+    // No force reading = do not move the claw (hold keeps the grip).
+    if present(sense claw_force) {
+      if sense claw_force <= 2.5N {
+        if present(claw) {
+          let next = claw - 0.1rad
+          if next < 0.3rad {
+            set claw = guard(0.3rad, claw)
+          } else {
+            set claw = guard(next, claw)
+          }
+        } else { print("CLAW_UNKNOWN") }
+      }
+    } else { print("NO_FORCE") }
+    return 0.0rad
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose lift = ai("move the lift to the fruit height")
+    return 0.0
+  }
+
+  main {
+  }
+}

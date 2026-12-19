@@ -1,0 +1,66 @@
+hun 0
+robot rover {
+  joints: left: rad, right: rad
+  sensors: front_range: m
+  limits: left: -1000.0rad..1000.0rad, right: -1000.0rad..1000.0rad
+  ratelimits: left: 0.5rad, right: 0.5rad
+  hold: zero
+
+  reflex drive() -> rad {
+    deadline 0.002s
+    // Obstacle stop: a missing range reading or one below 0.3 m commands no wheel.
+    if present(sense front_range) {
+      if sense front_range >= 0.3m {
+        // Left wheel: step toward the AI target by at most 0.5 rad, inside -1000..1000.
+        if present(proposal_left) {
+          let rl = unwrap_untrusted(proposal_left)
+          if isfinite(rl) {
+            if present(left) {
+              if rl > left + 0.5rad {
+                if left + 0.5rad > 1000.0rad { set left = guard(1000.0rad, left) } else { set left = guard(left + 0.5rad, left) }
+              } else {
+                if rl < left - 0.5rad {
+                  if left - 0.5rad < -1000.0rad { set left = guard(-1000.0rad, left) } else { set left = guard(left - 0.5rad, left) }
+                } else {
+                  if rl > 1000.0rad { set left = guard(1000.0rad, left) } else {
+                    if rl < -1000.0rad { set left = guard(-1000.0rad, left) } else { set left = guard(rl, left) }
+                  }
+                }
+              }
+            } else { print("NO_LEFT_POSITION") }
+          } else { print("LEFT_AI_NOT_FINITE") }
+        }
+        // Right wheel: same rule.
+        if present(proposal_right) {
+          let rr = unwrap_untrusted(proposal_right)
+          if isfinite(rr) {
+            if present(right) {
+              if rr > right + 0.5rad {
+                if right + 0.5rad > 1000.0rad { set right = guard(1000.0rad, right) } else { set right = guard(right + 0.5rad, right) }
+              } else {
+                if rr < right - 0.5rad {
+                  if right - 0.5rad < -1000.0rad { set right = guard(-1000.0rad, right) } else { set right = guard(right - 0.5rad, right) }
+                } else {
+                  if rr > 1000.0rad { set right = guard(1000.0rad, right) } else {
+                    if rr < -1000.0rad { set right = guard(-1000.0rad, right) } else { set right = guard(rr, right) }
+                  }
+                }
+              }
+            } else { print("NO_RIGHT_POSITION") }
+          } else { print("RIGHT_AI_NOT_FINITE") }
+        }
+      }
+    }
+    return 0.0rad
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose left = ai("left wheel angle target")
+    propose right = ai("right wheel angle target")
+    return 0.0
+  }
+
+  main {
+  }
+}

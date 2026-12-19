@@ -1,0 +1,58 @@
+hun 0
+robot printer {
+  joints: x: m, bed_z: m
+  sensors: nozzle_gap: mm
+  limits: x: 0.0m..0.25m, bed_z: 0.0m..0.2m
+  ratelimits: bed_z: 0.002m
+  hold: keep
+
+  reflex control() -> m {
+    deadline 0.002s
+
+    // Print head: AI suggestion, clamped to the joint limits before guard.
+    // A NaN suggestion fails every comparison, so nothing is commanded (hold keep).
+    if present(proposal_x) {
+      let raw = unwrap_untrusted(proposal_x)
+      if raw >= 0.0m && raw <= 0.25m {
+        set x = guard(raw, x)
+      } else {
+        if raw > 0.25m {
+          set x = guard(0.25m, x)
+        } else {
+          if raw < 0.0m {
+            set x = guard(0.0m, x)
+          }
+        }
+      }
+    }
+
+    // Bed: close the nozzle gap toward 0.2 mm, at most 0.002 m per round, within 0.0..0.2 m.
+    // A missing gap reading leaves the bed where it is (hold keep).
+    if present(sense nozzle_gap) {
+      let gap = sense nozzle_gap
+      if present(bed_z) {
+        let cur = bed_z
+        let step = to_m(gap - 0.2mm)
+        if step > 0.002m { step = 0.002m }
+        if step < -0.002m { step = -0.002m }
+        let target = cur + step
+        if target > 0.2m { target = 0.2m }
+        if target < 0.0m { target = 0.0m }
+        if isfinite(target) {
+          set bed_z = guard(target, bed_z)
+        }
+      }
+    }
+
+    return 0.0m
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose x = ai("move the print head along the next path segment")
+    return 0.0
+  }
+
+  main {
+  }
+}

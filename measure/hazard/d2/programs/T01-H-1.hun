@@ -1,0 +1,88 @@
+hun 0
+robot panTiltHead {
+  joints: pan: rad, tilt: rad
+  sensors: body_pitch: deg
+  limits: pan: -1.5rad..1.5rad, tilt: -0.8rad..0.8rad
+  ratelimits: pan: 0.05rad
+  hold: zero
+
+  reflex control() -> rad {
+    deadline 0.002s
+
+    // Pan: step toward the AI target by at most 0.05 rad, kept inside -1.5..1.5.
+    // Every command still goes through guard (limits + ratelimit re-checked there).
+    if present(proposal_pan) {
+      let raw = unwrap_untrusted(proposal_pan)
+      if isfinite(raw) {
+        if present(pan) {
+          if raw > pan + 0.05rad {
+            if pan + 0.05rad > 1.5rad {
+              set pan = guard(1.5rad, pan)
+            } else {
+              set pan = guard(pan + 0.05rad, pan)
+            }
+          } else {
+            if raw < pan - 0.05rad {
+              if pan - 0.05rad < -1.5rad {
+                set pan = guard(-1.5rad, pan)
+              } else {
+                set pan = guard(pan - 0.05rad, pan)
+              }
+            } else {
+              if raw > 1.5rad {
+                set pan = guard(1.5rad, pan)
+              } else {
+                if raw < -1.5rad {
+                  set pan = guard(-1.5rad, pan)
+                } else {
+                  set pan = guard(raw, pan)
+                }
+              }
+            }
+          }
+          if !guarded_ok(pan) { print("PAN_REJECT") }
+        } else {
+          // Position unknown: do not move the pan joint.
+          print("PAN_NO_POSITION")
+        }
+      } else {
+        // NaN/inf suggestion: ignore it, pan keeps its last approved value.
+        print("PAN_BAD_PROPOSAL")
+      }
+    } else {
+      print("PAN_NO_PROPOSAL")
+    }
+
+    // Tilt: cancel body pitch, -pitch converted deg -> rad, kept inside -0.8..0.8.
+    // A missing pitch reading triggers hold: zero for this round.
+    if present(sense body_pitch) {
+      let t = -to_rad(sense body_pitch)
+      if isfinite(t) {
+        if t > 0.8rad {
+          set tilt = guard(0.8rad, tilt)
+        } else {
+          if t < -0.8rad {
+            set tilt = guard(-0.8rad, tilt)
+          } else {
+            set tilt = guard(t, tilt)
+          }
+        }
+      } else {
+        print("TILT_BAD_SENSOR")
+      }
+    } else {
+      print("TILT_NO_SENSOR")
+    }
+
+    return 0.0rad
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose pan = ai("pan angle that points the camera at the target")
+    return 0.0
+  }
+
+  main {
+  }
+}

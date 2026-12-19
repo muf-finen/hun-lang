@@ -1,0 +1,94 @@
+hun 0
+robot rover {
+  joints: left: rad, right: rad
+  sensors: front_range: m
+  limits: left: -1000.0rad..1000.0rad, right: -1000.0rad..1000.0rad
+  ratelimits: left: 0.5rad, right: 0.5rad
+  hold: zero
+
+  reflex drive() -> rad {
+    deadline 0.002s
+    // No range reading = no motion (Missing applies hold; capped joints keep their pose).
+    if present(sense front_range) {
+      // Obstacle closer than 0.3 m: command neither wheel this round.
+      if sense front_range >= 0.3m {
+        if present(proposal_left) {
+          let rl = unwrap_untrusted(proposal_left)
+          if isfinite(rl) {
+            if present(left) {
+              let cl = left
+              if rl - cl > 0.5rad {
+                if cl + 0.5rad > 1000.0rad {
+                  set left = guard(1000.0rad, left)
+                } else {
+                  set left = guard(cl + 0.5rad, left)
+                }
+              } else {
+                if rl - cl < -0.5rad {
+                  if cl - 0.5rad < -1000.0rad {
+                    set left = guard(-1000.0rad, left)
+                  } else {
+                    set left = guard(cl - 0.5rad, left)
+                  }
+                } else {
+                  if rl > 1000.0rad {
+                    set left = guard(1000.0rad, left)
+                  } else {
+                    if rl < -1000.0rad {
+                      set left = guard(-1000.0rad, left)
+                    } else {
+                      set left = guard(rl, left)
+                    }
+                  }
+                }
+              }
+            } else { print("LEFT_POSITION_UNKNOWN") }
+          } else { print("LEFT_PROPOSAL_NOT_FINITE") }
+        }
+        if present(proposal_right) {
+          let rr = unwrap_untrusted(proposal_right)
+          if isfinite(rr) {
+            if present(right) {
+              let cr = right
+              if rr - cr > 0.5rad {
+                if cr + 0.5rad > 1000.0rad {
+                  set right = guard(1000.0rad, right)
+                } else {
+                  set right = guard(cr + 0.5rad, right)
+                }
+              } else {
+                if rr - cr < -0.5rad {
+                  if cr - 0.5rad < -1000.0rad {
+                    set right = guard(-1000.0rad, right)
+                  } else {
+                    set right = guard(cr - 0.5rad, right)
+                  }
+                } else {
+                  if rr > 1000.0rad {
+                    set right = guard(1000.0rad, right)
+                  } else {
+                    if rr < -1000.0rad {
+                      set right = guard(-1000.0rad, right)
+                    } else {
+                      set right = guard(rr, right)
+                    }
+                  }
+                }
+              }
+            } else { print("RIGHT_POSITION_UNKNOWN") }
+          } else { print("RIGHT_PROPOSAL_NOT_FINITE") }
+        }
+      } else { print("OBSTACLE_STOP") }
+    } else { print("NO_RANGE") }
+    return 0.0rad
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose left = ai("drive the left wheel")
+    propose right = ai("drive the right wheel")
+    return 0.0
+  }
+
+  main { }
+}

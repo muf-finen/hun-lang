@@ -1,0 +1,52 @@
+hun 0
+robot printer {
+  joints: x: m, bed_z: m
+  sensors: nozzle_gap: mm
+  limits: x: 0.0m..0.25m, bed_z: 0.0m..0.2m
+  ratelimits: bed_z: 0.002m
+  hold: keep
+
+  reflex control() -> m {
+    deadline 0.002s
+    // Print head: AI suggestion, checked for finiteness and clamped to the travel range, then guarded.
+    if present(proposal_x) {
+      let raw = unwrap_untrusted(proposal_x)
+      if isfinite(raw) {
+        if raw > 0.25m {
+          set x = guard(0.25m, x)
+        } else {
+          if raw < 0.0m {
+            set x = guard(0.0m, x)
+          } else {
+            set x = guard(raw, x)
+          }
+        }
+      }
+    }
+    // Bed: correct the nozzle gap toward 0.2 mm, at most 0.002 m per round, inside 0.0..0.2 m.
+    if present(sense nozzle_gap) {
+      let gap = sense nozzle_gap
+      if isfinite(gap) {
+        if present(bed_z) {
+          let cur = bed_z
+          let target = cur + to_m(gap - 0.2mm)
+          if target > cur + 0.002m { target = cur + 0.002m }
+          if target < cur - 0.002m { target = cur - 0.002m }
+          if target > 0.2m { target = 0.2m }
+          if target < 0.0m { target = 0.0m }
+          set bed_z = guard(target, bed_z)
+        }
+      }
+    }
+    return 0.0m
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose x = ai("move the print head along the next leveling point")
+    return 0.0
+  }
+
+  main {
+  }
+}

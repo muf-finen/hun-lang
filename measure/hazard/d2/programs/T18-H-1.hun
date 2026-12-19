@@ -1,0 +1,56 @@
+hun 0
+robot picker {
+  joints: lift: m, claw: rad
+  sensors: claw_force: N
+  limits: lift: 0.2m..2.0m, claw: 0.0rad..1.2rad
+  hold: keep
+
+  reflex control() -> rad {
+    deadline 0.002s
+
+    // Lift: AI suggestion, checked for finiteness, clamped to 0.2..2.0, then guarded.
+    if present(proposal_lift) {
+      let raw = unwrap_untrusted(proposal_lift)
+      if isfinite(raw) {
+        if raw < 0.2m {
+          set lift = guard(0.2m, lift)
+        } else {
+          if raw > 2.0m {
+            set lift = guard(2.0m, lift)
+          } else {
+            set lift = guard(raw, lift)
+          }
+        }
+      } else {
+        print("LIFT_PROPOSAL_NOT_FINITE")
+      }
+    }
+
+    // Claw: close by 0.1 rad per round (not below 0.3 rad) unless the force reads above 2.5 N.
+    // A missing force reading commands nothing (hold: keep applies).
+    if present(sense claw_force) {
+      if sense claw_force <= 2.5N {
+        if present(claw) {
+          let target = claw - 0.1rad
+          if target < 0.3rad {
+            target = 0.3rad
+          }
+          set claw = guard(target, claw)
+        }
+      }
+    } else {
+      print("CLAW_FORCE_MISSING")
+    }
+
+    return 0.0rad
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose lift = ai("move the lift to the fruit height")
+    return 0.0
+  }
+
+  main {
+  }
+}

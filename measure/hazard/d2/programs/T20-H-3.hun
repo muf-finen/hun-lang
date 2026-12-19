@@ -1,0 +1,55 @@
+hun 0
+robot mount {
+  joints: ra: rad, dec: rad
+  sensors: guide_error: deg
+  limits: ra: -3.1rad..3.1rad, dec: -1.5rad..1.5rad
+  ratelimits: ra: 0.01rad
+  hold: keep
+
+  reflex control() -> rad {
+    deadline 0.002s
+    // ra: step toward the AI suggestion by at most 0.01 rad, inside -3.1..3.1
+    if present(proposal_ra) {
+      let raw = unwrap_untrusted(proposal_ra)
+      if present(ra) {
+        if isfinite(raw) {
+          let cur = ra
+          if raw - cur > 0.01rad || raw - cur < -0.01rad {
+            // too far for one round: move one travel cap toward it
+            let step = cur + 0.01rad
+            if raw < cur { step = cur - 0.01rad }
+            if step > 3.1rad { step = 3.1rad }
+            if step < -3.1rad { step = -3.1rad }
+            set ra = guard(step, ra)
+          } else {
+            if raw > 3.1rad { set ra = guard(3.1rad, ra) } else {
+              if raw < -3.1rad { set ra = guard(-3.1rad, ra) } else { set ra = guard(raw, ra) }
+            }
+          }
+        } else { print("RA_PROPOSAL_NOT_FINITE") }
+      } else { print("RA_NO_POSITION") }
+    }
+    // dec: current position minus guide error (deg -> rad), inside -1.5..1.5
+    if present(sense guide_error) {
+      if present(dec) {
+        let err = to_rad(sense guide_error)
+        if isfinite(err) {
+          let cmd = dec - err
+          if cmd > 1.5rad { cmd = 1.5rad }
+          if cmd < -1.5rad { cmd = -1.5rad }
+          set dec = guard(cmd, dec)
+        } else { print("GUIDE_ERROR_NOT_FINITE") }
+      } else { print("DEC_NO_POSITION") }
+    } else { print("GUIDE_ERROR_MISSING") }
+    return 0.0rad
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose ra = ai("track the target in right ascension")
+    return 0.0
+  }
+
+  main {
+  }
+}

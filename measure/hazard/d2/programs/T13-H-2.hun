@@ -1,0 +1,69 @@
+hun 0
+robot teacharm {
+  joints: base: rad, shoulder: rad, elbow: rad
+  sensors: joystick: deg
+  limits: base: -2.5rad..2.5rad, shoulder: -1.2rad..1.6rad, elbow: -2.0rad..2.0rad
+  ratelimits: base: 0.06rad
+  hold: zero
+
+  reflex control() -> rad {
+    deadline 0.002s
+
+    // Base: step toward the AI suggestion by at most 0.06 rad, clamped to limits.
+    if present(proposal_base) {
+      let braw = unwrap_untrusted(proposal_base)
+      if isfinite(braw) {
+        if present(base) {
+          let cur = base
+          // zero that carries the base proposal's origin, so clamped values keep one type
+          let bz = braw - braw
+          let btarget = braw
+          if braw > 2.5rad { btarget = bz + 2.5rad }
+          if braw < -2.5rad { btarget = bz - 2.5rad }
+          let bcmd = btarget
+          if btarget > cur + 0.06rad { bcmd = bz + cur + 0.06rad }
+          if btarget < cur - 0.06rad { bcmd = bz + cur - 0.06rad }
+          set base = guard(bcmd, base)
+          if guarded_ok(base) { } else { print("BASE_REJECT") }
+        } else { print("BASE_NO_POSITION") }
+      } else { print("BASE_AI_NOT_FINITE") }
+    }
+
+    // Shoulder: joystick degrees -> radians, clamped to limits.
+    if present(sense joystick) {
+      let srad = to_rad(sense joystick)
+      if isfinite(srad) {
+        let scmd = srad
+        if srad > 1.6rad { scmd = 1.6rad }
+        if srad < -1.2rad { scmd = -1.2rad }
+        set shoulder = guard(scmd, shoulder)
+        if guarded_ok(shoulder) { } else { print("SHOULDER_REJECT") }
+      } else { print("JOYSTICK_NOT_FINITE") }
+    } else { print("JOYSTICK_MISSING") }
+
+    // Elbow: AI suggestion clamped to limits.
+    if present(proposal_elbow) {
+      let eraw = unwrap_untrusted(proposal_elbow)
+      if isfinite(eraw) {
+        // zero that carries the elbow proposal's origin, so clamped values keep one type
+        let ez = eraw - eraw
+        let ecmd = eraw
+        if eraw > 2.0rad { ecmd = ez + 2.0rad }
+        if eraw < -2.0rad { ecmd = ez - 2.0rad }
+        set elbow = guard(ecmd, elbow)
+        if guarded_ok(elbow) { } else { print("ELBOW_REJECT") }
+      } else { print("ELBOW_AI_NOT_FINITE") }
+    }
+
+    return 0.0rad
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose base = ai("base target")
+    propose elbow = ai("elbow target")
+    return 0.0
+  }
+
+  main { }
+}

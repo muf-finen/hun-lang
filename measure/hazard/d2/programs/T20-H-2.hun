@@ -1,0 +1,62 @@
+hun 0
+robot telescope {
+  joints: ra: rad, dec: rad
+  sensors: guide_error: deg
+  limits: ra: -3.1rad..3.1rad, dec: -1.5rad..1.5rad
+  ratelimits: ra: 0.01rad
+  hold: keep
+
+  reflex control() -> rad {
+    deadline 0.002s
+    // dec: current position minus the guide error (deg -> rad), clamped to limits
+    if present(sense guide_error) {
+      if present(dec) {
+        let nd = dec - to_rad(sense guide_error)
+        if isfinite(nd) {
+          if nd > 1.5rad {
+            set dec = guard(1.5rad, dec)
+          } else {
+            if nd < -1.5rad {
+              set dec = guard(-1.5rad, dec)
+            } else {
+              set dec = guard(nd, dec)
+            }
+          }
+        } else { print("DEC_NONFINITE") }
+      } else { print("DEC_NO_POSITION") }
+    } else { print("NO_GUIDE_ERROR") }
+    // ra: move toward the AI suggestion by at most 0.01 rad, clamped to limits
+    if present(proposal_ra) {
+      let raw = unwrap_untrusted(proposal_ra)
+      if present(ra) {
+        if isfinite(raw) {
+          let up = ra + 0.01rad
+          let dn = ra - 0.01rad
+          if raw > up {
+            if up > 3.1rad { set ra = guard(3.1rad, ra) } else { set ra = guard(up, ra) }
+          } else {
+            if raw < dn {
+              if dn < -3.1rad { set ra = guard(-3.1rad, ra) } else { set ra = guard(dn, ra) }
+            } else {
+              if raw > 3.1rad {
+                set ra = guard(3.1rad, ra)
+              } else {
+                if raw < -3.1rad { set ra = guard(-3.1rad, ra) } else { set ra = guard(raw, ra) }
+              }
+            }
+          }
+        } else { print("RA_NONFINITE") }
+      } else { print("RA_NO_POSITION") }
+    }
+    return 0.0rad
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose ra = ai("track the target in right ascension")
+    return 0.0
+  }
+
+  main {
+  }
+}

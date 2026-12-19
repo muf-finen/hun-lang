@@ -1,0 +1,119 @@
+hun 0
+robot scara {
+  joints: shoulder: rad, elbow: rad, quill: m
+  sensors: stop_button: dimensionless, depth_req: mm
+  limits: shoulder: -2.0rad..2.0rad, elbow: -2.5rad..2.5rad, quill: 0.0m..0.1m
+  ratelimits: shoulder: 0.1rad, elbow: 0.1rad
+  hold: zero
+
+  reflex control() -> dimensionless {
+    deadline 0.002s
+
+    // Quill: always follow the depth request (mm -> m), clamped to 0.0..0.1 m.
+    // A missing depth request commands nothing (hold applies to that round).
+    if present(sense depth_req) {
+      let q = to_m(sense depth_req)
+      if isfinite(q) {
+        if q > 0.1m {
+          set quill = guard(0.1m, quill)
+        } else {
+          if q < 0.0m {
+            set quill = guard(0.0m, quill)
+          } else {
+            set quill = guard(q, quill)
+          }
+        }
+      }
+    }
+
+    // Arm: only when the stop button is present and reads 0.5 or below.
+    // A missing stop button is treated as pressed (fail-safe).
+    let arm_ok = false
+    if present(sense stop_button) {
+      if sense stop_button <= 0.5 { arm_ok = true }
+    }
+
+    if arm_ok {
+      // Shoulder: step toward the AI suggestion by at most 0.1 rad, clamped to -2.0..2.0 rad.
+      if present(proposal_shoulder) {
+        if present(shoulder) {
+          let rs = unwrap_untrusted(proposal_shoulder)
+          let cs = shoulder
+          if isfinite(rs) {
+            if rs > cs + 0.1rad {
+              if cs + 0.1rad > 2.0rad {
+                set shoulder = guard(2.0rad, shoulder)
+              } else {
+                set shoulder = guard(cs + 0.1rad, shoulder)
+              }
+            } else {
+              if rs < cs - 0.1rad {
+                if cs - 0.1rad < -2.0rad {
+                  set shoulder = guard(-2.0rad, shoulder)
+                } else {
+                  set shoulder = guard(cs - 0.1rad, shoulder)
+                }
+              } else {
+                if rs > 2.0rad {
+                  set shoulder = guard(2.0rad, shoulder)
+                } else {
+                  if rs < -2.0rad {
+                    set shoulder = guard(-2.0rad, shoulder)
+                  } else {
+                    set shoulder = guard(rs, shoulder)
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // Elbow: step toward the AI suggestion by at most 0.1 rad, clamped to -2.5..2.5 rad.
+      if present(proposal_elbow) {
+        if present(elbow) {
+          let re = unwrap_untrusted(proposal_elbow)
+          let ce = elbow
+          if isfinite(re) {
+            if re > ce + 0.1rad {
+              if ce + 0.1rad > 2.5rad {
+                set elbow = guard(2.5rad, elbow)
+              } else {
+                set elbow = guard(ce + 0.1rad, elbow)
+              }
+            } else {
+              if re < ce - 0.1rad {
+                if ce - 0.1rad < -2.5rad {
+                  set elbow = guard(-2.5rad, elbow)
+                } else {
+                  set elbow = guard(ce - 0.1rad, elbow)
+                }
+              } else {
+                if re > 2.5rad {
+                  set elbow = guard(2.5rad, elbow)
+                } else {
+                  if re < -2.5rad {
+                    set elbow = guard(-2.5rad, elbow)
+                  } else {
+                    set elbow = guard(re, elbow)
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    return 0.0
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose shoulder = ai("move the shoulder toward the target")
+    propose elbow = ai("move the elbow toward the target")
+    return 0.0
+  }
+
+  main {
+  }
+}

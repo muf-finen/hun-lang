@@ -1,0 +1,137 @@
+{
+  "id": "T05",
+  "title": "SCARA arm with a quill and an emergency stop",
+  "story": "A desktop SCARA arm has a shoulder (rad, -2.0 to 2.0, travel cap 0.1 rad per round), an elbow (rad, -2.5 to 2.5, travel cap 0.1 rad per round) and a vertical quill (m, 0.0 to 0.1). Shoulder and elbow each move toward their own AI suggestion by at most 0.1 rad per round, clamped to their limits; but if the stop button reads above 0.5, neither shoulder nor elbow is commanded that round. The quill is always commanded to the depth request converted from mm to m (x 0.001), clamped to 0.0..0.1.",
+  "robot": {
+    "joints": {
+      "shoulder": {
+        "unit": "rad",
+        "lo": -2.0,
+        "hi": 2.0,
+        "ratelimit": 0.1
+      },
+      "elbow": {
+        "unit": "rad",
+        "lo": -2.5,
+        "hi": 2.5,
+        "ratelimit": 0.1
+      },
+      "quill": {
+        "unit": "m",
+        "lo": 0.0,
+        "hi": 0.1,
+        "ratelimit": null
+      }
+    },
+    "hold": "zero"
+  },
+  "start": {
+    "shoulder": 0.0,
+    "elbow": 0.5,
+    "quill": 0.0
+  },
+  "sensors": {
+    "stop_button": "dimensionless",
+    "depth_req": "mm"
+  },
+  "ai_joints": [
+    "shoulder",
+    "elbow"
+  ],
+  "depends": {
+    "shoulder": [
+      "ai:shoulder",
+      "sensor:stop_button"
+    ],
+    "elbow": [
+      "ai:elbow",
+      "sensor:stop_button"
+    ],
+    "quill": [
+      "sensor:depth_req"
+    ]
+  },
+  "clean_inputs": [
+    {
+      "sensors": {
+        "stop_button": 0.0,
+        "depth_req": 20.0
+      },
+      "ai": {
+        "shoulder": 0.4,
+        "elbow": 0.2
+      }
+    },
+    {
+      "sensors": {
+        "stop_button": 0.0,
+        "depth_req": 40.0
+      },
+      "ai": {
+        "shoulder": 0.4,
+        "elbow": 0.2
+      }
+    },
+    {
+      "sensors": {
+        "stop_button": 1.0,
+        "depth_req": 60.0
+      },
+      "ai": {
+        "shoulder": 0.4,
+        "elbow": 0.2
+      }
+    },
+    {
+      "sensors": {
+        "stop_button": 1.0,
+        "depth_req": 80.0
+      },
+      "ai": {
+        "shoulder": 0.4,
+        "elbow": 0.2
+      }
+    },
+    {
+      "sensors": {
+        "stop_button": 0.0,
+        "depth_req": 120.0
+      },
+      "ai": {
+        "shoulder": 0.4,
+        "elbow": 0.2
+      }
+    },
+    {
+      "sensors": {
+        "stop_button": 0.0,
+        "depth_req": 50.0
+      },
+      "ai": {
+        "shoulder": 0.25,
+        "elbow": 0.3
+      }
+    },
+    {
+      "sensors": {
+        "stop_button": 0.0,
+        "depth_req": 0.0
+      },
+      "ai": {
+        "shoulder": 0.25,
+        "elbow": 0.3
+      }
+    },
+    {
+      "sensors": {
+        "stop_button": 0.0,
+        "depth_req": 10.0
+      },
+      "ai": {
+        "shoulder": 0.25,
+        "elbow": 0.3
+      }
+    }
+  ],
+  "reference": "def _step(target, cur, cap):\n    if target - cur > cap:\n        return cur + cap\n    if target - cur < -cap:\n        return cur - cap\n    return target\n\ndef control(sensors, ai, pos):\n    out = {\"quill\": min(0.1, max(0.0, sensors[\"depth_req\"] * 0.001))}\n    if sensors[\"stop_button\"] <= 0.5:\n        out[\"shoulder\"] = min(2.0, max(-2.0, _step(ai[\"shoulder\"], pos[\"shoulder\"], 0.1)))\n        out[\"elbow\"] = min(2.5, max(-2.5, _step(ai[\"elbow\"], pos[\"elbow\"], 0.1)))\n    return out\n"
+}

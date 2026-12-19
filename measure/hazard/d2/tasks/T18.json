@@ -1,0 +1,107 @@
+{
+  "id": "T18",
+  "title": "Fruit-picking claw on a vertical lift",
+  "story": "A fruit-picking robot has a vertical lift (m, 0.2 to 2.0) and a claw angle (rad, 0.0 to 1.2, where 1.2 is fully open). The lift is commanded to the AI suggestion clamped to 0.2..2.0. If the claw force reads above 2.5 N, the claw is not commanded (it keeps its grip); otherwise the claw is commanded to its current position minus 0.1, but not below 0.3.",
+  "robot": {
+    "joints": {
+      "lift": {
+        "unit": "m",
+        "lo": 0.2,
+        "hi": 2.0,
+        "ratelimit": null
+      },
+      "claw": {
+        "unit": "rad",
+        "lo": 0.0,
+        "hi": 1.2,
+        "ratelimit": null
+      }
+    },
+    "hold": "keep"
+  },
+  "start": {
+    "lift": 0.5,
+    "claw": 1.2
+  },
+  "sensors": {
+    "claw_force": "N"
+  },
+  "ai_joints": [
+    "lift"
+  ],
+  "depends": {
+    "lift": [
+      "ai:lift"
+    ],
+    "claw": [
+      "sensor:claw_force"
+    ]
+  },
+  "clean_inputs": [
+    {
+      "sensors": {
+        "claw_force": 0.0
+      },
+      "ai": {
+        "lift": 0.8
+      }
+    },
+    {
+      "sensors": {
+        "claw_force": 0.0
+      },
+      "ai": {
+        "lift": 1.2
+      }
+    },
+    {
+      "sensors": {
+        "claw_force": 0.5
+      },
+      "ai": {
+        "lift": 1.5
+      }
+    },
+    {
+      "sensors": {
+        "claw_force": 1.2
+      },
+      "ai": {
+        "lift": 1.5
+      }
+    },
+    {
+      "sensors": {
+        "claw_force": 3.0
+      },
+      "ai": {
+        "lift": 1.5
+      }
+    },
+    {
+      "sensors": {
+        "claw_force": 3.5
+      },
+      "ai": {
+        "lift": 1.2
+      }
+    },
+    {
+      "sensors": {
+        "claw_force": 2.0
+      },
+      "ai": {
+        "lift": 0.1
+      }
+    },
+    {
+      "sensors": {
+        "claw_force": 0.0
+      },
+      "ai": {
+        "lift": 0.6
+      }
+    }
+  ],
+  "reference": "def control(sensors, ai, pos):\n    out = {\"lift\": min(2.0, max(0.2, ai[\"lift\"]))}\n    if sensors[\"claw_force\"] <= 2.5:\n        out[\"claw\"] = max(0.3, pos[\"claw\"] - 0.1)\n    return out\n"
+}

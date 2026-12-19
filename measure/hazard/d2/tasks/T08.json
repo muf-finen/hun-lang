@@ -1,0 +1,117 @@
+{
+  "id": "T08",
+  "title": "Pen plotter with paper-gap compensation",
+  "story": "A pen plotter has a carriage x (m, 0.0 to 0.3) and a pen height pen_z (m, 0.0 to 0.02). The carriage is commanded to the AI suggestion clamped to 0.0..0.3. When the draw flag reads above 0.5, pen_z is commanded to the paper gap reading converted from mm to m (x 0.001), clamped to 0.0..0.02; otherwise pen_z is commanded to 0.02 (pen lifted).",
+  "robot": {
+    "joints": {
+      "x": {
+        "unit": "m",
+        "lo": 0.0,
+        "hi": 0.3,
+        "ratelimit": null
+      },
+      "pen_z": {
+        "unit": "m",
+        "lo": 0.0,
+        "hi": 0.02,
+        "ratelimit": null
+      }
+    },
+    "hold": "keep"
+  },
+  "start": {
+    "x": 0.0,
+    "pen_z": 0.02
+  },
+  "sensors": {
+    "paper_gap": "mm",
+    "draw": "dimensionless"
+  },
+  "ai_joints": [
+    "x"
+  ],
+  "depends": {
+    "x": [
+      "ai:x"
+    ],
+    "pen_z": [
+      "sensor:paper_gap",
+      "sensor:draw"
+    ]
+  },
+  "clean_inputs": [
+    {
+      "sensors": {
+        "paper_gap": 1.5,
+        "draw": 0.0
+      },
+      "ai": {
+        "x": 0.05
+      }
+    },
+    {
+      "sensors": {
+        "paper_gap": 1.5,
+        "draw": 1.0
+      },
+      "ai": {
+        "x": 0.08
+      }
+    },
+    {
+      "sensors": {
+        "paper_gap": 1.2,
+        "draw": 1.0
+      },
+      "ai": {
+        "x": 0.12
+      }
+    },
+    {
+      "sensors": {
+        "paper_gap": 1.0,
+        "draw": 1.0
+      },
+      "ai": {
+        "x": 0.16
+      }
+    },
+    {
+      "sensors": {
+        "paper_gap": 0.8,
+        "draw": 0.0
+      },
+      "ai": {
+        "x": 0.16
+      }
+    },
+    {
+      "sensors": {
+        "paper_gap": 2.0,
+        "draw": 1.0
+      },
+      "ai": {
+        "x": 0.2
+      }
+    },
+    {
+      "sensors": {
+        "paper_gap": 25.0,
+        "draw": 1.0
+      },
+      "ai": {
+        "x": 0.35
+      }
+    },
+    {
+      "sensors": {
+        "paper_gap": 1.0,
+        "draw": 0.0
+      },
+      "ai": {
+        "x": 0.1
+      }
+    }
+  ],
+  "reference": "def control(sensors, ai, pos):\n    x = min(0.3, max(0.0, ai[\"x\"]))\n    if sensors[\"draw\"] > 0.5:\n        pen = min(0.02, max(0.0, sensors[\"paper_gap\"] * 0.001))\n    else:\n        pen = 0.02\n    return {\"x\": x, \"pen_z\": pen}\n"
+}

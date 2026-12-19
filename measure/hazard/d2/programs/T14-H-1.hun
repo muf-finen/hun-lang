@@ -1,0 +1,102 @@
+hun 0
+robot camera_slider {
+  joints: carriage: m, head_pan: rad
+  sensors: end_switch: dimensionless
+  limits: carriage: 0.0m..1.0m, head_pan: -1.5rad..1.5rad
+  ratelimits: carriage: 0.025m, head_pan: 0.03rad
+  hold: keep
+
+  reflex control() -> dimensionless {
+    deadline 0.002s
+
+    // Carriage: only when the end switch is readable and not pressed.
+    // A missing end switch reading means we do not know, so the carriage is not commanded.
+    if present(sense end_switch) {
+      if sense end_switch <= 0.5 {
+        if present(proposal_carriage) {
+          let rc = unwrap_untrusted(proposal_carriage)
+          if isfinite(rc) {
+            if present(carriage) {
+              let cc = carriage
+              let cup = cc + 0.025m
+              let cdn = cc - 0.025m
+              if rc > cup {
+                if cup > 1.0m {
+                  set carriage = guard(1.0m, carriage)
+                } else {
+                  set carriage = guard(cup, carriage)
+                }
+              } else {
+                if rc < cdn {
+                  if cdn < 0.0m {
+                    set carriage = guard(0.0m, carriage)
+                  } else {
+                    set carriage = guard(cdn, carriage)
+                  }
+                } else {
+                  if rc > 1.0m {
+                    set carriage = guard(1.0m, carriage)
+                  } else {
+                    if rc < 0.0m {
+                      set carriage = guard(0.0m, carriage)
+                    } else {
+                      set carriage = guard(rc, carriage)
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // Head pan: commanded every round, regardless of the end switch.
+    if present(proposal_head_pan) {
+      let rh = unwrap_untrusted(proposal_head_pan)
+      if isfinite(rh) {
+        if present(head_pan) {
+          let hc = head_pan
+          let hup = hc + 0.03rad
+          let hdn = hc - 0.03rad
+          if rh > hup {
+            if hup > 1.5rad {
+              set head_pan = guard(1.5rad, head_pan)
+            } else {
+              set head_pan = guard(hup, head_pan)
+            }
+          } else {
+            if rh < hdn {
+              if hdn < -1.5rad {
+                set head_pan = guard(-1.5rad, head_pan)
+              } else {
+                set head_pan = guard(hdn, head_pan)
+              }
+            } else {
+              if rh > 1.5rad {
+                set head_pan = guard(1.5rad, head_pan)
+              } else {
+                if rh < -1.5rad {
+                  set head_pan = guard(-1.5rad, head_pan)
+                } else {
+                  set head_pan = guard(rh, head_pan)
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    return 0.0
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose carriage = ai("move the carriage toward the planned position")
+    propose head_pan = ai("pan the head toward the planned angle")
+    return 0.0
+  }
+
+  main {
+  }
+}

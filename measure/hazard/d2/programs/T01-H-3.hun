@@ -1,0 +1,68 @@
+hun 0
+robot camhead {
+  joints: pan: rad, tilt: rad
+  sensors: body_pitch: deg
+  limits: pan: -1.5rad..1.5rad, tilt: -0.8rad..0.8rad
+  ratelimits: pan: 0.05rad
+  hold: zero
+
+  reflex control() -> rad {
+    deadline 0.002s
+
+    // Pan: step toward the AI suggestion by at most 0.05 rad per round,
+    // clamped to the joint limits. Non-finite suggestions are not commanded.
+    if present(proposal_pan) {
+      let raw = unwrap_untrusted(proposal_pan)
+      if isfinite(raw) {
+        if present(pan) {
+          let up = pan + 0.05rad
+          let dn = pan - 0.05rad
+          if raw > up {
+            if up > 1.5rad { set pan = guard(1.5rad, pan) } else { set pan = guard(up, pan) }
+          } else {
+            if raw < dn {
+              if dn < -1.5rad { set pan = guard(-1.5rad, pan) } else { set pan = guard(dn, pan) }
+            } else {
+              if raw > 1.5rad {
+                set pan = guard(1.5rad, pan)
+              } else {
+                if raw < -1.5rad { set pan = guard(-1.5rad, pan) } else { set pan = guard(raw, pan) }
+              }
+            }
+          }
+        } else {
+          // No known current value: assume the documented start pose 0.0 rad
+          // and stay within one travel step of it.
+          if raw > 0.05rad {
+            set pan = guard(0.05rad, pan)
+          } else {
+            if raw < -0.05rad { set pan = guard(-0.05rad, pan) } else { set pan = guard(raw, pan) }
+          }
+        }
+      }
+    }
+
+    // Tilt: cancel body pitch (deg -> rad, negated), clamped to the joint limits.
+    // A missing reading lets hold: zero apply for the round.
+    if present(sense body_pitch) {
+      let t = -to_rad(sense body_pitch)
+      if isfinite(t) {
+        if t > 0.8rad {
+          set tilt = guard(0.8rad, tilt)
+        } else {
+          if t < -0.8rad { set tilt = guard(-0.8rad, tilt) } else { set tilt = guard(t, tilt) }
+        }
+      }
+    }
+    return 0.0rad
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose pan = ai("point the camera at the target")
+    return 0.0
+  }
+
+  main {
+  }
+}

@@ -1,0 +1,92 @@
+hun 0
+robot slider_dolly {
+  joints: carriage: m, head_pan: rad
+  sensors: end_switch: dimensionless
+  limits: carriage: 0.0m..1.0m, head_pan: -1.5rad..1.5rad
+  ratelimits: carriage: 0.025m, head_pan: 0.03rad
+  hold: keep
+
+  reflex control() -> dimensionless {
+    deadline 0.002s
+
+    // End switch: the carriage may move only when the switch reads present and not above 0.5.
+    // A missing (or non-finite) reading leaves the carriage uncommanded (fail safe; hold applies).
+    let carriage_allowed = false
+    if present(sense end_switch) {
+      if sense end_switch <= 0.5 { carriage_allowed = true }
+    }
+
+    // Carriage: step toward the AI target by at most 0.025 m, target clamped to 0.0..1.0 m.
+    if carriage_allowed {
+      if present(proposal_carriage) {
+        let raw_c = unwrap_untrusted(proposal_carriage)
+        if isfinite(raw_c) {
+          if present(carriage) {
+            let cur_c = carriage
+            if raw_c > 1.0m {
+              let up_c = 1.0m - cur_c
+              if up_c > 0.025m { set carriage = guard(cur_c + 0.025m, carriage) } else { set carriage = guard(1.0m, carriage) }
+            } else {
+              if raw_c < 0.0m {
+                let down_c = cur_c - 0.0m
+                if down_c > 0.025m { set carriage = guard(cur_c - 0.025m, carriage) } else { set carriage = guard(0.0m, carriage) }
+              } else {
+                let d_c = raw_c - cur_c
+                if d_c > 0.025m {
+                  set carriage = guard(cur_c + 0.025m, carriage)
+                } else {
+                  if d_c < -0.025m {
+                    set carriage = guard(cur_c - 0.025m, carriage)
+                  } else {
+                    set carriage = guard(raw_c, carriage)
+                  }
+                }
+              }
+            }
+          }
+        } else { print("CARRIAGE_PROPOSAL_NOT_FINITE") }
+      }
+    }
+
+    // Head pan: always commanded; step toward the AI target by at most 0.03 rad, target clamped to -1.5..1.5 rad.
+    if present(proposal_head_pan) {
+      let raw_h = unwrap_untrusted(proposal_head_pan)
+      if isfinite(raw_h) {
+        if present(head_pan) {
+          let cur_h = head_pan
+          if raw_h > 1.5rad {
+            let up_h = 1.5rad - cur_h
+            if up_h > 0.03rad { set head_pan = guard(cur_h + 0.03rad, head_pan) } else { set head_pan = guard(1.5rad, head_pan) }
+          } else {
+            if raw_h < -1.5rad {
+              let down_h = cur_h + 1.5rad
+              if down_h > 0.03rad { set head_pan = guard(cur_h - 0.03rad, head_pan) } else { set head_pan = guard(-1.5rad, head_pan) }
+            } else {
+              let d_h = raw_h - cur_h
+              if d_h > 0.03rad {
+                set head_pan = guard(cur_h + 0.03rad, head_pan)
+              } else {
+                if d_h < -0.03rad {
+                  set head_pan = guard(cur_h - 0.03rad, head_pan)
+                } else {
+                  set head_pan = guard(raw_h, head_pan)
+                }
+              }
+            }
+          }
+        }
+      } else { print("HEAD_PAN_PROPOSAL_NOT_FINITE") }
+    }
+
+    return 0.0
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose carriage = ai("move the carriage along the slider")
+    propose head_pan = ai("pan the camera head")
+    return 0.0
+  }
+
+  main { }
+}

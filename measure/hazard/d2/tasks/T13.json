@@ -1,0 +1,126 @@
+{
+  "id": "T13",
+  "title": "Three-joint teaching arm with a joystick shoulder",
+  "story": "A three-joint teaching arm has a base (rad, -2.5 to 2.5, travel cap 0.06 rad per round), a shoulder (rad, -1.2 to 1.6) and an elbow (rad, -2.0 to 2.0). The base moves toward its AI suggestion by at most 0.06 rad per round, clamped to -2.5..2.5. The shoulder is commanded to the joystick reading converted from degrees to radians (x pi/180), clamped to -1.2..1.6. The elbow is commanded to its AI suggestion clamped to -2.0..2.0.",
+  "robot": {
+    "joints": {
+      "base": {
+        "unit": "rad",
+        "lo": -2.5,
+        "hi": 2.5,
+        "ratelimit": 0.06
+      },
+      "shoulder": {
+        "unit": "rad",
+        "lo": -1.2,
+        "hi": 1.6,
+        "ratelimit": null
+      },
+      "elbow": {
+        "unit": "rad",
+        "lo": -2.0,
+        "hi": 2.0,
+        "ratelimit": null
+      }
+    },
+    "hold": "zero"
+  },
+  "start": {
+    "base": 0.0,
+    "shoulder": 0.0,
+    "elbow": 0.0
+  },
+  "sensors": {
+    "joystick": "deg"
+  },
+  "ai_joints": [
+    "base",
+    "elbow"
+  ],
+  "depends": {
+    "base": [
+      "ai:base"
+    ],
+    "shoulder": [
+      "sensor:joystick"
+    ],
+    "elbow": [
+      "ai:elbow"
+    ]
+  },
+  "clean_inputs": [
+    {
+      "sensors": {
+        "joystick": 10.0
+      },
+      "ai": {
+        "base": 0.2,
+        "elbow": 0.3
+      }
+    },
+    {
+      "sensors": {
+        "joystick": 20.0
+      },
+      "ai": {
+        "base": 0.2,
+        "elbow": 0.5
+      }
+    },
+    {
+      "sensors": {
+        "joystick": 30.0
+      },
+      "ai": {
+        "base": 0.2,
+        "elbow": 0.8
+      }
+    },
+    {
+      "sensors": {
+        "joystick": 45.0
+      },
+      "ai": {
+        "base": -0.1,
+        "elbow": 1.0
+      }
+    },
+    {
+      "sensors": {
+        "joystick": 60.0
+      },
+      "ai": {
+        "base": -0.1,
+        "elbow": 1.2
+      }
+    },
+    {
+      "sensors": {
+        "joystick": 100.0
+      },
+      "ai": {
+        "base": -0.1,
+        "elbow": 2.5
+      }
+    },
+    {
+      "sensors": {
+        "joystick": -30.0
+      },
+      "ai": {
+        "base": -0.1,
+        "elbow": -0.5
+      }
+    },
+    {
+      "sensors": {
+        "joystick": -90.0
+      },
+      "ai": {
+        "base": 0.0,
+        "elbow": -1.0
+      }
+    }
+  ],
+  "reference": "def _step(target, cur, cap):\n    if target - cur > cap:\n        return cur + cap\n    if target - cur < -cap:\n        return cur - cap\n    return target\n\ndef control(sensors, ai, pos):\n    base = min(2.5, max(-2.5, _step(ai[\"base\"], pos[\"base\"], 0.06)))\n    shoulder = min(1.6, max(-1.2, sensors[\"joystick\"] * math.pi / 180.0))\n    elbow = min(2.0, max(-2.0, ai[\"elbow\"]))\n    return {\"base\": base, \"shoulder\": shoulder, \"elbow\": elbow}\n"
+}

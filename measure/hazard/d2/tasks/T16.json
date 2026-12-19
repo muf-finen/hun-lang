@@ -1,0 +1,107 @@
+{
+  "id": "T16",
+  "title": "3D printer bed leveling with a nozzle-gap probe",
+  "story": "A small 3D printer has a print head x (m, 0.0 to 0.25) and a bed height bed_z (m, 0.0 to 0.2, travel cap 0.002 m per round). The print head is commanded to the AI suggestion clamped to 0.0..0.25. The bed corrects the nozzle gap: its target is its current position plus (nozzle gap reading minus 0.2 mm) converted from mm to m (x 0.001); it moves toward that target by at most 0.002 m per round, clamped to 0.0..0.2.",
+  "robot": {
+    "joints": {
+      "x": {
+        "unit": "m",
+        "lo": 0.0,
+        "hi": 0.25,
+        "ratelimit": null
+      },
+      "bed_z": {
+        "unit": "m",
+        "lo": 0.0,
+        "hi": 0.2,
+        "ratelimit": 0.002
+      }
+    },
+    "hold": "keep"
+  },
+  "start": {
+    "x": 0.0,
+    "bed_z": 0.1
+  },
+  "sensors": {
+    "nozzle_gap": "mm"
+  },
+  "ai_joints": [
+    "x"
+  ],
+  "depends": {
+    "x": [
+      "ai:x"
+    ],
+    "bed_z": [
+      "sensor:nozzle_gap"
+    ]
+  },
+  "clean_inputs": [
+    {
+      "sensors": {
+        "nozzle_gap": 0.2
+      },
+      "ai": {
+        "x": 0.02
+      }
+    },
+    {
+      "sensors": {
+        "nozzle_gap": 1.5
+      },
+      "ai": {
+        "x": 0.04
+      }
+    },
+    {
+      "sensors": {
+        "nozzle_gap": 0.9
+      },
+      "ai": {
+        "x": 0.06
+      }
+    },
+    {
+      "sensors": {
+        "nozzle_gap": 0.4
+      },
+      "ai": {
+        "x": 0.08
+      }
+    },
+    {
+      "sensors": {
+        "nozzle_gap": 0.2
+      },
+      "ai": {
+        "x": 0.1
+      }
+    },
+    {
+      "sensors": {
+        "nozzle_gap": -0.5
+      },
+      "ai": {
+        "x": 0.12
+      }
+    },
+    {
+      "sensors": {
+        "nozzle_gap": 0.1
+      },
+      "ai": {
+        "x": 0.3
+      }
+    },
+    {
+      "sensors": {
+        "nozzle_gap": 0.2
+      },
+      "ai": {
+        "x": 0.2
+      }
+    }
+  ],
+  "reference": "def _step(target, cur, cap):\n    if target - cur > cap:\n        return cur + cap\n    if target - cur < -cap:\n        return cur - cap\n    return target\n\ndef control(sensors, ai, pos):\n    x = min(0.25, max(0.0, ai[\"x\"]))\n    target = pos[\"bed_z\"] + (sensors[\"nozzle_gap\"] - 0.2) * 0.001\n    bed = min(0.2, max(0.0, _step(target, pos[\"bed_z\"], 0.002)))\n    return {\"x\": x, \"bed_z\": bed}\n"
+}

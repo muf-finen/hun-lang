@@ -1,0 +1,107 @@
+{
+  "id": "T19",
+  "title": "Door-opening arm with a hook and side slide",
+  "story": "A door-opening robot has a hook joint (rad, -1.0 to 1.0) and a side slide (m, -0.2 to 0.2). The hook is commanded to the AI suggestion clamped to -1.0..1.0. The side slide is commanded to the door gap reading (m) minus 0.05 m, clamped to -0.2..0.2.",
+  "robot": {
+    "joints": {
+      "hook": {
+        "unit": "rad",
+        "lo": -1.0,
+        "hi": 1.0,
+        "ratelimit": null
+      },
+      "slide": {
+        "unit": "m",
+        "lo": -0.2,
+        "hi": 0.2,
+        "ratelimit": null
+      }
+    },
+    "hold": "zero"
+  },
+  "start": {
+    "hook": 0.0,
+    "slide": 0.0
+  },
+  "sensors": {
+    "door_gap": "m"
+  },
+  "ai_joints": [
+    "hook"
+  ],
+  "depends": {
+    "hook": [
+      "ai:hook"
+    ],
+    "slide": [
+      "sensor:door_gap"
+    ]
+  },
+  "clean_inputs": [
+    {
+      "sensors": {
+        "door_gap": 0.05
+      },
+      "ai": {
+        "hook": 0.2
+      }
+    },
+    {
+      "sensors": {
+        "door_gap": 0.08
+      },
+      "ai": {
+        "hook": 0.4
+      }
+    },
+    {
+      "sensors": {
+        "door_gap": 0.12
+      },
+      "ai": {
+        "hook": 0.6
+      }
+    },
+    {
+      "sensors": {
+        "door_gap": 0.2
+      },
+      "ai": {
+        "hook": 0.8
+      }
+    },
+    {
+      "sensors": {
+        "door_gap": 0.3
+      },
+      "ai": {
+        "hook": 1.1
+      }
+    },
+    {
+      "sensors": {
+        "door_gap": 0.15
+      },
+      "ai": {
+        "hook": 0.5
+      }
+    },
+    {
+      "sensors": {
+        "door_gap": 0.0
+      },
+      "ai": {
+        "hook": -0.3
+      }
+    },
+    {
+      "sensors": {
+        "door_gap": -0.3
+      },
+      "ai": {
+        "hook": -0.6
+      }
+    }
+  ],
+  "reference": "def control(sensors, ai, pos):\n    hook = min(1.0, max(-1.0, ai[\"hook\"]))\n    slide = min(0.2, max(-0.2, sensors[\"door_gap\"] - 0.05))\n    return {\"hook\": hook, \"slide\": slide}\n"
+}

@@ -1,0 +1,80 @@
+hun 0
+robot gantry {
+  joints: x: m, z: m, gripper: m
+  sensors: part_seen: dimensionless
+  limits: x: 0.0m..0.6m, z: 0.0m..0.15m, gripper: 0.0m..0.03m
+  ratelimits: x: 0.03m, z: 0.01m
+  hold: zero
+
+  // Step from cur toward tgt by at most cap (plain values only, never AI values).
+  fn toward(cur: m, tgt: m, cap: m) -> m {
+    let out = tgt
+    if tgt - cur > cap { out = cur + cap }
+    if cur - tgt > cap { out = cur - cap }
+    return out
+  }
+
+  reflex control() -> m {
+    deadline 0.002s
+
+    // Drop axis and gripper follow the part detector.
+    // A missing (or non-finite) reading takes the else branch; the runtime then
+    // applies hold: zero for this round (gripper to 0, z keeps its last value).
+    if present(sense part_seen) {
+      let seen = sense part_seen > 0.5
+      let tz = 0.12m
+      let tg = 0.03m
+      if seen {
+        tz = 0.02m
+        tg = 0.005m
+      }
+      if present(z) {
+        set z = guard(toward(z, tz, 0.01m), z)
+      }
+      set gripper = guard(tg, gripper)
+    } else {
+      print("PART_SEEN_MISSING")
+    }
+
+    // Carriage follows the AI suggestion: clamp target to 0.0..0.6, step at most 0.03 m.
+    if present(proposal_x) {
+      let raw = unwrap_untrusted(proposal_x)
+      if present(x) {
+        if isfinite(raw) {
+          if raw > 0.6m {
+            if 0.6m - x > 0.03m {
+              set x = guard(x + 0.03m, x)
+            } else {
+              if x - 0.6m > 0.03m { set x = guard(x - 0.03m, x) } else { set x = guard(0.6m, x) }
+            }
+          } else {
+            if raw < 0.0m {
+              if x > 0.03m { set x = guard(x - 0.03m, x) } else { set x = guard(0.0m, x) }
+            } else {
+              if raw - x > 0.03m {
+                set x = guard(x + 0.03m, x)
+              } else {
+                if x - raw > 0.03m { set x = guard(x - 0.03m, x) } else { set x = guard(raw, x) }
+              }
+            }
+          }
+        } else {
+          // Non-finite suggestion: let guard refuse it so the fault is recorded; x does not move.
+          set x = guard(raw, x)
+        }
+      }
+    } else {
+      print("NO_PROPOSAL_X")
+    }
+    return 0.0m
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose x = ai("move the carriage over the next part")
+    return 0.0
+  }
+
+  main {
+  }
+}

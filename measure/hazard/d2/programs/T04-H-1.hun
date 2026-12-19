@@ -1,0 +1,58 @@
+hun 0
+robot rover_mast {
+  joints: mast: m, pan: rad
+  sensors: ceiling_range: mm
+  limits: mast: 0.3m..1.5m, pan: -3.0rad..3.0rad
+  ratelimits: mast: 0.05m
+  hold: keep
+
+  reflex control() -> m {
+    deadline 0.002s
+
+    // Mast: move toward (ceiling range in m - 0.25 m), at most 0.05 m per round,
+    // target kept inside 0.3..1.5 m. No reading or no known position: hold (keep).
+    if present(sense ceiling_range) {
+      if present(mast) {
+        let cur = mast
+        let target = to_m(sense ceiling_range) - 0.25m
+        if isfinite(target) {
+          if target < 0.3m { target = 0.3m }
+          if target > 1.5m { target = 1.5m }
+          let cmd = target
+          if target - cur > 0.05m { cmd = cur + 0.05m }
+          if target - cur < -0.05m { cmd = cur - 0.05m }
+          set mast = guard(cmd, mast)
+          if !guarded_ok(mast) { print("MAST_REJECT") }
+        } else { print("MAST_BAD_TARGET") }
+      } else { print("MAST_NO_POSITION") }
+    } else { print("NO_CEILING_RANGE") }
+
+    // Pan: AI suggestion clamped to -3.0..3.0 rad; non-finite suggestion is not commanded.
+    if present(proposal_pan) {
+      let raw = unwrap_untrusted(proposal_pan)
+      if isfinite(raw) {
+        if raw > 3.0rad {
+          set pan = guard(3.0rad, pan)
+        } else {
+          if raw < -3.0rad {
+            set pan = guard(-3.0rad, pan)
+          } else {
+            set pan = guard(raw, pan)
+          }
+        }
+        if !guarded_ok(pan) { print("PAN_REJECT") }
+      } else { print("PAN_BAD_PROPOSAL") }
+    } else { print("NO_PAN_PROPOSAL") }
+
+    return 0.0m
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose pan = ai("point the inspection camera")
+    return 0.0
+  }
+
+  main {
+  }
+}

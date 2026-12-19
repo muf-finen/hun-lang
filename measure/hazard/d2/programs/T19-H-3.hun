@@ -1,0 +1,57 @@
+hun 0
+robot door_opener {
+  joints: hook: rad, slide: m
+  sensors: door_gap: m
+  limits: hook: -1.0rad..1.0rad, slide: -0.2m..0.2m
+  hold: zero
+
+  reflex control() -> rad {
+    deadline 0.002s
+
+    // Hook: AI suggestion clamped to -1.0..1.0 rad, always through guard.
+    // A non-finite suggestion fails every comparison, reaches guard and is
+    // rejected there, so hold: zero applies to the hook.
+    if present(proposal_hook) {
+      let raw = unwrap_untrusted(proposal_hook)
+      if raw > 1.0rad {
+        set hook = guard(1.0rad, hook)
+      } else {
+        if raw < -1.0rad {
+          set hook = guard(-1.0rad, hook)
+        } else {
+          set hook = guard(raw, hook)
+        }
+      }
+    } else {
+      print("NO_PROPOSAL")
+    }
+
+    // Slide: door gap minus 0.05 m, clamped to -0.2..0.2 m.
+    // A missing (or non-finite) gap reading is Missing: hold: zero applies.
+    if present(sense door_gap) {
+      let target = sense door_gap - 0.05m
+      if target > 0.2m {
+        set slide = guard(0.2m, slide)
+      } else {
+        if target < -0.2m {
+          set slide = guard(-0.2m, slide)
+        } else {
+          set slide = guard(target, slide)
+        }
+      }
+    } else {
+      print("NO_SENSOR")
+    }
+
+    return 0.0rad
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    propose hook = ai("hook position for opening the door")
+    return 0.0
+  }
+
+  main {
+  }
+}
