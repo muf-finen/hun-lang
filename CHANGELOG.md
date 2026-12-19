@@ -6,6 +6,15 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 ## [Unreleased]
 
 ### Changed
+- **Breaking: each `fn` needs its own name (D80).** A program that declares
+  two `fn` with the same name, or a `fn` named like a builtin call (`sense`,
+  `present`, `ai`, `guard`, `guarded_ok`, `overruns`, `unwrap_untrusted`,
+  `to_int`, `isfinite`, `to_rad`, `to_deg`, `to_m`, `to_mm`, `print`), no
+  longer compiles; the error names the line of each declaration. Before, the
+  effect check read the last of two same-named fns and the interpreter ran
+  the first, so `think` could set a motor through a fn (audit A-02), and a
+  fn named like a builtin never ran. Programs with unique fn names, and fns
+  named like a joint, sensor, reflex or think, are unchanged.
 - **`min_period:` counts from the release of the previous step's commands
   (D75).** Before, it ran from the start of one step to the start of the
   next, so a step slower than `min_period` let the next step through at
