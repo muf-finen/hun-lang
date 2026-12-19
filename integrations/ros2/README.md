@@ -262,6 +262,15 @@ and the commands; reason texts are shown but not compared, because their
 line numbers move when the program changes. It exits 0 when every step
 matches, 1 when some differ, and 2 when a line is not a complete record,
 the chain or `seq` is broken, or the program does not pass HUN's gate.
-For a program with `min_period:`, it waits between steps as the log did.
+For a program with `min_period:`, it waits between steps as the log did,
+but never longer than `min_period` per step, which gives the same verdict
+as any longer wait.
+
+The chain cannot show that a session's last records, or a whole session,
+were removed: what is left still chains. The replay names every session
+with no `close` record, for example `session 2 (line 240) is incomplete:
+no close record ...`, and the summary ends with `1 incomplete session`.
+That alone keeps exit code 0, because a host that ends without `close`
+leaves the same picture. A session removed whole leaves no trace.
 
 What the log does not do is in SAFETY_CONTRACT N14.
