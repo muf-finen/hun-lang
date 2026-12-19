@@ -20,6 +20,10 @@ Breaking:
 - `--compile` writes deadlines as float literals, so a whole-number
   deadline such as `deadline 1.0s` no longer produces Rust that rustc
   refuses (D94).
+- The interpreter now traps `i32 overflow` on `i32::MIN / -1` (H-07). It used to
+  return 2147483648 and end `ok`, while the `--compile` binary trapped. SPEC section 3
+  says i32 overflow is trap + HOLD, so the interpreter was wrong. Pinned by
+  `tests/i32_div_overflow.rs` and the new corpus program `examples/i32_div_overflow.hun`.
 
 ## [0.11.0] - 2026-12-19
 Alpha (0.x): interpreter and simulation evidence only; not hard real-time,
