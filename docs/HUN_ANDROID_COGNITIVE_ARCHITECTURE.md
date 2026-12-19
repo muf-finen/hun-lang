@@ -45,7 +45,7 @@ These principles are inherited directly from `AGENTS.md`, `SPEC.md`, `SAFETY_CON
 | `AiProvider` trait (D25) | `checker.rs:785` `propose(&mut self, joint, prompt) -> Option<f64>`; blanket impl for closures | **the single seam** for external models today. It returns `Some(f64)` = an `Untrusted` proposal, `None` = `Missing` |
 | Units as types + converters | `SPEC.md` §3 (rad/m/s/N/kg/J etc.; `deg`/`mm` are separate types, converted only through `to_rad/to_m/to_deg/to_mm`, D35.4) | prevents unit confusion at compile time; very important when perception feeds in mixed units |
 | Observability | `guarded_ok(joint)` (D18), `overruns()` (D19), `motors_exact` + `reject_reasons` in `--json` (D41) | read-only observation channels that every upper layer uses to decide/report without writing state |
-| Transpiler M5 slice 1 | `src/codegen.rs` `.hun → Rust` (std only, no LLVM) | the compiled path that must match the interpreter byte-identically on the 177-program corpus (S14). Not part of the cognitive stack in the first phase, but evidence that semantics do not drift |
+| Transpiler M5 slice 1 | `src/codegen.rs` `.hun → Rust` (std only, no LLVM) | the compiled path that must match the interpreter byte-identically on the 178-program corpus (S14). Not part of the cognitive stack in the first phase, but evidence that semantics do not drift |
 
 Inherited limitations that this architecture **accepts and does not silently change**:
 
