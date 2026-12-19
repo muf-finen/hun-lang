@@ -5,6 +5,16 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ## [Unreleased]
 
+### Fixed
+- The `--compile` binary now traps with HOLD after 10 consecutive reflex
+  overruns, as the interpreter does (SPEC section 5, D94). Before, it only
+  counted overruns: a compiled reflex that overran every round ended `ok`
+  where the interpreter trapped. Found on the arm64 CI runner under Rust
+  1.100.1. The trap reason is identical in both engines.
+- `--compile` writes deadlines as float literals, so a whole-number
+  deadline such as `deadline 1.0s` no longer produces Rust that rustc
+  refuses (D94).
+
 ## [0.11.0] - 2026-12-19
 Alpha (0.x): interpreter and simulation evidence only; not hard real-time,
 not hardware safety. MINOR bump with breaking language changes, each with a
