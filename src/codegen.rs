@@ -659,8 +659,8 @@ fn const_str_array(items: &[(String, String)]) -> String {
 const TAIL: &str = r##"fn parse_kv(flag: &str, kv: &str) -> (String, f64) {
     match kv.split_once('=') {
         Some((k, v)) if !k.trim().is_empty() => {
-            let x = if v == "nan" { f64::NAN } else if v == "inf" { f64::INFINITY }
-                else { match v.parse::<f64>() { Ok(x) if x.is_finite() => x, _ => { eprintln!("hun: bad value for {flag}: '{v}' (expected a bare number, or nan/inf)"); std::process::exit(64); } } };
+            let x = if v == "nan" { f64::NAN } else if v == "inf" { f64::INFINITY } else if v == "-inf" { f64::NEG_INFINITY }
+                else { match v.parse::<f64>() { Ok(x) if x.is_finite() => x, _ => { eprintln!("hun: bad value for {flag}: '{v}' (expected a bare number, or nan/inf/-inf)"); std::process::exit(64); } } };
             (k.to_string(), x)
         }
         _ => { eprintln!("hun: bad value for {flag}: '{kv}' (expected K=V)"); std::process::exit(64); }
@@ -685,7 +685,10 @@ fn print_json(ctx: &Ctx, outcome: &str, rc: i32) -> ! {
     std::process::exit(rc);
 }
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<String> = match std::env::args_os().skip(1).map(|a| a.into_string()).collect::<Result<_, _>>() {
+        Ok(a) => a,
+        Err(bad) => { eprintln!("hun: argument is not valid UTF-8: {}", bad.to_string_lossy()); std::process::exit(64); }
+    };
     if args.len() == 1 && (args[0] == "--help" || args[0] == "-h") {
         println!("HUN interpreter v{} (lexer/parser/checker/interpreter, Rust std only, no LLVM)", VERSION); println!(); println!("USAGE"); println!("  hun <file.hun> [--rounds N] [--sensor NAME=VALUE]... [--ai JOINT=VALUE]... [--json] [--check] [--fmt]"); println!("  --help, -h       show this help"); println!("  --version, -V    show version"); println!(); println!("EXIT CODES"); println!("  0 ok   2 compile_error   3 reject   4 trap   64 usage   66 cannot read file"); return;
     }

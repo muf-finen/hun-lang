@@ -13,6 +13,7 @@ Standard library only, so the same file runs inside and outside ROS 2.
 import json
 import math
 import os
+import re
 import subprocess
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -39,7 +40,28 @@ def _fmt(v):
     return repr(v)
 
 
+# What the bridge accepts (lib.rs `parse_kv` and `check_source`). Names
+# and labels are checked here before they go into a request line: a
+# JointState name comes from the AI, and a name holding a line ending or
+# a separator (`=` `,` `;`) would add requests or fields (audit A-09).
+_NAME = re.compile(r"[A-Za-z0-9_]+")
+_SOURCE = re.compile(r"[A-Za-z0-9_.:/-]{1,64}")
+
+
+def valid_name(name):
+    """True if `name` can go into a bridge request as one name."""
+    return isinstance(name, str) and _NAME.fullmatch(name) is not None
+
+
+def valid_source(label):
+    """True if `label` is a source label the bridge accepts."""
+    return isinstance(label, str) and _SOURCE.fullmatch(label) is not None
+
+
 def _kv(d):
+    for k in d:
+        if not valid_name(k):
+            raise BridgeError(f"refused to send name {k!r}: names are A-Z a-z 0-9 _ only")
     return ",".join(f"{k}={_fmt(v)}" for k, v in d.items())
 
 
@@ -94,9 +116,13 @@ class HunBridge:
 
     def step(self, proposals, sensors, source=None):
         """source: optional label for where the proposals came from; the
-        audit log records it (1 to 64 of A-Z a-z 0-9 _ . : / -)."""
+        audit log records it (1 to 64 of A-Z a-z 0-9 _ . : / -).
+        Raises BridgeError, and sends nothing, for a name or label the
+        bridge's line protocol cannot carry as one field."""
         line = "step " + _kv(proposals) + ";" + _kv(sensors)
         if source:
+            if not valid_source(source):
+                raise BridgeError(f"refused to send source label {source!r} (1 to 64 of A-Z a-z 0-9 _ . : / -)")
             line += ";" + source
         return self._ask(line)
 
@@ -121,14 +147,25 @@ class SafetyLoop:
     sensor that carries its measured position, e.g. {"j1": "q1"}.
     A reading older than sensor_timeout seconds is treated as missing;
     an AI proposal older than proposal_timeout seconds is dropped.
+
+    AI proposal names are untrusted: only names that are joints in the
+    bridge's `ready` message are kept; any other name is dropped and
+    counted in dropped_proposal_names. Joint and sensor names in
+    joint_to_sensor and the source label are checked when the loop is
+    made and raise ValueError if the bridge protocol cannot carry them.
     """
 
     def __init__(self, bridge, joint_to_sensor, sensor_timeout=0.1, proposal_timeout=0.5, source=None):
         self.bridge = bridge
         # Label sent with every step that carries proposals, for the
         # bridge's audit log (D74). HUN itself does not use it.
+        if source and not valid_source(source):
+            raise ValueError(f"bad source label {source!r} (1 to 64 of A-Z a-z 0-9 _ . : / -)")
         self.source = source
         self.joint_to_sensor = dict(joint_to_sensor)
+        bad = [n for pair in self.joint_to_sensor.items() for n in pair if not valid_name(n)]
+        if bad:
+            raise ValueError(f"bad names in joint_to_sensor {bad!r}: names are A-Z a-z 0-9 _ only")
         self.sensor_timeout = sensor_timeout
         self.proposal_timeout = proposal_timeout
         self.states = {}  # joint -> (position, t)
@@ -136,6 +173,8 @@ class SafetyLoop:
         self.opened = False
         self.held = False
         self.last_error = None
+        # AI proposal names dropped because they are not HUN joints.
+        self.dropped_proposal_names = 0
 
     def on_joint_state(self, names, positions, t):
         for n, p in zip(names, positions):
@@ -143,8 +182,17 @@ class SafetyLoop:
                 self.states[n] = (float(p), t)
 
     def on_proposal(self, names, positions, t):
+        """Keep the AI's targets for HUN's joints. Returns how many names
+        were dropped (not a joint of the program, or not a valid name)."""
+        joints = set(self.bridge.joints)
+        dropped = 0
         for n, p in zip(names, positions):
-            self.proposals[n] = (float(p), t)
+            if n in joints and valid_name(n):
+                self.proposals[n] = (float(p), t)
+            else:
+                dropped += 1
+        self.dropped_proposal_names += dropped
+        return dropped
 
     def _fresh_states(self, t):
         return {

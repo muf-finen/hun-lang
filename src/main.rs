@@ -86,8 +86,8 @@ fn print_help() {
     println!();
     println!("OPTIONS");
     println!("  --rounds N       reflex/think rounds after main (default 1)");
-    println!("  --sensor K=V     sensor reading for this run (repeatable; V may be nan/inf)");
-    println!("  --ai JOINT=V     untrusted AI proposal value for JOINT (repeatable)");
+    println!("  --sensor K=V     sensor reading for this run (repeatable; V may be nan/inf/-inf: missing)");
+    println!("  --ai JOINT=V     untrusted AI proposal value for JOINT (repeatable; nan/inf/-inf: rejected at guard)");
     println!("  --json           single JSON object on stdout (schema v1; exit codes unchanged)
   --check          validate only (parse+HIR gate); never executes the program
   --fmt            reprint the program in canonical form; never executes it");
@@ -104,7 +104,17 @@ fn print_help() {
 }
 
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    // A-30 (IF-13): `std::env::args` panics on an argument that is not
+    // UTF-8 (exit 101). Read them as OS strings and make that a usage
+    // error instead.
+    let args: Vec<String> = match std::env::args_os().skip(1).map(|a| a.into_string()).collect::<Result<_, _>>() {
+        Ok(a) => a,
+        Err(bad) => {
+            eprintln!("hun: argument is not valid UTF-8: {}", bad.to_string_lossy());
+            eprintln!("try: hun --help");
+            std::process::exit(64);
+        }
+    };
     // All work runs on a worker with an explicit 64 MiB stack: the main
     // thread's stack (1 MiB on Windows) overflows on allowed-size operator
     // chains in debug builds. See `run_source` in the library (D14).
@@ -140,15 +150,18 @@ fn main_inner(args: Vec<String>) {
     // B72: an unparseable numeric flag value is a usage error (exit 64),
     // never a silent drop/default — a dropped sensor looks exactly like a
     // missing sensor downstream, and a dropped --ai value used to become
-    // a fake 0.0 proposal. `nan`/`inf` spellings stay valid (documented).
+    // a fake 0.0 proposal. `nan`/`inf`/`-inf` spellings stay valid (documented).
     fn usage_exit(flag: &str, val: &str) -> ! {
-        eprintln!("hun: bad value for {flag}: '{val}' (expected a bare number, or nan/inf)");
+        let expected = if flag == "--rounds" { "a whole number, 0 or more" } else { "a bare number, or nan/inf/-inf" };
+        eprintln!("hun: bad value for {flag}: '{val}' (expected {expected})");
         eprintln!("try: hun --help");
         std::process::exit(64);
     }
     fn parse_coll_value(flag: &str, v: &str) -> f64 {
         if v == "nan" { return f64::NAN; }
         if v == "inf" { return f64::INFINITY; }
+        // A-30 (IF-13): the C ABI and the help text take -inf too.
+        if v == "-inf" { return f64::NEG_INFINITY; }
         match v.parse::<f64>() {
             // B72 review nit: std saturates overflow (1e999 -> inf) instead of
             // erroring; an absurd magnitude must fail closed like any other

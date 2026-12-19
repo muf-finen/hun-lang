@@ -116,7 +116,7 @@ Fact reference: a plan in the sense of M6 §4 is the sequence of waypoints that 
 | Type | `ActionProposal` per joint per cycle: a scalar in the joint's unit + `Confidence` + `Provenance` (Data Contract §8) |
 | What the receiver (reflex) can trust | the value comes only from that joint's proposal and carries its origin throughout; an unwrapped value can be range-compared before guard (D35.2), but the comparison result is a `bool` that carries no origin to the motors |
 | What the reflex must **not** trust | that the value is finite/within limits/within rate; `guard` always rechecks all of this at the `set` point as the last gate |
-| Expiry | a proposal not used in the cycle it was proposed in is consumed/overwritten under the existing rules (a new proposal replaces the old one). Planning must not assume an old proposal is still fresh (N2 stale proposals) |
+| Expiry | fact from the repo (D73): a proposal lives for one round. Every round starts with every proposal slot empty, so a proposal the reflex did not use in that round is gone, and an AI that stops sending a target moves nothing. Planning must send a target again every cycle it still wants it |
 
 ## 8. Results contract: Reflex/Simulation → all upper layers (read-only)
 
@@ -125,6 +125,8 @@ The only results the upper layers can read are these (facts from the repo: `Outc
 - `outcome` + exit code (`ok=0, compile_error=2, reject=3, trap=4`)
 - `motors` (2 decimals, schema v1) and `motors_exact` (full precision, D41)
 - `reject_reasons` (a reason per occurrence, with line) and the `HOLD` line when present
+- per-joint outcomes for each step: `commanded` (with `from_ai`), `held`, `rejected` (with a reason) or `unchanged`. The typed API returns them in `StepReport` (D69); the C ABI session step and the ROS 2 bridge return them as `"outcomes"` (D71)
+- from the typed API's `StepReport`: `nonfinite_sensors` (readings that were NaN or infinite and so count as Missing, D61/D76) and `unknown_inputs` (names that are neither a joint nor a sensor of the program)
 - read-only `guarded_ok(joint)` / `overruns()` inside the program (D18/D19)
 - task figures from the simulation (for example `cube_lift`)
 
@@ -150,7 +152,7 @@ The Router/Provider is the layer that makes "Hybrid" real: the brain stays the s
 4. Every answer must carry provenance back into the Data Contract (`source=provider id`, `confidence`, the cycle timestamp) so that `reject_reasons`/measurements can trace who proposed what
 5. A slow/hung/panicking provider is a host bug (the trait's `Send` + no-panic contract). It is not a reason to drop `guard` or to extend the deadline automatically
 
-Fact reference: the real seam today is the trait `AiProvider { fn propose(&mut self, joint, prompt) -> Option<f64> }` (`checker.rs:785`) and `run_source_with_provider` (D25), with the test `ai_provider_answers_through_proposal_path_only`. The "Router" is a **proposal** that sits above the existing seam, not something that exists.
+Fact reference: the real seam today is the trait `AiProvider { fn propose(&mut self, joint, prompt) -> Option<f64> }` (`checker.rs:832`) and `run_source_with_provider` (D25), with the test `ai_provider_answers_through_proposal_path_only`. The "Router" is a **proposal** that sits above the existing seam, not something that exists.
 
 ## 10. A Safety Gate independent of the AI brain: the independence contract
 

@@ -18,11 +18,31 @@ use std::collections::HashMap;
 use std::ffi::{CStr, CString};
 use std::os::raw::{c_char, c_int};
 
-fn parse_kv(s: Option<&str>) -> HashMap<String, f64> {
-    // B80 (Phase C hostile-host test): unparseable / overflow / malformed
-    // entries are DROPPED, never silently 0.0 — mirror CLI B72 fail-closed
-    // (a silent 0.0 looks exactly like a real AI answer). Literal
-    // nan/inf/-inf spellings remain valid (documented FFI forms).
+/// How `parse_kv` treats a value that Rust's f64 parser reads as NaN or
+/// infinite.
+#[derive(Clone, Copy, PartialEq)]
+enum NonFinite {
+    /// Keep only the exact spellings `nan`, `inf` and `-inf`; drop any
+    /// other non-finite value (`NaN`, `1e999`, ...). Seeds use this.
+    LiteralOnly,
+    /// Keep every spelling (A-27): `NaN`, `-nan`, `Infinity`, `1e999`
+    /// and the rest all reach the program as the non-finite value they
+    /// spell. AI proposals and sensor readings use this.
+    Keep,
+}
+
+fn parse_kv_with(s: Option<&str>, nonfinite: NonFinite) -> HashMap<String, f64> {
+    // B80 (Phase C hostile-host test): unparseable / malformed entries
+    // are DROPPED, never silently 0.0: mirror CLI B72 fail-closed (a
+    // silent 0.0 looks exactly like a real AI answer).
+    //
+    // A-27 (audit 2026-12-19): a value that parses but is not finite is
+    // not garbage. For an AI proposal, dropping it turned a bad answer
+    // into "no proposal" (outcome ok, no reject); glibc's printf("%f")
+    // writes `-nan`, so a C host lost the reject signal. With `Keep`
+    // every such spelling reaches guard as NaN or +/-inf and is rejected
+    // with a reason, exactly like `nan`. For a sensor it becomes Missing
+    // (D76, `sensor_kv_map`), exactly like `nan`.
     let mut out = HashMap::new();
     let Some(s) = s else { return out };
     for part in s.split(',') {
@@ -40,7 +60,7 @@ fn parse_kv(s: Option<&str>) -> HashMap<String, f64> {
             "inf" => f64::INFINITY,
             "-inf" => f64::NEG_INFINITY,
             other => match other.parse::<f64>() {
-                Ok(x) if x.is_finite() => x,
+                Ok(x) if x.is_finite() || nonfinite == NonFinite::Keep => x,
                 _ => continue,
             },
         };
@@ -49,10 +69,26 @@ fn parse_kv(s: Option<&str>) -> HashMap<String, f64> {
     out
 }
 
-/// A `sensor_kv` string as the program sees it: `nan`, `inf` and `-inf`
-/// readings are dropped, so the sensor is Missing (D76).
+/// Seeds (and the B80 test hook): exact `nan`/`inf`/`-inf` spellings are
+/// kept (and then refused by `Session::open`); other non-finite values
+/// are dropped, so the seed is missing and the open is refused too.
+fn parse_kv(s: Option<&str>) -> HashMap<String, f64> {
+    parse_kv_with(s, NonFinite::LiteralOnly)
+}
+
+/// An `ai_kv` string: every non-finite spelling is kept so guard rejects
+/// it with a reason (A-27).
+fn ai_kv_map(s: Option<&str>) -> HashMap<String, f64> {
+    parse_kv_with(s, NonFinite::Keep)
+}
+
+/// A `sensor_kv` string as the program sees it: a reading in any
+/// non-finite spelling (`nan`, `NaN`, `-nan`, `inf`, `Infinity`, `1e999`,
+/// ...) is dropped, so the sensor is Missing (D76, A-27). An `ai:<joint>`
+/// key (the legacy D17 proposal channel) keeps its value, so guard
+/// rejects it.
 fn sensor_kv_map(s: Option<&str>) -> HashMap<String, f64> {
-    crate::finite_sensor_readings(&parse_kv(s))
+    crate::finite_sensor_readings(&parse_kv_with(s, NonFinite::Keep))
 }
 
 /// JSON-escape a string's contents (no surrounding quotes).
@@ -150,8 +186,8 @@ pub extern "C" fn hun_run_json(
 ) -> *mut c_char {
     let fallback = |msg: &str| -> *mut c_char {
         let json = format!(
-            "{{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{{}},\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"{}\"}}",
-            msg
+            "{{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{{}},\"motors_exact\":{{}},\"reject_reasons\":[],\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"{}\"}}",
+            esc(msg)
         );
         CString::new(json).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut())
     };
@@ -174,7 +210,7 @@ pub extern "C" fn hun_run_json(
     };
     let rounds = if rounds < 0 { 0 } else { rounds as usize };
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        crate::run_source(&src, rounds, &parse_kv(ai_s.as_deref()), &sensor_kv_map(sen_s.as_deref()))
+        crate::run_source(&src, rounds, &ai_kv_map(ai_s.as_deref()), &sensor_kv_map(sen_s.as_deref()))
     }));
     let json = match result {
         Ok(outcome) => outcome_to_json(&outcome, None),
@@ -318,7 +354,7 @@ pub extern "C" fn hun_session_step(
     }
     let ai_s = if ai_kv.is_null() { None } else { unsafe { CStr::from_ptr(ai_kv) }.to_str().ok().map(|s| s.to_string()) };
     let sen_s = if sensor_kv.is_null() { None } else { unsafe { CStr::from_ptr(sensor_kv) }.to_str().ok().map(|s| s.to_string()) };
-    let ai = parse_kv(ai_s.as_deref());
+    let ai = ai_kv_map(ai_s.as_deref());
     let sensors = sensor_kv_map(sen_s.as_deref());
     let sess_arc = match handle_validate(handle) {
         Some(a) => a,
