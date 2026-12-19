@@ -743,7 +743,8 @@ impl<'p> SessionCore<'p> {
     }
 
     /// Start over from `seeds` on the same program and initial sensors, as
-    /// a new session would. Clears a trap lock and a poisoned state.
+    /// a new session would. Clears a trap lock and a poisoned state. Keeps
+    /// the last release (D75), so `min_period` still applies to the next step.
     /// Refuses the same seeds as [`Session::open`] and then changes nothing.
     pub(crate) fn reopen(&mut self, seeds: &HashMap<String, f64>) -> Result<(), String> {
         if let Some(e) = check_session_seeds(&self.prog.robot, seeds) {
@@ -751,8 +752,13 @@ impl<'p> SessionCore<'p> {
         }
         let sensors0 = std::mem::take(&mut self.sensors0);
         let clock = std::mem::replace(&mut self.clock, SessionClock::System);
+        // D75: the new session drives the same motors, so it keeps the last
+        // release. Its first step is checked against it like any other
+        // (owner's choice, 2026-12-19); a fresh `open` is not.
+        let last_release = self.last_release;
         *self = SessionCore::new(self.prog, seeds, sensors0);
         self.clock = clock;
+        self.last_release = last_release;
         Ok(())
     }
 
@@ -4136,17 +4142,34 @@ robot r {{
             });
         }
 
-        // Reopening starts a new session, as `open` does: its first step is
-        // not checked (documented limitation, KNOWN_ISSUES).
+        // Reopening replaces the safety state but drives the same motors, so
+        // it keeps the last release: its first step waits for min_period
+        // like any other (owner's choice, 2026-12-19).
         #[test]
-        fn reopen_starts_over_and_its_first_step_is_not_checked() {
+        fn reopen_keeps_the_release_so_its_first_step_waits_for_min_period() {
             inline(|mut core| {
-                script(&mut core, &[ms(1.0), ms(3.0)]);
+                script(&mut core, &[ms(1.0), ms(3.0), ms(11.0), ms(12.0)]);
                 assert!(ran_ok(&go(&mut core, 0.1)));
                 core.reopen(&HashMap::new()).expect("reopens");
-                assert!(ran_ok(&go(&mut core, 0.2)));
+                let r = go(&mut core, 0.2);
+                assert!(too_early(&r) && r.1[0].contains("2.000 ms"), "first step after reopen, 2 ms after the release: {r:?}");
+                assert!(ran_ok(&go(&mut core, 0.2)), "11 - 1 = 10 ms after the release");
                 assert_eq!(readings_left(&core), 0, "reopen keeps the clock source");
             });
+        }
+
+        // A refused reopen changes nothing, the clock included.
+        #[test]
+        fn a_refused_reopen_keeps_the_release_too() {
+            run_session_inline(&d67_src(MP_10MS).replace("  limits: shoulder: -3.0rad..3.0rad\n", "  limits: shoulder: -3.0rad..3.0rad\n  ratelimits: shoulder: 1.0rad\n"),
+                &[("shoulder".to_string(), 0.0)].into_iter().collect(), |mut core| {
+                script(&mut core, &[ms(1.0), ms(3.0)]);
+                assert!(ran_ok(&go(&mut core, 0.1)));
+                assert!(core.reopen(&HashMap::new()).is_err(), "a ratelimited joint needs a seed");
+                assert!(too_early(&go(&mut core, 0.2)));
+                assert_eq!(readings_left(&core), 0);
+            })
+            .expect("opens");
         }
 
         #[test]

@@ -100,3 +100,21 @@ fn concurrent_c_abi_steps_on_one_handle_let_exactly_one_through() {
     hun_session_close(h);
     assert_eq!((ok, early), (1, 7), "{replies:?}");
 }
+
+// `InlineController::reopen` drives the same motors, so it keeps the last
+// release: the first step after it is checked like any other.
+#[test]
+fn the_first_step_after_reopen_waits_for_min_period() {
+    let core = SafetyCore::load(&src("0.2s")).expect("loads");
+    let v = core
+        .run_inline(&[], |ctl| {
+            let first = ctl.step(&StepInput::new().propose("a", 0.1));
+            ctl.reopen(&[]).expect("reopens");
+            let right_after = ctl.step(&StepInput::new().propose("a", 0.2));
+            std::thread::sleep(Duration::from_millis(210));
+            let later = ctl.step(&StepInput::new().propose("a", 0.2));
+            (first.verdict, too_early(&right_after), later.verdict)
+        })
+        .expect("inline");
+    assert_eq!(v, (Verdict::Accepted, true, Verdict::Accepted));
+}

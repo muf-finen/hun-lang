@@ -17,7 +17,8 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   the tick minus its longest step and its timer jitter. A `min_period` just
   under the tick that worked before can now refuse a tick after a slow step.
   The too-early reason says "after the previous step's commands were
-  released".
+  released". `InlineController::reopen` keeps the last release, so the
+  first step after it waits for `min_period` too.
 - **`hold: zero` is a compile error when it would command a joint outside
   its limits (D72).** If a joint without `ratelimits` has limits that do
   not contain 0 (for example a gripper with `0.02m..0.08m`), `hold: zero`

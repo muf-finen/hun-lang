@@ -548,8 +548,10 @@ impl InlineController<'_> {
 
     /// Start again from the robot's real joint positions, as
     /// [`SafetyCore::open`] would, without leaving the inline loop. All
-    /// safety state, a trap lock included, is replaced. Refuses the same
-    /// seeds as `open`, with the same message, and then changes nothing.
+    /// safety state, a trap lock included, is replaced, except the time of
+    /// the last release: `min_period` still applies to the next step (D75).
+    /// Refuses the same seeds as `open`, with the same message, and then
+    /// changes nothing.
     pub fn reopen(&mut self, seeds: &[(&str, f64)]) -> Result<(), OpenError> {
         let map = seed_map(seeds)?;
         self.session.reopen(&map).map_err(|message| OpenError { message })?;

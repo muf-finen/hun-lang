@@ -91,7 +91,7 @@ phase 1, so 20 is the baseline and 0 means the mistake also hid that.
 | H6 | back face left out of the cable-limit check | harmed 3/280 (over_range 3) | refused at load (every joint needs limits) |
 | T1 | time check deleted | harmed 10/20 | harmed 10/20 |
 | T2 | time taken from the host's message, not a clock | harmed 10/20 | cannot be written |
-| T3 | wrong unit scale | harmed 10/20 | harmed 10/20 |
+| T3 | wrong unit scale | harmed 10/20 (4 to 10 in re-runs) | harmed 10/20 |
 
 Against the plan:
 
@@ -113,6 +113,10 @@ Against the plan:
   a real cost of D53, pinned by
   `hun_refuses_a_check_that_two_adjacent_faces_are_not_commanded_together`.
 - H2, H3, H5, H6, T1, T2 and T3 came out as predicted.
+- T3 on the Rust side is not stable between runs. Its broken threshold is
+  1.5 µs, close to the time between two burst steps, so whether a burst
+  gets through depends on timing: later re-runs of the same mutant gave 4,
+  8 and 10 of 20. The HUN side gave 10 of 20 every time.
 
 Counting mutants, not runs: 9 of the 10 reach the motors in Rust (all but
 H3). In HUN, 5 reach the motors (H2, H4b, H5, T1, T3), 3 are refused at
