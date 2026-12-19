@@ -60,6 +60,7 @@ class HunSafetyNode(Node):
             float(param("proposal_timeout", 0.5)),
             ai_source,
         )
+        self._next_drop_warn = 1
         self.cmd_pub = self.create_publisher(Float64MultiArray, command_topic, 10)
         self.event_pub = self.create_publisher(String, "/hun/safety_events", 10)
         self.create_subscription(JointState, "/joint_states", self.on_joint_states, 10)
@@ -74,7 +75,17 @@ class HunSafetyNode(Node):
         self.loop.on_joint_state(list(msg.name), list(msg.position), self.now())
 
     def on_proposal(self, msg):
-        self.loop.on_proposal(list(msg.name), list(msg.position), self.now())
+        dropped = self.loop.on_proposal(list(msg.name), list(msg.position), self.now())
+        total = self.loop.dropped_proposal_names
+        # The names are the AI's text: count them, do not log them. A
+        # planner that always sends an extra joint would warn every tick,
+        # so warn at 1, 10, 100, ... dropped names.
+        if dropped and total >= self._next_drop_warn:
+            self.get_logger().warn(
+                f"dropped {dropped} AI proposal name(s) that are not HUN joints ({total} so far)"
+            )
+            while self._next_drop_warn <= total:
+                self._next_drop_warn *= 10
 
     def on_tick(self):
         commands, report = self.loop.tick(self.now())
