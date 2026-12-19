@@ -5,6 +5,12 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ## [Unreleased]
 
+Breaking:
+- A `limits` row with an infinite bound, written as `inf` or reached by
+  overflow such as `1e309rad`, is a compile error (D84). Before, it
+  compiled and `guard` accepted every finite value for that joint. Found
+  by both audits of v0.11.0 (F01, F-04).
+
 ### Fixed
 - The `--compile` binary now traps with HOLD after 10 consecutive reflex
   overruns, as the interpreter does (SPEC section 5, D94). Before, it only
