@@ -28,6 +28,16 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   typed API, the C ABI and the bridge.
 
 ### Added
+- **HUN against hand-written Rust and Python guards (#53).**
+  `cargo run --release --example guard_compare` runs the cube robot
+  simulation through a hand-written Python guard and through HUN called
+  from Python over the C ABI, next to the existing Rust guard and HUN typed
+  API arms, and reports per-run agreement, time per check, peak RSS and the
+  same seven one-line mistakes in each guard. `examples/guard_compare/loc.py`
+  counts lines. Method (written before the first run) and results, including
+  where HUN loses, are in `docs/GUARD_COMPARISON.md`. The comparison found
+  that the C ABI passes a NaN sensor reading to the program as present; it
+  is listed in `KNOWN_ISSUES.md`.
 - **An audit log and a replay tool in the ROS 2 bridge (#58, D74).**
   `hun-ros2-bridge --audit-log run.jsonl arm3.hun` appends one JSON line
   per request: the exact inputs, an optional source label (a third
