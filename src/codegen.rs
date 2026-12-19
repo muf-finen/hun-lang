@@ -838,6 +838,12 @@ pub fn transpile(p: &HProgram) -> Result<String, String> {
     if let Some(f) = p.reflexes.iter().find(|f| !f.params.is_empty()) {
         return Err(crate::checker::reflex_params_violation(&f.name));
     }
+    // D84: never emit a LIMITS table whose guard accepts every value.
+    for (n, lo, hi, _) in &p.limits {
+        if let Some(msg) = crate::checker::limits_finite_violation(n, *lo, *hi) {
+            return Err(msg);
+        }
+    }
     let reflexes: Vec<&HFunc> = p.reflexes.iter().collect();
     let mut out = Out::new();
     let mut gen = Gen::new(p);

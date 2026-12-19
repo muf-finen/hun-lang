@@ -18,7 +18,7 @@ hun 0
 robot <name> {
   joints: <name: unit, ...>            // >=1, names unique
   sensors: <name: unit, ...>           // optional; if present it comes before limits
-  limits: <joint>: <lo><unit>..<hi><unit>, ...   // every joint required, lo<hi, unit matches the joint; missing = compile error (a dimensionless joint may declare unitless limits `-100.0..100.0`, D27)
+  limits: <joint>: <lo><unit>..<hi><unit>, ...   // every joint required, lo<hi, both finite (D84), unit matches the joint; missing = compile error (a dimensionless joint may declare unitless limits `-100.0..100.0`, D27)
   ratelimits: <joint>: <value><unit>, ... // optional, after limits (section 6)
   min_period: <seconds>s                // optional, after ratelimits; the shortest time between Session steps (D67)
   hold: keep | zero                     // optional, default keep (section 11)
