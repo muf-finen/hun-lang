@@ -38,12 +38,12 @@ def kv(names, values):
     # repr() gives the shortest string that reads back as the same float,
     # and spells NaN as "nan", which the C ABI accepts.
     #
-    # WARNING, do not copy into a real host: this passes a missing encoder
-    # reading as "e_up=nan" on purpose, to measure what the C ABI does with
-    # it. The C ABI gives the program NaN as a *present* reading, and a range
-    # check written with > and < lets NaN through (KNOWN_ISSUES.md). A real
-    # host should leave a non-finite reading out of sensor_kv so the program
-    # sees it as Missing.
+    # This passes a missing encoder reading as "e_up=nan" on purpose, to
+    # measure what the C ABI does with it. Up to v0.10.0 the C ABI gave the
+    # program NaN as a *present* reading, and a range check written with >
+    # and < let it through (#53). Since D76 the C ABI treats it as Missing.
+    # A host for v0.10.0 or earlier should leave a non-finite reading out of
+    # sensor_kv.
     return ",".join(f"{n}={v!r}" for n, v in zip(names, values)).encode()
 
 

@@ -276,7 +276,9 @@ fn main_inner(args: Vec<String>) {
         return;
     }
     let mut interp = Interp::new(&prog.robot);
-    interp.sensors = sensors;
+    // D76: a `--sensor s=nan` or `=inf` reading is Missing, as through
+    // the typed API and the C ABI.
+    interp.sensors = hun_interp::finite_sensor_readings(&sensors);
     interp.run_main();
     for _ in 0..rounds {
         if !interp.alive { break; }

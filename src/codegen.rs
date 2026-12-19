@@ -732,7 +732,9 @@ fn main() {
         if json_mode { let c = Ctx::new(); print_json(&c, "ok", 0); }
         println!("CHECK OK"); return;
     }
-    let mut ctx = Ctx::new(); ctx.sensors = sensors;
+    // D76: a non-finite --sensor reading is Missing, as in the interpreter
+    // CLI. `ai:` keys are proposals (D17) and pass through to guard.
+    let mut ctx = Ctx::new(); ctx.sensors = sensors.into_iter().filter(|(k, x)| x.is_finite() || k.starts_with("ai:")).collect();
     ctx.anchor_rates();
     if let Err(e) = hun_main(&mut ctx) { ctx.trap(format!("runtime error in main: {e}")); }
     for _ in 0..rounds {

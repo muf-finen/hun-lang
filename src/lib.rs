@@ -111,6 +111,20 @@ fn run_source_on_big_stack(
     handle.join().expect("hun-run worker panicked")
 }
 
+/// D76: the sensor map a C ABI or CLI host passed, without its NaN or
+/// infinite readings. A non-finite reading is not a reading, so the
+/// program sees that sensor as Missing, as it does through the typed API
+/// (D61, SAFETY_CONTRACT S16). Keys spelled `ai:<joint>` are the legacy
+/// D17 proposal channel, not sensors: they pass through unchanged, so a
+/// NaN proposal still reaches `guard` and is rejected there.
+pub fn finite_sensor_readings(sensors: &HashMap<String, f64>) -> HashMap<String, f64> {
+    sensors
+        .iter()
+        .filter(|(k, v)| v.is_finite() || k.starts_with("ai:"))
+        .map(|(k, v)| (k.clone(), *v))
+        .collect()
+}
+
 /// Run HUN source with injected AI proposals (`ai` map: joint -> value)
 /// and sensor readings (`sensors` map: sensor -> value, absent = Missing).
 /// Equivalent to [`run_source_with_provider`] with no provider: `ai(...)`
