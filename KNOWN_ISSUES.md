@@ -2,6 +2,13 @@
 
 Updated 2026-12-19 (v0.11.0). Open items only. For closed items see `CHANGELOG.md`; what v0.11.0 closed is in its 0.11.0 section.
 
+## Found by the 2026-12-19 audit (open)
+
+Details, reproducers and the fix plan are in `docs/PROJECT_AUDIT.md` and `docs/ENGINEERING_ROADMAP.md`. In every case below the target joint's limits and rate cap still hold; what breaks is the rule named. Items already fixed on main (A-05, A-09, A-11, A-12, A-13 in part, A-23, A-25, A-27 to A-31, and A-01 to A-04, A-06 to A-08, A-10, A-14, A-26 through D78 to D82) are in `CHANGELOG.md` [Unreleased].
+
+- **`ratelimits` in `rad/s` means per round (A-15); joint limits accept infinite bounds (A-16).**
+- **A joint commanded earlier in a round that then traps is reported `Held`, but the new command stands (A-17).** Whether a trapping round's sets should stand is an open decision.
+
 ## Safety
 - (K-01 closed 2026-12-13, see `CHANGELOG.md`: `hold: zero` really sets the motor to 0 on a reject, and all motors on a trap; `keep` keeps the previous value.)
 
