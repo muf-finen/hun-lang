@@ -6,6 +6,58 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 ## [Unreleased]
 
 ### Changed
+- **Breaking: a value that mixes two different AI origins drives no joint
+  (D78, audit A-04, A-06, A-07).** Before, arithmetic on the readbacks of
+  two AI-commanded joints (`a - b`) gave a plain value, so
+  `set c = guard(a - b, c)` moved a joint no AI value was proposed for, and
+  `unwrap_untrusted(proposal_a) + (b - b)` guarded `a` as plain, after which
+  `a` could drive any joint. Now the mix carries both origins and `guard`
+  rejects it for every joint, the source joints included, with a reason
+  that names both (`value mixes the AI origins of joints 'a' and 'b'`). When
+  the HIR path sees both AI sets (same block), it is a compile error instead.
+  Also, a `set` with a plain value whose bits equal the AI value the joint
+  already holds now keeps the joint's AI origin; before, it cleared it, so
+  a loop that guessed the value could copy an AI target to another joint.
+  Programs that change: only those that guard such a mix (they now reject
+  or fail to compile) and those that re-set a joint to its AI value's exact
+  bits and then guard its readback for another joint (now rejected). No
+  `.hun` file in the repo, the examples or the safety suites changes
+  outcome. The `--compile` binary does the same.
+- **Breaking: prefix `!` is a logical NOT (D79, audit A-03).** Before, the
+  parser read `!` and dropped it, so `!x` meant `x`: `if !present(sense f)
+  { stop }` stopped on every good reading and never on a missing one, and
+  an interlock written `if !(sense force > 5.0N) { move }` moved only when
+  the force was above 5 N. Now `!` negates a bool, and `!` on anything
+  else (`!1.0rad`, `!0`, a possibly Missing value) is a compile error.
+  `!present(x)` does not let the program read `x` in either branch. The
+  programs that change are exactly those that use `!` (not `!=`): one whose
+  operand is a bool now takes the other branch or prints the other value,
+  and one whose operand is not a bool no longer compiles. No `.hun` file,
+  example or test in the repo used `!`; all 182 `.hun` files give the same
+  `--check`, run and `--fmt` result as before. `--fmt` prints `!`, and
+  `--compile` builds the same NOT. `scripts/diff_fuzz.py` adds 40 programs
+  that use `!` (`--not-cases`) and two D53 shapes that steer through it;
+  the programs it made before for a given seed are unchanged.
+- **Breaking: each `fn` needs its own name (D80).** A program that declares
+  two `fn` with the same name, or a `fn` named like a builtin call (`sense`,
+  `present`, `ai`, `guard`, `guarded_ok`, `overruns`, `unwrap_untrusted`,
+  `to_int`, `isfinite`, `to_rad`, `to_deg`, `to_m`, `to_mm`, `print`), no
+  longer compiles; the error names the line of each declaration. Before, the
+  effect check read the last of two same-named fns and the interpreter ran
+  the first, so `think` could set a motor through a fn (audit A-02), and a
+  fn named like a builtin never ran. Programs with unique fn names, and fns
+  named like a joint, sensor, reflex or think, are unchanged.
+- **Breaking: a robot with more than one `reflex`, or a reflex with
+  parameters, no longer compiles (D81).** Before, only the first reflex ran:
+  every later reflex compiled, passed `--check` and `--compile`, and never
+  executed, so a safety stop written in it did nothing. A reflex parameter
+  compiled and trapped as soon as the reflex read it, because nothing binds
+  it. Now both are compile errors (`only one reflex is supported`,
+  `must not have parameters`) in the CLI, `--check`, `--compile`,
+  `run_source`, `Session::open`, `SafetyCore::load` and the C ABI. Programs
+  with exactly one reflex and no reflex parameters are unchanged; no `.hun`
+  file in the repo changed outcome. To migrate, merge the reflex bodies into
+  one reflex and read inputs with `sense(...)`.
 - **`min_period:` counts from the release of the previous step's commands
   (D75).** Before, it ran from the start of one step to the start of the
   next, so a step slower than `min_period` let the next step through at

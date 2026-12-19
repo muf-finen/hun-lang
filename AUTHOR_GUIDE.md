@@ -204,7 +204,8 @@ It prints lines = `["false true false true", "NOP"]` with outcome `reject` (guar
 
 ## 7. Comparison operators
 
-The operators are `>` `<` `>=` `<=` `==` `!=` (and `&&` `||`), and there are no others.
+The operators are `>` `<` `>=` `<=` `==` `!=` (and `&&` `||` and prefix `!` for bool), and there are no others.
+`!` takes only a bool and binds tighter than every other operator, so negate a comparison with parentheses: `!(sense f > 5.0N)`. `!present(x)` does not let you read `x` in either branch; to read it, write `if present(x) { ... } else { ... }` (D79).
 Both sides of a condition must have the same type and unit. An unwrapped value can be compared with a plain value of the same unit on either side (`raw > 0.5rad` and `0.5rad < raw`), and a proposal can be compared with another proposal only from the same joint.
 
 ## 8. Common errors (real messages from the binary)
@@ -216,6 +217,7 @@ Both sides of a condition must have the same type and unit. An unwrapped value c
 | `set` without guard | `set needs Guarded<T> from guard(...), got ... [hint: route the value through guard(...)]` | `set <joint> = guard(<value>, <joint>)` |
 | guard with the wrong unit | `unit mismatch: value is "m" but joint 'shoulder' is "rad" [hint: fix the value to carry unit rad ...]` | fix the value's unit or convert with `to_rad`/`to_m` |
 | Missing deadline | `must start with deadline ... [hint: add deadline 0.002s ...]` | the first statement in reflex/think is `deadline 0.002s` |
+| Two reflexes, or a reflex with parameters | `robot has 2 reflexes; only one reflex is supported (SPEC §2, D81)` / `reflex 'c' must not have parameters (SPEC §2, D81)` | put every reflex check in one reflex (shared code can go in a `fn` it calls) and read inputs with `sense(...)` |
 | Unknown name | `unknown variable 'x' [hint: declare it with let ...]` | declare it with `let` before use, or fix the spelling |
 | Calling an unknown function | `unknown call 'x' [hint: call only declared fns/builtins ...]` | use a known builtin or declare a `fn` |
 | Program exceeds the limit at guard | outcome `reject`, not an error: check with `guarded_ok(<joint>)` after `set` | check the range before guard (proposals can be compared now) or accept the reject + `hold` |
@@ -260,5 +262,5 @@ can still use multi-set (§8b above) as before.
 ## 9. The minimal correct program structure
 
 `hun 0` → `robot <name> { joints: ... [sensors: ...] limits: ... [ratelimits: ...] [hold: keep|zero] [fn ...] reflex ... think ... main }`
-This order is mandatory; any other order is a compile error. limits must cover every joint with the joint's unit; the first statement of reflex/think is deadline;
+This order is mandatory; any other order is a compile error. A robot has exactly one `reflex`, and it takes no parameters (D81). limits must cover every joint with the joint's unit; the first statement of reflex/think is deadline;
 an unbounded `while` is not allowed; use `for i in A..<B` (bounds are constant integers).

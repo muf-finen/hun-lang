@@ -63,6 +63,8 @@ pub enum HExprKind {
     Bin(&'static str, Box<HExpr>, Box<HExpr>),
     Call(String, Vec<HExpr>),
     Index(String, Box<HExpr>),
+    /// D79: logical NOT of a bool.
+    Not(Box<HExpr>),
 }
 
 #[derive(Debug, Clone)]
@@ -89,6 +91,11 @@ pub enum HStmtKind {
     /// (kept explicit so a future HIR executor can never silently run it).
     Unresolved(String),
 }
+
+/// Every call name that is a builtin. A call to one of these always runs
+/// the builtin in the interpreter and in the compiled binary, so the parser
+/// refuses a user `fn` with one of these names (D80).
+pub const BUILTIN_CALLS: &[&str] = &["sense", "present", "ai", "guard", "guarded_ok", "overruns", "unwrap_untrusted", "to_int", "isfinite", "to_rad", "to_deg", "to_m", "to_mm", "print", "__true", "__false"];
 
 #[derive(Debug, Clone)]
 pub struct HFunc {
@@ -126,6 +133,7 @@ pub fn count_nodes(p: &HProgram) -> usize {
             HExprKind::Bin(_, l, r) => ce(l) + ce(r),
             HExprKind::Call(_, args) => args.iter().map(ce).sum(),
             HExprKind::Index(_, i) => ce(i),
+            HExprKind::Not(x) => ce(x),
             _ => 0,
         }
     }
@@ -181,11 +189,31 @@ pub fn count_nodes(p: &HProgram) -> usize {
 /// checker until the type layer lands.
 pub fn effect_violations(p: &HProgram) -> Vec<String> {
     let mut struct_out: Vec<String> = Vec::new();
+    // D80 parity with the parser (which reports the lines): one name, one
+    // fn, and no fn named like a builtin.
+    for (i, f) in p.fns.iter().enumerate() {
+        if p.fns[..i].iter().any(|g| g.name == f.name) {
+            struct_out.push(format!("duplicate fn '{}' (D80: each fn needs its own name)", f.name));
+        }
+        if BUILTIN_CALLS.contains(&f.name.as_str()) {
+            struct_out.push(format!("fn '{}' uses the name of a builtin (D80)", f.name));
+        }
+    }
     if p.joints.is_empty() {
         struct_out.push("robot needs at least one joint (SPEC §2)".into());
     }
     if p.reflexes.is_empty() {
         struct_out.push("robot needs at least one reflex (SPEC §2)".into());
+    }
+    // D81: exactly one reflex, with no parameters. A second reflex used
+    // to compile and never run; reflex parameters were never bound.
+    if let Some(msg) = crate::checker::reflex_count_violation(p.reflexes.len()) {
+        struct_out.push(msg);
+    }
+    for f in &p.reflexes {
+        if !f.params.is_empty() {
+            struct_out.push(crate::checker::reflex_params_violation(&f.name));
+        }
     }
     if p.think.is_none() {
         struct_out.push("robot needs exactly one think, found 0 (SPEC §2)".into());
@@ -314,6 +342,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
             }
             HExprKind::Bin(_, l, r) => { expr_eff(l, calls, eff); expr_eff(r, calls, eff); }
             HExprKind::Index(_, i) => expr_eff(i, calls, eff),
+            HExprKind::Not(x) => expr_eff(x, calls, eff),
             _ => {}
         }
     }
@@ -398,7 +427,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                 // where the checker also leaves them to the next gate.
                 {
                     use crate::checker::Ty;
-                    const BUILTINS: &[&str] = &["sense", "present", "ai", "guard", "guarded_ok", "overruns", "unwrap_untrusted", "to_int", "isfinite", "to_rad", "to_deg", "to_m", "to_mm", "print", "__true", "__false"];
+                    const BUILTINS: &[&str] = BUILTIN_CALLS;
                     let is_user_fn = p.fns.iter().any(|f| &f.name == name);
                     if !BUILTINS.contains(&name.as_str()) && !is_user_fn {
                         out.push(format!("line {}: unknown call '{name}'", e.line));
@@ -611,6 +640,15 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                 walk_expr(r, eff, out, eff_of, p, present);
             }
             HExprKind::Index(_, i) => walk_expr(i, eff, out, eff_of, p, present),
+            HExprKind::Not(x) => {
+                // D79: `!` takes a bool only. Unknown (an unannotated fn
+                // result, an undeclared name) is not known to be a bool,
+                // so it fails closed here too.
+                if !matches!(x.ty, crate::checker::Ty::Bool) {
+                    out.push(format!("line {}: `!` needs a bool operand, got {:?} (SPEC section 3, D79)", e.line, x.ty));
+                }
+                walk_expr(x, eff, out, eff_of, p, present);
+            }
             _ => {}
         }
     }
@@ -861,6 +899,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                     HExprKind::Bin(_, l, r) => scale_walk(l, scaled, joint, line, var_origins, out) && scale_walk(r, scaled, joint, line, var_origins, out),
                     HExprKind::Call(_, a) => a.iter().all(|x| scale_walk(x, scaled, joint, line, var_origins, out)),
                     HExprKind::Index(_, i) => scale_walk(i, scaled, joint, line, var_origins, out),
+                    HExprKind::Not(x) => scale_walk(x, scaled, joint, line, var_origins, out),
                     _ => true,
                 }
             }
@@ -1039,7 +1078,9 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                             HExprKind::Bin(op, l, r) if matches!(*op, "+" | "-" | "*" | "/") => {
                                 let lo = guard_arg_origin(l, var_origins, ai_joints, p);
                                 let ro = guard_arg_origin(r, var_origins, ai_joints, p);
-                                match (lo, ro) { (Some(a), None) | (None, Some(a)) => Some(a), (Some(a), Some(b)) if a == b => Some(a), _ => None }
+                                // D78: two different origins fail closed (the
+                                // result carries both, so no joint takes it).
+                                match (lo, ro) { (Some(a), None) | (None, Some(a)) => Some(a), (Some(a), Some(b)) if a == b => Some(a), (Some(a), Some(b)) => Some(crate::checker::merge_origins(&a, &b)), (None, None) => None }
                             }
                             HExprKind::Call(n, inner) if n == "unwrap_untrusted" && inner.len() == 1 => {
                                 match &inner[0].kind {
@@ -1058,7 +1099,9 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                     if is_guard {
                         if let HExprKind::Call(_, ga) = &e.kind {
                             if let Some(src) = guard_arg_origin(&ga[0], var_origins, ai_joints, p) {
-                                if src != *joint {
+                                if src.contains(',') {
+                                    out.push(format!("line {}: value mixes the AI origins of joints {} and cannot drive joint '{joint}': a value computed from two different AI proposals may drive no joint (SPEC section 6, D78)", s.line, crate::checker::origin_list(&src)));
+                                } else if src != *joint {
                                     out.push(format!("line {}: value read back from joint '{src}' (AI-sourced) cannot drive joint '{joint}': its AI origin is '{src}' (SPEC section 6, D38)", s.line));
                                 }
                             }
@@ -1449,6 +1492,9 @@ pub fn implicit_flow_violations(p: &HProgram) -> Vec<String> {
                 t.join(&lt); t.join(&rt);
             }
             HExprKind::Index(_, i) => { let it = expr(i, env, pc, cx); t.join(&it); }
+            // D79: `!b` depends on exactly what `b` depends on (a bool:
+            // fold below makes every origin implicit, as for a comparison).
+            HExprKind::Not(x) => { let xt = expr(x, env, pc, cx); t.join(&xt); }
             HExprKind::Num(..) | HExprKind::StrLit(_) => {}
         }
         t.fold(&e.ty)
@@ -1806,6 +1852,8 @@ pub fn lower(r: &Robot) -> HProgram {
                 }
                 _ => sub[0].clone(),
             },
+            // D79: always Bool; walk_expr rejects a non-bool operand.
+            Expr::Not(_, _) => Ty::Bool,
         }
     }
 
@@ -1834,6 +1882,10 @@ pub fn lower(r: &Robot) -> HProgram {
             Expr::Index(n, idx, ln) => {
                 let (hi, ti) = lower_expr_typed(idx, env, r);
                 ((HExprKind::Index(n.clone(), Box::new(hi)), *ln), vec![ti])
+            }
+            Expr::Not(x, ln) => {
+                let (hx, tx) = lower_expr_typed(x, env, r);
+                ((HExprKind::Not(Box::new(hx)), *ln), vec![tx])
             }
         };
         let parent_ty = ty_of(e, &sub, env, r);
