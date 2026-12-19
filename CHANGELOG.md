@@ -7,8 +7,8 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ### Changed
 - **A NaN or infinite sensor reading is Missing through the C ABI and the
-  CLI (D76).** `hun_run_json`, `hun_session_step`, `--sensor s=nan` and
-  binaries built with `--compile` now drop a non-finite sensor reading, so
+  CLI (D76).** `hun_run_json`, `hun_session_step`, `--sensor s=nan` (or `inf`)
+  and binaries built with `--compile` now drop a non-finite sensor reading, so
   `present(sense s)` is false and the hold policy applies, as the typed API
   already did (D61). Before, the program got NaN as a present reading, and a
   range check written with `>` and `<` let it through: in the #53 guard

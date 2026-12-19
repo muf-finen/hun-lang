@@ -116,7 +116,9 @@ fn run_source_on_big_stack(
 /// program sees that sensor as Missing, as it does through the typed API
 /// (D61, SAFETY_CONTRACT S16). Keys spelled `ai:<joint>` are the legacy
 /// D17 proposal channel, not sensors: they pass through unchanged, so a
-/// NaN proposal still reaches `guard` and is rejected there.
+/// NaN proposal still reaches `guard` and is rejected there. The
+/// transpiled binary carries the same filter (`codegen.rs`, the generated
+/// `main`); `tests/nan_sensor.rs` checks that the two agree.
 pub fn finite_sensor_readings(sensors: &HashMap<String, f64>) -> HashMap<String, f64> {
     sensors
         .iter()
