@@ -118,6 +118,16 @@ pub struct HProgram {
     pub main_body: Vec<HStmt>,
 }
 
+/// Marks a D82 message that `effect_violations` reports after all others.
+const D82_LATE: &str = "\u{0}D82-late:";
+
+/// D82: a bare sensor name or `proposal_<joint>`: an input that is possibly
+/// Missing outside `present(...)`.
+fn is_bare_input(name: &str, joints: &[(String, String)], sensors: &[(String, String)]) -> bool {
+    sensors.iter().any(|(n, _)| n == name)
+        || name.strip_prefix("proposal_").is_some_and(|j| joints.iter().any(|(n, _)| n == j))
+}
+
 /// Count every HIR node (expressions + statements, recursively).
 /// Used by tests to prove annotation actually covers the whole program.
 pub fn count_nodes(p: &HProgram) -> usize {
@@ -721,6 +731,16 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                     out.push(format!("line {line}: '/' operand types {lt:?} and {rt:?} do not form an allowed quotient (SPEC §3 v0.2)"));
                 }
             }
+            "&&" | "||" => {
+                // D82: both operands must be bool (any type was accepted,
+                // and a non-bool counted as false at run time). Wrapper
+                // types are already reported above.
+                for (t, what) in [(lt, "left"), (rt, "right")] {
+                    if !matches!(t, Ty::Bool | Ty::Untrusted(_, _) | Ty::Guarded(_, _) | Ty::Missing) {
+                        out.push(format!("line {line}: '{op}' needs bool operands, got {t:?} on the {what} (SPEC section 3, D82)"));
+                    }
+                }
+            }
             ">" | "<" | ">=" | "<=" | "==" | "!=" => {
                 if matches!(lt, Ty::Unknown) || matches!(rt, Ty::Unknown) { return; }
                 // D35.2 mirror: F64P compares with same-unit F64 (either
@@ -1017,8 +1037,46 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
             _ => None,
         }
     }
-    fn walk_stmts(body: &[HStmt], out: &mut Vec<String>, eff_of: &dyn Fn(&str) -> Option<Eff>, p: &HProgram, present: &mut std::collections::HashMap<String, String>, guarded: &mut std::collections::HashMap<String, String>, ret_of: Option<(&str, &crate::checker::Ty)>, var_tys: &mut std::collections::HashMap<String, crate::checker::Ty>, var_origins: &mut std::collections::HashMap<String, String>, ai_joints: &mut std::collections::HashMap<String, String>) {
+    fn check_names(e: &HExpr, scopes: &Scopes, present: &std::collections::HashMap<String, String>, p: &HProgram, out: &mut Vec<String>) {
+        match &e.kind {
+            HExprKind::Var(name) => {
+                let known = scopes.contains(name)
+                    || present.contains_key(name)
+                    || p.joints.iter().any(|(n, _)| n == name)
+                    || is_bare_input(name, &p.joints, &p.sensors);
+                if !known {
+                    match scopes.ended_at(name) {
+                        Some(l) => out.push(format!("line {}: unknown variable '{name}': it was declared at line {l} inside a block that has ended (a name bound with `let` inside if/else/for is visible only in that block; declare it before the block; SPEC section 7, D82)", e.line)),
+                        None => out.push(format!("line {}: unknown variable '{name}'", e.line)),
+                    }
+                }
+            }
+            HExprKind::Bin(_, l, r) => {
+                check_names(l, scopes, present, p, out);
+                check_names(r, scopes, present, p, out);
+            }
+            HExprKind::Call(_, args) => {
+                for a in args { check_names(a, scopes, present, p, out); }
+            }
+            HExprKind::Index(_, i) => check_names(i, scopes, present, p, out),
+            HExprKind::Num(..) | HExprKind::StrLit(_) => {}
+        }
+    }
+    fn walk_stmts(body: &[HStmt], out: &mut Vec<String>, eff_of: &dyn Fn(&str) -> Option<Eff>, p: &HProgram, present: &mut std::collections::HashMap<String, String>, guarded: &mut std::collections::HashMap<String, String>, ret_of: Option<(&str, &crate::checker::Ty)>, var_tys: &mut Scopes, var_origins: &mut std::collections::HashMap<String, String>, ai_joints: &mut std::collections::HashMap<String, String>) {
         for s in body {
+            // D82: every name a statement reads must be visible here: a
+            // variable in this block or an enclosing one, or a joint,
+            // sensor or proposal_<joint> name. Checked first, so the
+            // message names the real cause instead of a later type error.
+            match &s.kind {
+                HStmtKind::Let(_, e) | HStmtKind::Assign(_, e) | HStmtKind::SetMotor(_, e) | HStmtKind::Return(e) | HStmtKind::Expr(e) | HStmtKind::If(e, _, _) => {
+                    check_names(e, var_tys, present, p, out);
+                }
+                HStmtKind::Print(es) => {
+                    for e in es { check_names(e, var_tys, present, p, out); }
+                }
+                _ => {}
+            }
             match &s.kind {
                 HStmtKind::SetMotor(joint, e) => {
                     if !s.effect.allows_set() {
@@ -1087,9 +1145,36 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                     // lowered .ty is concrete (F64/Untrusted/F64P),
                     // never Missing, so this only fires on real leaks.
                     if matches!(e.ty, Ty::Missing) {
-                        out.push(format!("line {}: binding a possibly-Missing value without present() check (SPEC §4)", s.line));
+                        let msg = format!("line {}: binding a possibly-Missing value without present() check (SPEC §4)", s.line);
+                        // D82: `let x = <bare sensor or proposal_<joint>>`
+                        // was typed Unknown before D82, and every use of x
+                        // was already rejected ("unknown variable 'x'").
+                        // Report the binding after the other rules so such
+                        // programs keep their first message (as D53 does).
+                        if matches!(&e.kind, HExprKind::Var(n) if is_bare_input(n, &p.joints, &p.sensors)) {
+                            out.push(format!("{D82_LATE}{msg}"));
+                        } else {
+                            out.push(msg);
+                        }
                     }
-                    var_tys.insert(name.clone(), e.ty.clone());
+                    // D82 (invariant 5): a name keeps one type and unit for
+                    // life. A second `let` of a visible name is allowed only
+                    // in the same block and with exactly the same type (it
+                    // rebinds the same variable). In a nested block it is an
+                    // error even with the same type: the interpreter would
+                    // overwrite the outer variable while the compiled binary
+                    // shadowed it, so the two engines printed different values.
+                    match var_tys.get(name).cloned() {
+                        Some(old) => {
+                            let at = var_tys.line_of(name).filter(|l| *l > 0).map(|l| format!("line {l}")).unwrap_or_else(|| "as a parameter".to_string());
+                            if old != e.ty {
+                                out.push(format!("line {}: '{name}' is already declared ({at}) as {old:?}; a second `let` cannot make it {:?} (a variable keeps its type and unit for life; SPEC section 7, D82)", s.line, e.ty));
+                            } else if !var_tys.in_current_block(name) {
+                                out.push(format!("line {}: '{name}' is already declared ({at}) in an enclosing block; a `let` in a nested block cannot declare it again (assign it with `{name} = ...`, or use a new name; SPEC section 7, D82)", s.line));
+                            }
+                        }
+                        None => var_tys.declare(name, e.ty.clone(), s.line),
+                    }
                     walk_expr(e, s.effect, out, eff_of, p, present);
                     // B9 guarded-var tracking (sequential, same block):
                     // bound to guard(x, j) -> guarded[name]=j; bound to
@@ -1191,12 +1276,17 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                             out.push(format!("line {}: assignment changes type of '{name}': was {:?}, new {:?} (types and units are fixed at first binding)", s.line, old, e.ty));
                         }
                     } else if present.contains_key(name) {
-                        var_tys.insert(name.clone(), e.ty.clone());
+                        var_tys.declare(name, e.ty.clone(), s.line);
                     } else {
-                        out.push(format!("line {}: assignment to undeclared '{name}'", s.line));
+                        match var_tys.ended_at(name) {
+                            Some(l) => out.push(format!("line {}: assignment to undeclared '{name}': it was declared at line {l} inside a block that has ended (D82)", s.line)),
+                            None => out.push(format!("line {}: assignment to undeclared '{name}'", s.line)),
+                        }
                     }
                     walk_expr(e, s.effect, out, eff_of, p, present);
-                    var_tys.insert(name.clone(), e.ty.clone());
+                    if !var_tys.set(name, e.ty.clone()) {
+                        var_tys.declare(name, e.ty.clone(), s.line);
+                    }
                     // D38.2 mirror of Let origin tracking for assignment.
                     match rhs_origin_assign(e, var_origins, ai_joints, p) {
                         Some(o) => { var_origins.insert(name.clone(), o); }
@@ -1255,6 +1345,11 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                 }
                 HStmtKind::Expr(e) => walk_expr(e, s.effect, out, eff_of, p, present),
                 HStmtKind::If(c, t, el) => {
+                    // D82: the condition must be bool (it was any type, and
+                    // a non-bool counted as false at run time).
+                    if !matches!(c.ty, crate::checker::Ty::Bool) {
+                        out.push(format!("line {}: the condition of `if` must be bool, got {:?} (compare it, e.g. `x > 0.0rad`; SPEC section 3, D82)", s.line, c.ty));
+                    }
                     walk_expr(c, s.effect, out, eff_of, p, present);
                     // B8: present(x) narrows x only in the then-branch
                     // (checker: removed after then-block; else-branch is
@@ -1274,25 +1369,40 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                         };
                         present.insert(name, enc);
                     }
+                    var_tys.push();
                     walk_stmts(t, out, eff_of, p, present, guarded, ret_of, var_tys, var_origins, ai_joints);
+                    var_tys.pop();
                     // checker: narrowing removed after then-block; block
                     // -local aliases must not leak into else/siblings.
                     present.retain(|k, _| saved.contains(k));
                     guarded.clear(); guarded.extend(saved_g.iter().cloned());
                     var_origins.retain(|k, _| saved_o.contains(k));
                     ai_joints.retain(|k, _| saved_ai.contains(k));
+                    var_tys.push();
                     walk_stmts(el, out, eff_of, p, present, guarded, ret_of, var_tys, var_origins, ai_joints);
+                    var_tys.pop();
                     present.retain(|k, _| saved.contains(k));
                     guarded.clear(); guarded.extend(saved_g);
                     var_origins.retain(|k, _| saved_o.contains(k));
                     ai_joints.retain(|k, _| saved_ai.contains(k));
                 }
-                HStmtKind::For(_, _, _, b) => {
+                HStmtKind::For(v, _, _, b) => {
                     let saved: Vec<String> = present.keys().cloned().collect();
                     let saved_g: Vec<(String, String)> = guarded.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
                     let saved_o: Vec<String> = var_origins.keys().cloned().collect();
                     let saved_ai: Vec<String> = ai_joints.keys().cloned().collect();
+                    // D82: the loop variable is a new name in the loop's
+                    // block. Reusing a visible name is an error: the
+                    // interpreter removes the loop variable when the loop
+                    // ends, which would also remove the outer variable.
+                    if let Some(old) = var_tys.get(v).cloned() {
+                        let at = var_tys.line_of(v).filter(|l| *l > 0).map(|l| format!("line {l}")).unwrap_or_else(|| "as a parameter".to_string());
+                        out.push(format!("line {}: '{v}' is already declared ({at}) as {old:?}; a `for` loop variable needs a new name (SPEC section 7, D82)", s.line));
+                    }
+                    var_tys.push();
+                    var_tys.declare(v, crate::checker::Ty::I32, s.line);
                     walk_stmts(b, out, eff_of, p, present, guarded, ret_of, var_tys, var_origins, ai_joints);
+                    var_tys.pop();
                     present.retain(|k, _| saved.contains(k));
                     guarded.clear(); guarded.extend(saved_g);
                     var_origins.retain(|k, _| saved_o.contains(k));
@@ -1310,8 +1420,10 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
     let mut out = struct_out;
     // B22: seed each function's var-type env with its DECLARED params
     // (mirror checker seeding) so Assign-to-param checks decide.
-    fn seed_params(f: &HFunc) -> std::collections::HashMap<String, crate::checker::Ty> {
-        f.params.iter().map(|(n, ty)| (n.clone(), ty.clone())).collect()
+    fn seed_params(f: &HFunc) -> Scopes {
+        let mut sc = Scopes::new();
+        for (n, ty) in &f.params { sc.declare(n, ty.clone(), 0); }
+        sc
     }
     for f in p.fns.iter().chain(p.reflexes.iter()) {
         let mut var_tys = seed_params(f);
@@ -1321,10 +1433,12 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
         let mut var_tys = seed_params(t);
         walk_stmts(&t.body, &mut out, &eff_of, p, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new(), Some((t.name.as_str(), &t.ret)), &mut var_tys, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new());
     }
-    walk_stmts(&p.main_body, &mut out, &eff_of, p, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new(), None, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new());
+    walk_stmts(&p.main_body, &mut out, &eff_of, p, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new(), None, &mut Scopes::new(), &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new());
     // D53: implicit flow runs last so every program that an earlier rule
     // already rejected keeps its first (reported) message unchanged.
+    let (late, mut out): (Vec<String>, Vec<String>) = out.into_iter().partition(|m| m.starts_with(D82_LATE));
     out.extend(implicit_flow_violations(p));
+    out.extend(late.into_iter().map(|m| m.trim_start_matches(D82_LATE).to_string()));
     out
 }
 
@@ -1606,6 +1720,78 @@ thread_local! {
 #[path = "hir_lower_tests.rs"]
 mod hir_lower_tests;
 
+/// D82: the one block-scoped symbol table of the HIR front end.
+///
+/// `lower` (types for annotation) and `effect_violations` (the gate's
+/// decisions) both keep their variables in a `Scopes`, push a frame for
+/// every block (if/else branch, for body) and pop it when the block ends,
+/// so they agree on which names are visible where. A name bound with `let`
+/// inside a block is gone after it; `ended` remembers where it was
+/// declared so the gate can say why the later use is an unknown name.
+#[derive(Debug, Clone)]
+pub(crate) struct Scopes {
+    frames: Vec<std::collections::HashMap<String, (Ty, usize)>>,
+    ended: std::collections::HashMap<String, usize>,
+}
+
+impl Scopes {
+    pub(crate) fn new() -> Self {
+        Scopes { frames: vec![std::collections::HashMap::new()], ended: std::collections::HashMap::new() }
+    }
+    pub(crate) fn push(&mut self) {
+        self.frames.push(std::collections::HashMap::new());
+    }
+    pub(crate) fn pop(&mut self) {
+        if self.frames.len() > 1 {
+            if let Some(f) = self.frames.pop() {
+                for (n, (_, line)) in f {
+                    if !self.contains(&n) {
+                        self.ended.insert(n, line);
+                    }
+                }
+            }
+        }
+    }
+    /// The visible binding of `name`, innermost block first.
+    pub(crate) fn get(&self, name: &str) -> Option<&Ty> {
+        self.frames.iter().rev().find_map(|f| f.get(name)).map(|(t, _)| t)
+    }
+    pub(crate) fn contains(&self, name: &str) -> bool {
+        self.get(name).is_some()
+    }
+    /// Is `name` declared in the innermost block itself?
+    pub(crate) fn in_current_block(&self, name: &str) -> bool {
+        self.frames.last().is_some_and(|f| f.contains_key(name))
+    }
+    /// New binding in the innermost block.
+    pub(crate) fn declare(&mut self, name: &str, ty: Ty, line: usize) {
+        self.ended.remove(name);
+        if let Some(f) = self.frames.last_mut() {
+            f.insert(name.to_string(), (ty, line));
+        }
+    }
+    /// Change the type of the visible binding of `name` (in the block that
+    /// declared it). False when no binding is visible.
+    pub(crate) fn set(&mut self, name: &str, ty: Ty) -> bool {
+        for f in self.frames.iter_mut().rev() {
+            if let Some(slot) = f.get_mut(name) {
+                slot.0 = ty;
+                return true;
+            }
+        }
+        false
+    }
+    /// Line of the visible binding's `let` (0 for a parameter).
+    pub(crate) fn line_of(&self, name: &str) -> Option<usize> {
+        self.frames.iter().rev().find_map(|f| f.get(name)).map(|(_, l)| *l)
+    }
+    /// Line of the `let` of a name whose block has ended (and that is not
+    /// visible again), for the error message.
+    pub(crate) fn ended_at(&self, name: &str) -> Option<usize> {
+        if self.contains(name) { None } else { self.ended.get(name).copied() }
+    }
+}
+
 /// Lower a *checked* robot (checker already passed) into typed HIR.
 /// Type annotation re-runs the checker's own type inference read-only:
 /// nodes the checker would reject never reach here in the CLI/lib flow
@@ -1623,7 +1809,7 @@ pub fn lower(r: &Robot) -> HProgram {
     // `lower_expr` types each child once and passes them in, so lowering
     // is linear in expression size (audit A-11: re-typing every subtree
     // from every node made it quadratic in depth).
-    fn ty_of(e: &Expr, sub: &[Ty], env: &std::collections::HashMap<String, Ty>, r: &Robot) -> Ty {
+    fn ty_of(e: &Expr, sub: &[Ty], env: &Scopes, r: &Robot) -> Ty {
         #[cfg(test)]
         TY_OF_CALLS.with(|c| c.set(c.get() + 1));
         match e {
@@ -1642,13 +1828,21 @@ pub fn lower(r: &Robot) -> HProgram {
                 // fail closed in binop/guard checks like sensor reads.
                 // Inside present(<joint>) lower_stmts seeds env[joint] with
                 // F64(unit), which the env lookup below returns first.
-                if env.contains_key(name) {
-                    return env.get(name).cloned().unwrap_or(Ty::Unknown);
+                if let Some(t) = env.get(name) {
+                    return t.clone();
                 }
                 if r.joints.iter().any(|(n, _)| n == name) {
                     return Ty::Missing;
                 }
-                env.get(name).cloned().unwrap_or(Ty::Unknown)
+                // D82: a bare sensor name or `proposal_<joint>` outside
+                // present() is possibly Missing too (it was Unknown, a
+                // wildcard, so it could be read in main/think/fn, printed
+                // and compared). Inside present(...) the narrowed entry
+                // in env is found first.
+                if is_bare_input(name, &r.joints, &r.sensors) {
+                    return Ty::Missing;
+                }
+                Ty::Unknown
             }
             Expr::Index(name, _, _) => r
                 .joints
@@ -1809,7 +2003,7 @@ pub fn lower(r: &Robot) -> HProgram {
         }
     }
 
-    fn lower_expr(e: &Expr, env: &std::collections::HashMap<String, Ty>, r: &Robot) -> HExpr {
+    fn lower_expr(e: &Expr, env: &Scopes, r: &Robot) -> HExpr {
         lower_expr_typed(e, env, r).0
     }
 
@@ -1817,7 +2011,7 @@ pub fn lower(r: &Robot) -> HProgram {
     /// That differs from the node's own `ty` only for `guard(...)`, which
     /// the parent sees as Unknown (as `ty_of` always did) while the node
     /// itself carries Guarded (B9).
-    fn lower_expr_typed(e: &Expr, env: &std::collections::HashMap<String, Ty>, r: &Robot) -> (HExpr, Ty) {
+    fn lower_expr_typed(e: &Expr, env: &Scopes, r: &Robot) -> (HExpr, Ty) {
         let ((kind, line), sub) = match e {
             Expr::Num(v, u, i, ln) => ((HExprKind::Num(*v, u.clone(), *i), *ln), Vec::new()),
             Expr::StrLit(s, ln) => ((HExprKind::StrLit(s.clone()), *ln), Vec::new()),
@@ -1857,7 +2051,7 @@ pub fn lower(r: &Robot) -> HProgram {
     fn lower_stmts(
         body: &[Stmt],
         eff: Effect,
-        env: &mut std::collections::HashMap<String, Ty>,
+        env: &mut Scopes,
         r: &Robot,
     ) -> Vec<HStmt> {
         let mut out = Vec::new();
@@ -1865,12 +2059,29 @@ pub fn lower(r: &Robot) -> HProgram {
             let (kind, line) = match s {
                 Stmt::Let(n, e, ln) => {
                     let he = lower_expr(e, env, r);
-                    env.insert(n.clone(), he.ty.clone());
+                    // D82: `let x = <bare sensor or proposal_<joint>>` is a
+                    // compile error (binding a possibly-Missing value); x
+                    // itself stays Unknown as before D82, so its uses are
+                    // reported the way they were (see effect_violations).
+                    let bound_ty = match (&he.kind, &he.ty) {
+                        (HExprKind::Var(v), Ty::Missing) if is_bare_input(v, &r.joints, &r.sensors) => Ty::Unknown,
+                        _ => he.ty.clone(),
+                    };
+                    // D82: a `let` of a name already visible rebinds that
+                    // variable (the interpreter's env is flat, so it is the
+                    // same storage); the gate allows that only in the same
+                    // block with the same type. Otherwise it is a new name
+                    // in this block.
+                    if !env.set(n, bound_ty.clone()) {
+                        env.declare(n, bound_ty, *ln);
+                    }
                     (HStmtKind::Let(n.clone(), he), *ln)
                 }
                 Stmt::Assign(n, e, ln) => {
                     let he = lower_expr(e, env, r);
-                    env.insert(n.clone(), he.ty.clone());
+                    if !env.set(n, he.ty.clone()) {
+                        env.declare(n, he.ty.clone(), *ln);
+                    }
                     (HStmtKind::Assign(n.clone(), he), *ln)
                 }
                 Stmt::SetMotor(j, e, ln) => (HStmtKind::SetMotor(j.clone(), lower_expr(e, env, r)), *ln),
@@ -1884,8 +2095,9 @@ pub fn lower(r: &Robot) -> HProgram {
                     // Missing/Unknown, which B13 binop parity then
                     // false-rejected). Removed after the then-block.
                     let cond_ty = lower_expr(c, env, r);
-                    let mut added: Vec<String> = Vec::new();
-                    let mut saved: Vec<(String, Ty)> = Vec::new();
+                    // D82: each branch is its own block; the narrowed
+                    // entry lives in the then-block and ends with it.
+                    env.push();
                     if let Expr::Call(f, a, _) = c {
                         if f == "present" && a.len() == 1 {
                             let target: Option<String> = match &a[0] {
@@ -1910,30 +2122,25 @@ pub fn lower(r: &Robot) -> HProgram {
                                     env.get(&name).cloned()
                                 };
                                 if let Some(inner) = inner {
-                                    match env.get(&name).cloned() {
-                                        Some(old) => saved.push((name.clone(), old)),
-                                        None => added.push(name.clone()),
-                                    }
-                                    env.insert(name, inner);
+                                    env.declare(&name, inner, *ln);
                                 }
                             }
                         }
                     }
                     let then_body = lower_stmts(t, eff, env, r);
-                    for n in &added { env.remove(n); }
-                    for (n, old) in &saved { env.insert(n.clone(), old.clone()); }
-                    // B13: a narrowed name that pre-existed in env must
-                    // also be restored (present(x) on a plain var) —
-                    // checker removes it from `present` but vars keep
-                    // the original entry; env holds the narrowed type
-                    // only for the then-block.
+                    // B13: the narrowed type holds only for the then-block
+                    // (popping the block restores a narrowed plain var).
+                    env.pop();
+                    env.push();
                     let else_body = lower_stmts(el, eff, env, r);
+                    env.pop();
                     (HStmtKind::If(cond_ty, then_body, else_body), *ln)
                 }
                 Stmt::For(v, start, n, b, ln) => {
-                    env.insert(v.clone(), Ty::I32);
+                    env.push();
+                    env.declare(v, Ty::I32, *ln);
                     let body = lower_stmts(b, eff, env, r);
-                    env.remove(v);
+                    env.pop();
                     (HStmtKind::For(v.clone(), *start, *n, body), *ln)
                 }
                 Stmt::While(_, _, ln) => (
@@ -1956,10 +2163,10 @@ pub fn lower(r: &Robot) -> HProgram {
         // body can decide the set-site with x's declared unit (mirrors
         // the checker; unannotated params stay Unknown -> guard rejects
         // them fail-closed at set-site).
-        let mut env = std::collections::HashMap::new();
+        let mut env = Scopes::new();
         for (i, p) in f.params.iter().enumerate() {
             let ann = f.param_tys.get(i).map(|s| s.as_str()).unwrap_or("");
-            env.insert(p.clone(), crate::checker::ty_of_annotation(ann));
+            env.declare(p, crate::checker::ty_of_annotation(ann), 0);
         }
         HFunc {
             name: f.name.clone(),
@@ -1974,7 +2181,7 @@ pub fn lower(r: &Robot) -> HProgram {
         }
     }
 
-    let mut main_env = std::collections::HashMap::new();
+    let mut main_env = Scopes::new();
     HProgram {
         robot: r.name.clone(),
         joints: r.joints.clone(),
