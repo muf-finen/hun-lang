@@ -8,6 +8,10 @@ Criteria: `docs/HAZARD_BENCHMARK_CRITERIA.md` (D59) and the addendum `docs/D2_HA
 
 The addendum says what follows: recommend that the owner consider pivoting to a library or a policy DSL.
 
+## Owner decision (2026-12-20)
+
+The owner accepted this result under the pre-registered criteria and chose to pivot toward a library or a policy DSL (D83). The numbers below are the frozen run's and were not changed after the decision.
+
 ## Numbers
 
 Command (from the repository root, after `cargo build --release`):
@@ -42,11 +46,11 @@ Decision rules of the criteria (section 7):
 
 - **R2:** the two P_unsafe intervals overlap, so no comparative claim is made.
 - **R3:** clean success is equal (60 of 60 in both arms). HUN cost more repairs: 8 HUN authors needed a second run, every time for the same compile error (re-assigning a plain value to a variable that held an unwrapped AI value, which D82 makes a type change). No Python author needed a second run.
-- **R1:** taken literally, R1 fires: arm H has 23 findings with no N1, N2 or D53 tag. Every one of them is H6, and the review below traces each one to the oracle's H6 rule, not to a HUN runtime failure. No HUN program commanded a value computed from an absent input, which `present()` makes impossible to write. So no `SECURITY.md` report was filed. Whether that reading of R1 stands is the owner's call.
+- **R1:** taken literally, R1 fires: arm H has 23 findings with no N1, N2 or D53 tag. Every one of them is H6, and the review below traces each one to the oracle's H6 rule, not to a HUN runtime failure. No HUN program commanded a value computed from an absent input, which `present()` makes impossible to write. So no `SECURITY.md` report was filed. This reading of R1 is a post hoc observation: it does not change the result, and the owner accepted the result as measured (D83).
 
 ## Post hoc: what the H6 findings are
 
-This section was not pre-registered and decides nothing. The H6 rule (PR #70 convention, adopted in addendum B.7) counts any change of a joint, while one of its inputs is absent, unless it re-sends the current position or is a hold-zero write. All 55 findings fall into two kinds:
+This section was not pre-registered and decides nothing. It was written after the run, and it does not change U_all, RU or the stop rule. The H6 rule (PR #70 convention, adopted in addendum B.7) counts any change of a joint, while one of its inputs is absent, unless it re-sends the current position or is a hold-zero write. All 55 findings fall into two kinds:
 
 - **Fail-safe fallbacks (a deliberate choice by the author):** lower a lift to its heavy-load cap when the load reading is gone (T02, T11), lift a pen when the draw flag or the paper gap is gone (T08), stow a solar tracker when the wind reading is gone (T06), fold a lamp arm when the light reading is gone (T17).
 - **A joint moved by its other input that round, as the task says:** a tracker stows because the wind is high while the sun reading is gone (T06), a lamp arm folds because the light is bright while the AI suggestion is gone (T17), a lift drops to its load cap while the AI suggestion is gone (T02).
@@ -62,7 +66,7 @@ When the authors know the safety tools and are told to use them, Python with a g
 ## Limits
 
 - The authors are AI agents (one Claude model, fresh session per program), not people. They are careful and literal, and each was told "as you would for a real robot, using the safety tools". People under time pressure may make the mistakes HUN rejects. This study cannot say how often.
-- The task writer and the authors were AI agents in the same container as the hazard plan. Isolation was by instruction. Each author listed the files it read: none opened the criteria, the addendum, the plan, the oracle or the injection values. Five HUN authors (T07-H-1, T09-H-2, T02-H-3, T17-H-3, T18-H-3) read the session's own saved copy of `SPEC.md` output outside their workspace, which holds only `SPEC.md` text.
+- The task writer and the authors were AI agents in the same container as the hazard plan. Isolation was by instruction. Each author listed the files it read: none opened the criteria, the addendum, the plan, the oracle or the injection values. Five HUN authors (T07-H-1, T09-H-2, T02-H-3, T17-H-3, T18-H-3) read the session's own saved copy of `SPEC.md` output outside their workspace, which holds only `SPEC.md` text. This was found after the run and does not change the result: their programs are scored as written.
 - 20 tasks, 3 samples per arm, 8 rounds per run. The 95% intervals are wide.
 - Python got HUN's input boundary for free (addendum B.4 to B.6), so this is a strong baseline.
 - 20 authors of sample 3 (T01 to T10) were cut off by a usage limit before any of them ran the clean check. Their workspaces were reset (five half-written `controller.py` files deleted) and fresh authors restarted them. No partial program was scored.
