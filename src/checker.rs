@@ -1175,6 +1175,9 @@ impl<'a> Interp<'a> {
             }
             Stmt::SetMotor(joint, e, ln) => {
                 let v = self.eval(e, env, mode)?;
+                // A-05: a trap inside the expression ends the statement; no
+                // motor changes after HOLD has been applied.
+                if !self.alive { return Ok(Flow::Normal); }
                 // D41: second CHANGED command to the same joint in one
                 // round rejects loudly (first wins); idempotent
                 // re-command of the same value, and ratelimited joints
@@ -1395,6 +1398,9 @@ impl<'a> Interp<'a> {
             }
             "guard" => {
                 let v = self.eval(&args[0], env, mode)?;
+                // A-05: after a trap nothing more is guarded (no reject is
+                // counted and no joint event overwrites the trap's Held).
+                if !self.alive { return Ok(Val::Missing); }
                 let jt = match &args[1] { Expr::Var(j, _) => j.clone(), _ => return Err(format!("line {ln}: guard joint must be a name")) };
                 let ju = joint_unit(self.robot, &jt).ok_or_else(|| format!("line {ln}: '{jt}' is not a joint"))?.to_string();
                 // D38.2: AI origin carried by an FJ readback (None for
@@ -1583,8 +1589,12 @@ impl<'a> Interp<'a> {
                 match v {
                     Val::F(x, u) if u.is_empty() => {
                         if !x.is_finite() || x.fract() != 0.0 || x > i32::MAX as f64 || x < i32::MIN as f64 {
+                            // A-05: a trap stops evaluation. Missing (as for
+                            // fuel and call depth) makes the enclosing guard or
+                            // set fail with no write; a placeholder 0 used to
+                            // reach the motor after HOLD.
                             self.trap(format!("line {ln}: to_int failed for {x}"));
-                            Ok(Val::I(0))
+                            Ok(Val::Missing)
                         } else { Ok(Val::I(x as i64)) }
                     }
                     _ => Err(format!("line {ln}: to_int needs dimensionless f64")),
@@ -1729,23 +1739,23 @@ impl<'a> Interp<'a> {
             ("+", Val::I(x), Val::I(y)) => {
                 match x.checked_add(*y) {
                     Some(z) if z >= i32::MIN as i64 && z <= i32::MAX as i64 => Ok(Val::I(z)),
-                    _ => { self.trap(format!("line {ln}: i32 overflow")); Ok(Val::I(0)) }
+                    _ => { self.trap(format!("line {ln}: i32 overflow")); Ok(Val::Missing) }
                 }
             }
             ("-", Val::I(x), Val::I(y)) => {
                 match x.checked_sub(*y) {
                     Some(z) if z >= i32::MIN as i64 && z <= i32::MAX as i64 => Ok(Val::I(z)),
-                    _ => { self.trap(format!("line {ln}: i32 overflow")); Ok(Val::I(0)) }
+                    _ => { self.trap(format!("line {ln}: i32 overflow")); Ok(Val::Missing) }
                 }
             }
             ("*", Val::I(x), Val::I(y)) => {
                 match x.checked_mul(*y) {
                     Some(z) if z >= i32::MIN as i64 && z <= i32::MAX as i64 => Ok(Val::I(z)),
-                    _ => { self.trap(format!("line {ln}: i32 overflow")); Ok(Val::I(0)) }
+                    _ => { self.trap(format!("line {ln}: i32 overflow")); Ok(Val::Missing) }
                 }
             }
             ("/", Val::I(x), Val::I(y)) => {
-                if *y == 0 { self.trap(format!("line {ln}: division by zero at runtime")); Ok(Val::I(0)) }
+                if *y == 0 { self.trap(format!("line {ln}: division by zero at runtime")); Ok(Val::Missing) }
                 else { Ok(Val::I(x / y)) }
             }
             (">", Val::F(x, _), Val::F(y, _)) => Ok(Val::B(x > y)),

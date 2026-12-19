@@ -139,18 +139,20 @@ impl Ctx {
         match v {
             Val::FJ(x, u, _, _) if u.is_empty() => {
                 if !x.is_finite() || x.fract() != 0.0 || x > i32::MAX as f64 || x < i32::MIN as f64 {
-                    self.trap(format!("line {line}: to_int failed for {x}")); Val::I(0)
+                    self.trap(format!("line {line}: to_int failed for {x}")); Val::Missing
                 } else { Val::I(x as i64) }
             }
             Val::F(x, u) if u.is_empty() => {
                 if !x.is_finite() || x.fract() != 0.0 || x > i32::MAX as f64 || x < i32::MIN as f64 {
-                    self.trap(format!("line {line}: to_int failed for {x}")); Val::I(0)
+                    self.trap(format!("line {line}: to_int failed for {x}")); Val::Missing
                 } else { Val::I(x as i64) }
             }
             _ => Val::Missing,
         }
     }
     pub fn guard(&mut self, joint: &str, v: Val, line: usize) -> Val {
+        // A-05 mirror: nothing is guarded after a trap.
+        if !self.alive { return Val::Missing; }
         let (x, ju) = match JOINTS.iter().find(|(n, _)| *n == joint) { Some((_, u)) => (v, *u), None => return Val::Missing };
         // D38.2 mirror: FJ readback carries its AI source joint.
         let value_origin: Option<String> = match &x { Val::FJ(_, _, o, _) => Some(o.clone()), _ => None };
@@ -217,6 +219,8 @@ impl Ctx {
         if value_origin.is_some() { Val::GuardedAi(x, joint.to_string(), ju.to_string()) } else { Val::Guarded(x, joint.to_string(), ju.to_string()) }
     }
     pub fn set_motor(&mut self, joint: &str, line: usize, v: Val) -> Result<(), String> {
+        // A-05 mirror: no motor changes after a trap.
+        if !self.alive { return Ok(()); }
         let origin = matches!(&v, Val::GuardedAi(..));
         match v {
             Val::Guarded(x, _, _) if x.is_nan() => Ok(()),
@@ -248,7 +252,7 @@ impl Ctx {
     }
     pub fn i32_op(&mut self, line: usize, op: &str, a: Val, b: Val) -> Val {
         let (x, y) = match (a, b) { (Val::I(x), Val::I(y)) => (x, y), _ => return Val::Missing };
-        if op == "/" && y == 0 { self.trap(format!("line {line}: division by zero at runtime")); return Val::I(0); }
+        if op == "/" && y == 0 { self.trap(format!("line {line}: division by zero at runtime")); return Val::Missing; }
         let r = match op {
             "+" => x.checked_add(y), "-" => x.checked_sub(y), "*" => x.checked_mul(y),
             "/" => if x == i64::MIN && y == -1 { None } else { Some(x / y) },
@@ -256,7 +260,7 @@ impl Ctx {
         };
         match r {
             Some(z) if z >= i32::MIN as i64 && z <= i32::MAX as i64 => Val::I(z),
-            _ => { self.trap(format!("line {line}: i32 overflow")); Val::I(0) }
+            _ => { self.trap(format!("line {line}: i32 overflow")); Val::Missing }
         }
     }
 }
