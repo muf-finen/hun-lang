@@ -58,6 +58,22 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   with exactly one reflex and no reflex parameters are unchanged; no `.hun`
   file in the repo changed outcome. To migrate, merge the reflex bodies into
   one reflex and read inputs with `sense(...)`.
+- **Breaking: names are block-scoped, keep one type, conditions are bool, and
+  bare sensor and proposal names are possibly Missing (D82).** These programs
+  compiled before and are now compile errors: a name declared with `let`
+  inside an `if`/`else` branch or a `for` body and used or assigned after it
+  (before, the gate typed it from the branch lowered last, so
+  `if true { let y = 2.0m } else { let y = 0.5rad }` passed as rad and sent a
+  metre value to a rad joint, audit A-01); a second `let` that changes a
+  name's type or unit, or that repeats a name from an enclosing block (the
+  interpreter and the `--compile` binary printed different values for it); a
+  `for` variable that reuses a visible name; an `if` condition or an
+  `&&`/`||` operand that is not `bool` (a non-bool counted as false); a bare
+  sensor name or `proposal_<joint>` read, compared, bound or printed outside
+  `present(...)` (it could be read in `main`, `think` and a `fn`, and printed
+  `Missing`). A same-block re-`let` with the same type still compiles. No
+  program, example or doc block in the repo changes outcome. The run-time unit
+  check in `guard` (A-25) stays as a backstop.
 - **`min_period:` counts from the release of the previous step's commands
   (D75).** Before, it ran from the start of one step to the start of the
   next, so a step slower than `min_period` let the next step through at
