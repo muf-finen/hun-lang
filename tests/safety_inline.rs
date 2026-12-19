@@ -1,0 +1,153 @@
+//! Inline mode: the host's control loop and the HUN rounds share one
+//! thread, so a step is a plain function call with no thread hop.
+//!
+//! `SafetyCore::run_inline` must decide exactly what `SafetyCore::open`
+//! decides. These tests drive both with the same inputs and compare the
+//! whole `StepReport` after accepted, rejected, missing-sensor, trapped
+//! and hold-zero rounds. New test file, appended to tests/ (owner
+//! approval for append-only new tests, D54/D55).
+
+use hun_interp::safety::{SafetyCore, StepInput, StepReport};
+
+const ARM3: &str = include_str!("../integrations/ros2/arm3.hun");
+
+const TRAPS_ON_GO: &str = "hun 0\nrobot r {\n  joints: a: rad\n  sensors: cmd0: rad, go: rad\n  limits: a: -3.0rad..3.0rad\n  ratelimits: a: 0.5rad\n  hold: keep\n  fn f(x: rad) -> rad {\n    return f(x)\n  }\n  reflex c() -> rad {\n    deadline 0.002s\n    if present(sense cmd0) { set a = guard(sense cmd0, a) }\n    if present(sense go) { let y = f(0.0rad) }\n    return 0.0rad\n  }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(0) }\n}\n";
+
+const HOLD_ZERO: &str = "hun 0\nrobot r {\n  joints: a: rad, b: rad\n  sensors: s: rad\n  limits: a: -3.0rad..3.0rad, b: -3.0rad..3.0rad\n  hold: zero\n  reflex c() -> rad {\n    deadline 0.002s\n    if present(sense s) { set a = guard(sense s, a) }\n    print(1)\n    return 0.0rad\n  }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { set b = guard(0.3rad, b) }\n}\n";
+
+fn sensed(input: StepInput) -> StepInput {
+    input.sense("q1", 0.0).sense("q2", 0.0).sense("q3", 0.0)
+}
+
+/// Run `inputs` through a worker controller and through inline mode and
+/// return both report lists.
+fn both(src: &str, seeds: &[(&str, f64)], inputs: &[StepInput]) -> (Vec<StepReport>, Vec<StepReport>) {
+    let core = SafetyCore::load(src).expect("loads");
+    let mut worker = core.open(seeds).expect("open");
+    let by_worker: Vec<StepReport> = inputs.iter().map(|i| worker.step(i)).collect();
+    let inline = core
+        .run_inline(seeds, |ctl| inputs.iter().map(|i| ctl.step(i)).collect::<Vec<_>>())
+        .expect("run_inline");
+    (by_worker, inline)
+}
+
+fn assert_same_reports(src_name: &str, worker: &[StepReport], inline: &[StepReport]) {
+    assert_eq!(worker.len(), inline.len());
+    for (i, (w, n)) in worker.iter().zip(inline).enumerate() {
+        assert_eq!(w, n, "{src_name} step {i}: inline report must equal the worker report");
+        for (a, b) in w.commands.iter().zip(&n.commands) {
+            assert_eq!(a.value.to_bits(), b.value.to_bits(), "{src_name} step {i}: exact bits");
+        }
+    }
+}
+
+#[test]
+fn inline_reports_equal_worker_reports_on_arm3() {
+    let inputs = vec![
+        sensed(StepInput::new().propose("j1", 0.1).propose("j2", -0.05)),
+        sensed(StepInput::new().propose("j1", 0.1 + 1.0 / 3.0 * 0.1)),
+        sensed(StepInput::new().propose("j1", 1.4)),
+        sensed(StepInput::new().propose("j3", 9.0)),
+        sensed(StepInput::new().propose("j2", f64::NAN)),
+        StepInput::new().propose("j1", 0.2).sense("q1", 0.0),
+        sensed(StepInput::new().propose("nope", 1.0)).sense("q2", f64::INFINITY),
+        sensed(StepInput::new()),
+    ];
+    let (w, n) = both(ARM3, &[("j1", 0.0), ("j2", 0.0), ("j3", 0.0)], &inputs);
+    assert_same_reports("arm3", &w, &n);
+}
+
+#[test]
+fn inline_reports_equal_worker_reports_through_a_trap() {
+    let inputs: Vec<StepInput> = (0..8)
+        .map(|i| {
+            let input = StepInput::new().sense("cmd0", 0.1 * i as f64);
+            if i >= 4 { input.sense("go", 0.0) } else { input }
+        })
+        .collect();
+    let (w, n) = both(TRAPS_ON_GO, &[("a", 0.0)], &inputs);
+    assert!(n.iter().any(|r| r.trap.is_some()), "the program must trap");
+    assert_same_reports("trap", &w, &n);
+}
+
+#[test]
+fn inline_reports_equal_worker_reports_with_hold_zero() {
+    let inputs = vec![
+        StepInput::new().sense("s", 0.7),
+        StepInput::new(),
+        StepInput::new().sense("s", -0.4),
+    ];
+    let (w, n) = both(HOLD_ZERO, &[], &inputs);
+    assert_same_reports("hold zero", &w, &n);
+}
+
+#[test]
+fn inline_refuses_the_same_seeds_as_open() {
+    let core = SafetyCore::load(ARM3).expect("loads");
+    for seeds in [
+        vec![("j1", 0.0), ("j2", 0.0)],
+        vec![("j1", 0.0), ("j2", 0.0), ("j3", 9.0)],
+        vec![("j1", 0.0), ("j1", 0.0), ("j2", 0.0), ("j3", 0.0)],
+        vec![("j1", 0.0), ("j2", 0.0), ("j3", 0.0), ("zz", 0.0)],
+    ] {
+        let by_open = core.open(&seeds).err().expect("open refuses").to_string();
+        let mut ran = false;
+        let by_inline = core.run_inline(&seeds, |_| ran = true).err().expect("run_inline refuses").to_string();
+        assert_eq!(by_open, by_inline, "seeds {seeds:?}");
+        assert!(!ran, "the body must not run when opening fails");
+    }
+}
+
+#[test]
+fn inline_body_borrows_caller_state_and_returns_its_value() {
+    let core = SafetyCore::load(ARM3).expect("loads");
+    let mut log: Vec<usize> = Vec::new();
+    let out = core
+        .run_inline(&[("j1", 0.0), ("j2", 0.0), ("j3", 0.0)], |ctl| {
+            let r = ctl.step(&sensed(StepInput::new().propose("j1", 0.1)));
+            log.push(r.commands.len());
+            assert_eq!(ctl.commands(), r.commands);
+            assert!(!ctl.is_held());
+            assert_eq!(ctl.joints().len(), 3);
+            "done"
+        })
+        .expect("run_inline");
+    assert_eq!(out, "done");
+    assert_eq!(log, vec![3]);
+}
+
+#[test]
+fn inline_reopen_matches_a_freshly_opened_worker_controller() {
+    // An inline host cannot leave its loop to call `open`, so it restarts
+    // from real state with `reopen`. After a trap, the reopened controller
+    // must decide exactly like a new worker controller opened at that pose.
+    let core = SafetyCore::load(TRAPS_ON_GO).expect("loads");
+    let after: Vec<StepInput> = (0..3).map(|i| StepInput::new().sense("cmd0", 0.9 + 0.2 * i as f64)).collect();
+    let mut fresh = core.open(&[("a", 0.7)]).expect("open");
+    let by_worker: Vec<StepReport> = after.iter().map(|i| fresh.step(i)).collect();
+    let by_inline = core
+        .run_inline(&[("a", 0.0)], |ctl| {
+            ctl.step(&StepInput::new().sense("cmd0", 0.3).sense("go", 0.0));
+            assert!(ctl.is_held(), "the program must trap first");
+            ctl.reopen(&[("a", 0.7)]).expect("reopen");
+            assert!(!ctl.is_held(), "a reopened controller is not held");
+            after.iter().map(|i| ctl.step(i)).collect::<Vec<_>>()
+        })
+        .expect("run_inline");
+    assert_same_reports("reopen", &by_worker, &by_inline);
+}
+
+#[test]
+fn inline_reopen_refuses_bad_seeds_and_keeps_the_old_controller() {
+    let core = SafetyCore::load(ARM3).expect("loads");
+    let bad = [("j1", 0.0), ("j2", 0.0), ("j3", 9.0)];
+    let by_open = core.open(&bad).err().expect("open refuses").to_string();
+    core.run_inline(&[("j1", 0.0), ("j2", 0.0), ("j3", 0.0)], |ctl| {
+        ctl.step(&sensed(StepInput::new().propose("j1", 0.1)));
+        let before = ctl.commands();
+        let err = ctl.reopen(&bad).err().expect("reopen refuses").to_string();
+        assert_eq!(err, by_open);
+        assert_eq!(ctl.commands(), before, "a refused reopen leaves the controller as it was");
+    })
+    .expect("run_inline");
+}

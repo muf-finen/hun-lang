@@ -12,10 +12,14 @@ same command prints the same counts. Only the timing table changes between machi
 
 ```sh
 cargo run --release --example cube_robot -- --seeds 50
-cargo test --test cube_robot_demo
+cargo run --release --example cube_robot -- --seeds 50 --inline
+cargo test --test cube_robot_demo --test cube_robot_inline
 ```
 
-`--seeds` defaults to 20. The test file runs a smaller version (2 seeds per
+`--seeds` defaults to 20. `--inline` runs the HUN arm through
+`SafetyCore::run_inline` instead of the worker controller (see the timing
+section). Every outcome count is the same in both modes. The timing
+columns and the deadline-overrun count change from run to run. The test file runs a smaller version (2 seeds per
 scenario, plus 500 clean plans through the planner with no guard).
 
 ## The simulated robot
@@ -115,14 +119,40 @@ commit 32f7f38 plus this demo, on a 4-core Intel Xeon at 2.30 GHz.
 
 ### Time inside the guard per waypoint check
 
-| arm | checks | p50 | p99 | max |
-|---|---|---|---|---|
-| rust_guard | 147,508 | 80 ns | 195 ns | 37 µs |
-| hun | 147,521 | 135 µs | 250 µs | 3.29 ms |
+Twelve runs of `--seeds 50` on the same VM (4-core Xeon, 2.3 GHz), after the
+speed-ups in #84: six with the worker controller and six with `--inline`.
+Each run also times two floors with the same number of samples and no HUN
+work: a round trip to a waiting thread over a channel, and a fixed 3 µs loop
+of arithmetic on one thread. The table gives the range over the runs.
 
-The waypoint period is 2 ms and the mean plan is 289 waypoints, so the HUN plan
-check alone takes about 40 ms before the robot moves. Over all runs the HUN
-reflex missed its 2 ms deadline twice (it traps after 10 misses in a row).
+| arm | p50 | p99 | p99.9 | max | checks over 2 ms |
+|---|---|---|---|---|---|
+| rust_guard | 74–93 ns | 155–242 ns | 1.4–2.9 µs | 22 µs–1.15 ms | 0 |
+| hun, worker controller | 81–89 µs | 155–198 µs | 298–866 µs | 2.50–4.78 ms | 2–26 |
+| hun, `--inline` | 34 µs | 81–100 µs | 168–227 µs | 2.00–4.10 ms | 0–7 |
+| floor: thread round trip | 21–24 µs | 41–50 µs | 58–160 µs | 0.49–4.42 ms | 0–4 |
+| floor: busy loop | 3.1 µs | 3.2–3.7 µs | 17–33 µs | 0.16–2.76 ms | 0–1 |
+
+Each row is about 147,500 checks or samples per run (147,508 for the Rust
+guard, 147,521 for the others).
+
+Where the time goes, from a profile of the worker path: about 30–40 µs of
+the HUN check is the interpreter, and about 22 µs is the hop to the
+controller's worker thread and back (the round-trip floor). Inline mode
+removes the hop, so its p50 is about the interpreter alone. It also cuts
+p99 and p99.9 to about half.
+
+The worst case is set by this machine. The 3 µs busy loop, with no
+allocation and no threads, spiked to 2.76 ms in one run, and a bare thread
+round trip to 4.42 ms. No arm here can promise every check under 2 ms on
+this VM. The count of checks over 2 ms moves with the machine too: the two
+modes' ranges overlap (2–26 and 0–7), so these runs don't show that inline
+mode lowers it. The longest inline check stayed under 2 ms in one run of six.
+
+The waypoint period is 2 ms and the mean plan is 289 waypoints, so the HUN
+plan check takes about 10–25 ms before the robot moves. Over a run the HUN
+reflex missed its 2 ms deadline 0–5 times in total; it traps only after 10
+misses in a row, and none of these runs trapped.
 
 ## What these numbers show
 
@@ -144,10 +174,9 @@ reflex missed its 2 ms deadline twice (it traps after 10 misses in a row).
 - With high encoder noise, the 0.05 rad alignment tolerance stops every clean
   run in both guards. The tolerance is a tuning choice, and these numbers come
   from one choice.
-- HUN is roughly 1,700 times slower per check than the Rust guard here (p50),
-  and its worst check went past the 2 ms period. I have not measured how much
-  of that is interpretation and how much is the hop to the controller's worker
-  thread, so this demo can't tell you where the time goes.
+- HUN is roughly 400 times slower per check than the Rust guard in inline
+  mode (p50), and about 1,000 times in worker mode. On this VM its worst
+  check went past the 2 ms period in both modes. So did a plain busy loop.
 - HUN sees a simultaneous move one waypoint later than the Rust guard while
   monitoring. D53 stops an AI value for one joint from steering a check on
   another joint, so the HUN program checks neighbours with sensor readings
