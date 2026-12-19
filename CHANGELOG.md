@@ -6,6 +6,74 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 ## [Unreleased]
 
 ### Changed
+- **Breaking: a value that mixes two different AI origins drives no joint
+  (D78, audit A-04, A-06, A-07).** Before, arithmetic on the readbacks of
+  two AI-commanded joints (`a - b`) gave a plain value, so
+  `set c = guard(a - b, c)` moved a joint no AI value was proposed for, and
+  `unwrap_untrusted(proposal_a) + (b - b)` guarded `a` as plain, after which
+  `a` could drive any joint. Now the mix carries both origins and `guard`
+  rejects it for every joint, the source joints included, with a reason
+  that names both (`value mixes the AI origins of joints 'a' and 'b'`). When
+  the HIR path sees both AI sets (same block), it is a compile error instead.
+  Also, a `set` with a plain value whose bits equal the AI value the joint
+  already holds now keeps the joint's AI origin; before, it cleared it, so
+  a loop that guessed the value could copy an AI target to another joint.
+  Programs that change: only those that guard such a mix (they now reject
+  or fail to compile) and those that re-set a joint to its AI value's exact
+  bits and then guard its readback for another joint (now rejected). No
+  `.hun` file in the repo, the examples or the safety suites changes
+  outcome. The `--compile` binary does the same.
+- **Breaking: prefix `!` is a logical NOT (D79, audit A-03).** Before, the
+  parser read `!` and dropped it, so `!x` meant `x`: `if !present(sense f)
+  { stop }` stopped on every good reading and never on a missing one, and
+  an interlock written `if !(sense force > 5.0N) { move }` moved only when
+  the force was above 5 N. Now `!` negates a bool, and `!` on anything
+  else (`!1.0rad`, `!0`, a possibly Missing value) is a compile error.
+  `!present(x)` does not let the program read `x` in either branch. The
+  programs that change are exactly those that use `!` (not `!=`): one whose
+  operand is a bool now takes the other branch or prints the other value,
+  and one whose operand is not a bool no longer compiles. No `.hun` file,
+  example or test in the repo used `!`; all 182 `.hun` files give the same
+  `--check`, run and `--fmt` result as before. `--fmt` prints `!`, and
+  `--compile` builds the same NOT. `scripts/diff_fuzz.py` adds 40 programs
+  that use `!` (`--not-cases`) and two D53 shapes that steer through it;
+  the programs it made before for a given seed are unchanged.
+- **Breaking: each `fn` needs its own name (D80).** A program that declares
+  two `fn` with the same name, or a `fn` named like a builtin call (`sense`,
+  `present`, `ai`, `guard`, `guarded_ok`, `overruns`, `unwrap_untrusted`,
+  `to_int`, `isfinite`, `to_rad`, `to_deg`, `to_m`, `to_mm`, `print`), no
+  longer compiles; the error names the line of each declaration. Before, the
+  effect check read the last of two same-named fns and the interpreter ran
+  the first, so `think` could set a motor through a fn (audit A-02), and a
+  fn named like a builtin never ran. Programs with unique fn names, and fns
+  named like a joint, sensor, reflex or think, are unchanged.
+- **Breaking: a robot with more than one `reflex`, or a reflex with
+  parameters, no longer compiles (D81).** Before, only the first reflex ran:
+  every later reflex compiled, passed `--check` and `--compile`, and never
+  executed, so a safety stop written in it did nothing. A reflex parameter
+  compiled and trapped as soon as the reflex read it, because nothing binds
+  it. Now both are compile errors (`only one reflex is supported`,
+  `must not have parameters`) in the CLI, `--check`, `--compile`,
+  `run_source`, `Session::open`, `SafetyCore::load` and the C ABI. Programs
+  with exactly one reflex and no reflex parameters are unchanged; no `.hun`
+  file in the repo changed outcome. To migrate, merge the reflex bodies into
+  one reflex and read inputs with `sense(...)`.
+- **Breaking: names are block-scoped, keep one type, conditions are bool, and
+  bare sensor and proposal names are possibly Missing (D82).** These programs
+  compiled before and are now compile errors: a name declared with `let`
+  inside an `if`/`else` branch or a `for` body and used or assigned after it
+  (before, the gate typed it from the branch lowered last, so
+  `if true { let y = 2.0m } else { let y = 0.5rad }` passed as rad and sent a
+  metre value to a rad joint, audit A-01); a second `let` that changes a
+  name's type or unit, or that repeats a name from an enclosing block (the
+  interpreter and the `--compile` binary printed different values for it); a
+  `for` variable that reuses a visible name; an `if` condition or an
+  `&&`/`||` operand that is not `bool` (a non-bool counted as false); a bare
+  sensor name or `proposal_<joint>` read, compared, bound or printed outside
+  `present(...)` (it could be read in `main`, `think` and a `fn`, and printed
+  `Missing`). A same-block re-`let` with the same type still compiles. No
+  program, example or doc block in the repo changes outcome. The run-time unit
+  check in `guard` (A-25) stays as a backstop.
 - **`min_period:` counts from the release of the previous step's commands
   (D75).** Before, it ran from the start of one step to the start of the
   next, so a step slower than `min_period` let the next step through at
@@ -151,6 +219,14 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   catches the v0.9.0 S5 bug, which the older oracles did not.
 
 ### Fixed
+- **`--fmt` keeps the parentheses that change an expression's meaning.**
+  It printed every operator without parentheses, so `(1 + 2) * 3` came
+  back as `1 + 2 * 3`, `a - (b - c)` as `a - b - c` and `-(a + b)` as
+  `-a + b`; running a formatted program could command a different motor
+  value. It now adds parentheses wherever precedence or left-to-right
+  grouping needs them, prefix `!` included. `tests/fmt_parens.rs` re-parses formatted
+  output, including 2,000 random expressions, and checks that the tree is
+  unchanged.
 - **A trap no longer lets the statement it happened in command a motor
   (audit A-05).** `to_int` on a value that is not a whole i32, i32
   overflow and integer division by zero trapped but returned 0, so the

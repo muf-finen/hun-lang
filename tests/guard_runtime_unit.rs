@@ -55,15 +55,21 @@ fn wrong_unit_programs() -> Vec<(&'static str, String)> {
 fn a_value_in_the_wrong_unit_never_reaches_a_motor() {
     for (name, src) in wrong_unit_programs() {
         let o = run_source(&src, 0, &HashMap::new(), &HashMap::new());
-        assert_eq!(o.outcome, "trap", "{name}: {o:?}");
-        assert!(o.trap.as_deref().unwrap_or("").contains("unit"), "{name}: trap reason must name the unit: {:?}", o.trap);
+        // Since D82 the compile gate refuses these programs (the name is
+        // out of scope after its branch). The run-time unit check stays as
+        // defence in depth for any shape the gate still misses.
+        match o.outcome.as_str() {
+            "compile_error" => assert!(o.error.as_deref().unwrap_or("").contains("y"), "{name}: compile error must name the variable: {:?}", o.error),
+            "trap" => assert!(o.trap.as_deref().unwrap_or("").contains("unit"), "{name}: trap reason must name the unit: {:?}", o.trap),
+            other => panic!("{name}: a wrong-unit value must be a compile error or a trap, got {other}: {o:?}"),
+        }
         assert!(o.motors.get("shoulder").is_none(), "{name}: shoulder must not be commanded: {o:?}");
     }
 }
 
 #[test]
 fn the_right_unit_still_runs() {
-    let o = run_source(&prog("if true { let y = 2.0rad } else { let y = 0.5rad }\n    set shoulder = guard(y, shoulder)\n    set grip = guard(0.05m, grip)", ""), 0, &HashMap::new(), &HashMap::new());
+    let o = run_source(&prog("let y = 0.5rad\n    if true { y = 2.0rad }\n    set shoulder = guard(y, shoulder)\n    set grip = guard(0.05m, grip)", ""), 0, &HashMap::new(), &HashMap::new());
     assert_eq!(o.outcome, "ok", "{o:?}");
     assert_eq!(o.motors.get("shoulder").map(String::as_str), Some("2.00rad"), "{o:?}");
     assert_eq!(o.motors.get("grip").map(String::as_str), Some("0.05m"), "{o:?}");
@@ -91,10 +97,15 @@ fn compiled_binary_checks_the_unit_like_the_interpreter() {
         let rs = f.with_extension("rs");
         let bin = f.with_extension("bin");
         let (crc, ctext) = sh(exe, &[f.to_str().unwrap(), "--compile", rs.to_str().unwrap()]);
-        assert_eq!(crc, 0, "{name}: --compile: {ctext}");
-        let r = Command::new(&rustc).args(["-O", rs.to_str().unwrap(), "-o", bin.to_str().unwrap()]).output().expect("rustc");
         let args = [f.to_str().unwrap(), "--rounds", "0", "--json"];
         let (irc, iout) = sh(exe, &args);
+        // Since D82 both engines refuse these programs at compile time.
+        if crc == 2 {
+            assert_eq!(irc, 2, "{name}: --compile refused it, so the interpreter must too: {iout}");
+            continue;
+        }
+        assert_eq!(crc, 0, "{name}: --compile: {ctext}");
+        let r = Command::new(&rustc).args(["-O", rs.to_str().unwrap(), "-o", bin.to_str().unwrap()]).output().expect("rustc");
         assert_eq!(irc, 4, "{name}: interpreter must trap: {iout}");
         if !r.status.success() {
             let err = String::from_utf8_lossy(&r.stderr);

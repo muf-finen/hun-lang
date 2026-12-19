@@ -1,0 +1,14 @@
+hun 0
+robot r {
+  joints: a: rad
+  sensors: f: N
+  limits: a: -1.0rad..1.0rad
+  reflex c() -> rad { deadline 0.002s
+    return 0.0rad }
+  think t() -> dimensionless { deadline 0.1s
+    return 0.0 }
+  main {
+    print(f)
+    if f > 1.0N { set a = guard(0.9rad, a) }
+  }
+}

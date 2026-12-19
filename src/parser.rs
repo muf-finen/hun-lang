@@ -11,6 +11,7 @@ pub enum Expr {
     Bin(&'static str, Box<Expr>, Box<Expr>, usize),
     Call(String, Vec<Expr>, usize), // sense/present/ai/guard/unwrap_untrusted/to_int/print/fn...
     Index(String, Box<Expr>, usize), // joint[i] / name[i]
+    Not(Box<Expr>, usize),           // D79: prefix `!`, bool -> bool
 }
 
 #[derive(Debug, Clone)]
@@ -101,6 +102,7 @@ fn expr_depth(e: &Expr) -> usize {
             }
             Expr::Call(_, args, _) => stack.extend(args.iter().map(|a| (a, d + 1))),
             Expr::Index(_, i, _) => stack.push((i, d + 1)),
+            Expr::Not(x, _) => stack.push((x, d + 1)),
             Expr::Num(..) | Expr::StrLit(..) | Expr::Var(..) => {}
         }
     }
@@ -410,11 +412,12 @@ impl<'a> P<'a> {
             return Ok(Expr::Bin("*", Box::new(Expr::Num(-1.0, String::new(), true, ln)), Box::new(e), ln));
         }
         if self.eat_sym("!") {
-            // `!` only meaningful before present(...) in old style; parse as not-call marker via Bin("!", .., 0)
+            // D79: logical NOT. Before D79 the `!` was read and dropped,
+            // so `!x` meant `x` (audit A-03). The operand must be bool;
+            // the HIR gate rejects anything else.
             let ln = self.line();
             let e = self.parse_unary()?;
-            let _ = ln;
-            return Ok(e);
+            return Ok(Expr::Not(Box::new(e), ln));
         }
         self.parse_atom()
     }
@@ -605,6 +608,21 @@ pub fn parse(src: &str) -> Result<Program, String> {
             // fn has no deadline; parse like func but allow no deadline stmt
             let ln = p.line();
             let (name, _) = p.ident()?;
+            // D80: one name, one fn. The effect check, the call typing,
+            // the interpreter and the compiled binary must all mean the
+            // same body, so a second fn with the same name, or a fn named
+            // like a builtin (the builtin always wins the call), is refused.
+            if let Some(first) = robot.fns.iter().find(|f| f.name == name) {
+                return Err(format!(
+                    "line {ln}: duplicate fn '{name}': already declared at line {} (D80: each fn needs its own name)",
+                    first.line
+                ));
+            }
+            if crate::hir::BUILTIN_CALLS.contains(&name.as_str()) {
+                return Err(format!(
+                    "line {ln}: fn '{name}' uses the name of a builtin; a call to '{name}' always runs the builtin, so rename the fn (D80)"
+                ));
+            }
             p.expect_sym("(")?;
             let mut params = Vec::new();
             let mut param_tys = Vec::new();
@@ -650,9 +668,10 @@ pub fn parse(src: &str) -> Result<Program, String> {
 /// B84 (Phase D): canonical reprint of a parsed program. Lossy by design
 /// in exactly three ways, all semantics-preserving: comments and original
 /// spacing are dropped, numeric literals are re-rendered from their f64
-/// value, and unary minus (parsed as Bin("*", -1, e)) prints back as a
-/// plain product. Everything the checker/HIR can observe (declared types,
-/// ratelimits, hold mode, deadlines, structure) is preserved verbatim.
+/// value, and parentheses are reprinted only where precedence needs them.
+/// Everything the checker/HIR can observe (declared types, ratelimits,
+/// hold mode, deadlines, structure, every expression tree) is preserved;
+/// tests/fmt_parens.rs checks that re-parsing the output gives the same tree.
 pub fn format_program(p: &Program) -> String {
     fn num(v: f64, unit: &str, is_int: bool) -> String {
         if v.is_nan() {
@@ -669,6 +688,54 @@ pub fn format_program(p: &Program) -> String {
             format!("{v}{unit}")
         }
     }
+    /// Binding strength of an operator, as the parser climbs it:
+    /// `||` < `&&` < comparisons < `+ -` < `* /` < prefix `-` and `!`.
+    fn prec(op: &str) -> u8 {
+        match op {
+            "||" => 1,
+            "&&" => 2,
+            ">" | "<" | ">=" | "<=" | "==" | "!=" => 3,
+            "+" | "-" => 4,
+            "*" | "/" => 5,
+            _ => 6,
+        }
+    }
+    /// Unary minus parses to Bin("*", -1, e). Printing that back literally
+    /// re-parses as (-1) * 1 * e each round (not idempotent), so it prints
+    /// as the prefix form `-e`; this returns the operand when `e` is one.
+    fn neg_operand(e: &Expr) -> Option<&Expr> {
+        if let Expr::Bin("*", l, r, _) = e {
+            if let Expr::Num(v, u, i, _) = &**l {
+                if *v == -1.0 && u.is_empty() && *i {
+                    return Some(r);
+                }
+            }
+        }
+        None
+    }
+    /// How tightly `e` binds when printed: 7 for anything that is not an
+    /// operator (atoms, calls, indexing), 6 for prefix `-` and `!`.
+    fn strength(e: &Expr) -> u8 {
+        match e {
+            Expr::Bin(op, ..) => if neg_operand(e).is_some() { 6 } else { prec(op) },
+            Expr::Not(..) => 6,
+            _ => 7,
+        }
+    }
+    /// Print `e`, in parentheses when it binds less tightly than `min`.
+    fn sub(e: &Expr, min: u8, out: &mut String) {
+        if strength(e) < min {
+            out.push('(');
+            expr(e, out);
+            out.push(')');
+        } else {
+            expr(e, out);
+        }
+    }
+    // Every binary operator is left-associative, so the left operand needs
+    // parentheses only when it binds less tightly than the operator, and
+    // the right operand also when it binds equally (`a - (b - c)`).
+    // Without this, `(1 + 2) * 3` printed as `1 + 2 * 3` (audit follow-up).
     fn expr(e: &Expr, out: &mut String) {
         match e {
             Expr::Num(v, u, i, _) => out.push_str(&num(*v, u, *i)),
@@ -685,21 +752,15 @@ pub fn format_program(p: &Program) -> String {
             }
             Expr::Var(n, _) => out.push_str(n),
             Expr::Bin(op, l, r, _) => {
-                // Unary minus parses to Bin("*", -1, e); printing that back
-                // literally re-parses as (-1) * 1 * e each round (not
-                // idempotent), so fold it to the unary form `-e`.
-                if *op == "*" {
-                    if let Expr::Num(v, u, i, _) = &**l {
-                        if *v == -1.0 && u.is_empty() && *i {
-                            out.push('-');
-                            expr(r, out);
-                            return;
-                        }
-                    }
+                if let Some(x) = neg_operand(e) {
+                    out.push('-');
+                    sub(x, 6, out);
+                    return;
                 }
-                expr(l, out);
+                let p = prec(op);
+                sub(l, p, out);
                 out.push_str(&format!(" {op} "));
-                expr(r, out);
+                sub(r, p + 1, out);
             }
             Expr::Call(n, args, _) if n == "sense" && args.len() == 1 => {
                 // SPEC form is `sense <sensor>` (no parens); sense(x) does not parse.
@@ -720,6 +781,12 @@ pub fn format_program(p: &Program) -> String {
                 out.push('[');
                 expr(idx, out);
                 out.push(']');
+            }
+            Expr::Not(x, _) => {
+                // D79: `!` binds like prefix `-`, tighter than every binary
+                // operator, so a binary operand needs its parentheses back.
+                out.push('!');
+                sub(x, 6, out);
             }
         }
     }
