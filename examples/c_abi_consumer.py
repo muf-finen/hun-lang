@@ -2,7 +2,8 @@
 
 Loads the cdylib built by `cargo build --release`, calls hun_run_json
 exactly as a C host would, and asserts schema-v1 outcomes for the
-verified examples. Also exercises hun_free_string / exit-code mapping.
+verified examples. Every string hun_run_json returns is released with
+hun_free_string, as a C host must do. Also exercises the exit-code mapping.
 
 Usage: .venv\\Scripts\\python examples\\c_abi_consumer.py
 """
@@ -19,7 +20,9 @@ if lib_path is None:
     raise SystemExit(f"cdylib not built; run: cargo build --release (looked in {CANDIDATES})")
 
 lib = ctypes.CDLL(lib_path)
-lib.hun_run_json.restype = ctypes.c_char_p
+# c_void_p, not c_char_p: ctypes would copy a c_char_p result into a
+# Python bytes object and drop the pointer, so it could never be freed.
+lib.hun_run_json.restype = ctypes.c_void_p
 lib.hun_run_json.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_char_p]
 lib.hun_free_string.argtypes = [ctypes.c_void_p]
 lib.hun_exit_code_for_outcome.restype = ctypes.c_int
@@ -29,10 +32,12 @@ lib.hun_exit_code_for_outcome.argtypes = [ctypes.c_char_p]
 def run(src_path: str, rounds: int, ai_kv: str | None):
     src = open(src_path, encoding="utf-8").read()
     ai_b = ai_kv.encode() if ai_kv else None
-    raw = lib.hun_run_json(src.encode(), rounds, ai_b, None)
-    assert raw, "hun_run_json returned NULL"
-    text = raw.decode()
-    lib.hun_free_string(ctypes.cast(raw, ctypes.c_void_p)) if False else None
+    ptr = lib.hun_run_json(src.encode(), rounds, ai_b, None)
+    assert ptr, "hun_run_json returned NULL"
+    try:
+        text = ctypes.string_at(ptr).decode()
+    finally:
+        lib.hun_free_string(ptr)
     return json.loads(text)
 
 

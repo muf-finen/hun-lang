@@ -18,8 +18,8 @@ exit code: `0` = ok, `2` = compile_error, `3` = at least one reject in this run,
 | Flag | Meaning | Example |
 |---|---|---|
 | `--rounds N` | number of think→reflex rounds after `main` (default 1; `0` = run main only) | `--rounds 3` |
-| `--sensor NAME=VALUE` | sensor NAME has the value VALUE (a bare number without a unit); repeatable. `nan` and `inf` are accepted and mean the reading is missing (D76) | `--sensor force0=9.5` |
-| `--ai JOINT=VALUE` | an AI proposal for that joint (a bare number; repeating the same JOINT = the last one wins) | `--ai shoulder=0.5` |
+| `--sensor NAME=VALUE` | sensor NAME has the value VALUE (a bare number without a unit); repeatable. `nan`, `inf` and `-inf` are accepted and mean the reading is missing (D76) | `--sensor force0=9.5` |
+| `--ai JOINT=VALUE` | an AI proposal for that joint (a bare number; repeating the same JOINT = the last one wins). `nan`, `inf` and `-inf` are accepted and are rejected by `guard` | `--ai shoulder=0.5` |
 | `--json` | print one line of JSON, schema v1, instead of text (same exit code) | `--json` |
 | `--check` | check only (parse + HIR gate) without running; pass prints `CHECK OK` rc 0, fail prints `COMPILE_ERROR` rc 2 | `--check` |
 | `--fmt` | reprint the program in the standard format; does not run, no gate beyond parsing | `--fmt` |

@@ -9,8 +9,10 @@ on:
         description: 'Tag to release (e.g. v0.1.0)'
         required: true
 
+# Read-only by default. Only the release job, which publishes the
+# GitHub Release and its assets, gets write access.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   gate:
@@ -92,6 +94,8 @@ jobs:
   release:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:

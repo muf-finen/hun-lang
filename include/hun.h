@@ -12,7 +12,10 @@ extern "C" {
 
 /* Run HUN source; returns a NUL-terminated JSON string (schema v1).
  * Caller owns it and must release with hun_free_string().
- * ai_kv / sensor_kv: "name=value,name=value" or NULL.
+ * ai_kv / sensor_kv: "name=value,name=value" or NULL. A value that is
+ * not a number is dropped. A value that reads as NaN or infinite, in any
+ * spelling ("nan", "-nan", "NaN", "inf", "Infinity", "1e999", ...), is
+ * an AI proposal that guard rejects, or a missing sensor reading (D76).
  * Never returns NULL except on allocation failure inside CString::new
  * (invalid interior NUL in generated JSON, which cannot occur). */
 char *hun_run_json(const char *source, int rounds,

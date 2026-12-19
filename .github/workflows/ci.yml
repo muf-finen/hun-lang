@@ -6,6 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+# No job here writes to the repository; the token only needs to read it.
+permissions:
+  contents: read
+
 jobs:
   safety-gates:
     runs-on: windows-latest
@@ -18,8 +22,23 @@ jobs:
         run: python scripts/gate_extra.py
       - name: Build interpreter
         run: cargo build --release
+      # --no-fail-fast runs every test binary, so one failure does not
+      # hide the others. The full log goes to a file; the step prints the
+      # last 12 lines as before and, on failure, the whole log. The exit
+      # code is cargo's: $LASTEXITCODE is set only by native commands, so
+      # Tee-Object/Select-Object do not change it, and it is read right
+      # after the pipeline.
       - name: Library tests (cargo test)
-        run: cargo test --release 2>&1 | Select-Object -Last 12
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP "cargo-test.log"
+          cargo test --release --no-fail-fast 2>&1 | Tee-Object -FilePath $log | Select-Object -Last 12
+          $rc = $LASTEXITCODE
+          if ($rc -ne 0) {
+            Write-Host "cargo test failed (rc=$rc). Full log:"
+            Get-Content -LiteralPath $log
+            exit $rc
+          }
+          exit 0
         shell: pwsh
       - name: Fuzz smoke (seeded, 300 cases, no panic/crash allowed)
         shell: pwsh
@@ -27,15 +46,23 @@ jobs:
           python scripts/fuzz-smoke.py --cases 300
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           exit 0
+      # A dangerous file passes only with a controlled refusal
+      # (2 compile_error, 3 reject, 4 trap); a panic (101), an unreadable
+      # file (66) or a usage error (64) fails. Each folder must hold the
+      # expected number of files, so an empty folder cannot pass.
       - name: Dangerous suites must be rejected (20 + 20)
         shell: pwsh
         run: |
           $exe = "target\release\hun-interp.exe"
           $fail = 0
-          foreach ($dir in @("safety-tests\danger","safety-tests-v2\danger")) {
-            foreach ($f in (Get-ChildItem "$dir\*.hun")) {
+          $want = [ordered]@{ "safety-tests\danger" = 20; "safety-tests-v2\danger" = 20 }
+          foreach ($dir in $want.Keys) {
+            $files = @(Get-ChildItem "$dir\*.hun")
+            if ($files.Count -ne $want[$dir]) { Write-Host "WRONG FILE COUNT: $dir has $($files.Count) .hun files, expected $($want[$dir])"; $fail = $fail + 1 }
+            foreach ($f in $files) {
               & $exe $f.FullName *> $null
-              if ($LASTEXITCODE -eq 0) { Write-Host "NOT REJECTED: $($f.FullName)"; $fail = $fail + 1 }
+              $rc = $LASTEXITCODE
+              if (@(2, 3, 4) -notcontains $rc) { Write-Host "NOT REJECTED (rc=$rc): $($f.FullName)"; $fail = $fail + 1 }
             }
           }
           if ($fail -gt 0) { exit 1 }
@@ -46,14 +73,30 @@ jobs:
         run: |
           $exe = "target\release\hun-interp.exe"
           $fail = 0
-          foreach ($dir in @("safety-tests\safe","safety-tests-v2\safe")) {
-            foreach ($f in (Get-ChildItem "$dir\*.hun")) {
+          $want = [ordered]@{ "safety-tests\safe" = 10; "safety-tests-v2\safe" = 10 }
+          foreach ($dir in $want.Keys) {
+            $files = @(Get-ChildItem "$dir\*.hun")
+            if ($files.Count -ne $want[$dir]) { Write-Host "WRONG FILE COUNT: $dir has $($files.Count) .hun files, expected $($want[$dir])"; $fail = $fail + 1 }
+            foreach ($f in $files) {
               & $exe $f.FullName *> $null
               if ($LASTEXITCODE -ne 0) { Write-Host "SAFE REJECTED: $($f.FullName)"; $fail = $fail + 1 }
             }
           }
           if ($fail -gt 0) { exit 1 }
           Write-Host "safe suites: all run"
+          exit 0
+      # The exact check gate.cmd and gate.sh run (expected outcome kind
+      # AND exit code per file), now on Windows too. gate.cmd itself cannot
+      # run on a runner: it requires the project-local .cargo toolchain.
+      # The output must also report all 60 files, so a missing suite fails.
+      - name: Safety suites vs expected (scripts/gate_suites.py, as in gate.cmd)
+        shell: pwsh
+        run: |
+          $out = python scripts\gate_suites.py target\release\hun-interp.exe 2>&1 | Out-String
+          $rc = $LASTEXITCODE
+          Write-Host $out
+          if ($rc -ne 0) { exit $rc }
+          if ($out -notmatch "gate suites: 60/60 files match expected") { Write-Host "expected 60/60 files checked"; exit 1 }
           exit 0
       - name: README example
         shell: pwsh
@@ -113,7 +156,11 @@ jobs:
         run: |
           python -m venv .venv-ci
           .\.venv-ci\Scripts\python -m pip install --upgrade pip
-          .\.venv-ci\Scripts\python -m pip install mujoco pillow
+          # Top-level packages pinned to what CI resolved in run
+          # 50436853368 (main, 2026-12-19). Their dependencies (numpy,
+          # glfw, pyopengl, websockets, mujoco-core/studio) still resolve
+          # freely.
+          .\.venv-ci\Scripts\python -m pip install mujoco==4.2.0 pillow==13.0.0
           .\.venv-ci\Scripts\python -c "import mujoco; print('mujoco', mujoco.__version__)"
       - name: Friction-only pick must lift (headless, GRASP=friction)
         shell: pwsh
@@ -167,6 +214,12 @@ jobs:
         run: bash scripts/gate.sh
       - name: Docs never claim more tests than exist (scripts/check_docs.py)
         run: python3 scripts/check_docs.py --count-tests
+      # The byte-mutation smoke on Windows almost never gets past the
+      # lexer (300 cases: 171 not UTF-8, 129 compile errors, 0 run). The
+      # grammar cases build valid-looking programs, so some run. --min-ran 1
+      # fails the step if no case ran a program (ok/reject/trap).
+      - name: Fuzz smoke with grammar cases (must run programs)
+        run: python3 scripts/fuzz-smoke.py --cases 300 --grammar 200 --min-ran 1 --exe target/release/hun-interp
 
   # D62: ROS 2 safety node demo, without ROS. Bridge crate tests, the
   # offline 230-tick run with its safety checks, and the rclpy nodes
@@ -189,6 +242,9 @@ jobs:
       # difference, and against a narrower limit with the right ones.
       - name: Audit log and replay (#58)
         run: python3 integrations/ros2/tests/test_audit_log.py
+      # A-09: AI-controlled JointState names never reach the line protocol.
+      - name: AI names cannot inject bridge requests (A-09)
+        run: python3 integrations/ros2/tests/test_name_injection.py
 
   m5-differential-linux:
     runs-on: ubuntu-latest
