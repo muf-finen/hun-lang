@@ -6,6 +6,9 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 ## [Unreleased]
 
 Breaking:
+- A number literal that is not zero but is too small for a 64-bit float,
+  such as `1e-400rad`, is a compile error (D93). Before, it became 0 without
+  a word, so `guard(1e-400rad, a)` commanded 0rad with outcome `ok`.
 - A `limits` row with an infinite bound, written as `inf` or reached by
   overflow such as `1e309rad`, is a compile error (D84). Before, it
   compiled and `guard` accepted every finite value for that joint. Found
@@ -22,6 +25,9 @@ Breaking:
   the v0.11.0 audit (F06, F07, F16).
 
 ### Added
+- Printed output is capped at 1 MiB per run and per `Session` step (D88).
+  A program that prints more traps with HOLD; before, a print loop could
+  grow the host's memory until it ran out, which aborts a C ABI host.
 - Every C ABI reply has an `unknown_inputs` list: the `ai_kv` and
   `sensor_kv` names the program does not declare, as the typed API's
   `StepReport::unknown_inputs` lists them. The CLI and compiled binaries

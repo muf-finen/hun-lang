@@ -118,6 +118,12 @@ pub fn lex(src: &str) -> Result<Vec<Token>, String> {
                 }
             }
             let v: f64 = num_text.parse().map_err(|_| format!("line {start_line}: bad number '{num_text}'"))?;
+            // D93: a literal with a nonzero digit before its exponent that
+            // parses to 0 underflowed (`1e-400`); it is not the 0 it reads as.
+            let mantissa = num_text.split(['e', 'E']).next().unwrap_or("");
+            if v == 0.0 && mantissa.chars().any(|d| ('1'..='9').contains(&d)) {
+                return Err(format!("line {start_line}: number literal '{num_text}' is too small for a 64-bit float and would become 0; write 0 or a larger value (SPEC §3, D93)"));
+            }
             let is_int_text = !has_dot && !has_exp;
             out.push(Token { tok: Tok::Num(v, unit, is_int_text), line: start_line, col: start_col });
             continue;
