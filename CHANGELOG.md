@@ -60,6 +60,16 @@ Breaking:
 - `--compile` writes deadlines as float literals, so a whole-number
   deadline such as `deadline 1.0s` no longer produces Rust that rustc
   refuses (D94).
+- C ABI (H-11): a panic caught inside `hun_run_json` after the program
+  passed the compile gate is now reported as outcome `trap` (exit code 4),
+  with no motor. Before, every caught panic came back as `compile_error`,
+  so a run that failed looked like a program that never compiled. A panic
+  before the gate passes is still `compile_error`.
+- C ABI (H-11): once a panic has left a session's lock poisoned, every
+  later `hun_session_step` on that handle returns a trap and does not run
+  the program again. Before, the next step reused the session as if
+  nothing had happened. No input is known that causes such a panic; the
+  unit tests in `src/ffi.rs` poison the lock directly.
 - The interpreter now traps `i32 overflow` on `i32::MIN / -1` (H-07). It used to
   return 2147483648 and end `ok`, while the `--compile` binary trapped. SPEC section 3
   says i32 overflow is trap + HOLD, so the interpreter was wrong. Pinned by
