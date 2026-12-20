@@ -860,6 +860,8 @@ fn main() {
         if json_mode { print_json(&ctx, "reject", 3); }
         for line in &ctx.out { println!("{line}"); }
         for r in &ctx.reject_reasons { println!("REJECT_REASON {r}"); }
+        // D87: mirror of the interpreter's text mode.
+        for h in &ctx.holds { println!("{h}"); }
         println!("REJECT");
         eprintln!("rejects={} overruns={}", ctx.rejects, ctx.overruns);
         std::process::exit(3);
@@ -870,6 +872,9 @@ fn main() {
         // D35.7: declaration order (JOINTS), matching the interpreter.
         for (jn, ju) in JOINTS { if let Some(v) = ctx.motors.get(*jn) { println!("{}={}{}", jn, v, ju); } }
     }
+    // D87: mirror of the interpreter's text mode.
+    for r in &ctx.reject_reasons { println!("REJECT_REASON {r}"); }
+    for h in &ctx.holds { println!("{h}"); }
     println!("OK");
     eprintln!("rejects={} overruns={}", ctx.rejects, ctx.overruns);
 }

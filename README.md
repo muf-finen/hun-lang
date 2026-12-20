@@ -79,9 +79,9 @@ General-purpose languages do not check for the mistakes below, and each one can 
 | Failure in robot code | What HUN does | When |
 |---|---|---|
 | Adding radians to seconds, or reading degrees as radians | Units are types. `0.5rad + 2.0s` does not compile; `2.0N * 3.0m` is `6.00J`. Conversions go only through `to_rad`, `to_deg`, `to_m` and `to_mm` | Compile time |
-| A NaN, infinity or out-of-range value reaching a motor | `set j = guard(x, j)` is the only way to command a motor. The guard checks finiteness, unit, limits, the per-round rate cap and one command per joint per round. A failure is a counted reject. Values are never clipped | Runtime |
+| A NaN, infinity or out-of-range value reaching a motor | `set j = guard(x, j)` is the only way to command a motor. The guard checks finiteness, unit, limits, and the per-round rate cap. A failure is a counted reject. A second command to the same joint in one round is recorded as `MULTI_SET` (the last one wins), and is rejected when an AI value and a plain value cross. Values are never clipped | Runtime |
 | Raw model output driving an actuator | AI values are `Untrusted`. They follow `propose → present → unwrap_untrusted → guard → set` and stay bound to the joint they were proposed for, including through arithmetic, functions and control flow | Compile time |
-| A planner that blocks or moves motors | `think` (slow planner) may only propose. `reflex` (deadline-bound loop) is the only place that sets motors, with no `ai()` and only bounded loops | Compile time |
+| A planner that blocks or moves motors | `think` (slow planner) may only propose and can never set a motor, directly or through a `fn`. Motors are set by the `reflex` (deadline-bound loop, no `ai()`, only bounded loops), by `main` and by the `fn`s they call | Compile time |
 | A missing sensor reading treated as `0.0` | Sensors and proposals are `Value \| Missing`. A possibly-missing value can only be used inside `present(...)`, and no provider answer means `Missing`, never an invented zero | Compile time |
 | Dropping the load when something goes wrong | On a reject or trap the robot holds: `hold: keep` (the default) keeps the last guarded pose. `hold: zero` is opt-in per robot | Runtime |
 
