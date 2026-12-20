@@ -421,6 +421,14 @@ pub struct StepReport {
     /// Totals since open.
     pub rejects_total: u64,
     pub overruns_total: u64,
+    /// D86: `overruns_total` split by side, since open.
+    pub think_overruns_total: u64,
+    pub reflex_overruns_total: u64,
+    /// D86: the sides that missed their deadline in this step, from
+    /// `"think"` and `"reflex"`; empty when both were on time. A late
+    /// reflex round released no new command: every joint reports `Held`
+    /// with a reason that starts with `reflex overrun`.
+    pub deadline_miss: Vec<String>,
 }
 
 /// A running safety layer for one robot. All safety state (last guarded
@@ -626,6 +634,9 @@ fn finish_step(
         lines: out.lines,
         rejects_total: out.rejects,
         overruns_total: out.overruns,
+        think_overruns_total: out.think_overruns,
+        reflex_overruns_total: out.reflex_overruns,
+        deadline_miss: out.deadline_miss,
     }
 }
 

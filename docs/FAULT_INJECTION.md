@@ -32,7 +32,7 @@ failure and the docs get updated. They are not safety claims.
 | Sign flip larger than the rate cap | sensor | Rejected | `sign_flip_beyond_the_rate_cap_is_rejected` |
 | Frozen sensor, or a small sign flip | sensor | **Applied** (gap, N5) | `gap_frozen_or_small_flipped_sensor_values_are_applied` |
 | 10 reflex overruns in a row | timing | Trap, hold, session locked | `ten_consecutive_overruns_trap_and_lock_the_session` |
-| One overrun | timing | **That round's command is applied**; only the counter shows it (gap, N4) | `gap_single_overrun_still_applies_that_rounds_command` |
+| One overrun | timing | In a Session that round's command is not released and HOLD(keep) applies; the counters show it (D86) | `single_overrun_drops_that_rounds_command` |
 | Runaway loop in one step | timing / fuel | Fuel trap, session locked | `a_runaway_step_still_traps_on_fuel` |
 | Long session with heavy `think` | fuel | Runs indefinitely; each step gets its own fuel budget (D65) | `long_running_session_does_not_run_out_of_fuel` |
 | Malformed AI key/value strings (20 shapes, invalid UTF-8) | C ABI | Never moves a motor | `malformed_ai_kv_never_moves_a_motor` |
