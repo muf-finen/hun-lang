@@ -20,6 +20,14 @@ Breaking:
   `shoulder=9.9,\xff=1` came back `ok` with no reject. The CLI and binaries
   built with `--compile` now refuse a name given twice (exit 64). Found by
   the v0.11.0 audit (F06, F07, F16).
+- `present(proposal_<j>)` and `guarded_ok(<j>)` can no longer steer
+  another joint (D89, audit H-10). A `set` of joint B under a condition on
+  joint A's presence or guard bit, or with a value that depends on one, is
+  a compile error; this includes reading back a joint commanded under
+  `present(proposal_<j>)` into another joint's command. Before, the AI
+  could steer B by one bit per round by proposing or not, or by proposing
+  outside A's limits. Using the bits for A itself still works. None of the
+  280 tracked `.hun` files changes outcome.
 
 ### Added
 - Every C ABI reply has an `unknown_inputs` list: the `ai_kv` and

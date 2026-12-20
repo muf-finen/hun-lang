@@ -3757,15 +3757,16 @@ robot r {{
         assert!(joined.contains("[hint:"), "reason must carry a [hint:] fix: {joined}");
         assert!(!joined.contains("another joint"), "same-joint spent value must NOT blame another joint: {joined}");
 
-        // True cross-joint origin reaches the runtime guard via a user fn
-        // (HIR cannot see through it): the reason stays cross-joint and
-        // names the source joint.
+        // True cross-joint origin through a user fn. D89 (owner-approved
+        // 2026-12-20): drive(elbow) runs under present(proposal_elbow), so
+        // the gate now refuses the program before it runs; the compile
+        // error names D89 and both joints instead of a run-time reason.
         let cross = "hun 0\nrobot r {\n  joints: elbow: rad, shoulder: rad\n  limits: elbow: -3.0rad..3.0rad, shoulder: -3.0rad..3.0rad\n  fn drive(x: rad) -> rad {\n    set shoulder = guard(x, shoulder)\n    return 0.0rad\n  }\n  reflex c() -> rad { deadline 0.002s\n    if present(proposal_elbow) {\n      let o = unwrap_untrusted(proposal_elbow)\n      set elbow = guard(o, elbow)\n      if present(elbow) {\n        let _v = drive(elbow)\n        if guarded_ok(shoulder) { print(\"SHOULDER_OK\") } else { print(\"SHOULDER_REJECT\") }\n      }\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    propose elbow = ai(\"x\")\n    return 0.0 }\n  main { print(0) }\n}\n";
         let out = run_source(cross, 1, &ai, &HashMap::new());
         assert!(!out.motors.contains_key("shoulder"), "cross-joint AI value must not move shoulder: {out:?}");
-        let joined = out.reject_reasons.join("\n");
-        assert!(joined.contains("another joint") && joined.contains("elbow"), "cross-joint reason must name the source joint: {joined}");
-        assert!(joined.contains("[hint:"), "cross-joint reason must carry a [hint:] fix: {joined}");
+        let err = out.error.clone().unwrap_or_default();
+        assert!(err.contains("D89") && err.contains("'elbow'") && err.contains("'shoulder'"), "cross-joint refusal must name D89 and both joints: {err}");
+        assert!(err.contains("[hint:"), "cross-joint refusal must carry a [hint:] fix: {err}");
     }
 
     // ---- D42 (v0.6.2) item 2: Session::open must refuse a finite seed
@@ -3900,6 +3901,10 @@ robot r {{
             ("fn_bool_arg", d53_prog("      set elbow = guard(pick(o > 0.4rad), elbow)", "  fn pick(b: bool) -> rad {\n    if b { return 1.0rad }\n    return 0.0rad\n  }\n")),
             ("fn_set_under_branch", d53_prog("      if o > 0.4rad { let r = mv() }", "  fn mv() -> rad {\n    set elbow = guard(1.0rad, elbow)\n    return 0.0rad\n  }\n")),
             ("i32_counter", d53_prog("      let n = 0\n      let t = -2.0rad\n      for i in 0..<40 { if o > t { n = n + 1 }\n        t = t + 0.1rad }\n      let x = -2.0rad\n      for i in 0..<40 { if i < n { x = x + 0.1rad } }\n      set elbow = guard(x, elbow)", "")),
+            // D89 (owner-approved 2026-12-20): moved from the valid list.
+            // elbow is commanded under present(proposal_shoulder), a bit the
+            // AI chooses, so it may only steer shoulder.
+            ("presence_only", d53_prog("      set elbow = guard(1.0rad, elbow)\n      set shoulder = guard(o, shoulder)", "")),
         ];
         for (name, src) in &bad {
             let out = run_source(src, 2, &ai, &HashMap::new());
@@ -3908,7 +3913,6 @@ robot r {{
         }
         let good: Vec<(&str, String)> = vec![
             ("same_joint_range_check", d53_prog("      if o >= -1.0rad && o <= 1.0rad { set shoulder = guard(o, shoulder) } else { set shoulder = guard(0.0rad, shoulder) }", "")),
-            ("presence_only", d53_prog("      set elbow = guard(1.0rad, elbow)\n      set shoulder = guard(o, shoulder)", "")),
             ("plain_after_branch", d53_prog("      if o > 0.4rad { print(\"HIGH\") }\n      set shoulder = guard(o, shoulder)", "")),
         ];
         for (name, src) in &good {
@@ -3925,6 +3929,10 @@ robot r {{
             ("readback_next_round", "hun 0\nrobot r {\n  joints: shoulder: rad, elbow: rad\n  sensors: f: N\n  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad\n\n  reflex control() -> rad {\n    deadline 0.002s\n    if present(proposal_shoulder) { set shoulder = guard(unwrap_untrusted(proposal_shoulder), shoulder) }\n    if present(shoulder) { if shoulder > 0.4rad { set elbow = guard(1.0rad, elbow) } }\n    return 0.0rad\n  }\n  think plan() -> dimensionless {\n    deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0\n  }\n  main { }\n}\n"),
             ("fn_reads_joint", "hun 0\nrobot r {\n  joints: shoulder: rad, elbow: rad\n  sensors: f: N\n  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad\n  fn hi() -> bool {\n    if present(shoulder) { return shoulder > 0.4rad }\n    return false\n  }\n  reflex control() -> rad {\n    deadline 0.002s\n    if present(proposal_shoulder) { set shoulder = guard(unwrap_untrusted(proposal_shoulder), shoulder) }\n    if hi() { set elbow = guard(1.0rad, elbow) }\n    return 0.0rad\n  }\n  think plan() -> dimensionless {\n    deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0\n  }\n  main { }\n}\n"),
             ("nested_loop_break", "hun 0\nrobot r {\n  joints: shoulder: rad, elbow: rad\n  sensors: f: N\n  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad\n\n  reflex control() -> rad {\n    deadline 0.002s\n    if present(proposal_shoulder) {\n      let o = unwrap_untrusted(proposal_shoulder)\n      let x = -2.0rad\n      for k in 0..<4 { for i in 0..<100 { if o < x { break } } x = x + 0.5rad }\n      set elbow = guard(x, elbow)\n    }\n    return 0.0rad\n  }\n  think plan() -> dimensionless {\n    deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0\n  }\n  main { }\n}\n"),
+            // D89 (owner-approved 2026-12-20): moved from the valid list.
+            // Whether shoulder's AI value passed its guard is chosen by the
+            // AI, so guarded_ok(shoulder) may only steer shoulder.
+            ("guarded_ok_bit", "hun 0\nrobot r {\n  joints: shoulder: rad, elbow: rad\n  sensors: f: N\n  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad\n\n  reflex control() -> rad {\n    deadline 0.002s\n    if present(proposal_shoulder) { set shoulder = guard(unwrap_untrusted(proposal_shoulder), shoulder) }\n    if guarded_ok(shoulder) { set elbow = guard(1.0rad, elbow) }\n    return 0.0rad\n  }\n  think plan() -> dimensionless {\n    deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0\n  }\n  main { }\n}\n"),
         ] {
             let out = run_source(src, 2, &ai_s, &sens);
             assert_eq!(out.outcome, "compile_error", "D53 {name}: {out:?}");
@@ -3932,9 +3940,6 @@ robot r {{
         for (name, src) in [
             ("sensor_branch_other_joint", "hun 0\nrobot r {\n  joints: shoulder: rad, elbow: rad\n  sensors: f: N\n  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad\n\n  reflex control() -> rad {\n    deadline 0.002s\n    if present(sense f) { if sense f > 8.0N { set elbow = guard(0.0rad, elbow) } }\n    if present(proposal_shoulder) { set shoulder = guard(unwrap_untrusted(proposal_shoulder), shoulder) }\n    return 0.0rad\n  }\n  think plan() -> dimensionless {\n    deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0\n  }\n  main { }\n}\n"),
             ("plain_readback_other_joint", "hun 0\nrobot r {\n  joints: shoulder: rad, elbow: rad\n  sensors: f: N\n  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad\n\n  reflex control() -> rad {\n    deadline 0.002s\n    set elbow = guard(0.3rad, elbow)\n    if present(elbow) { if elbow > 0.2rad { set shoulder = guard(0.1rad, shoulder) } }\n    return 0.0rad\n  }\n  think plan() -> dimensionless {\n    deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0\n  }\n  main { }\n}\n"),
-            // by proposing or not; testing it adds no steering power.
-            // residual channel (D53): one presence bit the AI already controls
-            ("guarded_ok_bit", "hun 0\nrobot r {\n  joints: shoulder: rad, elbow: rad\n  sensors: f: N\n  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad\n\n  reflex control() -> rad {\n    deadline 0.002s\n    if present(proposal_shoulder) { set shoulder = guard(unwrap_untrusted(proposal_shoulder), shoulder) }\n    if guarded_ok(shoulder) { set elbow = guard(1.0rad, elbow) }\n    return 0.0rad\n  }\n  think plan() -> dimensionless {\n    deadline 0.1s\n    propose shoulder = ai(\"x\")\n    return 0.0\n  }\n  main { }\n}\n"),
         ] {
             let out = run_source(src, 2, &ai_s, &sens);
             assert_eq!(out.outcome, "ok", "D53 {name}: valid program must keep working: {out:?}");
@@ -3980,6 +3985,48 @@ robot r {{
     // joint. Both the interpreter and the compiled binary must refuse it.
     const ORIGIN_LAUNDER: &str = "hun 0\nrobot r {\n  joints: shoulder: rad, elbow: rad\n  limits: shoulder: -3.0rad..3.0rad, elbow: -3.0rad..3.0rad\n  hold: keep\n  fn drive(x: rad) -> rad {\n    set elbow = guard(x, elbow)\n    return 0.0rad\n  }\n  reflex c() -> rad { deadline 0.5s\n    if present(proposal_shoulder) {\n      let g1 = guard(unwrap_untrusted(proposal_shoulder), shoulder)\n      let g2 = guard(0.1rad, shoulder)\n      set shoulder = g1\n      if present(shoulder) {\n        let _v = drive(shoulder)\n      }\n    }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.5s\n    propose shoulder = ai(\"x\")\n    return 0.0 }\n  main { print(1) }\n}\n";
 
+    // D89 (owner-approved 2026-12-20): ORIGIN_LAUNDER drives elbow from
+    // shoulder's readback under present(proposal_shoulder), so the compile
+    // gate now refuses it. The two tests below check that refusal, then run
+    // the same program without the gate, so the run-time origin check (the
+    // backstop behind the gate) keeps its exact assertions.
+    fn run_ungated(src: &str, rounds: usize, ai: &HashMap<String, f64>) -> Outcome {
+        let prog = parse(src).expect("parse");
+        let mut interp = Interp::new(&prog.robot);
+        for (k, v) in ai {
+            interp.sensors.insert(format!("ai:{k}"), *v);
+        }
+        interp.run_main();
+        for _ in 0..rounds {
+            if !interp.alive {
+                break;
+            }
+            interp.run_round();
+        }
+        let unit = |j: &str| prog.robot.joints.iter().find(|(n, _)| n == j).map(|(_, u)| u.clone()).unwrap_or_default();
+        Outcome {
+            outcome: (if !interp.alive { "trap" } else if interp.rejects > 0 { "reject" } else { "ok" }).into(),
+            lines: interp.out.clone(),
+            motors: interp.motors_ref().iter().map(|(j, v)| (j.clone(), format!("{v:.2}{}", unit(j)))).collect(),
+            motors_exact: interp.motors_ref().iter().map(|(j, v)| (j.clone(), format_exact(*v, &unit(j)))).collect(),
+            reject_reasons: interp.reject_reasons.clone(),
+            joint_order: prog.robot.joints.iter().map(|(n, _)| n.clone()).collect(),
+            rejects: interp.rejects,
+            overruns: interp.overruns,
+            trap: interp.trap_msg.clone(),
+            hold: interp.hold_log.clone(),
+            error: None,
+        }
+    }
+
+    fn assert_d89_refused(src: &str, ai: &HashMap<String, f64>) {
+        let out = run_source(src, 1, ai, &HashMap::new());
+        assert_eq!(out.outcome, "compile_error", "D89: the gate must refuse it: {out:?}");
+        let err = out.error.clone().unwrap_or_default();
+        assert!(err.contains("D89") && err.contains("'elbow'") && err.contains("'shoulder'"), "{err}");
+        assert!(out.motors.is_empty(), "{out:?}");
+    }
+
     // Same cause, second path: the first set is AI, a second plain set in
     // the same round is rejected (first command wins). The joint still
     // holds the AI value, so it must still read back as AI.
@@ -3988,7 +4035,10 @@ robot r {{
         let src = ORIGIN_LAUNDER.replace("      let g2 = guard(0.1rad, shoulder)\n      set shoulder = g1\n", "      set shoulder = g1\n      set shoulder = guard(0.1rad, shoulder)\n");
         assert_ne!(src, ORIGIN_LAUNDER);
         let ai: HashMap<String, f64> = [("shoulder".to_string(), 0.7)].into_iter().collect();
-        let out = run_source(&src, 1, &ai, &HashMap::new());
+        // D89 (owner-approved 2026-12-20): refused at compile time; the
+        // run-time check is exercised without the gate.
+        assert_d89_refused(&src, &ai);
+        let out = run_ungated(&src, 1, &ai);
         assert_eq!(out.motors.get("shoulder").map(String::as_str), Some("0.70rad"), "{out:?}");
         assert_ne!(out.motors.get("elbow").map(String::as_str), Some("0.70rad"), "shoulder's AI value drove elbow: {out:?}");
         assert!(out.reject_reasons.iter().any(|r| r.contains("another joint's AI origin")), "{:?}", out.reject_reasons);
@@ -3997,7 +4047,11 @@ robot r {{
     #[test]
     fn ai_origin_is_not_lost_by_guarding_a_plain_value_before_set() {
         let ai: HashMap<String, f64> = [("shoulder".to_string(), 0.7)].into_iter().collect();
-        let out = run_source(ORIGIN_LAUNDER, 1, &ai, &HashMap::new());
+        // D89 (owner-approved 2026-12-20): refused at compile time; the
+        // run-time check is exercised without the gate, and the compiled
+        // half below still transpiles the HIR directly.
+        assert_d89_refused(ORIGIN_LAUNDER, &ai);
+        let out = run_ungated(ORIGIN_LAUNDER, 1, &ai);
         assert_eq!(out.motors.get("shoulder").map(String::as_str), Some("0.70rad"), "{out:?}");
         assert_ne!(out.motors.get("elbow").map(String::as_str), Some("0.70rad"), "shoulder's AI value drove elbow: {out:?}");
         assert!(out.reject_reasons.iter().any(|r| r.contains("another joint's AI origin")), "{:?}", out.reject_reasons);

@@ -20,8 +20,9 @@
 use std::collections::HashMap;
 use std::process::Command;
 
+use hun_interp::checker::Interp;
 use hun_interp::run_source;
-use hun_interp::safety::{JointOutcome, SafetyCore, StepInput, StepReport};
+use hun_interp::safety::SafetyCore;
 
 const HEAD3: &str = "hun 0
 robot r {
@@ -122,8 +123,69 @@ fn ai2(a: f64, b: f64) -> HashMap<String, f64> {
     [("a".to_string(), a), ("b".to_string(), b)].into_iter().collect()
 }
 
+// D89 (owner-approved 2026-12-20): every D78 probe below reads back a joint
+// commanded under present(proposal_<j>) into another joint, which the
+// compile gate now refuses (D89). `run` keeps the gate for every other
+// program (the D38.2 compile-time test at the end still sees its own
+// error), and runs a program the gate refuses for D89 without the gate,
+// so the run-time checks of D78 keep their exact assertions. Each test
+// that relies on this also checks the D89 refusal with `assert_d89`.
 fn run(src: &str, rounds: usize, ai: &HashMap<String, f64>) -> hun_interp::Outcome {
-    run_source(src, rounds, ai, &HashMap::new())
+    let gated = run_source(src, rounds, ai, &HashMap::new());
+    if gated.outcome == "compile_error" && gated.error.as_deref().is_some_and(|e| e.contains("D89")) {
+        return run_ungated(src, rounds, ai, &HashMap::new());
+    }
+    gated
+}
+
+/// The interpreter without the compile gate (parse, then drive `Interp`,
+/// as tests/unit_quotient_trap.rs does). Same outcome fields as
+/// `run_source`.
+fn run_ungated(src: &str, rounds: usize, ai: &HashMap<String, f64>, sensors: &HashMap<String, f64>) -> hun_interp::Outcome {
+    let prog = hun_interp::parser::parse(src).expect("parses");
+    let mut it = Interp::new(&prog.robot);
+    set_inputs(&mut it, ai, sensors);
+    it.run_main();
+    for _ in 0..rounds {
+        if !it.alive {
+            break;
+        }
+        it.run_round();
+    }
+    outcome_of(&prog.robot, &it)
+}
+
+/// The inputs of the next round: exactly these proposals and readings.
+fn set_inputs(it: &mut Interp<'_>, ai: &HashMap<String, f64>, sensors: &HashMap<String, f64>) {
+    it.sensors.clear();
+    it.sensors.extend(sensors.iter().map(|(k, v)| (k.clone(), *v)));
+    it.sensors.extend(ai.iter().map(|(k, v)| (format!("ai:{k}"), *v)));
+}
+
+fn outcome_of(robot: &hun_interp::parser::Robot, it: &Interp<'_>) -> hun_interp::Outcome {
+    let unit = |j: &str| robot.joints.iter().find(|(n, _)| n == j).map(|(_, u)| u.clone()).unwrap_or_default();
+    hun_interp::Outcome {
+        outcome: (if !it.alive { "trap" } else if it.rejects > 0 { "reject" } else { "ok" }).into(),
+        lines: it.out.clone(),
+        motors: it.motors_ref().iter().map(|(j, v)| (j.clone(), format!("{v:.2}{}", unit(j)))).collect(),
+        motors_exact: it.motors_ref().iter().map(|(j, v)| (j.clone(), hun_interp::format_exact(*v, &unit(j)))).collect(),
+        reject_reasons: it.reject_reasons.clone(),
+        joint_order: robot.joints.iter().map(|(n, _)| n.clone()).collect(),
+        rejects: it.rejects,
+        overruns: it.overruns,
+        trap: it.trap_msg.clone(),
+        hold: it.hold_log.clone(),
+        error: None,
+    }
+}
+
+/// D89 (owner-approved 2026-12-20): the gate refuses the program, naming
+/// D89, and moves no motor.
+fn assert_d89(src: &str, ai: &HashMap<String, f64>) {
+    let o = run_source(src, 1, ai, &HashMap::new());
+    assert_eq!(o.outcome, "compile_error", "D89: the gate must refuse it: {o:?}");
+    assert!(o.error.as_deref().unwrap_or("").contains("D89"), "{o:?}");
+    assert!(o.motors.is_empty(), "{o:?}");
 }
 
 fn motor<'a>(o: &'a hun_interp::Outcome, j: &str) -> Option<&'a str> {
@@ -138,6 +200,9 @@ fn mixed_reason(o: &hun_interp::Outcome, joint: &str) -> bool {
 #[test]
 fn two_ai_readbacks_mixed_cannot_drive_a_third_joint() {
     for hold in ["keep", "zero"] {
+        // D89 (owner-approved 2026-12-20): refused at compile time; `run`
+        // checks the run-time backstop without the gate.
+        assert_d89(&two_origins(hold), &ai2(1.0, 0.25));
         let o = run(&two_origins(hold), 2, &ai2(1.0, 0.25));
         assert_eq!(o.outcome, "reject", "{hold}: {o:?}");
         assert!(!o.lines.iter().any(|l| l == "C_MOVED_BY_AI"), "{hold}: {o:?}");
@@ -170,6 +235,9 @@ fn a_mixed_value_is_refused_for_its_own_source_joints_too() {
   }}
 {THINK2}"
         );
+        // D89 (owner-approved 2026-12-20): refused at compile time; `run`
+        // checks the run-time backstop without the gate.
+        assert_d89(&src, &ai2(1.0, 0.25));
         let o = run(&src, 2, &ai2(1.0, 0.25));
         assert_eq!(o.outcome, "reject", "{target}: {o:?}");
         assert!(mixed_reason(&o, target), "{target}: {:?}", o.reject_reasons);
@@ -179,6 +247,9 @@ fn a_mixed_value_is_refused_for_its_own_source_joints_too() {
 #[test]
 fn an_unwrapped_proposal_mixed_with_another_ai_readback_is_rejected() {
     for hold in ["keep", "zero"] {
+        // D89 (owner-approved 2026-12-20): refused at compile time; `run`
+        // checks the run-time backstop without the gate.
+        assert_d89(&launder(hold), &ai2(1.0, 0.25));
         let o = run(&launder(hold), 2, &ai2(1.0, 0.25));
         assert_eq!(o.outcome, "reject", "{hold}: {o:?}");
         if hold == "keep" {
@@ -197,6 +268,9 @@ fn an_unwrapped_proposal_mixed_with_another_ai_readback_is_rejected() {
 #[test]
 fn a_plain_re_set_of_the_same_bits_keeps_the_ai_origin() {
     let ai: HashMap<String, f64> = [("a".to_string(), 1.0)].into_iter().collect();
+    // D89 (owner-approved 2026-12-20): refused at compile time; `run`
+    // checks the run-time backstop without the gate.
+    assert_d89(SAME_VALUE, &ai);
     let o = run(SAME_VALUE, 2, &ai);
     assert_eq!(motor(&o, "a"), Some("1.00rad"), "{o:?}");
     assert_eq!(motor(&o, "c"), None, "the AI value for a reached c: {o:?}");
@@ -222,6 +296,9 @@ fn single_origin_cases_are_unchanged() {
   }}
 {THINK2}"
     );
+    // D89 (owner-approved 2026-12-20): `one` and `plain_b` are refused at
+    // compile time; `run` checks the run-time backstop without the gate.
+    assert_d89(&one, &ai2(1.0, 0.25));
     let o = run(&one, 2, &ai2(1.0, 0.25));
     assert_eq!(o.outcome, "reject", "{o:?}");
     assert_eq!(motor(&o, "a"), Some("1.00rad"), "{o:?}");
@@ -257,6 +334,7 @@ fn single_origin_cases_are_unchanged() {
   }}
 {THINK2}"
     );
+    assert_d89(&plain_b, &ai2(1.0, 0.25));
     let o = run(&plain_b, 2, &ai2(1.0, 0.25));
     assert_eq!(o.outcome, "reject", "{o:?}");
     assert_eq!(motor(&o, "c"), None, "{o:?}");
@@ -282,27 +360,37 @@ fn single_origin_cases_are_unchanged() {
 
 // ---- typed API ----
 
-fn outcome<'a>(r: &'a StepReport, joint: &str) -> &'a JointOutcome {
-    &r.outcomes.iter().find(|o| o.joint == joint).unwrap_or_else(|| panic!("no outcome for {joint}: {r:?}")).outcome
+// D89 (owner-approved 2026-12-20): the typed API loads through the same
+// compile gate, so these programs are now load errors naming D89. The
+// typed API has no path around the gate, so the step-by-step run-time
+// checks run on the interpreter without the gate, one round per step;
+// the per-step `from_ai` flags of the typed report cannot be read there.
+fn d89_load_error(src: &str) {
+    let err = SafetyCore::load(src).err().unwrap_or_else(|| panic!("D89: SafetyCore::load must refuse it"));
+    assert!(err.message.contains("D89"), "{}", err.message);
 }
 
-fn command(r: &StepReport, joint: &str) -> Option<f64> {
-    r.commands.iter().find(|c| c.joint == joint).map(|c| c.value)
+fn new_reasons(it: &Interp<'_>, before: usize) -> Vec<String> {
+    it.reject_reasons[before..].to_vec()
 }
 
 #[test]
 fn typed_api_reports_the_mixed_value_as_rejected() {
-    let core = SafetyCore::load(&two_origins("keep")).unwrap();
-    let mut ctl = core.open(&[]).unwrap();
+    let src = two_origins("keep");
+    d89_load_error(&src);
+    let prog = hun_interp::parser::parse(&src).expect("parses");
+    let mut it = Interp::new(&prog.robot);
+    it.run_main();
     for _ in 0..2 {
-        let rep = ctl.step(&StepInput::new().propose("a", 1.0).propose("b", 0.25));
-        assert_eq!(command(&rep, "c"), None, "{rep:?}");
-        match outcome(&rep, "c") {
-            JointOutcome::Rejected { reason } => assert!(reason.contains("mixes the AI origins of joints 'a' and 'b'"), "{reason}"),
-            other => panic!("c must be rejected, got {other:?}: {rep:?}"),
-        }
-        assert!(matches!(outcome(&rep, "a"), JointOutcome::Commanded { from_ai: true }), "{rep:?}");
-        assert!(matches!(outcome(&rep, "b"), JointOutcome::Commanded { from_ai: true }), "{rep:?}");
+        let before = it.reject_reasons.len();
+        set_inputs(&mut it, &ai2(1.0, 0.25), &HashMap::new());
+        it.run_round();
+        let o = outcome_of(&prog.robot, &it);
+        assert_eq!(motor(&o, "c"), None, "{o:?}");
+        let r = new_reasons(&it, before);
+        assert!(r.iter().any(|x| x.contains("joint 'c' value mixes the AI origins of joints 'a' and 'b'")), "c must be rejected: {r:?}");
+        assert_eq!(motor(&o, "a"), Some("1.00rad"), "{o:?}");
+        assert_eq!(motor(&o, "b"), Some("0.25rad"), "{o:?}");
     }
 }
 
@@ -338,18 +426,33 @@ robot r {
   main { print(0) }
 }
 ";
-    let core = SafetyCore::load(src).unwrap();
-    let mut ctl = core.open(&[]).unwrap();
-    let rep = ctl.step(&StepInput::new().propose("a", 0.5));
-    assert_eq!(command(&rep, "a"), Some(0.5), "{rep:?}");
-    assert_eq!(command(&rep, "c"), None, "{rep:?}");
-    let rep = ctl.step(&StepInput::new().sense("k", 2.0));
-    assert!(matches!(outcome(&rep, "a"), JointOutcome::Commanded { from_ai: true }), "{rep:?}");
-    assert_eq!(command(&rep, "c"), None, "a re-set to the same bits passed the AI value to c: {rep:?}");
-    assert!(matches!(outcome(&rep, "c"), JointOutcome::Rejected { .. }), "{rep:?}");
-    let rep = ctl.step(&StepInput::new().sense("k", 3.0));
-    assert!(matches!(outcome(&rep, "a"), JointOutcome::Commanded { from_ai: false }), "{rep:?}");
-    assert_eq!(command(&rep, "c"), Some(0.75), "{rep:?}");
+    d89_load_error(src);
+    let prog = hun_interp::parser::parse(src).expect("parses");
+    let mut it = Interp::new(&prog.robot);
+    it.run_main();
+    let none = HashMap::new();
+    let k = |v: f64| -> HashMap<String, f64> { [("k".to_string(), v)].into_iter().collect() };
+    let a = |v: f64| -> HashMap<String, f64> { [("a".to_string(), v)].into_iter().collect() };
+    set_inputs(&mut it, &a(0.5), &none);
+    it.run_round();
+    let o = outcome_of(&prog.robot, &it);
+    assert_eq!(motor(&o, "a"), Some("0.50rad"), "{o:?}");
+    assert_eq!(motor(&o, "c"), None, "{o:?}");
+    let before = it.reject_reasons.len();
+    set_inputs(&mut it, &none, &k(2.0));
+    it.run_round();
+    let o = outcome_of(&prog.robot, &it);
+    assert_eq!(motor(&o, "a"), Some("0.50rad"), "{o:?}");
+    assert_eq!(motor(&o, "c"), None, "a re-set to the same bits passed the AI value to c: {o:?}");
+    let r = new_reasons(&it, before);
+    assert!(r.iter().any(|x| x.contains("joint 'c' value carries another joint's AI origin ('a')")), "c must be rejected: {r:?}");
+    let before = it.reject_reasons.len();
+    set_inputs(&mut it, &none, &k(3.0));
+    it.run_round();
+    let o = outcome_of(&prog.robot, &it);
+    assert_eq!(motor(&o, "a"), Some("0.75rad"), "{o:?}");
+    assert_eq!(motor(&o, "c"), Some("0.75rad"), "{o:?}");
+    assert!(new_reasons(&it, before).is_empty(), "a plain a must drive c: {:?}", new_reasons(&it, before));
 }
 
 // ---- compiled binary ----
@@ -390,20 +493,43 @@ fn compiled_binary_refuses_the_same_mixes() {
         std::fs::write(&f, &src).unwrap();
         let rs = f.with_extension("rs");
         let bin = f.with_extension("bin");
-        let (crc, ctext) = sh(exe, &[f.to_str().unwrap(), "--compile", rs.to_str().unwrap()]);
-        assert_eq!(crc, 0, "{name} --compile: {ctext}");
+        // D89 (owner-approved 2026-12-20): the CLI gate now refuses these
+        // programs (`--compile` and a run both exit 2 naming D89), so the
+        // Rust source comes from codegen::transpile directly and the
+        // interpreter side runs without the gate (`run_ungated`).
+        let c = Command::new(exe).args([f.to_str().unwrap(), "--compile", rs.to_str().unwrap()]).output().expect("run --compile");
+        let ctext = format!("{}{}", String::from_utf8_lossy(&c.stdout), String::from_utf8_lossy(&c.stderr));
+        assert_eq!(c.status.code(), Some(2), "{name} --compile: {ctext}");
+        assert!(ctext.contains("D89"), "{name} --compile: {ctext}");
+        let prog = hun_interp::parser::parse(&src).expect("parses");
+        let code = hun_interp::codegen::transpile(&hun_interp::hir::lower(&prog.robot)).expect("transpile");
+        std::fs::write(&rs, code).unwrap();
         let r = Command::new(&rustc).args(["-O", rs.to_str().unwrap(), "-o", bin.to_str().unwrap()]).output().expect("rustc");
         assert!(r.status.success(), "{name}: rustc failed: {}", String::from_utf8_lossy(&r.stderr));
         let mut args = vec![f.to_str().unwrap(), "--rounds", "2", "--json"];
         args.extend_from_slice(ai);
-        let (irc, iout) = sh(exe, &args);
+        let (crc, cout) = sh(exe, &args);
+        assert_eq!(crc, 2, "{name}: the CLI gate must refuse it: {cout}");
+        assert!(cout.contains("D89"), "{name}: {cout}");
+        let ai_map: HashMap<String, f64> = ai
+            .chunks(2)
+            .map(|p| {
+                let (j, v) = p[1].split_once('=').unwrap();
+                (j.to_string(), v.parse().unwrap())
+            })
+            .collect();
+        let o = run_ungated(&src, 2, &ai_map, &HashMap::new());
+        let imotors = format!(
+            "{{{}}}",
+            o.joint_order.iter().filter_map(|j| o.motors.get(j).map(|v| format!("\"{j}\":\"{v}\""))).collect::<Vec<_>>().join(",")
+        );
         let (grc, gout) = sh(bin.to_str().unwrap(), &args);
-        assert_eq!(irc, 3, "{name}: interpreter must reject: {iout}");
-        assert_eq!(grc, irc, "{name}: exit codes differ: interp {iout} compiled {gout}");
-        assert_eq!(field(&iout, "motors"), want_motors, "{name}: interpreter {iout}");
-        assert_eq!(field(&gout, "motors"), field(&iout, "motors"), "{name}: compiled {gout}");
-        assert_eq!(field(&gout, "rejects"), field(&iout, "rejects"), "{name}: compiled {gout}");
-        assert!(iout.contains(want_reason), "{name}: interpreter reason: {iout}");
+        assert_eq!(o.outcome, "reject", "{name}: interpreter must reject: {o:?}");
+        assert_eq!(grc, 3, "{name}: exit codes differ: interp {o:?} compiled {gout}");
+        assert_eq!(imotors, want_motors, "{name}: interpreter {o:?}");
+        assert_eq!(field(&gout, "motors"), imotors, "{name}: compiled {gout}");
+        assert_eq!(field(&gout, "rejects"), o.rejects.to_string(), "{name}: compiled {gout}");
+        assert!(o.reject_reasons.iter().any(|x| x.contains(want_reason)), "{name}: interpreter reason: {o:?}");
         assert!(gout.contains(want_reason), "{name}: compiled reason: {gout}");
     }
 }
