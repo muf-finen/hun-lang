@@ -10,6 +10,7 @@ Tooling for the benchmark in [`docs/HAZARD_BENCHMARK_CRITERIA.md`](../../docs/HA
 | `mutate_oracle.py` | Switches off each oracle rule in turn and requires the self-test to fail |
 | `test_guardlib.py`, `test_oracle.py` | Unit tests |
 | `d2/` | The D2 run: the 20 tasks and 2 practice tasks, the 120 scored programs, the runner for both arms (`arms.py`), the injection plan (`plan.py`), the scorer (`score.py`, `summarize.py`), the authors' clean-run tool and workspace builder, the guardlib reference given to Python authors, and the author and task-writer instructions |
+| `d3/` | Tooling for the run with outside authors (`docs/D3_OUTSIDE_AUTHORS_PREREG.md`, D96): a third arm for the policy file of D95, counterbalanced assignment, author kits and a scorer for three arms |
 
 ## Checks
 

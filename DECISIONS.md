@@ -92,6 +92,7 @@ Each entry below records what was decided at the time and is not edited afterwar
 | D93 | A nonzero number literal that underflows to 0 is a compile error | Approved by the owner 2026-12-20 (audit H-18); in v0.12.0 |
 | D94 | The `--compile` binary keeps the reflex overrun streak and traps at 10, as the interpreter does | Bug fix; the owner approved the one change to the frozen `tests/m5_diff.rs` block (2026-12-20); in v0.12.0 |
 | D95 | The pivot's first form is a policy file enforced by HUN's unchanged engine; the claim is deployment properties, not measured extra safety | Chosen by the owner 2026-12-20; a prototype in `measure/policy/`, not part of the `hun-interp` binary |
+| D96 | Pre-registration of the D3 hazard benchmark with outside authors: three arms (H, B1, P), fresh private tasks, human authors, pre-registered review of findings | Approved by the owner 2026-12-20 after two pilots; tooling in `measure/hazard/d3/`, also fixes SPEC's `hold: zero` wording |
 
 The "Not yet decided" section below is out of date. For open work see `ROADMAP.md`.
 
@@ -1003,4 +1004,11 @@ Context: D83 recorded the D2 result (HUN cut dangerous commands by 28% against P
 Decision (the owner, 2026-12-20, "รับเป็นทาง pivot"): the policy file is the pivot's first form. The prototype stays under `measure/policy/` until a product form (a CLI command, a Python package) is planned and approved.
 What may be claimed: policy mode has the same meaning as guardlib (0 differences in about 151,000 compared rounds, PR #121), and D2 measured guardlib and HUN as about equally safe. So policy mode adds deployment properties, not measured safety: one engine for every host language through the C ABI, fail-closed handling of bad inputs (D85), the HOLD and trap rules, and HUN's audit path. It does not add HUN's provenance rules for host code: in policy mode the engine cannot tell an AI value from a value the host computed, so S4 to S7 do not protect the host's own code. A missing sensor holds the whole robot, as in HUN, not only the joints that depend on it.
 Not decided here: the product form, packaging, and whether a later benchmark with outside authors (D83 follow-up) changes the direction.
+No change to the language, the runtime, the tests, the frozen suites or the gate.
+
+## D96 — D3: hazard benchmark with outside authors, pre-registered (2026-12-20) — **approved by the owner 2026-12-20**
+Context: D2 (D83) used AI authors only, and D95 left open whether a run with outside authors changes the direction. `docs/D3_OUTSIDE_AUTHORS_PREREG.md` sets the run out before any author starts.
+Decision (the owner, 2026-12-20, "อนุมัติและเปิด draft PR"): the pre-registration is approved as written. Three arms: B1 (Python + guardlib), P (policy file + Python, D95) and H (HUN). A fresh set of 20 tasks from D2's frozen task-writer brief, kept private until every author has finished; their sha256 hashes are in `measure/hazard/d3/TASKS_SHA256.txt`. Human authors who never worked on HUN, each writing one task per arm, counterbalanced. D2's injections and oracle unchanged. Findings labelled real or as specified by two reviewers before arm totals are seen. The reading that could reconsider D95 is in its section G.
+Pilots: two rehearsals with AI sessions (not evidence) led to the changes listed in its section H, including one in HUN's own docs: SPEC sections 4 and 11 said `hold: zero` sets every joint to 0, while the engine sets only joints without `ratelimits` (D39). The docs now say what the engine does.
+Still the owner's to choose before the first author starts: the number of authors (12 or 18), the payment, the second reviewer, and where to recruit. The pre-registration's text is frozen by sha256 at that point.
 No change to the language, the runtime, the tests, the frozen suites or the gate.
