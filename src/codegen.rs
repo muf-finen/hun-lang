@@ -701,6 +701,11 @@ const TAIL: &str = r##"fn parse_kv(flag: &str, kv: &str) -> (String, f64) {
         _ => { eprintln!("hun: bad value for {flag}: '{kv}' (expected K=V)"); std::process::exit(64); }
     }
 }
+fn usage_twice(flag: &str, name: &str) -> ! {
+    eprintln!("hun: {flag} '{name}' given twice (D85: each name once)");
+    eprintln!("try: hun --help");
+    std::process::exit(64);
+}
 fn print_json(ctx: &Ctx, outcome: &str, rc: i32) -> ! {
     let mut keys: Vec<&String> = ctx.motors.keys().collect(); keys.sort();
     let motor_parts: Vec<String> = keys.iter().map(|k| {
@@ -739,6 +744,7 @@ fn main() {
     let _ = _file;
     let mut rounds: usize = 1; let mut json_mode = false; let mut check_mode = false; let mut fmt_mode = false;
     let mut sensors: HashMap<String, f64> = HashMap::new();
+    let mut ai_keys: Vec<String> = Vec::new();
     let mut i = 1;
     // interpreter accepts flags anywhere; compiled binary: scan all args for flags too
     for a in &args {
@@ -754,11 +760,11 @@ fn main() {
             }
             "--sensor" => {
                 let kv = match args.get(i + 1) { Some(v) => v.clone(), None => { eprintln!("hun: bad value for --sensor: '<missing>'"); std::process::exit(64); } };
-                let (k, x) = parse_kv("--sensor", &kv); sensors.insert(k, x); i += 2;
+                let (k, x) = parse_kv("--sensor", &kv); if sensors.contains_key(&k) { usage_twice("--sensor", &k); } sensors.insert(k, x); i += 2;
             }
             "--ai" => {
                 let kv = match args.get(i + 1) { Some(v) => v.clone(), None => { eprintln!("hun: bad value for --ai: '<missing>'"); std::process::exit(64); } };
-                let (k, x) = parse_kv("--ai", &kv); sensors.insert(format!("ai:{k}"), x); i += 2;
+                let (k, x) = parse_kv("--ai", &kv); if sensors.contains_key(&format!("ai:{k}")) { usage_twice("--ai", &k); } ai_keys.push(format!("ai:{k}")); sensors.insert(format!("ai:{k}"), x); i += 2;
             }
             "--check" => { check_mode = true; i += 1; }
             "--fmt" => { fmt_mode = true; i += 1; }
@@ -779,6 +785,22 @@ fn main() {
     if check_mode {
         if json_mode { let c = Ctx::new(); print_json(&c, "ok", 0); }
         println!("CHECK OK"); return;
+    }
+    // D85 mirror: an --ai name that is no joint, or a --sensor name that
+    // is no sensor (nor the legacy `ai:<joint>` key), is reported on
+    // stderr in sorted key order, as the interpreter CLI does.
+    {
+        let mut keys: Vec<&String> = sensors.keys().collect(); keys.sort();
+        for k in keys {
+            let is_joint = |j: &str| JOINTS.iter().any(|(n, _)| *n == j);
+            let (flag, name, ok, what) = match k.strip_prefix("ai:") {
+                Some(j) if ai_keys.contains(k) => ("--ai", j, is_joint(j), "joint"),
+                _ => ("--sensor", k.as_str(), SENSORS.iter().any(|(n, _)| *n == k.as_str()) || k.strip_prefix("ai:").is_some_and(|j| is_joint(j)), "sensor"),
+            };
+            if !ok {
+                eprintln!("hun: warning: {flag} '{name}': the program declares no {what} with that name (D85)");
+            }
+        }
     }
     // D76: a non-finite --sensor reading is Missing, as in the interpreter
     // CLI. `ai:` keys are proposals (D17) and pass through to guard.

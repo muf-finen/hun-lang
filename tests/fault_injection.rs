@@ -461,16 +461,24 @@ fn malformed_ai_kv_never_moves_a_motor() {
         };
         let j = take(hun_session_step(h, bad_c.as_ptr(), std::ptr::null()));
         assert!(!j.contains("\"outcome\":\"trap\""), "{bad:?}: {j}");
+        // D85 (owner-approved edit, 2026-12-20): an entry that cannot be
+        // read is an input_error. No round runs and no motor value is
+        // reported, so nothing can have moved.
+        if j.contains("\"outcome\":\"input_error\"") {
+            assert!(j.contains("\"motors_exact\":{}"), "{bad:?}: {j}");
+            continue;
+        }
         let a = exact_a(&j).unwrap_or_default();
         // Either nothing parsed (Missing, motor unchanged) or a value that
         // passed guard: inside limits and within the rate cap of 0.05.
         let v: f64 = a.trim_end_matches("rad").parse().unwrap_or(f64::NAN);
         assert!(v.is_finite() && (v - 0.05).abs() <= CAP + EPS, "{bad:?} moved the motor to {a}: {j}");
     }
-    // Invalid UTF-8 in the kv string: treated as no input, never a crash.
+    // Invalid UTF-8 in the kv string: an input_error since D85 (before,
+    // no input), never a crash, and nothing moves.
     let raw: [u8; 4] = [b'a', b'=', 0xff, 0];
     let j = take(hun_session_step(h, raw.as_ptr() as *const c_char, raw.as_ptr() as *const c_char));
-    assert!(j.contains("\"outcome\":\"ok\""), "{j}");
+    assert!(j.contains("\"outcome\":\"input_error\"") && j.contains("\"motors_exact\":{}"), "{j}");
     hun_session_close(h);
 }
 
@@ -506,9 +514,10 @@ fn c_abi_null_and_invalid_arguments_fail_closed() {
     assert!(j.contains("\"outcome\":\"compile_error\""), "{j}");
     let j = take(hun_run_json(bad_utf8.as_ptr() as *const c_char, 1, std::ptr::null(), std::ptr::null()));
     assert!(j.contains("\"outcome\":\"compile_error\""), "{j}");
-    // Negative rounds run main only; nothing in reflex can move a motor.
+    // Negative rounds: an input_error since D85 (before, main ran alone).
+    // Nothing runs, so nothing in reflex can move a motor.
     let j = take(hun_run_json(src.as_ptr(), -5, std::ptr::null(), c("cmd=0.5").as_ptr()));
-    assert!(j.contains("\"outcome\":\"ok\"") && j.contains("\"motors\":{}"), "{j}");
+    assert!(j.contains("\"outcome\":\"input_error\"") && j.contains("\"motors\":{}"), "{j}");
     // Outcome mapping: NULL and junk map to 64.
     assert_eq!(hun_exit_code_for_outcome(std::ptr::null()), 64);
     assert_eq!(hun_exit_code_for_outcome(c("OK").as_ptr()), 64);

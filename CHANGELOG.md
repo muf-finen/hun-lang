@@ -10,6 +10,23 @@ Breaking:
   overflow such as `1e309rad`, is a compile error (D84). Before, it
   compiled and `guard` accepted every finite value for that joint. Found
   by both audits of v0.11.0 (F01, F-04).
+- Host inputs that cannot be read are an error, not silence (D85). Through
+  the C ABI, a kv string that is not valid UTF-8, an entry without `=` or
+  with an empty name, a value that is not a number (`9.9rad`, `0x10`), a
+  name given twice and a negative `rounds` now give outcome `input_error`
+  (exit code 64) and run no round; `hun_session_open` returns NULL for the
+  same faults in seeds or sensors, and for a seed or sensor name the
+  program does not declare. Before, each was dropped, so
+  `shoulder=9.9,\xff=1` came back `ok` with no reject. The CLI and binaries
+  built with `--compile` now refuse a name given twice (exit 64). Found by
+  the v0.11.0 audit (F06, F07, F16).
+
+### Added
+- Every C ABI reply has an `unknown_inputs` list: the `ai_kv` and
+  `sensor_kv` names the program does not declare, as the typed API's
+  `StepReport::unknown_inputs` lists them. The CLI and compiled binaries
+  print `hun: warning: ...` on stderr for such a name. The round still
+  runs (D85).
 
 ### Fixed
 - Docs only (H-19): the `demo/mujoco_pick2.py` docstring no longer says the

@@ -36,6 +36,8 @@ failure and the docs get updated. They are not safety claims.
 | Runaway loop in one step | timing / fuel | Fuel trap, session locked | `a_runaway_step_still_traps_on_fuel` |
 | Long session with heavy `think` | fuel | Runs indefinitely; each step gets its own fuel budget (D65) | `long_running_session_does_not_run_out_of_fuel` |
 | Malformed AI key/value strings (20 shapes, invalid UTF-8) | C ABI | Never moves a motor | `malformed_ai_kv_never_moves_a_motor` |
+| Malformed, non-UTF-8 or duplicate kv entries; negative `rounds` (D85) | C ABI and CLI | An `input_error` reply (exit code 64) or a CLI usage error; no round runs; the session is left as it was; an open is refused; the compiled binary refuses the same CLI inputs | `tests/strict_inputs.rs` |
+| Names the program does not declare (D85) | C ABI and CLI | Listed in the reply's `unknown_inputs` (a warning on the CLI and in the compiled binary); the round runs; an open with an unknown seed or sensor is refused | `tests/strict_inputs.rs` |
 | NULL pointers, invalid UTF-8, bad seeds, forged handles | C ABI | Open returns NULL; step returns trap JSON; nothing moves; no crash | `c_abi_null_and_invalid_arguments_fail_closed` |
 | 2,000 hostile steps on one handle | C ABI | Session stays usable and guarded | `c_abi_session_survives_a_stream_of_hostile_steps` |
 | Small integer passed as a handle (0x1, 0x2, …) | C ABI | Never reaches a live session (D64) | `small_integer_handles_never_reach_a_live_session` |

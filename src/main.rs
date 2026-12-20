@@ -147,6 +147,9 @@ fn main_inner(args: Vec<String>) {
     let mut fmt_mode = false;
     let mut compile_out: Option<String> = None;
     let mut sensors: HashMap<String, f64> = HashMap::new();
+    // Keys that came from --ai (as `ai:<joint>`), so a name error names
+    // the flag the user typed.
+    let mut cli_ai_keys: std::collections::HashSet<String> = std::collections::HashSet::new();
     // B72: an unparseable numeric flag value is a usage error (exit 64),
     // never a silent drop/default — a dropped sensor looks exactly like a
     // missing sensor downstream, and a dropped --ai value used to become
@@ -154,6 +157,11 @@ fn main_inner(args: Vec<String>) {
     fn usage_exit(flag: &str, val: &str) -> ! {
         let expected = if flag == "--rounds" { "a whole number, 0 or more" } else { "a bare number, or nan/inf/-inf" };
         eprintln!("hun: bad value for {flag}: '{val}' (expected {expected})");
+        eprintln!("try: hun --help");
+        std::process::exit(64);
+    }
+    fn usage_twice(flag: &str, name: &str) -> ! {
+        eprintln!("hun: {flag} '{name}' given twice (D85: each name once)");
         eprintln!("try: hun --help");
         std::process::exit(64);
     }
@@ -212,6 +220,8 @@ fn main_inner(args: Vec<String>) {
                     None => usage_exit("--sensor", "<missing>"),
                 };
                 let (k, x) = parse_kv("--sensor", &kv);
+                // D85: a name given twice is a usage error, not last-wins.
+                if sensors.contains_key(&k) { usage_twice("--sensor", &k); }
                 sensors.insert(k, x);
                 i += 2;
             }
@@ -221,6 +231,8 @@ fn main_inner(args: Vec<String>) {
                     None => usage_exit("--ai", "<missing>"),
                 };
                 let (k, x) = parse_kv("--ai", &kv);
+                if sensors.contains_key(&format!("ai:{k}")) { usage_twice("--ai", &k); }
+                cli_ai_keys.insert(format!("ai:{k}"));
                 sensors.insert(format!("ai:{k}"), x);
                 i += 2;
             }
@@ -287,6 +299,26 @@ fn main_inner(args: Vec<String>) {
         if json_mode { print_json("ok", &[], &HashMap::new(), None, 0, 0, None, &[], None, 0); }
         println!("CHECK OK");
         return;
+    }
+    // D85: an --ai name that is no joint, or a --sensor name that is no
+    // sensor (nor the legacy `ai:<joint>` key), is reported on stderr; the
+    // run goes on, as the program cannot read it. Before D85 it was not
+    // reported at all. The compiled binary prints the same line.
+    {
+        use hun_interp::inputs::{name_known, InputKind};
+        let joints: Vec<String> = prog.robot.joints.iter().map(|(n, _)| n.clone()).collect();
+        let sensor_names: Vec<String> = prog.robot.sensors.iter().map(|(n, _)| n.clone()).collect();
+        let mut keys: Vec<&String> = sensors.keys().collect();
+        keys.sort();
+        for k in keys {
+            let (flag, name, kind, what) = match k.strip_prefix("ai:") {
+                Some(j) if !sensor_names.contains(k) && cli_ai_keys.contains(k) => ("--ai", j, InputKind::Joints, "joint"),
+                _ => ("--sensor", k.as_str(), InputKind::Sensors, "sensor"),
+            };
+            if !name_known(name, kind, &joints, &sensor_names) {
+                eprintln!("hun: warning: {flag} '{name}': the program declares no {what} with that name (D85)");
+            }
+        }
     }
     let mut interp = Interp::new(&prog.robot);
     // D76: a `--sensor s=nan` or `=inf` reading is Missing, as through
