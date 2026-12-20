@@ -927,6 +927,15 @@ pub struct Interp<'a> {
     pub out: Vec<String>,
     pub rejects: u64,
     pub overruns: u64,
+    // D86: the same misses counted per side (overruns = their sum), and
+    // the sides that missed since the buffer was last cleared (a Session
+    // clears it every step; a one-shot run keeps it for the whole run).
+    pub think_overruns: u64,
+    pub reflex_overruns: u64,
+    pub deadline_miss: Vec<String>,
+    // D86: a Session drops a late reflex round's commands; the one-shot
+    // paths simulate rounds and only count (as they ignore min_period).
+    pub(crate) drop_late_reflex: bool,
     reflex_overrun_streak: u32, // R-ORI-1: consecutive reflex overruns (SPEC §5)
     pub proposals: HashMap<String, Val>, // joint -> UntrustedVal
     motors: HashMap<String, f64>,        // joint -> last guarded value (private: R-ORI-2)
@@ -1049,6 +1058,62 @@ impl<'a> Interp<'a> {
         self.hold_log.push("HOLD(keep) (step too early)".into());
     }
 
+    /// D86: record that `side` ("think" or "reflex") missed its deadline,
+    /// once per side, think first.
+    fn note_deadline_miss(&mut self, side: &str) {
+        if !self.deadline_miss.iter().any(|s| s == side) {
+            self.deadline_miss.push(side.to_string());
+            self.deadline_miss.sort_by_key(|s| if s == "think" { 0 } else { 1 });
+        }
+    }
+
+    /// D86: a Session's reflex round finished after its deadline. None of
+    /// its new commands is released: every joint goes back to the value it
+    /// had when the round started, which is the last value that passed
+    /// guard (HOLD(keep), whatever the hold policy, SPEC section 11). A
+    /// joint whose unit is a rate (`.../s`) would keep repeating a speed,
+    /// so it is set to 0 when 0 is within its limits and it has no
+    /// ratelimit; otherwise the program traps, because stopping it would
+    /// itself be a command past its limits or its rate cap (D39).
+    fn drop_late_reflex_round(&mut self, before_motors: HashMap<String, f64>, before_origin: HashMap<String, String>) {
+        self.motors = before_motors;
+        self.motor_origin = before_origin;
+        // A sensor the round found missing still applies `hold: zero`
+        // (SPEC section 11): only the round's own commands are dropped.
+        if self.sensor_missing_this_round && self.robot.hold_zero {
+            apply_hold_zero(self.robot, &mut self.motors, None, &mut self.motor_origin);
+        }
+        let mut stopped: Vec<String> = Vec::new();
+        let mut cannot_stop: Option<String> = None;
+        for (n, u) in &self.robot.joints {
+            if !u.contains("/s") { continue; }
+            let v = match self.motors.get(n) { Some(v) => *v, None => continue };
+            if v == 0.0 { continue; }
+            let zero_in_limits = limits_of(self.robot, n).is_some_and(|(lo, hi)| lo <= 0.0 && 0.0 <= hi);
+            if zero_in_limits && !has_ratelimit(self.robot, n) {
+                self.motors.insert(n.clone(), 0.0);
+                self.motor_origin.remove(n);
+                stopped.push(n.clone());
+            } else if cannot_stop.is_none() {
+                let why = if zero_in_limits { "its ratelimit" } else { "its limits" };
+                cannot_stop = Some(format!("reflex overrun: joint '{n}' is in {u} and cannot be set to 0 within {why}, so its speed would be repeated (D86)"));
+            }
+        }
+        let line = if stopped.is_empty() {
+            "HOLD(keep) (reflex overrun)".to_string()
+        } else {
+            format!("HOLD(keep) (reflex overrun; set to 0: {})", stopped.join(", "))
+        };
+        self.hold_log.push(line);
+        for (n, _) in &self.robot.joints {
+            let why = if stopped.contains(n) { "reflex overrun: set to 0" } else { "reflex overrun" };
+            self.joint_events.insert(n.clone(), JointEvent::Held(why.to_string()));
+        }
+        if let Some(msg) = cannot_stop {
+            self.trap(msg);
+        }
+    }
+
     /// D65: a `Session` gives each step a fresh fuel budget. Fuel bounds
     /// one runaway round (H-HUN-01); in a session that runs for the life
     /// of the robot a budget for the whole session would trap every
@@ -1086,7 +1151,7 @@ impl<'a> Interp<'a> {
     }
 
     pub fn new(robot: &'a Robot) -> Self {
-        Interp { robot, out: Vec::new(), rejects: 0, overruns: 0, reflex_overrun_streak: 0, proposals: HashMap::new(),
+        Interp { robot, out: Vec::new(), rejects: 0, overruns: 0, think_overruns: 0, reflex_overruns: 0, deadline_miss: Vec::new(), drop_late_reflex: false, reflex_overrun_streak: 0, proposals: HashMap::new(),
                  motors: HashMap::new(), rate_anchor: HashMap::new(), rate_travel: HashMap::new(), motor_origin: HashMap::new(), spent_fj: std::collections::HashSet::new(), consumed_untrusted: std::collections::HashSet::new(), fj_seq: 0, fj_round_base: 0, guard_last_ok: HashMap::new(), reject_reasons: Vec::new(), commanded_this_round: std::collections::HashMap::new(), sensors: HashMap::new(), ai_provider: None, alive: true, trap_msg: None, hold_log: Vec::new(), rounds: 0, call_depth: 0, ret_val: None, fuel: MAX_FUEL, sensor_missing_this_round: false, joint_events: HashMap::new() }
     }
 
@@ -1181,11 +1246,23 @@ impl<'a> Interp<'a> {
                 self.trap(format!("runtime error in think: {e}"));
             }
             let el = start.elapsed().as_secs_f64();
-            if el > t.deadline_s { self.overruns += 1; }
+            if el > t.deadline_s {
+                // D16: a late think is counted, never held or trapped.
+                self.overruns += 1;
+                self.think_overruns += 1;
+                self.note_deadline_miss("think");
+            }
         }
         // reflex (D81: the compile gate admits exactly one)
         if self.alive {
             if let Some(rf) = self.robot.reflexes.first() {
+                // D86: what the motors were before this reflex round, so a
+                // Session can drop the round's commands if it is late.
+                let (before_motors, before_origin) = if self.drop_late_reflex {
+                    (self.motors.clone(), self.motor_origin.clone())
+                } else {
+                    (HashMap::new(), HashMap::new())
+                };
                 let start = std::time::Instant::now();
                 self.sensor_missing_this_round = false;
                 let mut env: HashMap<String, Val> = HashMap::new();
@@ -1207,6 +1284,11 @@ impl<'a> Interp<'a> {
                 let el = start.elapsed().as_secs_f64();
                 if el > rf.deadline_s {
                     self.overruns += 1;
+                    self.reflex_overruns += 1;
+                    self.note_deadline_miss("reflex");
+                    if self.drop_late_reflex && self.alive {
+                        self.drop_late_reflex_round(before_motors, before_origin);
+                    }
                     self.reflex_overrun_streak += 1;
                     if self.reflex_overrun_streak >= 10 && self.alive {
                         self.trap(format!("reflex overrun 10x (deadline {}s)", rf.deadline_s));

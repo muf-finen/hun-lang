@@ -152,7 +152,10 @@ mode lowers it. The longest inline check stayed under 2 ms in one run of six.
 The waypoint period is 2 ms and the mean plan is 289 waypoints, so the HUN
 plan check takes about 10–25 ms before the robot moves. Over a run the HUN
 reflex missed its 2 ms deadline 0–5 times in total; it traps only after 10
-misses in a row, and none of these runs trapped.
+misses in a row, and none of these runs trapped. These runs predate D86: a
+session now releases none of the commands of a round that misses its
+deadline, so the programs' reflex deadline was raised to 20 ms (D86) to keep
+the demo's outcomes independent of scheduling jitter on a loaded machine.
 
 ## What these numbers show
 

@@ -25,6 +25,9 @@ Updated 2026-12-19 (v0.11.0). Open items only. For closed items see `CHANGELOG.m
 - Only a condition that is exactly `present(x)` narrows `x`, and only in its then-branch. `if !present(x) { ... } else { read x }` is a compile error (D79): narrowing the else-branch of `!present(x)` is not supported. Write `if present(x) { read x } else { ... }`.
 - Reading a joint's current value must be wrapped in `present(<joint>)`, even after a `set` in the same block (the gate is compile-time, D35.5). The correct pattern is in AUTHOR_GUIDE §4.
 - Deadlines are measured on the wall clock. They are not hard real-time.
+- D86 drops a late reflex round's commands only in a `Session`. The CLI, `run_source`, `hun_run_json` and the `--compile` binary simulate rounds and only count overruns.
+- TODO (D86): a run of late rounds holds for up to 9 rounds before the 10th traps, and the 10 is fixed. Let a robot set its own limit of consecutive misses, derived from its fault-tolerant time interval (FTTI), so that it reaches a safe stop in time.
+- Under `hold: keep`, a joint declared in a rate unit (for example `rad/s`) keeps its last speed on a trap, a reject or a missing sensor, because `keep` keeps the last value that passed guard. D86 handles only a late round. Until this is decided, give such a joint `hold: zero` without `ratelimits` or a driver-side timeout.
 - (Provider connected 2026-12-13, see `DECISIONS.md` D25: the `AiProvider` trait lets the host plug in the responder for `ai()` through the proposal channel only. There is no key or HTTP in the repo; a real external model is host code.)
 - A host in the same process is treated as trusted. HUN is not a sandbox.
 
