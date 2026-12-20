@@ -374,6 +374,8 @@ fn main_inner(args: Vec<String>) {
         }
         for line in &interp.out { println!("{line}"); }
         for r in &interp.reject_reasons { println!("REJECT_REASON {r}"); }
+        // D87: the HOLD lines that --json reports in `hold`.
+        for h in &interp.hold_log { println!("{h}"); }
         println!("REJECT");
         eprintln!("rejects={} overruns={}", interp.rejects, interp.overruns);
         std::process::exit(3);
@@ -390,6 +392,10 @@ fn main_inner(args: Vec<String>) {
             println!("{}={}{u}", j, hun_interp::format_exact(interp.motors_ref()[&j], ""));
         }
     }
+    // D87: an `ok` run can still carry MULTI_SET reasons and HOLD lines
+    // (a missing sensor); text mode shows them as --json does.
+    for r in &interp.reject_reasons { println!("REJECT_REASON {r}"); }
+    for h in &interp.hold_log { println!("{h}"); }
     println!("OK");
     eprintln!("rejects={} overruns={}", interp.rejects, interp.overruns);
 }

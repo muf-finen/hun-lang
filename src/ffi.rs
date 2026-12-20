@@ -119,7 +119,7 @@ fn str_list(xs: &[String]) -> String {
 /// code.
 fn input_error_json(msg: &str, session: bool) -> String {
     format!(
-        "{{\"schema\":1,\"outcome\":\"input_error\",\"lines\":[],\"motors\":{{}},\"motors_exact\":{{}},\"reject_reasons\":[],\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],{}\"unknown_inputs\":[],\"error\":\"{}\"}}",
+        "{{\"schema\":1,\"outcome\":\"input_error\",\"lines\":[],\"motors\":{{}},\"motors_exact\":{{}},\"reject_reasons\":[],\"rejects\":0,\"overruns\":0,\"think_overruns\":0,\"reflex_overruns\":0,\"deadline_miss\":[],\"trap\":null,\"hold\":[],{}\"unknown_inputs\":[],\"error\":\"{}\"}}",
         if session { "\"outcomes\":[]," } else { "" },
         esc(msg)
     )
@@ -191,7 +191,7 @@ fn outcome_to_json(o: &crate::Outcome, joint_outcomes: Option<&[crate::safety::J
     let motors_exact: Vec<String> = ekeys.iter().map(|k| format!("\"{}\":\"{}\"", esc(k), esc(&o.motors_exact[*k]))).collect();
     let reasons: Vec<String> = o.reject_reasons.iter().map(|l| format!("\"{}\"", esc(l))).collect();
     format!(
-        "{{\"schema\":1,\"outcome\":\"{}\",\"lines\":[{}],\"motors\":{{{}}},\"motors_exact\":{{{}}},\"reject_reasons\":[{}],\"rejects\":{},\"overruns\":{},\"trap\":{},\"hold\":[{}],{}\"unknown_inputs\":{},\"error\":{}}}",
+        "{{\"schema\":1,\"outcome\":\"{}\",\"lines\":[{}],\"motors\":{{{}}},\"motors_exact\":{{{}}},\"reject_reasons\":[{}],\"rejects\":{},\"overruns\":{},\"think_overruns\":{},\"reflex_overruns\":{},\"deadline_miss\":{},\"trap\":{},\"hold\":[{}],{}\"unknown_inputs\":{},\"error\":{}}}",
         o.outcome,
         lines.join(","),
         motors.join(","),
@@ -199,6 +199,9 @@ fn outcome_to_json(o: &crate::Outcome, joint_outcomes: Option<&[crate::safety::J
         reasons.join(","),
         o.rejects,
         o.overruns,
+        o.think_overruns,
+        o.reflex_overruns,
+        str_list(&o.deadline_miss),
         trap,
         hold.join(","),
         joint_outcomes.map(|r| format!("\"outcomes\":{},", joint_outcomes_json(r))).unwrap_or_default(),
@@ -262,7 +265,7 @@ pub extern "C" fn hun_run_json(
 ) -> *mut c_char {
     let fallback = |msg: &str| -> *mut c_char {
         let json = format!(
-            "{{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{{}},\"motors_exact\":{{}},\"reject_reasons\":[],\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"unknown_inputs\":[],\"error\":\"{}\"}}",
+            "{{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{{}},\"motors_exact\":{{}},\"reject_reasons\":[],\"rejects\":0,\"overruns\":0,\"think_overruns\":0,\"reflex_overruns\":0,\"deadline_miss\":[],\"trap\":null,\"hold\":[],\"unknown_inputs\":[],\"error\":\"{}\"}}",
             esc(msg)
         );
         CString::new(json).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut())
@@ -358,14 +361,14 @@ fn to_cstring(json: String) -> *mut c_char {
 fn trap_json(msg: &str) -> String {
     // Same keys as a live session step reply (schema v1 + D71), so a host
     // reads every reply the same way. No joints are known here.
-    format!("{{\"schema\":1,\"outcome\":\"trap\",\"lines\":[],\"motors\":{{}},\"motors_exact\":{{}},\"reject_reasons\":[],\"rejects\":0,\"overruns\":0,\"trap\":\"{}\",\"hold\":[],\"outcomes\":[],\"unknown_inputs\":[],\"error\":null}}", esc(msg))
+    format!("{{\"schema\":1,\"outcome\":\"trap\",\"lines\":[],\"motors\":{{}},\"motors_exact\":{{}},\"reject_reasons\":[],\"rejects\":0,\"overruns\":0,\"think_overruns\":0,\"reflex_overruns\":0,\"deadline_miss\":[],\"trap\":\"{}\",\"hold\":[],\"outcomes\":[],\"unknown_inputs\":[],\"error\":null}}", esc(msg))
 }
 
 /// A `hun_run_json` reply for a run that stopped on a caught panic: the
 /// same keys as a normal `hun_run_json` reply (no `outcomes`), outcome
 /// `trap`, no motor reported.
 fn run_trap_json(msg: &str, unknown: &[String]) -> String {
-    format!("{{\"schema\":1,\"outcome\":\"trap\",\"lines\":[],\"motors\":{{}},\"motors_exact\":{{}},\"reject_reasons\":[],\"rejects\":0,\"overruns\":0,\"trap\":\"{}\",\"hold\":[],\"unknown_inputs\":{},\"error\":null}}", esc(msg), str_list(unknown))
+    format!("{{\"schema\":1,\"outcome\":\"trap\",\"lines\":[],\"motors\":{{}},\"motors_exact\":{{}},\"reject_reasons\":[],\"rejects\":0,\"overruns\":0,\"think_overruns\":0,\"reflex_overruns\":0,\"deadline_miss\":[],\"trap\":\"{}\",\"hold\":[],\"unknown_inputs\":{},\"error\":null}}", esc(msg), str_list(unknown))
 }
 
 // D40 red-team fix: handles are (slot << 32) | generation validated

@@ -52,6 +52,8 @@ Baseline: main 231f961 (v0.7.0) passed the full gate on Linux (cargo test 80+1+1
     | 7 | #61 Evaluation kit | 3 | Open. Only the offline ROS 2 demo exists; the issue templates have no evaluation feedback form | Waits for rows 5 and 6 and for real ROS 2 in CI (audit P2-1). Then one container, the demo, the reject log from #58, and a feedback issue template. Audit P3-1 |
     | 8 | #62 Research notes on HUN's edge | 3 | Partly done in draft #77 (`docs/audit/PRODUCT_STRATEGY.md`: positioning, where the external review is right and wrong). The sustainability question is not answered | The owner first decides where audit documents live (#77) and anything on licence or money. Then a short note that answers the three questions using the #53 results |
 
+18. **Overrun limit from the FTTI** (TODO from D86): the trap after 10 consecutive reflex misses is fixed. Let a robot set its limit of consecutive misses from its fault-tolerant time interval, and decide what `hold: keep` does for a rate-unit joint on a trap, a reject or a missing sensor (KNOWN_ISSUES). Needs an owner decision
+
 ## Milestones
 
 | | Name | Status | Exit criteria |
