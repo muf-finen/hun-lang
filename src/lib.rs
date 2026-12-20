@@ -682,7 +682,7 @@ fn session_round(
     // this, `hold` was the whole history (O(steps) to clone per
     // step under a long sensor dropout) and the buffers grew
     // without bound in a long-running session.
-    interp.out.clear();
+    interp.clear_output();
     interp.hold_log.clear();
     interp.reject_reasons.clear();
     interp.deadline_miss.clear();
@@ -741,7 +741,7 @@ impl<'p> SessionCore<'p> {
         // Steps report only what they add (D40/D63). `main`'s printed lines
         // and reject reasons were never part of a step's report; drop them
         // now. Its HOLD events stay and are reported by the first step.
-        interp.out.clear();
+        interp.clear_output();
         interp.reject_reasons.clear();
         let rejects_seen = interp.rejects;
         SessionCore {

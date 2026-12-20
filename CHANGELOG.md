@@ -14,6 +14,9 @@ Breaking:
   Before, the late round's commands were applied. The one-shot paths only
   count, as before. Reports gain `think_overruns`, `reflex_overruns` and
   `deadline_miss` (Outcome, StepReport, C ABI JSON).
+- A number literal that is not zero but is too small for a 64-bit float,
+  such as `1e-400rad`, is a compile error (D93). Before, it became 0 without
+  a word, so `guard(1e-400rad, a)` commanded 0rad with outcome `ok`.
 - A `limits` row with an infinite bound, written as `inf` or reached by
   overflow such as `1e309rad`, is a compile error (D84). Before, it
   compiled and `guard` accepted every finite value for that joint. Found
@@ -30,6 +33,9 @@ Breaking:
   the v0.11.0 audit (F06, F07, F16).
 
 ### Added
+- Printed output is capped at 1 MiB per run and per `Session` step (D88).
+  A program that prints more traps with HOLD; before, a print loop could
+  grow the host's memory until it ran out, which aborts a C ABI host.
 - Every C ABI reply has an `unknown_inputs` list: the `ai_kv` and
   `sensor_kv` names the program does not declare, as the typed API's
   `StepReport::unknown_inputs` lists them. The CLI and compiled binaries
@@ -41,6 +47,16 @@ Breaking:
   has the field. Binaries built with `--compile` print the same object.
 
 ### Changed
+- Text mode now prints what `--json` reports (D87): an `ok` run prints its
+  `REJECT_REASON` lines (`MULTI_SET`) and its HOLD lines (a missing sensor),
+  and a `reject` run prints its HOLD lines, all before the final `OK` or
+  `REJECT`. The `--compile` binary prints the same. `--json` is unchanged.
+- Docs (D87): SAFETY_CONTRACT S1, the README and the website no longer say
+  that a second command to a joint in one round is always rejected (it is
+  recorded as `MULTI_SET` and the last one wins, unless the sources cross)
+  or that only the reflex sets motors (`main` and `fn`s can; `think` never
+  can). SPEC section 10 no longer says that arithmetic producing a non-finite
+  value traps; it does not, and `guard` rejects the value.
 - A source file that is not valid UTF-8 still exits 66, but the message
   now names the first bad byte and its line: `cannot read f.hun: not valid
   UTF-8 at byte 6 (line 2); HUN source files must be UTF-8`.
