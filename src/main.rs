@@ -317,7 +317,7 @@ fn main_inner(args: Vec<String>) {
         // program was validated, not run. `outcome` and the exit code stay.
         if json_mode {
             println!("{{\"schema\":1,\"outcome\":\"ok\",\"lines\":[],\"motors\":{{}},\"motors_exact\":{{}},\"reject_reasons\":[],\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null,\"check_only\":true}}");
-            std::process::exit(0);
+            return;
         }
         println!("CHECK OK");
         return;

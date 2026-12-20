@@ -798,7 +798,7 @@ fn main() {
     }
     if check_mode {
         // H-17: the same object as the interpreter, ending with check_only.
-        if json_mode { println!("{{\"schema\":1,\"outcome\":\"ok\",\"lines\":[],\"motors\":{{}},\"motors_exact\":{{}},\"reject_reasons\":[],\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null,\"check_only\":true}}"); std::process::exit(0); }
+        if json_mode { println!("{{\"schema\":1,\"outcome\":\"ok\",\"lines\":[],\"motors\":{{}},\"motors_exact\":{{}},\"reject_reasons\":[],\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null,\"check_only\":true}}"); return; }
         println!("CHECK OK"); return;
     }
     // D85 mirror: an --ai name that is no joint, or a --sensor name that
