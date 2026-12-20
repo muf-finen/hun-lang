@@ -139,7 +139,7 @@ Addition/subtraction need the same unit; multiplication/division follow physical
 
 Common robot tasks:
 - Degrees→rad: write the literal `90.0deg` or declare a sensor/joint in deg, then convert with `to_rad(...)` only
-- mm→m: `150.0mm` → `to_m(...)`; the other direction uses `to_deg(...)` / `to_mm(...)`
+- mm→m: `150.0mm` → `to_m(...)`. The other directions are `to_deg(...)` (rad→deg) and `to_mm(...)` (m→mm)
 - `deg` and `rad` are different types: adding them directly is a compile error. Convert first; never relabel the unit
 - Rate×time: `1.5rad/s * 2.0s` = `3.00rad` works directly from the table, no conversion needed
 
@@ -176,6 +176,7 @@ A converter accepts exactly its source unit (`to_rad` takes deg only). A wrong u
 - Non-finite values produced by arithmetic also flow to guard and are rejected the same way; they do not trap (traps are for run-time division by zero, overflow, a failed `to_int`, and 10 consecutive overruns)
 - Comparisons with NaN follow IEEE: `> < >= <= ==` with NaN are all `false`, `!=` is `true`. Think carefully before writing safety logic that depends on comparing with NaN
 - `isfinite(x)` returns false for NaN and ±inf, true for finite values of any unit and for every i32. It can be used as a check before guard but **cannot replace guard**: `set` still always goes through guard
+- It works on an unwrapped AI value too: `let raw = unwrap_untrusted(proposal_wrist)` then `if isfinite(raw) { ... }` checks the planner's value before any range check
 
 ```hun
 hun 0
@@ -217,7 +218,7 @@ Both sides of a condition must have the same type and unit. An unwrapped value c
 | `set` without guard | `set needs Guarded<T> from guard(...), got ... [hint: route the value through guard(...)]` | `set <joint> = guard(<value>, <joint>)` |
 | guard with the wrong unit | `unit mismatch: value is "m" but joint 'shoulder' is "rad" [hint: fix the value to carry unit rad ...]` | fix the value's unit or convert with `to_rad`/`to_m` |
 | Missing deadline | `must start with deadline ... [hint: add deadline 0.002s ...]` | the first statement in reflex/think is `deadline 0.002s` |
-| Two reflexes, or a reflex with parameters | `robot has 2 reflexes; only one reflex is supported (SPEC §2, D81)` / `reflex 'c' must not have parameters (SPEC §2, D81)` | put every reflex check in one reflex (shared code can go in a `fn` it calls) and read inputs with `sense(...)` |
+| Two reflexes, or a reflex with parameters | `robot has 2 reflexes; only one reflex is supported (SPEC §2, D81)` / `reflex 'c' must not have parameters (SPEC §2, D81)` | put every reflex check in one reflex (shared code can go in a `fn` it calls) and read inputs with `sense <sensor>` |
 | Unknown name | `unknown variable 'x' [hint: declare it with let ...]` | declare it with `let` before use, or fix the spelling |
 | Calling an unknown function | `unknown call 'x' [hint: call only declared fns/builtins ...]` | use a known builtin or declare a `fn` |
 | Program exceeds the limit at guard | outcome `reject`, not an error: check with `guarded_ok(<joint>)` after `set` | check the range before guard (proposals can be compared now) or accept the reject + `hold` |
