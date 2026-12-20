@@ -919,12 +919,21 @@ pub(crate) enum JointEvent {
     Rejected(String),
 }
 
+/// D88: most bytes a run (or one Session step) may print. Each line counts
+/// its bytes plus one for the line break. Past it the program traps.
+pub const PRINT_CAP_BYTES: usize = 1024 * 1024;
+/// D88: the trap reason, shared with the transpiled binary.
+pub const PRINT_CAP_TRAP: &str = "print output over 1 MiB in one run or step (D88)";
+
 pub struct Interp<'a> {
     robot: &'a Robot,
     // D54: value of the `return` that produced Flow::Return, taken by the
     // user-fn call that is unwinding (a nested return carries it out).
     ret_val: Option<Val>,
     pub out: Vec<String>,
+    // D88: bytes in `out` (each line plus one for its line break). The
+    // cap is per run, and per step for a Session (see `clear_output`).
+    out_bytes: usize,
     pub rejects: u64,
     pub overruns: u64,
     reflex_overrun_streak: u32, // R-ORI-1: consecutive reflex overruns (SPEC §5)
@@ -1086,7 +1095,7 @@ impl<'a> Interp<'a> {
     }
 
     pub fn new(robot: &'a Robot) -> Self {
-        Interp { robot, out: Vec::new(), rejects: 0, overruns: 0, reflex_overrun_streak: 0, proposals: HashMap::new(),
+        Interp { robot, out: Vec::new(), out_bytes: 0, rejects: 0, overruns: 0, reflex_overrun_streak: 0, proposals: HashMap::new(),
                  motors: HashMap::new(), rate_anchor: HashMap::new(), rate_travel: HashMap::new(), motor_origin: HashMap::new(), spent_fj: std::collections::HashSet::new(), consumed_untrusted: std::collections::HashSet::new(), fj_seq: 0, fj_round_base: 0, guard_last_ok: HashMap::new(), reject_reasons: Vec::new(), commanded_this_round: std::collections::HashMap::new(), sensors: HashMap::new(), ai_provider: None, alive: true, trap_msg: None, hold_log: Vec::new(), rounds: 0, call_depth: 0, ret_val: None, fuel: MAX_FUEL, sensor_missing_this_round: false, joint_events: HashMap::new() }
     }
 
@@ -1098,6 +1107,26 @@ impl<'a> Interp<'a> {
         }
         self.fuel -= 1;
         true
+    }
+
+    /// D88: append one printed line, or trap when the output of this run
+    /// (or this Session step) would pass `PRINT_CAP_BYTES`. The line that
+    /// would cross the cap is not kept, so `out` stays within it.
+    fn emit_line(&mut self, line: String) {
+        let n = line.len() + 1;
+        if self.out_bytes.saturating_add(n) > PRINT_CAP_BYTES {
+            self.trap(PRINT_CAP_TRAP.to_string());
+            return;
+        }
+        self.out_bytes += n;
+        self.out.push(line);
+    }
+
+    /// Empty the printed output and its byte count. A Session calls this
+    /// after every step, so each step gets the whole D88 budget.
+    pub fn clear_output(&mut self) {
+        self.out.clear();
+        self.out_bytes = 0;
     }
 
     fn trap(&mut self, msg: String) {
@@ -1359,7 +1388,7 @@ impl<'a> Interp<'a> {
                 // D32: multi-value print joins with a single space on one line.
                 let mut parts = Vec::new();
                 for e in es { parts.push(format_val(&self.eval(e, env, mode)?)); }
-                if self.alive { self.out.push(parts.join(" ")); }
+                if self.alive { self.emit_line(parts.join(" ")); }
                 Ok(Flow::Normal)
             }
             Stmt::ExprStmt(e) => { let _ = self.eval(e, env, mode)?; Ok(Flow::Normal) }
@@ -1694,7 +1723,7 @@ impl<'a> Interp<'a> {
             "print" => {
                 let mut parts = Vec::new();
                 for a in args { parts.push(format_val(&self.eval(a, env, mode)?)); }
-                self.out.push(parts.join(" "));
+                self.emit_line(parts.join(" "));
                 Ok(Val::Missing)
             }
             other => {
