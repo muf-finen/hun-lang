@@ -12,6 +12,7 @@ pub mod checker;
 pub mod codegen;
 pub mod ffi;
 pub mod hir;
+pub mod inputs;
 pub mod lexer;
 pub mod parser;
 pub mod safety;
@@ -211,6 +212,18 @@ pub(crate) fn compile_gate(src: &str) -> Result<parser::Program, String> {
         return Err(with_hint(&format!("HIR effect check: {first}")));
     }
     Ok(prog)
+}
+
+/// D85: the joint and sensor names of a program that passes the compile
+/// gate, read on the big-stack worker like the gate itself. `Err` is the
+/// compile error, which the caller reports on its usual path.
+pub fn declared_input_names(src: &str) -> Result<(Vec<String>, Vec<String>), String> {
+    let src_owned = src.to_owned();
+    let prog = on_big_stack(move || compile_gate(&src_owned))?;
+    Ok((
+        prog.robot.joints.iter().map(|(n, _)| n.clone()).collect(),
+        prog.robot.sensors.iter().map(|(n, _)| n.clone()).collect(),
+    ))
 }
 
 /// Run `f` on a 64 MiB worker (the same stack the interpreter uses)
@@ -422,6 +435,9 @@ pub struct Session {
     tx: std::sync::mpsc::Sender<SessionCmd>,
     handle: Option<std::thread::JoinHandle<()>>,
     joint_order: Vec<String>,
+    /// D85: the declared sensor names, so the C ABI can refuse an input
+    /// name that matches no sensor.
+    sensor_names: Vec<String>,
     /// D75: the robot declares `min_period:`, so each step's reply is
     /// stamped when it reaches this (the host's) thread.
     timed: bool,
@@ -446,6 +462,7 @@ impl Session {
             return (None, Some(e));
         }
         let joint_order: Vec<String> = prog.robot.joints.iter().map(|(n, _)| n.clone()).collect();
+        let sensor_names: Vec<String> = prog.robot.sensors.iter().map(|(n, _)| n.clone()).collect();
         let timed = prog.robot.min_period_s.is_some();
         let seeds = seeds.clone();
         let sensors0 = sensors.clone();
@@ -461,7 +478,12 @@ impl Session {
             Ok(h) => h,
             Err(e) => return (None, Some(format!("spawn session worker: {e}"))),
         };
-        (Some(Session { tx, handle: Some(handle), joint_order, timed, last_delivered: None }), None)
+        (Some(Session { tx, handle: Some(handle), joint_order, sensor_names, timed, last_delivered: None }), None)
+    }
+
+    /// D85: the program's joint and sensor names, in declaration order.
+    pub fn input_names(&self) -> (&[String], &[String]) {
+        (&self.joint_order, &self.sensor_names)
     }
 
     /// Run one control round (think+reflex) with fresh ai/sensor maps.

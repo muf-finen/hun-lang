@@ -10,8 +10,59 @@ Breaking:
   overflow such as `1e309rad`, is a compile error (D84). Before, it
   compiled and `guard` accepted every finite value for that joint. Found
   by both audits of v0.11.0 (F01, F-04).
+- Host inputs that cannot be read are an error, not silence (D85). Through
+  the C ABI, a kv string that is not valid UTF-8, an entry without `=` or
+  with an empty name, a value that is not a number (`9.9rad`, `0x10`), a
+  name given twice and a negative `rounds` now give outcome `input_error`
+  (exit code 64) and run no round; `hun_session_open` returns NULL for the
+  same faults in seeds or sensors, and for a seed or sensor name the
+  program does not declare. Before, each was dropped, so
+  `shoulder=9.9,\xff=1` came back `ok` with no reject. The CLI and binaries
+  built with `--compile` now refuse a name given twice (exit 64). Found by
+  the v0.11.0 audit (F06, F07, F16).
+
+### Added
+- Every C ABI reply has an `unknown_inputs` list: the `ai_kv` and
+  `sensor_kv` names the program does not declare, as the typed API's
+  `StepReport::unknown_inputs` lists them. The CLI and compiled binaries
+  print `hun: warning: ...` on stderr for such a name. The round still
+  runs (D85).
+- `--check --json` ends its object with `"check_only":true`, so a consumer
+  can tell a program that was only validated from one that ran and set
+  nothing. `outcome` stays `ok` and the exit code stays 0. No other output
+  has the field. Binaries built with `--compile` print the same object.
+
+### Changed
+- A source file that is not valid UTF-8 still exits 66, but the message
+  now names the first bad byte and its line: `cannot read f.hun: not valid
+  UTF-8 at byte 6 (line 2); HUN source files must be UTF-8`.
+- A panic inside the CLI still exits 101; the CLI now prints one plain line
+  saying so after the panic message, instead of a second panic message.
 
 ### Fixed
+- Docs only (H-19): the `demo/mujoco_pick2.py` docstring no longer says the
+  default is weld (it is friction); the README now has the weld/friction
+  note the release body points to; `include/hun.h` says that freeing a
+  returned string twice is undefined behaviour.
+- `demo/mujoco_pick2.py` drives the simulator from `motors_exact`, not the
+  2-decimal `motors` text (H-12). It strips exactly the joint's declared unit
+  and stops on a mismatch or a missing value. Before, a regex that kept
+  digits turned `0.50rad/s2` into 0.502, and 0.078 m (approved by `guard`)
+  was read as `0.08m`. The parser is `demo/hun_motors.py`, tested by
+  `demo/test_hun_motors.py` in CI.
+- Run-time `/` traps with `unit algebra not supported: <u>/<v>` when the
+  quotient's unit is not in the table (H-08). Before, it kept the
+  numerator's unit, so `1.0rad / 1.0m` reached `guard` as an angle. Only a
+  program that skips the compile gate reaches it: all 280 tracked `.hun`
+  files and 324 audit probes give the same output before and after.
+  `--compile` is not changed here.
+- The `--compile` runtime now traps `unit algebra not supported: <u>/<v>` on
+  an unsupported unit quotient, as the interpreter does (H-08, SAFETY_CONTRACT
+  S14). The HIR gate already rejects such quotients in source, so no valid
+  program reached the old fall-through; this closes the gap defensively.
+  Tested against the interpreter's table in
+  `tests/compiled_unit_quotient_trap.rs`. All 280 tracked `.hun` files give
+  the same interpreted and compiled output before and after.
 - The `--compile` binary now traps with HOLD after 10 consecutive reflex
   overruns, as the interpreter does (SPEC section 5, D94). Before, it only
   counted overruns: a compiled reflex that overran every round ended `ok`
@@ -20,6 +71,16 @@ Breaking:
 - `--compile` writes deadlines as float literals, so a whole-number
   deadline such as `deadline 1.0s` no longer produces Rust that rustc
   refuses (D94).
+- C ABI (H-11): a panic caught inside `hun_run_json` after the program
+  passed the compile gate is now reported as outcome `trap` (exit code 4),
+  with no motor. Before, every caught panic came back as `compile_error`,
+  so a run that failed looked like a program that never compiled. A panic
+  before the gate passes is still `compile_error`.
+- C ABI (H-11): once a panic has left a session's lock poisoned, every
+  later `hun_session_step` on that handle returns a trap and does not run
+  the program again. Before, the next step reused the session as if
+  nothing had happened. No input is known that causes such a panic; the
+  unit tests in `src/ffi.rs` poison the lock directly.
 - The interpreter now traps `i32 overflow` on `i32::MIN / -1` (H-07). It used to
   return 2147483648 and end `ok`, while the `--compile` binary trapped. SPEC section 3
   says i32 overflow is trap + HOLD, so the interpreter was wrong. Pinned by

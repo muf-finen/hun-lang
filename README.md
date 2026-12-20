@@ -145,9 +145,10 @@ hun-interp --help | --version
 | `2` | Compile error. The program never ran |
 | `3` | Reject. A guard refused a value and HOLD applied |
 | `4` | Trap. A runtime fault stopped the program and HOLD applied |
-| `64` / `66` | Usage error / file cannot be read |
+| `64` / `66` | Usage error / file cannot be read (missing, or not valid UTF-8) |
+| `101` | The interpreter panicked. A bug, unless stdout was closed early; please report it |
 
-`--json` prints one schema-v1 object. `--check` validates without running, and `--fmt` prints the canonical form.
+`--json` prints one schema-v1 object. `--check` validates without running, and `--fmt` prints the canonical form. With `--json`, `--check` prints `"outcome":"ok"` and a last field `"check_only":true` that no other output has, so it cannot be mistaken for a run.
 
 ## Architecture
 
@@ -184,6 +185,8 @@ Re-run the listed command before you quote any of these numbers.
 </p>
 
 The demo is a simulation. The friction grasp is sensitive to its parameters (see [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md)), and simulation results are not evidence of safety on physical hardware.
+
+**Grasp modes (weld vs friction).** The demo default is `GRASP=friction`: the cube is carried by finger contact friction only, and CI requires a positive measured lift. `GRASP=weld` is an alternative that, after the pinch, switches on a rigid MuJoCo `connect` constraint between the fingertip and the cube. It holds the cube by construction, so a lift in weld mode does not show that the grasp works. Compare the two with `GRASP=weld` and `GRASP=friction` (the interpreter and the guard path are the same in both). The history of the friction tuning is in the docstring of `demo/mujoco_pick2.py`.
 
 ### Reproduce the safety suites
 

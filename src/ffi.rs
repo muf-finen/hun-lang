@@ -12,10 +12,12 @@
 //!
 //! Panic-safety: inputs are validated (UTF-8, finite parse). Every
 //! function here catches internal panics so none unwinds into the host:
-//! `hun_run_json` answers a compile_error-shaped JSON, `hun_session_step`
-//! a trap-shaped JSON, `hun_session_open` NULL and `hun_session_close`
-//! nothing (audit A-12). This needs the default `panic = "unwind"`, which
-//! Cargo.toml keeps.
+//! `hun_run_json` answers a trap-shaped JSON when the panic came after
+//! the program passed the compile gate (during the run) and a
+//! compile_error-shaped JSON when it came before, `hun_session_step` a
+//! trap-shaped JSON (and every later step on that session too),
+//! `hun_session_open` NULL and `hun_session_close` nothing (audit A-12).
+//! This needs the default `panic = "unwind"`, which Cargo.toml keeps.
 //! Stack overflow is not a panic: it aborts the process, so the parser
 //! bounds every recursion (nesting, prefix operators, expression tree
 //! depth, call depth) with a compile error or trap instead (audit A-11).
@@ -24,77 +26,100 @@ use std::collections::HashMap;
 use std::ffi::{CStr, CString};
 use std::os::raw::{c_char, c_int};
 
-/// How `parse_kv` treats a value that Rust's f64 parser reads as NaN or
-/// infinite.
-#[derive(Clone, Copy, PartialEq)]
-enum NonFinite {
-    /// Keep only the exact spellings `nan`, `inf` and `-inf`; drop any
-    /// other non-finite value (`NaN`, `1e999`, ...). Seeds use this.
-    LiteralOnly,
-    /// Keep every spelling (A-27): `NaN`, `-nan`, `Infinity`, `1e999`
-    /// and the rest all reach the program as the non-finite value they
-    /// spell. AI proposals and sensor readings use this.
-    Keep,
+/// D85: read one kv string strictly (`crate::inputs::parse_kv_strict`).
+/// Before D85 an entry that did not parse, or a whole string with one
+/// invalid UTF-8 byte, was dropped without a word (B80), and the last of
+/// two entries with one key won. Every one of those is now an error that
+/// the caller turns into an `input_error` reply, so no round runs.
+///
+/// Values: every spelling Rust's f64 parser reads is kept. As an AI
+/// proposal a non-finite value reaches guard and is rejected with a
+/// reason (A-27); as a sensor reading it is Missing (D76, below).
+fn kv_read(p: *const c_char, what: &str) -> Result<(String, HashMap<String, f64>), String> {
+    let c = if p.is_null() { None } else { Some(unsafe { CStr::from_ptr(p) }) };
+    let text = crate::inputs::kv_text(c, what)?.unwrap_or_default();
+    let list = crate::inputs::parse_kv_strict(&text).map_err(|e| format!("{what}: {e}"))?;
+    Ok((text, list.into_iter().collect()))
 }
 
-fn parse_kv_with(s: Option<&str>, nonfinite: NonFinite) -> HashMap<String, f64> {
-    // B80 (Phase C hostile-host test): unparseable / malformed entries
-    // are DROPPED, never silently 0.0: mirror CLI B72 fail-closed (a
-    // silent 0.0 looks exactly like a real AI answer).
-    //
-    // A-27 (audit 2026-12-19): a value that parses but is not finite is
-    // not garbage. For an AI proposal, dropping it turned a bad answer
-    // into "no proposal" (outcome ok, no reject); glibc's printf("%f")
-    // writes `-nan`, so a C host lost the reject signal. With `Keep`
-    // every such spelling reaches guard as NaN or +/-inf and is rejected
-    // with a reason, exactly like `nan`. For a sensor it becomes Missing
-    // (D76, `sensor_kv_map`), exactly like `nan`.
-    let mut out = HashMap::new();
-    let Some(s) = s else { return out };
-    for part in s.split(',') {
-        let part = part.trim();
-        if part.is_empty() {
-            continue;
-        }
-        let Some((k, v)) = part.split_once('=') else { continue };
-        let k = k.trim();
-        if k.is_empty() {
-            continue;
-        }
-        let val: f64 = match v.trim() {
-            "nan" => f64::NAN,
-            "inf" => f64::INFINITY,
-            "-inf" => f64::NEG_INFINITY,
-            other => match other.parse::<f64>() {
-                Ok(x) if x.is_finite() || nonfinite == NonFinite::Keep => x,
-                _ => continue,
-            },
-        };
-        out.insert(k.to_string(), val);
-    }
-    out
+fn kv_list(p: *const c_char, what: &str) -> Result<HashMap<String, f64>, String> {
+    kv_read(p, what).map(|(_, m)| m)
+}
+
+/// Seeds: strict syntax (D85), then the literal-only non-finite rule.
+fn seeds_list(p: *const c_char) -> Result<HashMap<String, f64>, String> {
+    let (text, map) = kv_read(p, "seeds_kv")?;
+    Ok(seeds_only_literal_nonfinite(&text, map))
+}
+
+/// D85: at open, refuse a seed name that is no joint and a sensor name
+/// that is no sensor (the legacy `ai:<joint>` key is allowed): an open
+/// has no reply to carry a report, and the typed API refuses an unknown
+/// seed too.
+fn check_input_names(
+    ai: &HashMap<String, f64>,
+    sensors: &HashMap<String, f64>,
+    joints: &[String],
+    sensor_names: &[String],
+) -> Result<(), String> {
+    use crate::inputs::{check_names, InputKind};
+    check_names(ai.keys().map(String::as_str), InputKind::Joints, joints, sensor_names).map_err(|e| format!("ai_kv: {e}"))?;
+    check_names(sensors.keys().map(String::as_str), InputKind::Sensors, joints, sensor_names).map_err(|e| format!("sensor_kv: {e}"))
 }
 
 /// Seeds (and the B80 test hook): exact `nan`/`inf`/`-inf` spellings are
 /// kept (and then refused by `Session::open`); other non-finite values
 /// are dropped, so the seed is missing and the open is refused too.
-fn parse_kv(s: Option<&str>) -> HashMap<String, f64> {
-    parse_kv_with(s, NonFinite::LiteralOnly)
+fn seeds_only_literal_nonfinite(text: &str, map: HashMap<String, f64>) -> HashMap<String, f64> {
+    let literal: Vec<&str> = text
+        .split(',')
+        .filter_map(|part| part.split_once('='))
+        .filter(|(_, v)| matches!(v.trim(), "nan" | "inf" | "-inf"))
+        .map(|(k, _)| k.trim())
+        .collect();
+    map.into_iter().filter(|(k, v)| v.is_finite() || literal.contains(&k.as_str())).collect()
 }
 
-/// An `ai_kv` string: every non-finite spelling is kept so guard rejects
-/// it with a reason (A-27).
-fn ai_kv_map(s: Option<&str>) -> HashMap<String, f64> {
-    parse_kv_with(s, NonFinite::Keep)
+/// A `sensor_kv` map as the program sees it: a reading in any non-finite
+/// spelling (`nan`, `NaN`, `-nan`, `inf`, `Infinity`, `1e999`, ...) is
+/// dropped, so the sensor is Missing (D76, A-27). An `ai:<joint>` key
+/// (the legacy D17 proposal channel) keeps its value, so guard rejects
+/// it.
+fn sensor_view(map: &HashMap<String, f64>) -> HashMap<String, f64> {
+    crate::finite_sensor_readings(map)
 }
 
-/// A `sensor_kv` string as the program sees it: a reading in any
-/// non-finite spelling (`nan`, `NaN`, `-nan`, `inf`, `Infinity`, `1e999`,
-/// ...) is dropped, so the sensor is Missing (D76, A-27). An `ai:<joint>`
-/// key (the legacy D17 proposal channel) keeps its value, so guard
-/// rejects it.
-fn sensor_kv_map(s: Option<&str>) -> HashMap<String, f64> {
-    crate::finite_sensor_readings(&parse_kv_with(s, NonFinite::Keep))
+/// D85: the names a step or run was given that the program does not
+/// declare, as `StepReport::unknown_inputs` lists them. They are
+/// reported in `unknown_inputs`, not refused.
+fn unknown_inputs(
+    ai: &HashMap<String, f64>,
+    sensors: &HashMap<String, f64>,
+    joints: &[String],
+    sensor_names: &[String],
+) -> Vec<String> {
+    use crate::inputs::{unknown_names, InputKind};
+    let mut out = unknown_names(ai.keys().map(String::as_str), InputKind::Joints, joints, sensor_names);
+    out.extend(unknown_names(sensors.keys().map(String::as_str), InputKind::Sensors, joints, sensor_names));
+    out.sort();
+    out
+}
+
+fn str_list(xs: &[String]) -> String {
+    let parts: Vec<String> = xs.iter().map(|x| format!("\"{}\"", esc(x))).collect();
+    format!("[{}]", parts.join(","))
+}
+
+/// D85: an input that cannot be read. Same keys as a normal reply (and
+/// `outcomes` for a session step), no motor reported as commanded;
+/// `hun_exit_code_for_outcome` maps `input_error` to 64, the CLI's usage
+/// code.
+fn input_error_json(msg: &str, session: bool) -> String {
+    format!(
+        "{{\"schema\":1,\"outcome\":\"input_error\",\"lines\":[],\"motors\":{{}},\"motors_exact\":{{}},\"reject_reasons\":[],\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],{}\"unknown_inputs\":[],\"error\":\"{}\"}}",
+        if session { "\"outcomes\":[]," } else { "" },
+        esc(msg)
+    )
 }
 
 /// JSON-escape a string's contents (no surrounding quotes).
@@ -139,7 +164,7 @@ fn joint_outcomes_json(reports: &[crate::safety::JointReport]) -> String {
 /// The schema-v1 JSON for an outcome (the CLI's `--json` shape; motors
 /// already carry unit suffixes). `joint_outcomes` adds the D71
 /// `"outcomes"` array, which only a session step has.
-fn outcome_to_json(o: &crate::Outcome, joint_outcomes: Option<&[crate::safety::JointReport]>) -> String {
+fn outcome_to_json(o: &crate::Outcome, joint_outcomes: Option<&[crate::safety::JointReport]>, unknown: &[String]) -> String {
     let lines: Vec<String> = o.lines.iter().map(|l| format!("\"{}\"", esc(l))).collect();
     let hold: Vec<String> = o.hold.iter().map(|l| format!("\"{}\"", esc(l))).collect();
     let mut mkeys: Vec<&String> = o.motors.keys().collect();
@@ -163,7 +188,7 @@ fn outcome_to_json(o: &crate::Outcome, joint_outcomes: Option<&[crate::safety::J
     let motors_exact: Vec<String> = ekeys.iter().map(|k| format!("\"{}\":\"{}\"", esc(k), esc(&o.motors_exact[*k]))).collect();
     let reasons: Vec<String> = o.reject_reasons.iter().map(|l| format!("\"{}\"", esc(l))).collect();
     format!(
-        "{{\"schema\":1,\"outcome\":\"{}\",\"lines\":[{}],\"motors\":{{{}}},\"motors_exact\":{{{}}},\"reject_reasons\":[{}],\"rejects\":{},\"overruns\":{},\"trap\":{},\"hold\":[{}],{}\"error\":{}}}",
+        "{{\"schema\":1,\"outcome\":\"{}\",\"lines\":[{}],\"motors\":{{{}}},\"motors_exact\":{{{}}},\"reject_reasons\":[{}],\"rejects\":{},\"overruns\":{},\"trap\":{},\"hold\":[{}],{}\"unknown_inputs\":{},\"error\":{}}}",
         o.outcome,
         lines.join(","),
         motors.join(","),
@@ -174,13 +199,41 @@ fn outcome_to_json(o: &crate::Outcome, joint_outcomes: Option<&[crate::safety::J
         trap,
         hold.join(","),
         joint_outcomes.map(|r| format!("\"outcomes\":{},", joint_outcomes_json(r))).unwrap_or_default(),
+        str_list(unknown),
         err
     )
 }
 
 #[cfg(test)]
 pub fn parse_kv_for_test(s: &str) -> HashMap<String, f64> {
-    parse_kv(Some(s))
+    // The B80 hook: what the seed parser keeps. A list it refuses (D85)
+    // keeps nothing, as a dropped entry did before.
+    let c = CString::new(s).unwrap();
+    seeds_list(c.as_ptr()).unwrap_or_default()
+}
+
+/// Test hook: make the next `hun_run_json` on this thread panic at one
+/// point, so the tests can check how a caught panic is reported.
+#[cfg(test)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum PanicAt {
+    /// While the compile gate reads the program's names.
+    Gate,
+    /// After the gate passed, where the run starts.
+    Run,
+}
+
+#[cfg(test)]
+thread_local! {
+    static RUN_JSON_PANIC_AT: std::cell::Cell<Option<PanicAt>> = const { std::cell::Cell::new(None) };
+}
+
+#[cfg(test)]
+fn inject_panic(at: PanicAt) {
+    if RUN_JSON_PANIC_AT.with(|c| c.get()) == Some(at) {
+        RUN_JSON_PANIC_AT.with(|c| c.set(None));
+        panic!("injected test panic ({at:?})");
+    }
 }
 
 #[no_mangle]
@@ -192,7 +245,7 @@ pub extern "C" fn hun_run_json(
 ) -> *mut c_char {
     let fallback = |msg: &str| -> *mut c_char {
         let json = format!(
-            "{{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{{}},\"motors_exact\":{{}},\"reject_reasons\":[],\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":\"{}\"}}",
+            "{{\"schema\":1,\"outcome\":\"compile_error\",\"lines\":[],\"motors\":{{}},\"motors_exact\":{{}},\"reject_reasons\":[],\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"unknown_inputs\":[],\"error\":\"{}\"}}",
             esc(msg)
         );
         CString::new(json).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut())
@@ -204,22 +257,46 @@ pub extern "C" fn hun_run_json(
         Ok(s) => s.to_string(),
         Err(_) => return fallback("source is not valid UTF-8"),
     };
-    let ai_s = if ai_kv.is_null() {
-        None
-    } else {
-        unsafe { CStr::from_ptr(ai_kv) }.to_str().ok().map(|s| s.to_string())
+    // D85: an input that cannot be read is an error, not silence.
+    let inputs = (|| -> Result<(HashMap<String, f64>, HashMap<String, f64>), String> {
+        if rounds < 0 {
+            return Err(format!("rounds must be 0 or more, got {rounds}"));
+        }
+        Ok((kv_list(ai_kv, "ai_kv")?, kv_list(sensor_kv, "sensor_kv")?))
+    })();
+    let (ai, sensors) = match inputs {
+        Ok(x) => x,
+        Err(e) => return to_cstring(input_error_json(&e, false)),
     };
-    let sen_s = if sensor_kv.is_null() {
-        None
-    } else {
-        unsafe { CStr::from_ptr(sensor_kv) }.to_str().ok().map(|s| s.to_string())
-    };
-    let rounds = if rounds < 0 { 0 } else { rounds as usize };
+    let rounds = rounds as usize;
+    // Set once the program has passed the compile gate. A panic after
+    // that happened while the program ran, so it is reported as a trap,
+    // not as a compile error.
+    let gate_passed = std::cell::Cell::new(false);
+    let unknown_seen = std::cell::RefCell::new(Vec::new());
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        crate::run_source(&src, rounds, &ai_kv_map(ai_s.as_deref()), &sensor_kv_map(sen_s.as_deref()))
+        // D85: names are read from a program that passes the gate (a
+        // program that does not is reported as the compile error it is);
+        // a name it does not declare is reported, not refused.
+        #[cfg(test)]
+        inject_panic(PanicAt::Gate);
+        let unknown = match crate::declared_input_names(&src) {
+            Ok((joints, sensor_names)) => {
+                gate_passed.set(true);
+                unknown_inputs(&ai, &sensors, &joints, &sensor_names)
+            }
+            Err(_) => Vec::new(),
+        };
+        unknown_seen.borrow_mut().clone_from(&unknown);
+        #[cfg(test)]
+        inject_panic(PanicAt::Run);
+        (crate::run_source(&src, rounds, &ai, &sensor_view(&sensors)), unknown)
     }));
     let json = match result {
-        Ok(outcome) => outcome_to_json(&outcome, None),
+        Ok((outcome, unknown)) => outcome_to_json(&outcome, None, &unknown),
+        Err(_) if gate_passed.get() => {
+            return to_cstring(run_trap_json("internal panic caught at C ABI boundary during the run", &unknown_seen.borrow()));
+        }
         Err(_) => {
             return fallback("internal panic caught at C ABI boundary");
         }
@@ -252,7 +329,14 @@ fn to_cstring(json: String) -> *mut c_char {
 fn trap_json(msg: &str) -> String {
     // Same keys as a live session step reply (schema v1 + D71), so a host
     // reads every reply the same way. No joints are known here.
-    format!("{{\"schema\":1,\"outcome\":\"trap\",\"lines\":[],\"motors\":{{}},\"motors_exact\":{{}},\"reject_reasons\":[],\"rejects\":0,\"overruns\":0,\"trap\":\"{}\",\"hold\":[],\"outcomes\":[],\"error\":null}}", esc(msg))
+    format!("{{\"schema\":1,\"outcome\":\"trap\",\"lines\":[],\"motors\":{{}},\"motors_exact\":{{}},\"reject_reasons\":[],\"rejects\":0,\"overruns\":0,\"trap\":\"{}\",\"hold\":[],\"outcomes\":[],\"unknown_inputs\":[],\"error\":null}}", esc(msg))
+}
+
+/// A `hun_run_json` reply for a run that stopped on a caught panic: the
+/// same keys as a normal `hun_run_json` reply (no `outcomes`), outcome
+/// `trap`, no motor reported.
+fn run_trap_json(msg: &str, unknown: &[String]) -> String {
+    format!("{{\"schema\":1,\"outcome\":\"trap\",\"lines\":[],\"motors\":{{}},\"motors_exact\":{{}},\"reject_reasons\":[],\"rejects\":0,\"overruns\":0,\"trap\":\"{}\",\"hold\":[],\"unknown_inputs\":{},\"error\":null}}", esc(msg), str_list(unknown))
 }
 
 // D40 red-team fix: handles are (slot << 32) | generation validated
@@ -325,16 +409,21 @@ pub extern "C" fn hun_session_open(
         Ok(s) => s.to_string(),
         Err(_) => return std::ptr::null_mut(),
     };
-    let seeds_s = if seeds_kv.is_null() { None } else { unsafe { CStr::from_ptr(seeds_kv) }.to_str().ok().map(|s| s.to_string()) };
-    let sen_s = if sensor_kv.is_null() { None } else { unsafe { CStr::from_ptr(sensor_kv) }.to_str().ok().map(|s| s.to_string()) };
-    let seeds = parse_kv(seeds_s.as_deref());
-    let sensors = sensor_kv_map(sen_s.as_deref());
+    // D85: a seed or sensor string that cannot be read refuses the open
+    // (NULL), as a missing seed already did.
+    let (seeds, sensors) = match (seeds_list(seeds_kv), kv_list(sensor_kv, "sensor_kv")) {
+        (Ok(a), Ok(b)) => (a, b),
+        _ => return std::ptr::null_mut(),
+    };
     // A12: opening starts worker threads; when one cannot start (address
     // space or thread limit) the library panics, and a panic must not
     // cross this boundary. The host gets NULL, as for a compile error.
     let opened = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        match crate::Session::open(&src, &seeds, &sensors) {
-            (Some(s), None) => {
+        match crate::Session::open(&src, &seeds, &sensor_view(&sensors)) {
+            (Some(s), None) if {
+                let (joints, sensor_names) = s.input_names();
+                check_input_names(&seeds, &sensors, joints, sensor_names).is_ok()
+            } => {
                 let gen = NEXT_GEN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 let arc = std::sync::Arc::new(std::sync::Mutex::new(s));
                 let slot = registry_with(|reg| {
@@ -363,21 +452,30 @@ pub extern "C" fn hun_session_step(
     if handle.is_null() {
         return to_cstring(trap_json("null session handle"));
     }
-    let ai_s = if ai_kv.is_null() { None } else { unsafe { CStr::from_ptr(ai_kv) }.to_str().ok().map(|s| s.to_string()) };
-    let sen_s = if sensor_kv.is_null() { None } else { unsafe { CStr::from_ptr(sensor_kv) }.to_str().ok().map(|s| s.to_string()) };
-    let ai = ai_kv_map(ai_s.as_deref());
-    let sensors = sensor_kv_map(sen_s.as_deref());
+    let (ai, sensors) = match (kv_list(ai_kv, "ai_kv"), kv_list(sensor_kv, "sensor_kv")) {
+        (Ok(a), Ok(b)) => (a, b),
+        (Err(e), _) | (_, Err(e)) => return to_cstring(input_error_json(&e, true)),
+    };
     let sess_arc = match handle_validate(handle) {
         Some(a) => a,
         None => return to_cstring(trap_json("unknown or closed session handle")),
     };
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
-        let mut sess = sess_arc.lock().unwrap_or_else(|e| e.into_inner());
-        let (out, events) = sess.step_with_events(&ai, &sensors);
+        // A poisoned lock means an earlier call panicked while it held
+        // this session, so its state is not trusted: every later step is
+        // a trap and the program never runs on that state again.
+        let mut sess = match sess_arc.lock() {
+            Ok(s) => s,
+            Err(_) => return trap_json("session stopped after an internal panic"),
+        };
+        // D85: a name the program does not declare is reported.
+        let (joints, sensor_names) = sess.input_names();
+        let unknown = unknown_inputs(&ai, &sensors, joints, sensor_names);
+        let (out, events) = sess.step_with_events(&ai, &sensor_view(&sensors));
         // D71: the same per-joint report as `SafetyController::step`.
         let verdict = crate::safety::verdict_of(&out.outcome);
         let reports = crate::safety::joint_reports(out.joint_order.iter().map(String::as_str), &events, verdict, out.trap.as_deref());
-        let json = outcome_to_json(&out, Some(&reports));
+        let json = outcome_to_json(&out, Some(&reports), &unknown);
         // D75: the release is when the reply goes back to the host.
         sess.mark_delivered();
         json
@@ -417,6 +515,8 @@ pub extern "C" fn hun_exit_code_for_outcome(outcome: *const c_char) -> c_int {
         Ok("compile_error") => 2,
         Ok("reject") => 3,
         Ok("trap") => 4,
+        // D85: an input that could not be read, like a CLI usage error.
+        Ok("input_error") => 64,
         _ => 64,
     }
 }
@@ -523,5 +623,94 @@ mod tests {
                 t.join().unwrap();
             }
         }
+    }
+}
+
+// H-11: how a panic caught at the C ABI boundary is reported, and what a
+// session does after a panic left its lock poisoned.
+#[cfg(test)]
+mod panic_outcome_tests {
+    use super::*;
+    use std::ffi::CString;
+
+    const PROGRAM: &str = "hun 0\nrobot r {\n  joints: a: rad\n  sensors: cmd0: rad\n  limits: a: -3.0rad..3.0rad\n  ratelimits: a: 0.1rad\n  reflex c() -> rad { deadline 0.002s\n    if present(sense cmd0) { set a = guard(sense cmd0, a) }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(0) }\n}\n";
+
+    fn take_json(p: *mut c_char) -> String {
+        assert!(!p.is_null(), "the C ABI returned NULL");
+        let text = unsafe { CStr::from_ptr(p) }.to_str().unwrap().to_string();
+        hun_free_string(p);
+        text
+    }
+
+    fn run_json_with_panic(at: PanicAt) -> String {
+        let src = CString::new(PROGRAM).unwrap();
+        let sensors = CString::new("cmd0=0.05").unwrap();
+        RUN_JSON_PANIC_AT.with(|c| c.set(Some(at)));
+        let json = take_json(hun_run_json(src.as_ptr(), 1, std::ptr::null(), sensors.as_ptr()));
+        RUN_JSON_PANIC_AT.with(|c| c.set(None));
+        json
+    }
+
+    // A program that passed the compile gate and then panicked while it
+    // ran did not fail to compile: the host must read a trap (exit 4),
+    // with no motor reported.
+    #[test]
+    fn run_json_panic_during_the_run_is_a_trap() {
+        let json = run_json_with_panic(PanicAt::Run);
+        assert!(json.contains("\"outcome\":\"trap\""), "a panic during the run must be a trap: {json}");
+        assert!(json.contains("internal panic caught"), "{json}");
+        assert!(json.contains("\"motors\":{}"), "no motor may be reported: {json}");
+        assert!(json.contains("\"motors_exact\":{}"), "no motor may be reported: {json}");
+        assert!(!json.contains("\"outcomes\""), "hun_run_json replies have no outcomes key: {json}");
+    }
+
+    // A panic before the gate has passed is still reported as the
+    // compile_error-shaped reply it always was.
+    #[test]
+    fn run_json_panic_in_the_gate_stays_compile_error() {
+        let json = run_json_with_panic(PanicAt::Gate);
+        assert!(json.contains("\"outcome\":\"compile_error\""), "{json}");
+        assert!(json.contains("internal panic caught"), "{json}");
+        assert!(json.contains("\"motors\":{}"), "{json}");
+    }
+
+    // Without an injected panic the same call runs normally, so the
+    // hook itself changes nothing.
+    #[test]
+    fn run_json_without_a_panic_is_ok() {
+        let src = CString::new(PROGRAM).unwrap();
+        let sensors = CString::new("cmd0=0.05").unwrap();
+        let json = take_json(hun_run_json(src.as_ptr(), 1, std::ptr::null(), sensors.as_ptr()));
+        assert!(json.contains("\"outcome\":\"ok\""), "{json}");
+    }
+
+    // A panic while a step holds the session's lock leaves the lock
+    // poisoned and the session's state unknown. Later steps must not run
+    // the program on that state: each one is a trap with no motor.
+    #[test]
+    fn step_on_a_poisoned_session_is_a_trap_and_runs_nothing() {
+        let src = CString::new(PROGRAM).unwrap();
+        let seeds = CString::new("a=0.0").unwrap();
+        let sensors = CString::new("cmd0=0.05").unwrap();
+        let h = hun_session_open(src.as_ptr(), seeds.as_ptr(), std::ptr::null());
+        assert!(!h.is_null(), "seeded open must succeed");
+        let first = take_json(hun_session_step(h, std::ptr::null(), sensors.as_ptr()));
+        assert!(first.contains("\"outcome\":\"ok\""), "{first}");
+
+        // Poison the session's lock the way a panic inside a step would.
+        let arc = handle_validate(h).expect("live handle");
+        let poisoner = std::thread::spawn(move || {
+            let _guard = arc.lock().unwrap();
+            panic!("injected test panic while holding the session lock");
+        });
+        assert!(poisoner.join().is_err());
+
+        for _ in 0..3 {
+            let json = take_json(hun_session_step(h, std::ptr::null(), sensors.as_ptr()));
+            assert!(json.contains("\"outcome\":\"trap\""), "a poisoned session must trap: {json}");
+            assert!(json.contains("\"motors\":{}"), "no motor may be reported: {json}");
+            assert!(json.contains("\"motors_exact\":{}"), "no motor may be reported: {json}");
+        }
+        hun_session_close(h);
     }
 }

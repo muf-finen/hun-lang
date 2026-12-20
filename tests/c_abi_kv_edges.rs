@@ -147,11 +147,14 @@ fn finite_values_are_unchanged() {
     // Underflow reads as 0, which is finite: a real (tiny) proposal.
     let r = step_ai("j1=1e-400");
     assert_eq!(joint_outcome(&r, "j1"), "commanded", "{r}");
-    // Text that is not a number at all is still dropped (B80): no proposal.
+    // Text that is not a number at all: since D85 (owner-approved edit,
+    // 2026-12-20) an input_error that names the entry; before, it was
+    // dropped as no proposal (B80). No round runs, so nothing is commanded.
     for junk in ["abc", "0x10", "nan()", ""] {
         let r = step_ai(&format!("j1={junk}"));
-        assert_eq!(field(&r, "outcome"), "\"ok\"", "j1={junk}: {r}");
-        assert_eq!(joint_outcome(&r, "j1"), "unchanged", "j1={junk}: {r}");
+        assert_eq!(field(&r, "outcome"), "\"input_error\"", "j1={junk}: {r}");
+        assert_eq!(field(&r, "motors_exact"), "{}", "j1={junk}: {r}");
+        assert_ne!(field(&r, "error"), "null", "j1={junk}: {r}");
     }
 }
 

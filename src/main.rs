@@ -123,7 +123,13 @@ fn main() {
         .stack_size(64 * 1024 * 1024)
         .spawn(move || main_inner(args))
         .expect("spawn hun-main worker");
-    handle.join().expect("hun-main worker panicked");
+    // A panic on the worker (its message is already on stderr) keeps Rust's
+    // exit code 101; say so in one line instead of a second panic message.
+    if handle.join().is_err() {
+        eprintln!("hun: internal error: the interpreter panicked (see the message above) and stopped with exit code 101. \
+                   If stdout was not closed early, this is a bug: please report it.");
+        std::process::exit(101);
+    }
 }
 
 fn main_inner(args: Vec<String>) {
@@ -147,6 +153,9 @@ fn main_inner(args: Vec<String>) {
     let mut fmt_mode = false;
     let mut compile_out: Option<String> = None;
     let mut sensors: HashMap<String, f64> = HashMap::new();
+    // Keys that came from --ai (as `ai:<joint>`), so a name error names
+    // the flag the user typed.
+    let mut cli_ai_keys: std::collections::HashSet<String> = std::collections::HashSet::new();
     // B72: an unparseable numeric flag value is a usage error (exit 64),
     // never a silent drop/default — a dropped sensor looks exactly like a
     // missing sensor downstream, and a dropped --ai value used to become
@@ -154,6 +163,11 @@ fn main_inner(args: Vec<String>) {
     fn usage_exit(flag: &str, val: &str) -> ! {
         let expected = if flag == "--rounds" { "a whole number, 0 or more" } else { "a bare number, or nan/inf/-inf" };
         eprintln!("hun: bad value for {flag}: '{val}' (expected {expected})");
+        eprintln!("try: hun --help");
+        std::process::exit(64);
+    }
+    fn usage_twice(flag: &str, name: &str) -> ! {
+        eprintln!("hun: {flag} '{name}' given twice (D85: each name once)");
         eprintln!("try: hun --help");
         std::process::exit(64);
     }
@@ -212,6 +226,8 @@ fn main_inner(args: Vec<String>) {
                     None => usage_exit("--sensor", "<missing>"),
                 };
                 let (k, x) = parse_kv("--sensor", &kv);
+                // D85: a name given twice is a usage error, not last-wins.
+                if sensors.contains_key(&k) { usage_twice("--sensor", &k); }
                 sensors.insert(k, x);
                 i += 2;
             }
@@ -221,6 +237,8 @@ fn main_inner(args: Vec<String>) {
                     None => usage_exit("--ai", "<missing>"),
                 };
                 let (k, x) = parse_kv("--ai", &kv);
+                if sensors.contains_key(&format!("ai:{k}")) { usage_twice("--ai", &k); }
+                cli_ai_keys.insert(format!("ai:{k}"));
                 sensors.insert(format!("ai:{k}"), x);
                 i += 2;
             }
@@ -228,8 +246,18 @@ fn main_inner(args: Vec<String>) {
         }
     }
 
-    let src = match std::fs::read_to_string(file) {
-        Ok(s) => s,
+    let src = match std::fs::read(file) {
+        Ok(bytes) => match String::from_utf8(bytes) {
+            Ok(s) => s,
+            // Still exit 66 (cannot read), but say where the file stops
+            // being UTF-8 instead of only "stream did not contain valid UTF-8".
+            Err(e) => {
+                let at = e.utf8_error().valid_up_to();
+                let line = e.as_bytes()[..at].iter().filter(|&&b| b == b'\n').count() + 1;
+                eprintln!("cannot read {file}: not valid UTF-8 at byte {at} (line {line}); HUN source files must be UTF-8");
+                std::process::exit(66);
+            }
+        },
         Err(e) => { eprintln!("cannot read {file}: {e}"); std::process::exit(66); }
     };
 
@@ -284,9 +312,35 @@ fn main_inner(args: Vec<String>) {
     }
     if check_mode {
         // B82: stop after the compile gate — no Interp, no execution.
-        if json_mode { print_json("ok", &[], &HashMap::new(), None, 0, 0, None, &[], None, 0); }
+        // H-17: the object a run that set nothing would print, plus a last
+        // field `check_only` (only here), so a consumer can tell that the
+        // program was validated, not run. `outcome` and the exit code stay.
+        if json_mode {
+            println!("{{\"schema\":1,\"outcome\":\"ok\",\"lines\":[],\"motors\":{{}},\"motors_exact\":{{}},\"reject_reasons\":[],\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null,\"check_only\":true}}");
+            return;
+        }
         println!("CHECK OK");
         return;
+    }
+    // D85: an --ai name that is no joint, or a --sensor name that is no
+    // sensor (nor the legacy `ai:<joint>` key), is reported on stderr; the
+    // run goes on, as the program cannot read it. Before D85 it was not
+    // reported at all. The compiled binary prints the same line.
+    {
+        use hun_interp::inputs::{name_known, InputKind};
+        let joints: Vec<String> = prog.robot.joints.iter().map(|(n, _)| n.clone()).collect();
+        let sensor_names: Vec<String> = prog.robot.sensors.iter().map(|(n, _)| n.clone()).collect();
+        let mut keys: Vec<&String> = sensors.keys().collect();
+        keys.sort();
+        for k in keys {
+            let (flag, name, kind, what) = match k.strip_prefix("ai:") {
+                Some(j) if !sensor_names.contains(k) && cli_ai_keys.contains(k) => ("--ai", j, InputKind::Joints, "joint"),
+                _ => ("--sensor", k.as_str(), InputKind::Sensors, "sensor"),
+            };
+            if !name_known(name, kind, &joints, &sensor_names) {
+                eprintln!("hun: warning: {flag} '{name}': the program declares no {what} with that name (D85)");
+            }
+        }
     }
     let mut interp = Interp::new(&prog.robot);
     // D76: a `--sensor s=nan` or `=inf` reading is Missing, as through

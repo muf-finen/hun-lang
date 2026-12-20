@@ -1828,7 +1828,12 @@ impl<'a> Interp<'a> {
                     else if u == "N" && v == "m/s2" { "kg".into() }
                     else if u == v { String::new() }
                     else if v.is_empty() { u.clone() }
-                    else { u.clone() };
+                    else {
+                        // H-08: fail closed. Keeping the numerator's unit
+                        // made `1.0rad / 1.0m` an angle at the guard.
+                        self.trap(format!("line {ln}: unit algebra not supported: {u}/{v}"));
+                        return Ok(Val::Missing);
+                    };
                 Ok(Val::F(x / y, unit))
             }
             ("+", Val::I(x), Val::I(y)) => {
