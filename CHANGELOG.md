@@ -38,6 +38,17 @@ Breaking:
   UTF-8 at byte 6 (line 2); HUN source files must be UTF-8`.
 - A panic inside the CLI still exits 101; the CLI now prints one plain line
   saying so after the panic message, instead of a second panic message.
+- `cargo clippy` passes with `-D warnings`, and CI runs it in the
+  `gate-linux` job (D92, audit H-16). Library, binary, bench and example
+  code is fixed or carries a local allow with its reason; 13 lints that
+  fire only in frozen test code are allowed for test targets in the CI
+  command. No behaviour, output or public API changes.
+- The C ABI's pointer rules are written down (D92): each `extern "C"`
+  function in `src/ffi.rs` has a `# Safety` section, and `include/hun.h`
+  has one block that states them for every function (NULL handling,
+  NUL-terminated strings valid for the call, free a returned string once,
+  session handles never dereferenced). The functions stay safe to call
+  from Rust, so their signatures do not change.
 
 ### Fixed
 - Docs only (H-19): the `demo/mujoco_pick2.py` docstring no longer says the

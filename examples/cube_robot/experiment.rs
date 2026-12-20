@@ -118,6 +118,8 @@ pub fn run_all(seeds: u64, inline: bool) -> BTreeMap<(Arm, Scenario), Cell> {
 // ---- Side experiment: one-line mistakes in the guard itself ----------------
 
 /// A HUN mutant: a name and the edited program source.
+// One push per mutant keeps each entry a separate block to review.
+#[allow(clippy::vec_init_then_push)]
 pub fn hun_mutants() -> Vec<(&'static str, &'static str, String)> {
     let src = CUBE6.to_string();
     let mut out = Vec::new();

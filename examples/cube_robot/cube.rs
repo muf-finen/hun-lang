@@ -113,7 +113,7 @@ impl Cube {
     /// would report. Index = face, value = colour index 0..5.
     pub fn facelets(&self) -> [[u8; 9]; 6] {
         let mut out = [[0u8; 9]; 6];
-        for f in 0..N {
+        for (f, face) in out.iter_mut().enumerate() {
             let (axis, sign) = normal(f);
             let mut cells: Vec<([i32; 3], u8)> = self
                 .stickers
@@ -123,7 +123,7 @@ impl Cube {
                 .collect();
             cells.sort();
             for (k, (_, c)) in cells.iter().enumerate() {
-                out[f][k] = *c;
+                face[k] = *c;
             }
         }
         out

@@ -42,6 +42,9 @@ fn kv_read(p: *const c_char, what: &str) -> Result<(String, HashMap<String, f64>
     Ok((text, list.into_iter().collect()))
 }
 
+/// AI proposals and sensor readings read from the two kv strings.
+type KvMaps = (HashMap<String, f64>, HashMap<String, f64>);
+
 fn kv_list(p: *const c_char, what: &str) -> Result<HashMap<String, f64>, String> {
     kv_read(p, what).map(|(_, m)| m)
 }
@@ -236,6 +239,20 @@ fn inject_panic(at: PanicAt) {
     }
 }
 
+/// Runs `source` for `rounds` rounds and returns schema-v1 JSON that the
+/// caller frees with [`hun_free_string`].
+///
+/// # Safety
+///
+/// `source`, `ai_kv` and `sensor_kv` must each be NULL or point to a
+/// NUL-terminated string that stays valid and unchanged for the whole
+/// call (the C header's contract). A NULL `source` gives a
+/// compile_error reply; a NULL `ai_kv` or `sensor_kv` means no entries.
+/// Text that is not UTF-8 is reported in the reply, not read.
+///
+/// The function is not marked `unsafe` because the frozen tests call it
+/// from safe Rust (D92); the contract above is what a caller must keep.
+#[allow(clippy::not_unsafe_ptr_arg_deref)]
 #[no_mangle]
 pub extern "C" fn hun_run_json(
     source: *const c_char,
@@ -258,7 +275,7 @@ pub extern "C" fn hun_run_json(
         Err(_) => return fallback("source is not valid UTF-8"),
     };
     // D85: an input that cannot be read is an error, not silence.
-    let inputs = (|| -> Result<(HashMap<String, f64>, HashMap<String, f64>), String> {
+    let inputs = (|| -> Result<KvMaps, String> {
         if rounds < 0 {
             return Err(format!("rounds must be 0 or more, got {rounds}"));
         }
@@ -304,6 +321,18 @@ pub extern "C" fn hun_run_json(
     CString::new(json).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut())
 }
 
+/// Frees a string returned by [`hun_run_json`] or [`hun_session_step`].
+///
+/// # Safety
+///
+/// `p` must be NULL (nothing happens) or a pointer that this library
+/// returned from `hun_run_json` or `hun_session_step` and that has not
+/// been freed yet. Each such pointer is freed exactly once and not used
+/// afterwards.
+///
+/// The function is not marked `unsafe` because the frozen tests call it
+/// from safe Rust (D92); the contract above is what a caller must keep.
+#[allow(clippy::not_unsafe_ptr_arg_deref)]
 #[no_mangle]
 pub extern "C" fn hun_free_string(p: *mut c_char) {
     if p.is_null() {
@@ -398,6 +427,18 @@ fn handle_validate(handle: *mut std::ffi::c_void) -> Option<std::sync::Arc<std::
     })
 }
 
+/// Opens a session and returns an opaque handle, or NULL.
+///
+/// # Safety
+///
+/// `source`, `seeds_kv` and `sensor_kv` must each be NULL or point to a
+/// NUL-terminated string that stays valid and unchanged for the whole
+/// call. A NULL `source` gives NULL; a NULL `seeds_kv` or `sensor_kv`
+/// means no entries. Text that is not UTF-8 gives NULL.
+///
+/// The function is not marked `unsafe` because the frozen tests call it
+/// from safe Rust (D92); the contract above is what a caller must keep.
+#[allow(clippy::not_unsafe_ptr_arg_deref)]
 #[no_mangle]
 pub extern "C" fn hun_session_open(
     source: *const c_char,
@@ -443,6 +484,20 @@ pub extern "C" fn hun_session_open(
     opened.unwrap_or(std::ptr::null_mut())
 }
 
+/// Steps one control round and returns schema-v1 JSON that the caller
+/// frees with [`hun_free_string`].
+///
+/// # Safety
+///
+/// `ai_kv` and `sensor_kv` must each be NULL or point to a
+/// NUL-terminated string that stays valid and unchanged for the whole
+/// call; NULL means no entries. `handle` may be any value: it is checked
+/// against the session registry and never dereferenced, so a NULL,
+/// stale or made-up handle gives a trap reply.
+///
+/// The function is not marked `unsafe` because the frozen tests call it
+/// from safe Rust (D92); the contract above is what a caller must keep.
+#[allow(clippy::not_unsafe_ptr_arg_deref)]
 #[no_mangle]
 pub extern "C" fn hun_session_step(
     handle: *mut std::ffi::c_void,
@@ -486,6 +541,13 @@ pub extern "C" fn hun_session_step(
     }
 }
 
+/// Closes a session.
+///
+/// # Safety
+///
+/// `handle` may be any value: it is checked against the session
+/// registry and never dereferenced. NULL, a stale handle and a second
+/// close do nothing.
 #[no_mangle]
 pub extern "C" fn hun_session_close(handle: *mut std::ffi::c_void) {
     if handle.is_null() { return; }
@@ -505,6 +567,17 @@ pub extern "C" fn hun_session_close(handle: *mut std::ffi::c_void) {
     }));
 }
 
+/// Maps an outcome string to the CLI exit code.
+///
+/// # Safety
+///
+/// `outcome` must be NULL or point to a NUL-terminated string that
+/// stays valid and unchanged for the whole call. NULL and any text that
+/// is not a known outcome give 64.
+///
+/// The function is not marked `unsafe` because the frozen tests call it
+/// from safe Rust (D92); the contract above is what a caller must keep.
+#[allow(clippy::not_unsafe_ptr_arg_deref)]
 #[no_mangle]
 pub extern "C" fn hun_exit_code_for_outcome(outcome: *const c_char) -> c_int {
     if outcome.is_null() {
@@ -535,7 +608,8 @@ mod tests {
         let seeds = CString::new("a=0.0").unwrap();
         let h = hun_session_open(src.as_ptr(), seeds.as_ptr(), std::ptr::null());
         assert!(!h.is_null(), "seeded open must succeed");
-        let p1 = hun_session_step(h, std::ptr::null(), CString::new("cmd0=0.0").unwrap().as_ptr());
+        let sensors = CString::new("cmd0=0.0").unwrap();
+        let p1 = hun_session_step(h, std::ptr::null(), sensors.as_ptr());
         assert!(!p1.is_null());
         hun_free_string(p1);
         hun_session_close(h);

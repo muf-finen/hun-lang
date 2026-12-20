@@ -121,7 +121,7 @@ pub fn profile(dist: f64, vmax: f64, amax: f64) -> Vec<f64> {
             let ok = n == 0 || ((cruise - last).abs() <= amax + 1e-12 && cruise <= vmax + 1e-12);
             if ok || m == 0 {
                 let mut steps = ramp.clone();
-                steps.extend(std::iter::repeat(cruise).take(n));
+                steps.extend(std::iter::repeat_n(cruise, n));
                 steps.extend(ramp.iter().rev());
                 return steps.into_iter().map(|v| v * s).collect();
             }

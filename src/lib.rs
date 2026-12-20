@@ -615,6 +615,8 @@ impl SessionClock {
 /// exact f64 map instead); every other field is the same. The locked
 /// snapshot, when the round traps, is always the full outcome so a later
 /// `Session::step` returns what it always did.
+// Each argument is a separate piece of session state; grouping them is a refactor, not a lint fix.
+#[allow(clippy::too_many_arguments)]
 fn session_round(
     prog: &parser::Program,
     interp: &mut Interp,
