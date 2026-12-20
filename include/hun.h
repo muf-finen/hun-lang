@@ -10,8 +10,19 @@
 extern "C" {
 #endif
 
+/* Pointer rules for every function below (D92). A `const char *`
+ * argument is NULL or points to a NUL-terminated string that stays valid
+ * and unchanged until the call returns; the library only reads it and
+ * keeps no pointer to it. Text that is not UTF-8 is refused (an error
+ * reply, NULL or exit code 64, as each function says). A `char *` that
+ * the library returns is freed with hun_free_string(), once. A session
+ * handle (`void *`) is opaque: it is checked against the session
+ * registry and never dereferenced, so a NULL, stale or wrong value gives
+ * a trap reply or does nothing, never a crash. */
+
 /* Run HUN source; returns a NUL-terminated JSON string (schema v1).
- * Caller owns it and must release with hun_free_string().
+ * Caller owns it and must release with hun_free_string(). A NULL source
+ * gives outcome "compile_error"; source that is not UTF-8 too.
  * ai_kv / sensor_kv: "name=value,name=value" or NULL. Since D85 a
  * string that is not valid UTF-8, an entry without '=' or with an empty
  * name, a value that is not a number ("9.9rad", "0x10"), a name given

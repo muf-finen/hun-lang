@@ -48,12 +48,16 @@ fn print_json_motors_exact(motors: &HashMap<String, f64>, prog_ok: Option<&parse
     }).collect()
 }
 
+// One argument per JSON field of the reply; grouping them is a refactor, not a lint fix.
+#[allow(clippy::too_many_arguments)]
 fn print_json(outcome: &str, lines: &[String], motors: &HashMap<String, f64>,
               prog_ok: Option<&parser::Program>, rejects: u64, overruns: u64,
               trap: Option<&str>, hold: &[String], error: Option<&str>, rc: i32) -> ! {
     print_json_full(outcome, lines, motors, prog_ok, rejects, overruns, trap, hold, error, rc, &[])
 }
 
+// One argument per JSON field of the reply; grouping them is a refactor, not a lint fix.
+#[allow(clippy::too_many_arguments)]
 fn print_json_full(outcome: &str, lines: &[String], motors: &HashMap<String, f64>,
               prog_ok: Option<&parser::Program>, rejects: u64, overruns: u64,
               trap: Option<&str>, hold: &[String], error: Option<&str>, rc: i32, reject_reasons: &[String]) -> ! {
@@ -370,6 +374,8 @@ fn main_inner(args: Vec<String>) {
         }
         for line in &interp.out { println!("{line}"); }
         for r in &interp.reject_reasons { println!("REJECT_REASON {r}"); }
+        // D87: the HOLD lines that --json reports in `hold`.
+        for h in &interp.hold_log { println!("{h}"); }
         println!("REJECT");
         eprintln!("rejects={} overruns={}", interp.rejects, interp.overruns);
         std::process::exit(3);
@@ -386,6 +392,10 @@ fn main_inner(args: Vec<String>) {
             println!("{}={}{u}", j, hun_interp::format_exact(interp.motors_ref()[&j], ""));
         }
     }
+    // D87: an `ok` run can still carry MULTI_SET reasons and HOLD lines
+    // (a missing sensor); text mode shows them as --json does.
+    for r in &interp.reject_reasons { println!("REJECT_REASON {r}"); }
+    for h in &interp.hold_log { println!("{h}"); }
     println!("OK");
     eprintln!("rejects={} overruns={}", interp.rejects, interp.overruns);
 }

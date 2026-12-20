@@ -446,13 +446,21 @@ def check_origin(exe, rustc, src, idx, tmp):
     f = os.path.join(tmp, f"o{idx}.hun")
     open(f, "w", encoding="utf-8").write(src)
     args = ["--rounds", "1", "--ai", f"shoulder={ORIGIN_AI}", "--json"]
-    irc, iout, _ = run([exe, f] + args)
+    irc, iout, ierr = run([exe, f] + args)
+    rs = os.path.join(tmp, f"o{idx}.rs")
     if irc == 2:
-        return ("FAIL", f"interp compile_error: {iout}")
+        # D89 (owner-approved 2026-12-20): drive(shoulder) runs under
+        # present(proposal_shoulder), so the gate refuses the program before
+        # it runs. Only a D89 refusal, by both the run and --compile, counts.
+        if "D89" not in (iout + ierr):
+            return ("FAIL", f"interp compile_error without D89: {iout}")
+        crc, cout, cerr = run([exe, f, "--compile", rs])
+        if crc != 2 or "D89" not in (cout + cerr):
+            return ("FAIL", f"interp refused for D89 but --compile rc={crc}: {cout} {cerr}")
+        return ("compile_refused", None)
     kind, why = origin_result(iout)
     if why:
         return ("FAIL", f"interp: {why}\n  {iout}")
-    rs = os.path.join(tmp, f"o{idx}.rs")
     crc, cout, cerr = run([exe, f, "--compile", rs])
     if crc != 0:
         return ("FAIL", f"--compile rc={crc}: {cout} {cerr}")
@@ -575,9 +583,14 @@ def main():
                     bad.append(f"steer {k} {label}: rc={rc} D53={'yes' if hit else 'no'} (want {'yes' if want_d53 else 'no'}) saved={p}")
     # With 20 or more origin programs a seed that never yields both kinds
     # means the generator has drifted; with fewer it can happen by chance.
-    if args.origin >= 20 and not (ostats.get("refused") and ostats.get("plain")):
+    # D89 (owner-approved 2026-12-20): every origin program now reads back a
+    # joint commanded under present(proposal_shoulder), so the gate refuses
+    # it (compile_refused) and no elbow can move; that also passes. A mix
+    # refused at compile time counts as refused, and a plain wrist is still
+    # required (the force_plain cases).
+    if args.origin >= 20 and not (ostats.get("compile_refused") or (ostats.get("refused") and ostats.get("plain"))):
         bad.append(f"origin cases did not cover both a refused and a plain elbow: {ostats}")
-    if args.mix >= 6 and not (mstats.get("refused") and mstats.get("plain")):
+    if args.mix >= 6 and not ((mstats.get("refused") or mstats.get("compile_refused")) and mstats.get("plain")):
         bad.append(f"mix cases did not cover both a refused and a plain wrist: {mstats}")
     # The NOT cases must use `!` and must not all stop at compile time.
     if args.not_cases >= 20:

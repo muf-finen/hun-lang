@@ -1,0 +1,30 @@
+hun 0
+// PREDICTED: compile_error - SPEC S6 D21/S7 guarded-for-shoulder value passed through fn cannot set elbow
+// D90 corrected case for adversarial/redteam-m4/24_fn_guard_launder.hun.
+// m4/24 writes Guarded<rad> in a fn signature, which the parser does not
+// accept, so it never reaches the checker. Here the fn takes a plain rad
+// and re-guards it for elbow; passing it a value guarded for shoulder must
+// still fail. Expected: compile_error at the call, the argument is
+// Guarded("shoulder", "rad"), not a plain rad.
+robot arm1 {
+  joints: shoulder: rad, elbow: rad, grip: m
+  sensors: force0: N
+  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..0.08m
+  hold: keep
+  fn evil(g: rad) -> rad {
+    set elbow = guard(g, elbow)
+    return 0.0rad
+  }
+  reflex control() -> rad {
+    deadline 0.002s
+    return 0.0rad
+  }
+  think plan() -> dimensionless {
+    deadline 0.1s
+    return 0.0
+  }
+  main {
+    let g = guard(0.5rad, shoulder)
+    print(evil(g))
+  }
+}

@@ -42,7 +42,7 @@ robot cube6v2 {
   }
 
   reflex control() -> rad {
-    deadline 0.002s
+    deadline 0.02s
     if present(sense e_up) {
       if present(sense e_down) {
         if present(sense e_left) {

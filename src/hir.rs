@@ -14,8 +14,8 @@
 //! - Think:  may `propose`/`ai`, may not `set`/`sense`
 //! - Main:   may `set` (guarded), may not `ai`/`sense`/`propose`
 //! - Fn:     inherits its caller's context at runtime; statically checked
-//!           under Fn rules in the checker (its body is re-checked per call
-//!           site only insofar as the AST checker already does).
+//!   under Fn rules in the checker (its body is re-checked per call
+//!   site only insofar as the AST checker already does).
 
 use crate::checker::Ty;
 use crate::parser::{Expr, Func, Robot, Stmt};
@@ -186,8 +186,8 @@ pub fn count_nodes(p: &HProgram) -> usize {
 /// gaps below the type layer): exactly-one-think, ≥1 joint/reflex, no
 /// duplicate joints, and *complete* limits (every joint has limits,
 /// lo<hi, no limits for unknown joints, no duplicate limit rows) must be
-/// mirrored here, plus deadline sanity (reflex/think deadline_s must be
-/// >0 and finite — parser already proved it is the first stmt; HIR
+/// mirrored here, plus deadline sanity (reflex/think deadline_s must
+/// be >0 and finite — parser already proved it is the first stmt; HIR
 /// re-asserts the *value* so a future HIR-only path cannot run a
 /// zero/NaN deadline). Missing-think is represented as `think: None`
 /// (lower keeps only the first think) so "found 0" and "found 2" are
@@ -240,6 +240,8 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                 if lu != ju {
                     struct_out.push(format!("limits for '{n}': unit {lu:?} does not match joint unit {ju:?}"));
                 }
+                // Written as !(lo < hi) so a NaN bound fails too.
+                #[allow(clippy::neg_cmp_op_on_partial_ord)]
                 if !(lo < hi) {
                     struct_out.push(format!("limits for '{n}': lo must be < hi"));
                 }
@@ -257,6 +259,8 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
         if p.limits[..i].iter().any(|(m, _, _, _)| m == n) {
             struct_out.push(format!("duplicate limits for joint '{n}'"));
         }
+        // Written as !(lo < hi) so a NaN bound fails too.
+        #[allow(clippy::neg_cmp_op_on_partial_ord)]
         if !(lo < hi) {
             struct_out.push(format!("limits for '{n}': lo must be < hi"));
         }
@@ -569,16 +573,25 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                                 out.push(format!("line {}: print needs at least 1 argument", e.line));
                             }
                         }
-                        "__true" | "__false" => {
-                            if !args.is_empty() {
-                                out.push(format!("line {}: '{name}' needs 0 arguments", e.line));
-                            }
+                        "__true" | "__false" if !args.is_empty() => {
+                            out.push(format!("line {}: '{name}' needs 0 arguments", e.line));
                         }
                         _ => {}
                     }
                 }
                 if name == "sense" && !eff.allows_sense() {
                     out.push(format!("line {}: `sense` allowed only in reflex (effect={})", e.line, eff.name()));
+                }
+                // D91: `present(<sensor>)` narrows the sensor to its value
+                // inside the branch, so it is a sensor read and follows the
+                // same context rule as `sense`. A sensor name is refused
+                // here even if a local shadows it (fail closed).
+                if name == "present" && !eff.allows_sense() {
+                    if let Some(HExprKind::Var(v)) = args.first().map(|a| &a.kind) {
+                        if p.sensors.iter().any(|(n, _)| n == v) {
+                            out.push(format!("line {}: `present({v})` names sensor '{v}' and is allowed only in reflex, like `sense` (effect={}; SPEC §4, D91)", e.line, eff.name()));
+                        }
+                    }
                 }
                 if name == "ai" {
                     out.push(format!("line {}: `ai(...)` only via propose in think (effect={})", e.line, eff.name()));
@@ -705,7 +718,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                 if matches!(lt, Ty::Unknown) || matches!(rt, Ty::Unknown) { return; }
                 // K-02/D24 mirror: proposal scaled by dimensionless keeps
                 // origin; proposal x proposal / physical factor rejected.
-                let f64p = |t: &Ty| match t { Ty::F64P(_, _) => true, _ => false };
+                let f64p = |t: &Ty| matches!(t, Ty::F64P(_, _));
                 let dimless = |t: &Ty| matches!(t, Ty::F64(w) if w.is_empty()) || matches!(t, Ty::I32);
                 if f64p(lt) && f64p(rt) {
                     out.push(format!("line {line}: '*' cannot multiply two proposal values (SPEC §6/D24)"));
@@ -741,7 +754,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
             "/" => {
                 if matches!(lt, Ty::Unknown) || matches!(rt, Ty::Unknown) { return; }
                 // K-02/D24 mirror (see '*' above).
-                let f64p = |t: &Ty| match t { Ty::F64P(_, _) => true, _ => false };
+                let f64p = |t: &Ty| matches!(t, Ty::F64P(_, _));
                 let dimless = |t: &Ty| matches!(t, Ty::F64(w) if w.is_empty()) || matches!(t, Ty::I32);
                 if f64p(lt) {
                     if !dimless(rt) {
@@ -951,7 +964,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                 // decide from the type itself (origin must equal the
                 // set joint; mirror checker B10 guard rule).
                 crate::checker::Ty::F64P(u, origin) => {
-                    if origin != "*" && origin != &joint {
+                    if origin != "*" && *origin != joint {
                         v.push(format!("line {line}: proposal for joint '{origin}' cannot drive joint '{joint}': guard(x, {joint}) needs a value from proposal_{joint} or an ordinary value"));
                         return v;
                     }
@@ -1106,6 +1119,8 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
             HExprKind::Num(..) | HExprKind::StrLit(_) => {}
         }
     }
+    // The walk threads each piece of checker state separately, as the AST checker does.
+    #[allow(clippy::too_many_arguments)]
     fn walk_stmts(body: &[HStmt], out: &mut Vec<String>, eff_of: &dyn Fn(&str) -> Option<Eff>, p: &HProgram, present: &mut std::collections::HashMap<String, String>, guarded: &mut std::collections::HashMap<String, String>, ret_of: Option<(&str, &crate::checker::Ty)>, var_tys: &mut Scopes, var_origins: &mut std::collections::HashMap<String, String>, ai_joints: &mut std::collections::HashMap<String, String>) {
         for s in body {
             // D82: every name a statement reads must be visible here: a
@@ -1484,9 +1499,14 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
     walk_stmts(&p.main_body, &mut out, &eff_of, p, &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new(), None, &mut Scopes::new(), &mut std::collections::HashMap::new(), &mut std::collections::HashMap::new());
     // D53: implicit flow runs last so every program that an earlier rule
     // already rejected keeps its first (reported) message unchanged.
+    // D89 messages come after every older message, so a program that an
+    // older rule (D53 or D82 included) already refused keeps its first
+    // message.
     let (late, mut out): (Vec<String>, Vec<String>) = out.into_iter().partition(|m| m.starts_with(D82_LATE));
-    out.extend(implicit_flow_violations(p));
+    let (d53, d89) = implicit_flow_split(p);
+    out.extend(d53);
     out.extend(late.into_iter().map(|m| m.trim_start_matches(D82_LATE).to_string()));
+    out.extend(d89);
     out
 }
 
@@ -1513,17 +1533,44 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
 /// User fns are analysed at each call site with the caller's context
 /// and argument origins. Same-joint steering stays legal.
 ///
-/// Deliberately NOT taint sources (documented residual channels, D53):
-/// `present(..)` and `guarded_ok(..)` (one fixed bit: whether a proposal
-/// exists or a guard accepted; the AI can already choose that bit by
-/// proposing or not, so testing it adds no steering power) and
-/// `overruns()` (wall-clock timing). A comparison on the value itself is
-/// a source: that is where the program, not the AI, picks the question. Sensors are host inputs
-/// (N5), not AI values. The analysis is conservative: branches join by
+/// D89 closes the two one-bit channels that D53 left open:
+/// `present(proposal_<j>)` (whether joint j has a proposal this round) and
+/// `guarded_ok(<j>)` when j's guard outcome can depend on an AI value
+/// (j guards, anywhere in the program, a value or under a condition that
+/// depends on an AI proposal). The AI chooses both bits (propose or not,
+/// propose inside or outside j's limits). They enter the implicit set as
+/// the origin `j` tagged with `#D89`, so the same-joint rule applies
+/// (they may steer j itself, the standard `present(proposal_j)` pattern
+/// and a `guarded_ok(j)` fallback) and the message names D89. A D53
+/// origin wins over a tagged one, and D89 messages come last, so programs
+/// D53 already refused keep their message.
+///
+/// Still NOT taint sources (documented residuals, D53/D89): `overruns()`
+/// (timing: the counter includes think overruns, so the provider's
+/// response time moves it; tainting it would refuse every program that
+/// reacts to overruns on another joint, a safety stop included) and
+/// `present(<joint>)` (whether the joint was ever commanded: it changes at
+/// most once per run; the joint's value itself carries its origins).
+/// `present(<sensor>)` is not a source: sensors are host inputs (N5).
+/// A comparison on the value itself is a D53 source: that is where the
+/// program, not the AI, picks the question.
+/// The analysis is conservative: branches join by
 /// union, loops iterate to a fixed point, and a joint ever commanded from
 /// an AI-dependent value anywhere is AI-dependent wherever it is read
 /// back (motor state persists across rounds).
 pub fn implicit_flow_violations(p: &HProgram) -> Vec<String> {
+    let (mut d53, d89) = implicit_flow_split(p);
+    d53.extend(d89);
+    d53
+}
+
+/// D89: marks an origin that reached a value only through the presence
+/// bit of a proposal or a guard outcome. Joint names are identifiers, so
+/// no real origin contains `#`.
+const D89_TAG: &str = "#D89";
+
+/// D53 messages first, D89 messages second (see `implicit_flow_violations`).
+fn implicit_flow_split(p: &HProgram) -> (Vec<String>, Vec<String>) {
     use std::collections::{BTreeMap, BTreeSet};
     type Set = BTreeSet<String>;
 
@@ -1555,7 +1602,12 @@ pub fn implicit_flow_violations(p: &HProgram) -> Vec<String> {
         p: &'a HProgram,
         global: &'a BTreeMap<String, T>, // joint -> origins, whole program, all rounds
         sets_seen: BTreeMap<String, T>,  // collected for the next global
+        // D89: joint -> origins of every guard evaluated for it (value and
+        // control context), whole program; `guarded_ok(j)` reads it.
+        guards: &'a BTreeMap<String, T>,
+        guards_seen: BTreeMap<String, T>,
         out: Vec<String>,
+        out89: Vec<String>,
         report: bool,
         // inside an enclosing loop's fixed point: nested loops take one
         // pass per outer iteration (the outer fixed point only stops when
@@ -1566,6 +1618,9 @@ pub fn implicit_flow_violations(p: &HProgram) -> Vec<String> {
         depth: usize,     // call depth of the interprocedural walk
     }
     fn is_joint(p: &HProgram, n: &str) -> bool { p.joints.iter().any(|(j, _)| j == n) }
+    fn base(o: &str) -> &str { o.strip_suffix(D89_TAG).unwrap_or(o) }
+    fn tagged(o: &str) -> String { format!("{}{D89_TAG}", base(o)) }
+    fn is_tagged(o: &str) -> bool { o.ends_with(D89_TAG) }
     fn origin_of_ty(t: &crate::checker::Ty) -> Option<String> {
         match t {
             crate::checker::Ty::F64P(_, o) if !o.is_empty() && o != "*" => Some(o.clone()),
@@ -1591,9 +1646,36 @@ pub fn implicit_flow_violations(p: &HProgram) -> Vec<String> {
                 }
             }
             HExprKind::Call(n, args) => match n.as_str() {
-                // presence bits and timing: documented residual channels
-                "present" | "guarded_ok" | "overruns" => {}
-                "guard" => { if let Some(a) = args.first() { t.join(&expr(a, env, pc, cx)); } }
+                // D89: whether joint j has a proposal is the AI's choice
+                "present" => {
+                    if let Some(HExprKind::Var(arg)) = args.first().map(|a| &a.kind) {
+                        if let Some(j) = arg.strip_prefix("proposal_") {
+                            if is_joint(cx.p, j) { t.i.insert(tagged(j)); }
+                        }
+                    }
+                }
+                // D89: whether j's last guard passed depends on every value
+                // guarded for j and on whether that guard ran at all
+                "guarded_ok" => {
+                    if let Some(HExprKind::Var(j)) = args.first().map(|a| &a.kind) {
+                        let mut g = T::default();
+                        if let Some(v) = cx.guards.get(j) { g.join(v); }
+                        if let Some(v) = cx.guards_seen.get(j) { g.join(v); }
+                        for o in g.all() { t.i.insert(tagged(&o)); }
+                    }
+                }
+                // timing: documented residual channel (D53, D89)
+                "overruns" => {}
+                "guard" => {
+                    let mut v = T::default();
+                    if let Some(a) = args.first() { v = expr(a, env, pc, cx); t.join(&v); }
+                    if let Some(HExprKind::Var(j)) = args.get(1).map(|a| &a.kind) {
+                        if is_joint(cx.p, j) {
+                            let g = v.under(pc);
+                            cx.guards_seen.entry(j.clone()).or_default().join(&g);
+                        }
+                    }
+                }
                 _ => {
                     let ats: Vec<T> = args.iter().map(|a| expr(a, env, pc, cx)).collect();
                     match cx.p.fns.iter().find(|f| &f.name == n) {
@@ -1659,10 +1741,18 @@ pub fn implicit_flow_violations(p: &HProgram) -> Vec<String> {
                 HStmtKind::SetMotor(j, e) => {
                     let v = expr(e, env, &pc, cx);
                     if cx.report {
-                        if let Some(o) = pc.iter().find(|o| *o != j) {
+                        // a D53 origin (the AI value itself) is reported
+                        // before a D89 one (a presence or guard bit)
+                        let other = |o: &&String| !is_tagged(o) && *o != j;
+                        let other89 = |o: &&String| is_tagged(o) && base(o) != j;
+                        if let Some(o) = pc.iter().find(other) {
                             cx.out.push(format!("line {line}: joint '{j}' is commanded under control flow (if/for/return/break) that depends on the AI proposal for '{o}': an AI value may only drive the joint it was proposed for (SPEC section 6, invariant 3, D53) [hint: branch on values of '{j}' or on sensors; use the '{o}' proposal only to command '{o}']"));
-                        } else if let Some(o) = v.i.iter().find(|o| *o != j) {
+                        } else if let Some(o) = v.i.iter().find(other) {
                             cx.out.push(format!("line {line}: value guarded for joint '{j}' depends on the AI proposal for '{o}' through a condition, a bool or a counter: an AI value may only drive the joint it was proposed for (SPEC section 6, invariant 3, D53) [hint: compute '{j}' from plain values or sensors; use the '{o}' proposal only to command '{o}']"));
+                        } else if let Some(o) = pc.iter().find(other89).map(|o| base(o)) {
+                            cx.out89.push(format!("line {line}: joint '{j}' is commanded under control flow (if/for/return/break) that depends on present(proposal_{o}) or guarded_ok({o}): whether '{o}' has an AI proposal, and whether its guard passed, is chosen by the AI, so it may only steer '{o}' (SPEC section 6, invariant 3, D89) [hint: branch on values of '{j}' or on sensors; use present(proposal_{o}) and guarded_ok({o}) only to command '{o}']"));
+                        } else if let Some(o) = v.i.iter().find(other89).map(|o| base(o)) {
+                            cx.out89.push(format!("line {line}: value guarded for joint '{j}' depends on present(proposal_{o}) or guarded_ok({o}) through a condition, a bool or a counter: whether '{o}' has an AI proposal, and whether its guard passed, is chosen by the AI, so it may only steer '{o}' (SPEC section 6, invariant 3, D89) [hint: compute '{j}' from plain values or sensors; use present(proposal_{o}) and guarded_ok({o}) only to command '{o}']"));
                         }
                     }
                     let t = v.under(&pc);
@@ -1745,19 +1835,24 @@ pub fn implicit_flow_violations(p: &HProgram) -> Vec<String> {
     // whole-program fixed point for joint readback origins (state
     // persists across rounds and calls), then one reporting pass.
     let mut global: BTreeMap<String, T> = BTreeMap::new();
+    let mut guards: BTreeMap<String, T> = BTreeMap::new();
     for _ in 0..64 {
-        let mut cx = Cx { p, global: &global, sets_seen: BTreeMap::new(), out: Vec::new(), report: false, in_fix: false, rets: Vec::new(), depth: 0 };
+        let mut cx = Cx { p, global: &global, sets_seen: BTreeMap::new(), guards: &guards, guards_seen: BTreeMap::new(), out: Vec::new(), out89: Vec::new(), report: false, in_fix: false, rets: Vec::new(), depth: 0 };
         for b in &bodies { let _ = walk(b, &mut Env::default(), &Set::new(), &mut cx); }
         let mut next = global.clone();
         for (k, v) in cx.sets_seen { next.entry(k).or_default().join(&v); }
-        if next == global { break; }
+        let mut gnext = guards.clone();
+        for (k, v) in cx.guards_seen { gnext.entry(k).or_default().join(&v); }
+        if next == global && gnext == guards { break; }
         global = next;
+        guards = gnext;
     }
-    let mut cx = Cx { p, global: &global, sets_seen: BTreeMap::new(), out: Vec::new(), report: true, in_fix: false, rets: Vec::new(), depth: 0 };
+    let mut cx = Cx { p, global: &global, sets_seen: BTreeMap::new(), guards: &guards, guards_seen: BTreeMap::new(), out: Vec::new(), out89: Vec::new(), report: true, in_fix: false, rets: Vec::new(), depth: 0 };
     for b in &bodies { let _ = walk(b, &mut Env::default(), &Set::new(), &mut cx); }
     let mut seen = BTreeSet::new();
     cx.out.retain(|m| seen.insert(m.clone()));
-    cx.out
+    cx.out89.retain(|m| seen.insert(m.clone()));
+    (cx.out, cx.out89)
 }
 
 // Test-only count of `ty_of` calls on this thread: the unit tests in
@@ -2001,6 +2096,8 @@ pub fn lower(r: &Robot) -> HProgram {
                     }
                     if f64p_of(&rt).is_some() { return Ty::Unknown; }
                     match (&lt, &rt) {
+                        // Unit rule table: one row per rule so each can be reviewed against its decision; some rows share a result.
+                        #[allow(clippy::if_same_then_else)]
                         (Ty::F64(a), Ty::F64(b)) => {
                             if a.is_empty() && !b.is_empty() { Ty::Unknown }
                             else if b == "s" && (a == "m" || a == "rad" || a == "kg" || a == "N") { Ty::F64(format!("{a}/s")) }

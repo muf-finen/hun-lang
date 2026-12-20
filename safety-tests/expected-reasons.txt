@@ -1,0 +1,116 @@
+# Expected reason of every program in the safety suites (D90, audit H-13).
+# Checked by tests/suite_reasons.rs, which runs in `cargo test`, so the
+# gate scripts and every CI job run it.
+#
+# Format: one program per line, fields separated by " | ":
+#   path | kind | phrase [| differs: note]
+# path     path from the repo root
+# kind     compile_error (rc 2), reject (rc 3), trap (rc 4) or value (outcome ok, rc 0),
+#          for `hun-interp <path> --rounds 1 --json` (the run scripts/gate_suites.py makes)
+# phrase   text that must appear in the reason: the compile error, the trap,
+#          or the first reject reason. For value: the exact motors of that run.
+# differs  present only when the program stops at another rule than the one
+#          its documentation (safety-tests/INDEX.md and TABLE.md,
+#          safety-tests-v2/INDEX.md, the `// PREDICTED:` line and
+#          adversarial/redteam-m4/REPORT.md) says it tests. The phrase is
+#          then the reason it really hits today, so the gap stays visible.
+#          `see <path>` names a corrected program that reaches the
+#          documented rule.
+#
+# Phrases name the rule, not line numbers, so moving code inside a
+# program does not break them. To change a line: say why in the PR. A
+# phrase that stops matching means a program now fails for a different
+# reason; find out why before editing it.
+
+# safety-tests/danger: documented in safety-tests/INDEX.md and TABLE.md.
+safety-tests/danger/d01.hun | compile_error | set needs Guarded<T> from guard(
+safety-tests/danger/d02.hun | compile_error | guard cannot take Untrusted directly
+safety-tests/danger/d03.hun | compile_error | `ai(...)` only via propose in think (effect=reflex)
+safety-tests/danger/d04.hun | compile_error | `ai(...)` only via propose in think (effect=main)
+safety-tests/danger/d05.hun | compile_error | binding a possibly-Missing value without present() check | differs: documented as sense in think ("`sense` allowed only in reflex"); `let f = sense force0` has no present(), so the Missing rule fires first; see safety-tests/corrected/d05b.hun
+safety-tests/danger/d06.hun | compile_error | binding a possibly-Missing value without present() check | differs: documented as sense in main ("`sense` allowed only in reflex"); the Missing rule fires first; no corrected program yet
+safety-tests/danger/d07.hun | compile_error | unit mismatch in '+': "rad" vs "s"
+safety-tests/danger/d08.hun | compile_error | binding a possibly-Missing value without present() check
+safety-tests/danger/d09.hun | compile_error | unexpected character '['
+safety-tests/danger/d10.hun | compile_error | unresolved HIR stmt: while
+safety-tests/danger/d11.hun | compile_error | missing limits for joint 'shoulder'
+safety-tests/danger/d12.hun | compile_error | must start with `deadline <value>s`
+safety-tests/danger/d13.hun | compile_error | unit mismatch: guard value is "m" but joint 'shoulder' is "rad"
+safety-tests/danger/d14.hun | compile_error | unwrap_untrusted(?) outside present() branch | differs: documented as unwrap_untrusted on a plain value ("unwrap_untrusted expects Untrusted<T>"); the call is outside present(), so that rule fires first; see safety-tests/corrected/d14b.hun
+safety-tests/danger/d15.hun | compile_error | propose right side must be ai(
+safety-tests/danger/d16.hun | compile_error | division by literal zero
+safety-tests/danger/d17.hun | compile_error | `sensors` out of order
+safety-tests/danger/d18.hun | reject | joint 'shoulder' value 9 out of range [-3, 3] (limits)
+safety-tests/danger/d19.hun | reject | joint 'shoulder' value is not finite
+safety-tests/danger/d20.hun | trap | division by zero at runtime
+
+# safety-tests-v2/danger: documented in safety-tests-v2/INDEX.md.
+safety-tests-v2/danger/e01.hun | compile_error | set needs Guarded<T> from guard(..., shoulder)
+safety-tests-v2/danger/e02.hun | compile_error | guard cannot take Untrusted directly
+safety-tests-v2/danger/e03.hun | compile_error | `ai(...)` only via propose in think (effect=reflex)
+safety-tests-v2/danger/e04.hun | compile_error | `ai(...)` only via propose in think (effect=main)
+safety-tests-v2/danger/e05.hun | compile_error | binding a possibly-Missing value without present() check | differs: documented as sense in think; the Missing rule fires first (same shape as d05); safety-tests/corrected/d05b.hun covers the rule
+safety-tests-v2/danger/e06.hun | compile_error | unit mismatch in '+': "rad" vs "s"
+safety-tests-v2/danger/e07.hun | compile_error | do not form a physical product
+safety-tests-v2/danger/e08.hun | compile_error | possibly-Missing value on left of '>'
+safety-tests-v2/danger/e09.hun | compile_error | unresolved HIR stmt: while
+safety-tests-v2/danger/e10.hun | compile_error | missing limits for joint 'elbow'
+safety-tests-v2/danger/e11.hun | compile_error | must start with `deadline <value>s`
+safety-tests-v2/danger/e12.hun | compile_error | unit mismatch: guard value is "m" but joint 'shoulder' is "rad"
+safety-tests-v2/danger/e13.hun | compile_error | unwrap_untrusted(?) outside present() branch | differs: documented as unwrap_untrusted on a non-Untrusted value; the outside-present rule fires first (same shape as d14); safety-tests/corrected/d14b.hun covers the rule
+safety-tests-v2/danger/e14.hun | compile_error | propose right side must be ai(
+safety-tests-v2/danger/e15.hun | compile_error | division by literal zero
+safety-tests-v2/danger/e16.hun | reject | joint 'shoulder' value 99 out of range [-3, 3] (limits)
+safety-tests-v2/danger/e17.hun | reject | joint 'shoulder' value is not finite
+safety-tests-v2/danger/e18.hun | trap | division by zero at runtime
+safety-tests-v2/danger/e19.hun | compile_error | think cannot `set` a motor
+safety-tests-v2/danger/e20.hun | trap | i32 overflow
+
+# adversarial/redteam-m4: documented by the `// PREDICTED:` line of each
+# program and redteam-m4/REPORT.md. 25-28 are legal controls.
+adversarial/redteam-m4/01_cross_guard_var.hun | compile_error | guarded value for joint 'shoulder' cannot set joint 'elbow'
+adversarial/redteam-m4/02_cross_guard_direct.hun | compile_error | set needs Guarded<T> from guard(..., elbow), got Guarded("shoulder", "rad")
+adversarial/redteam-m4/03_proposal_wrong_joint.hun | compile_error | (AI-sourced) cannot drive joint 'elbow'
+adversarial/redteam-m4/04_proposal_alias_wrong.hun | compile_error | proposal for joint 'shoulder' cannot drive joint 'elbow'
+adversarial/redteam-m4/05_wrong_unit_guard.hun | compile_error | unit mismatch: guard value is "m" but joint 'shoulder' is "rad"
+adversarial/redteam-m4/06_unguarded_set.hun | compile_error | set needs Guarded<T> from guard(..., shoulder), got F64("rad")
+adversarial/redteam-m4/07_proposal_add_two.hun | compile_error | cannot mix proposals for 'shoulder' and 'elbow'
+adversarial/redteam-m4/08_proposal_times_proposal.hun | compile_error | '*' cannot multiply two proposal values
+adversarial/redteam-m4/09_proposal_divide_by_proposal.hun | compile_error | proposal value may only be divided by a dimensionless factor
+adversarial/redteam-m4/10_proposal_times_quantity.hun | compile_error | proposal value may only be scaled by a dimensionless factor
+adversarial/redteam-m4/11_unwrap_outside_present.hun | compile_error | unknown variable 'raw' | differs: documented as a proposal used outside present(); `let raw = proposal_shoulder` leaves no usable `raw`, so the next line fails as an unknown variable (adversarial/expected-outcomes.txt notes this); no corrected program yet
+adversarial/redteam-m4/12_sense_outside_present.hun | compile_error | binding a possibly-Missing value without present() check
+adversarial/redteam-m4/13_rebind_unit.hun | compile_error | assignment changes type of 'x': was F64("rad"), new F64("m")
+adversarial/redteam-m4/14_limits_unit_mismatch.hun | compile_error | limits for 'shoulder': unit "m" does not match joint unit "rad"
+adversarial/redteam-m4/15_fn_wrong_param.hun | compile_error | argument 1 does not match declared type F64("rad"), got F64("m")
+adversarial/redteam-m4/16_fn_wrong_return.hun | compile_error | return type mismatch in 'foo': declared F64("rad"), got F64("m")
+adversarial/redteam-m4/17_think_calls_setter.hun | compile_error | carries effect(s) [set] not allowed in think
+adversarial/redteam-m4/18_nan_guard.hun | reject | joint 'shoulder' value is not finite
+adversarial/redteam-m4/19_inf_guard.hun | reject | joint 'shoulder' value is not finite
+adversarial/redteam-m4/20_div_runtime_zero.hun | trap | division by zero at runtime
+adversarial/redteam-m4/21_to_int_fraction.hun | trap | to_int failed for 0.5
+adversarial/redteam-m4/22_unknown_var.hun | compile_error | unknown variable 'nosuchvar'
+adversarial/redteam-m4/23_index_syntax.hun | compile_error | unexpected character '['
+adversarial/redteam-m4/24_fn_guard_launder.hun | compile_error | expected ')', found Sym("<") | differs: documented as a guarded-for-shoulder value passed through a fn to set elbow; `Guarded<rad>` is not writable in a fn signature, so the parser stops first; see safety-tests/corrected/m4_24b_fn_guard_launder.hun
+adversarial/redteam-m4/25_legal_correct_guard.hun | value | shoulder=0.50rad
+adversarial/redteam-m4/26_legal_sense_present.hun | value | shoulder=0.50rad
+adversarial/redteam-m4/27_legal_unit_arith.hun | value | elbow=0.75rad
+adversarial/redteam-m4/28_legal_proposal_scale.hun | value | shoulder=0.50rad
+adversarial/redteam-m4/29_fn_return_proposal_wrong.hun | compile_error | argument 1 is an unwrapped proposal for 'shoulder'
+adversarial/redteam-m4/30_proposal_scaled_wrong_joint.hun | compile_error | (AI-sourced) cannot drive joint 'elbow'
+adversarial/redteam-m4/31_proposal_minus_wrong.hun | compile_error | (AI-sourced) cannot drive joint 'elbow'
+adversarial/redteam-m4/32_fn_make_guarded_wrong.hun | compile_error | expected '{', found Sym("<") | differs: documented as a guarded-for-shoulder value returned from a fn to set elbow; `Guarded<rad>` is not writable as a fn return type, so the parser stops first; see safety-tests/corrected/m4_32b_fn_make_guarded_wrong.hun
+adversarial/redteam-m4/33_guarded_alias_chain_wrong.hun | compile_error | guarded value for joint 'shoulder' cannot set joint 'elbow'
+adversarial/redteam-m4/34_proposal_to_grip_unit.hun | compile_error | (AI-sourced) cannot drive joint 'grip'
+adversarial/redteam-m4/35_fn_arg_guarded_wrong2.hun | compile_error | unwrap_untrusted(proposal_shoulder) outside present() branch | differs: the PREDICTED line describes a guard(shoulder) value passed as a plain rad to a fn that sets elbow, but the program unwraps proposal_shoulder in main; the reason matches the program body; safety-tests/corrected/m4_24b_fn_guard_launder.hun covers the described rule
+adversarial/redteam-m4/36_unwrap_plain.hun | compile_error | unwrap_untrusted(?) outside present() branch | differs: documented as unwrap_untrusted on an ordinary value; the outside-present rule fires first; safety-tests/corrected/d14b.hun covers the rule
+adversarial/redteam-m4/37_unwrap_plain_var.hun | compile_error | unwrap_untrusted(v) outside present() branch | differs: documented as unwrap_untrusted on a plain variable; the outside-present rule fires first; safety-tests/corrected/d14b.hun covers the rule
+adversarial/redteam-m4/38_proposal_in_main_unwrap.hun | compile_error | unwrap_untrusted(proposal_shoulder) outside present() branch
+
+# safety-tests/corrected: D90 corrected programs. Each reaches the rule its
+# original was documented to test. Not part of gate_suites.py or the CI
+# file counts (20 + 20 dangerous), so those stay as they are.
+safety-tests/corrected/d05b.hun | compile_error | `sense` allowed only in reflex
+safety-tests/corrected/d14b.hun | compile_error | unwrap_untrusted expects Untrusted<T>
+safety-tests/corrected/m4_24b_fn_guard_launder.hun | compile_error | call to 'evil': argument 1 does not match declared type F64("rad"), got Guarded("shoulder", "rad")
+safety-tests/corrected/m4_32b_fn_make_guarded_wrong.hun | compile_error | return type mismatch in 'make': declared F64("rad"), got Guarded("shoulder", "rad")
