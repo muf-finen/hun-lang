@@ -216,12 +216,29 @@ jobs:
         uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
         with:
           toolchain: 1.100.1
+          components: clippy
       - name: Cargo.lock version must match Cargo.toml (D42/D43)
         run: python3 scripts/gate_extra.py
       - name: Demo bridge reads exact guarded values (H-12)
         run: python3 -m unittest discover -s demo -p "test_*.py"
       - name: GitHub Actions are pinned to commit SHAs (H-15)
         run: python3 scripts/check_action_pins.py
+      # D92: clippy with warnings as errors. Library, binary, bench and
+      # example code must pass every default lint (`--benches` is not used
+      # because it also builds the library's unit tests). Test targets are
+      # checked too, with the lints below allowed: each one fires only in
+      # frozen test code, or in the measured hand guards (rust_guard*.rs)
+      # that those tests include, and frozen tests are not edited for style.
+      - name: Clippy, warnings are errors (D92)
+        run: |
+          cargo clippy --lib --bins --examples --bench hun_bench -- -D warnings
+          cargo clippy --tests -- -D warnings \
+            -A clippy::err_expect -A clippy::iter_kv_map -A clippy::let_and_return \
+            -A clippy::manual_dangling_ptr -A clippy::manual_is_multiple_of \
+            -A clippy::manual_pattern_char_comparison -A clippy::manual_range_contains \
+            -A clippy::manual_strip -A clippy::needless_borrow \
+            -A clippy::needless_borrows_for_generic_args -A clippy::needless_lifetimes \
+            -A clippy::neg_cmp_op_on_partial_ord -A clippy::unnecessary_get_then_check
       - name: Project gate (scripts/gate.sh)
         run: bash scripts/gate.sh
       - name: Docs never claim more tests than exist (scripts/check_docs.py)

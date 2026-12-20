@@ -1,7 +1,7 @@
 //! M5 (D34): HUN -> Rust transpiler (smallest first slice).
 //!
-//! A program reaches codegen only after `parser::parse` + `hir::lower`
-//! + `hir::effect_violations` give the same verdict as the interpreter
+//! A program reaches codegen only after `parser::parse`, `hir::lower`
+//! and `hir::effect_violations` give the same verdict as the interpreter
 //! pipeline. The generated Rust is self-contained (std only, no LLVM)
 //! and mirrors the interpreter's observable behaviour for the shapes it
 //! supports. Anything outside that slice is a hard error here, never a
@@ -64,9 +64,18 @@ pub struct Ctx {
     pub sensor_missing_round: bool,
     // D94: mirror of the interpreter's reflex_overrun_streak (SPEC section 5).
     pub reflex_overran: bool, pub reflex_overrun_streak: u32,
+    // D88: bytes printed so far (each line plus one for its line break).
+    pub out_bytes: usize,
 }
 impl Ctx {
-    pub fn new() -> Self { Ctx { out: Vec::new(), holds: Vec::new(), rejects: 0, overruns: 0, alive: true, trap: None, motors: HashMap::new(), proposals: HashMap::new(), sensors: HashMap::new(), guard_ok: HashMap::new(), fuel: 10_000_000, depth: 0, sensor_missing_round: false, rate_anchor: HashMap::new(), motor_origin: HashMap::new(), reject_reasons: Vec::new(), commanded_round: std::collections::HashMap::new(), fj_seq: 0, fj_round_base: 0, spent_fj: std::collections::HashSet::new(), consumed_untrusted: std::collections::HashSet::new(), rate_travel: HashMap::new(), reflex_overran: false, reflex_overrun_streak: 0 } }
+    pub fn new() -> Self { Ctx { out: Vec::new(), holds: Vec::new(), rejects: 0, overruns: 0, alive: true, trap: None, motors: HashMap::new(), proposals: HashMap::new(), sensors: HashMap::new(), guard_ok: HashMap::new(), fuel: 10_000_000, depth: 0, sensor_missing_round: false, rate_anchor: HashMap::new(), motor_origin: HashMap::new(), reject_reasons: Vec::new(), commanded_round: std::collections::HashMap::new(), fj_seq: 0, fj_round_base: 0, spent_fj: std::collections::HashSet::new(), consumed_untrusted: std::collections::HashSet::new(), rate_travel: HashMap::new(), reflex_overran: false, reflex_overrun_streak: 0, out_bytes: 0 } }
+    // D88: the interpreter's print cap (checker::Interp::emit_line).
+    pub fn emit_line(&mut self, line: String) {
+        let n = line.len() + 1;
+        if self.out_bytes.saturating_add(n) > PRINT_CAP_BYTES { self.trap(PRINT_CAP_TRAP.to_string()); return; }
+        self.out_bytes += n;
+        self.out.push(line);
+    }
     pub fn has_ratelimit(&self, joint: &str) -> bool { RATELIMITS.iter().any(|(n, _)| *n == joint) }
     pub fn apply_hold_zero(&mut self, only: Option<&str>) {
         // D39 mirror: ratelimited joints keep their last value.
@@ -527,7 +536,7 @@ impl<'a> Gen<'a> {
                         } else if self.p.joints.iter().any(|(n, _)| n == v) || self.p.sensors.iter().any(|(n, _)| n == v) {
                             format!("Val::B(ctx.present_val({}, __reflex__))", rust_str(v))
                         } else {
-                            format!("Val::B(false)")
+                            "Val::B(false)".to_string()
                             // plain unknown names are rejected by HIR gate before codegen
                         }
                     }
@@ -639,7 +648,7 @@ impl<'a> Gen<'a> {
                 HStmtKind::Print(es) => {
                     let mut parts = Vec::new();
                     for e in es { parts.push(self.expr(out, e)); }
-                    out.push(format!("{}if !ctx.burn() {{ return {}; }} {{ let mut __parts: Vec<String> = Vec::new(); {} if ctx.alive {{ ctx.out.push(__parts.join(\" \")); }} }}", pad, ret_ok, parts.iter().map(|p| format!("__parts.push(format_val(&{}));", p)).collect::<String>()));
+                    out.push(format!("{}if !ctx.burn() {{ return {}; }} {{ let mut __parts: Vec<String> = Vec::new(); {} if ctx.alive {{ ctx.emit_line(__parts.join(\" \")); }} }}", pad, ret_ok, parts.iter().map(|p| format!("__parts.push(format_val(&{}));", p)).collect::<String>()));
                 }
                 HStmtKind::Expr(e) => {
                     let es = self.expr(out, e);
@@ -860,6 +869,8 @@ fn main() {
         if json_mode { print_json(&ctx, "reject", 3); }
         for line in &ctx.out { println!("{line}"); }
         for r in &ctx.reject_reasons { println!("REJECT_REASON {r}"); }
+        // D87: mirror of the interpreter's text mode.
+        for h in &ctx.holds { println!("{h}"); }
         println!("REJECT");
         eprintln!("rejects={} overruns={}", ctx.rejects, ctx.overruns);
         std::process::exit(3);
@@ -870,6 +881,9 @@ fn main() {
         // D35.7: declaration order (JOINTS), matching the interpreter.
         for (jn, ju) in JOINTS { if let Some(v) = ctx.motors.get(*jn) { println!("{}={}{}", jn, v, ju); } }
     }
+    // D87: mirror of the interpreter's text mode.
+    for r in &ctx.reject_reasons { println!("REJECT_REASON {r}"); }
+    for h in &ctx.holds { println!("{h}"); }
     println!("OK");
     eprintln!("rejects={} overruns={}", ctx.rejects, ctx.overruns);
 }
@@ -930,7 +944,7 @@ pub fn transpile(p: &HProgram) -> Result<String, String> {
     if let Some(rf) = reflexes.first() {
         let mut o = Out::new();
         let mut g = Gen::new(p);
-        o.push(format!("fn hun_reflex(ctx: &mut Ctx) -> Result<(), String> {{ let __reflex__ = true; let __start = std::time::Instant::now(); ctx.sensor_missing_round = false; let __r: Result<(), String> = (|| {{"));
+        o.push("fn hun_reflex(ctx: &mut Ctx) -> Result<(), String> { let __reflex__ = true; let __start = std::time::Instant::now(); ctx.sensor_missing_round = false; let __r: Result<(), String> = (|| {".to_string());
         g.stmts(&mut o, &rf.body, 1, None);
         o.push("Ok(())");
         o.push("})();");
@@ -971,6 +985,8 @@ pub fn transpile(p: &HProgram) -> Result<String, String> {
         .map(|rf| format!("reflex overrun 10x (deadline {}s)", rf.deadline_s))
         .unwrap_or_default();
     src.push_str(&format!("const REFLEX_OVERRUN_TRAP: &str = {};\n", rust_str(&overrun_trap)));
+    // D88: the print cap and its trap reason come from the interpreter.
+    src.push_str(&format!("const PRINT_CAP_BYTES: usize = {};\nconst PRINT_CAP_TRAP: &str = {};\n", crate::checker::PRINT_CAP_BYTES, rust_str(crate::checker::PRINT_CAP_TRAP)));
     src.push_str(&format!("const VERSION: &str = \"{}\";
 ", env!("CARGO_PKG_VERSION")));
     src.push_str(&format!("const JOINTS: &[(&str, &str)] = &{};\n", joints_lit));

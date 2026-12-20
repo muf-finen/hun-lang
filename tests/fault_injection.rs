@@ -381,7 +381,10 @@ fn overrun_prog(hold: &str) -> String {
 #[test]
 fn ten_consecutive_overruns_trap_and_lock_the_session() {
     for (hold, expect_after) in [("keep", None), ("zero", Some(0.0))] {
-        let mut s = open(&overrun_prog(hold), 0.0);
+        // D86 (owner-approved 2026-12-20): a late round's command is not
+        // released, so joint `a` gets its value from a seed, not from a step.
+        let (s, e) = Session::open(&overrun_prog(hold), &m(&[("a", 0.0)]), &HashMap::new());
+        let mut s = s.unwrap_or_else(|| panic!("open failed: {e:?}"));
         let mut trapped_at = None;
         for i in 0..20 {
             let o = s.step(&HashMap::new(), &m(&[("cmd", 0.01 * ((i % 5) as f64))]));
@@ -407,16 +410,16 @@ fn ten_consecutive_overruns_trap_and_lock_the_session() {
     }
 }
 
-/// GAP (N4): overruns are counted, not prevented. The command computed
-/// in an overrunning round is still applied, and fewer than ten
-/// overruns in a row are reported only through the counter.
+/// D86 (owner-approved 2026-12-20; this was the N4 GAP test): in a
+/// Session the command computed in an overrunning round is not released.
+/// One overrun is still not a trap, and it is counted.
 #[test]
-fn gap_single_overrun_still_applies_that_rounds_command() {
+fn single_overrun_drops_that_rounds_command() {
     let mut s = open(&overrun_prog("keep"), 0.0);
     let o = s.step(&HashMap::new(), &m(&[("cmd", 0.05)]));
     assert_eq!(o.outcome, "ok", "{o:?}");
     assert_eq!(o.overruns, 1, "{o:?}");
-    assert_eq!(motor(&s), 0.05);
+    assert!(s.motors().get("a").is_none(), "the late round's 0.05 must not reach the motor: {:?}", s.motors());
 }
 
 // ---------------------------------------------------------------------

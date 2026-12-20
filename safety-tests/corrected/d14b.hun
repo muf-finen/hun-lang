@@ -1,0 +1,31 @@
+hun 0
+// D90 corrected case for danger/d14.hun (unwrap_untrusted on a plain value).
+// d14 calls unwrap_untrusted outside any present() branch, so it stops at
+// that rule first. Here the call is inside present(sense force0) and its
+// argument is the plain sensor value, so the only thing wrong is that the
+// value is not Untrusted. Expected: compile_error, "unwrap_untrusted
+// expects Untrusted<T>" (SPEC section 6).
+robot arm1 {
+  joints: shoulder: rad, elbow: rad, grip: m
+  sensors: force0: N
+  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..0.08m
+  hold: keep
+
+  reflex control() -> rad {
+    deadline 0.002s
+    if present(sense force0) {
+      let x = unwrap_untrusted(force0)
+      print(x)
+    }
+    return 0.0rad
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    return 0.0
+  }
+
+  main {
+    print(0.75)
+  }
+}

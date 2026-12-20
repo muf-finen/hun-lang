@@ -15,6 +15,9 @@ mod cube;
 mod experiment;
 #[path = "../cube_robot/hun_guard.rs"]
 mod hun_guard;
+// The hand guards are measured baselines (lines of code, latency); their
+// code stays as measured, and `!(a <= b)` there also rejects NaN (D92).
+#[allow(clippy::manual_range_contains, clippy::neg_cmp_op_on_partial_ord)]
 #[path = "../cube_robot/rust_guard.rs"]
 mod rust_guard;
 #[path = "../cube_robot/sim.rs"]
@@ -183,9 +186,13 @@ impl ArmTotals {
     }
 }
 
+/// One arm's totals and, for the Python arms, the times measured inside
+/// the guard process and its memory.
+type ArmResult = (ArmTotals, Vec<u64>, Option<(u64, u64)>);
+
 /// Run one arm over every scenario and seed. Python arms run in one
 /// Python process for the whole arm; it reports its own peak RSS.
-fn run_arm(arm: &str, seeds: u64, python: &str, keep_times: bool) -> (ArmTotals, Vec<u64>, Option<(u64, u64)>) {
+fn run_arm(arm: &str, seeds: u64, python: &str, keep_times: bool) -> ArmResult {
     let mut t = ArmTotals { keep_times, ..ArmTotals::default() };
     // Only the hun arm loads the program, so the other arms' memory doesn't include it.
     let core = (arm == "hun").then(|| hun_interp::safety::SafetyCore::load(CUBE6).expect("cube6.hun passes the gate"));
@@ -337,7 +344,7 @@ fn main() {
     machine(&python);
     println!("- load average at start: {}\n", loadavg());
 
-    let mut results: BTreeMap<&str, (ArmTotals, Vec<u64>, Option<(u64, u64)>)> = BTreeMap::new();
+    let mut results: BTreeMap<&str, ArmResult> = BTreeMap::new();
     for arm in ARMS {
         results.insert(arm, run_arm(arm, seeds, &python, true));
     }

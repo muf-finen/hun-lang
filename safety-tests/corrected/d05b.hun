@@ -1,0 +1,30 @@
+hun 0
+// D90 corrected case for danger/d05.hun (sense in think).
+// d05 binds `sense force0` without present(), so it stops at the Missing
+// rule first. Here the read sits inside present(), so the only thing wrong
+// is that think reads a sensor. Expected: compile_error, "`sense` allowed
+// only in reflex" (SPEC section 4).
+robot arm1 {
+  joints: shoulder: rad, elbow: rad, grip: m
+  sensors: force0: N
+  limits: shoulder: -3.0rad..3.0rad, elbow: -2.5rad..2.5rad, grip: 0.0m..0.08m
+  hold: keep
+
+  reflex control() -> rad {
+    deadline 0.002s
+    return 0.0rad
+  }
+
+  think plan() -> dimensionless {
+    deadline 0.1s
+    if present(sense force0) {
+      let f = sense force0
+      print(f)
+    }
+    return 0.0
+  }
+
+  main {
+    print(0.75)
+  }
+}

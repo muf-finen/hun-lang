@@ -16,7 +16,13 @@ mod cube;
 mod experiment;
 mod hun_guard;
 mod phase1b;
+// The hand guards are measured baselines (lines of code, latency); their
+// code stays as measured, and `!(a <= b)` there also rejects NaN (D92).
+#[allow(clippy::manual_range_contains, clippy::neg_cmp_op_on_partial_ord)]
 mod rust_guard;
+// The hand guards are measured baselines (lines of code, latency); their
+// code stays as measured, and `!(a <= b)` there also rejects NaN (D92).
+#[allow(clippy::manual_range_contains, clippy::neg_cmp_op_on_partial_ord)]
 mod rust_guard_v2;
 mod sim;
 
