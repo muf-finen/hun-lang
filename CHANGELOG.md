@@ -20,6 +20,15 @@ Breaking:
   `shoulder=9.9,\xff=1` came back `ok` with no reject. The CLI and binaries
   built with `--compile` now refuse a name given twice (exit 64). Found by
   the v0.11.0 audit (F06, F07, F16).
+- `present(<sensor>)` with a bare sensor name is allowed only where
+  `sense` is: in the reflex (D91). In `think`, `main` or a `fn` it is now a
+  compile error naming the line and D91. Before, it compiled and the
+  sensor's value could be read, compared and printed inside that branch,
+  although SPEC section 4 allows sensor reads only in a reflex. A `fn` is
+  refused even if only the reflex calls it, and a sensor name is refused
+  even when a local or parameter of that name shadows it.
+  `present(<joint>)` and `present(proposal_<joint>)` are unchanged. No
+  tracked `.hun` file changes outcome. Found by the audit (H-09).
 
 ### Added
 - Every C ABI reply has an `unknown_inputs` list: the `ai_kv` and

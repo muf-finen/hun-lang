@@ -237,6 +237,11 @@ impl<'a> Ctx<'a> {
                         let _ = self.ty_of_call("sense", a2, ln)?;
                         Ok(Ty::Bool)
                     }
+                    // D91: present(<sensor>) is a sensor read (the branch
+                    // sees its value), so it is allowed only where `sense` is.
+                    Expr::Var(v, _) if self.is_sensor(v) && self.mode != Mode::Reflex => {
+                        Err(ce(ln, format!("`present({v})` names sensor '{v}' and is allowed only in reflex, like `sense` (SPEC §4, D91)")))
+                    }
                     Expr::Var(v, _) => {
                         if v.starts_with("proposal_") || self.is_sensor(v) || self.vars.contains_key(v) || self.is_joint(v) { Ok(Ty::Bool) }
                         else { Err(ce(ln, format!("present on unknown '{v}'"))) }
