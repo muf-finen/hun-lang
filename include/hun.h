@@ -22,6 +22,9 @@ extern "C" {
  * reply has the key) and the round runs. A value that reads as NaN or infinite, in any
  * spelling ("nan", "-nan", "NaN", "inf", "Infinity", "1e999", ...), is
  * an AI proposal that guard rejects, or a missing sensor reading (D76).
+ * An internal panic never reaches the caller: one caught after the
+ * program passed the compile gate gives outcome "trap" (no motor), one
+ * caught before it gives "compile_error".
  * Never returns NULL except on allocation failure inside CString::new
  * (invalid interior NUL in generated JSON, which cannot occur). */
 char *hun_run_json(const char *source, int rounds,
@@ -49,7 +52,9 @@ void *hun_session_open(const char *source, const char *seeds_kv,
                        const char *sensor_kv);
 /* Step one control round. Returns schema-v1 JSON (free with
  * hun_free_string). Unknown/stale/closed handle -> trap JSON, no crash. After a trap the session locks: steps keep
- * returning the trapped snapshot and never move motors.
+ * returning the trapped snapshot and never move motors. An internal
+ * panic during a step gives a trap too, and every later step on that
+ * handle is a trap that does not run the program.
  * "hold" and "reject_reasons" list only this step's events (D63);
  * "rejects" and "overruns" are cumulative counters. Each step gets its
  * own fuel budget (D65). Handle values are opaque (D64): never build one
