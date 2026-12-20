@@ -6,6 +6,17 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 ## [Unreleased]
 
 Breaking:
+- In a `Session` (typed API, `Session::step`, `hun_session_step`), a reflex
+  round that misses its deadline releases none of its commands (D86). Every
+  joint keeps the last value that passed guard (HOLD(keep), also under
+  `hold: zero`); a joint in a rate unit such as `rad/s` is set to 0 when 0 is
+  within its limits and it has no ratelimit, otherwise the step traps.
+  Before, the late round's commands were applied. The one-shot paths only
+  count, as before. Reports gain `think_overruns`, `reflex_overruns` and
+  `deadline_miss` (Outcome, StepReport, C ABI JSON).
+- A number literal that is not zero but is too small for a 64-bit float,
+  such as `1e-400rad`, is a compile error (D93). Before, it became 0 without
+  a word, so `guard(1e-400rad, a)` commanded 0rad with outcome `ok`.
 - A `limits` row with an infinite bound, written as `inf` or reached by
   overflow such as `1e309rad`, is a compile error (D84). Before, it
   compiled and `guard` accepted every finite value for that joint. Found
@@ -20,8 +31,20 @@ Breaking:
   `shoulder=9.9,\xff=1` came back `ok` with no reject. The CLI and binaries
   built with `--compile` now refuse a name given twice (exit 64). Found by
   the v0.11.0 audit (F06, F07, F16).
+- `present(<sensor>)` with a bare sensor name is allowed only where
+  `sense` is: in the reflex (D91). In `think`, `main` or a `fn` it is now a
+  compile error naming the line and D91. Before, it compiled and the
+  sensor's value could be read, compared and printed inside that branch,
+  although SPEC section 4 allows sensor reads only in a reflex. A `fn` is
+  refused even if only the reflex calls it, and a sensor name is refused
+  even when a local or parameter of that name shadows it.
+  `present(<joint>)` and `present(proposal_<joint>)` are unchanged. No
+  tracked `.hun` file changes outcome. Found by the audit (H-09).
 
 ### Added
+- Printed output is capped at 1 MiB per run and per `Session` step (D88).
+  A program that prints more traps with HOLD; before, a print loop could
+  grow the host's memory until it ran out, which aborts a C ABI host.
 - The safety suites now check why each dangerous program fails, not only
   the outcome and exit code (D90). `tests/suite_reasons.rs` checks every
   program in `safety-tests/danger`, `safety-tests-v2/danger` and
@@ -43,6 +66,16 @@ Breaking:
   has the field. Binaries built with `--compile` print the same object.
 
 ### Changed
+- Text mode now prints what `--json` reports (D87): an `ok` run prints its
+  `REJECT_REASON` lines (`MULTI_SET`) and its HOLD lines (a missing sensor),
+  and a `reject` run prints its HOLD lines, all before the final `OK` or
+  `REJECT`. The `--compile` binary prints the same. `--json` is unchanged.
+- Docs (D87): SAFETY_CONTRACT S1, the README and the website no longer say
+  that a second command to a joint in one round is always rejected (it is
+  recorded as `MULTI_SET` and the last one wins, unless the sources cross)
+  or that only the reflex sets motors (`main` and `fn`s can; `think` never
+  can). SPEC section 10 no longer says that arithmetic producing a non-finite
+  value traps; it does not, and `guard` rejects the value.
 - A source file that is not valid UTF-8 still exits 66, but the message
   now names the first bad byte and its line: `cannot read f.hun: not valid
   UTF-8 at byte 6 (line 2); HUN source files must be UTF-8`.
