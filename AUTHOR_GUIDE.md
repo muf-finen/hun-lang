@@ -13,7 +13,7 @@ hun <file.hun> [--rounds N] [--sensor NAME=VALUE]... [--ai JOINT=VALUE]... [--js
 hun --help | --version
 ```
 
-exit code: `0` = ok, `2` = compile_error, `3` = at least one reject in this run, `4` = trap, `64` = wrong usage, `66` = cannot read the file
+exit code: `0` = ok, `2` = compile_error, `3` = at least one reject in this run, `4` = trap, `64` = wrong usage, `66` = cannot read the file (missing, or not valid UTF-8), `101` = the interpreter panicked (a bug unless stdout was closed early; please report it)
 
 | Flag | Meaning | Example |
 |---|---|---|
@@ -21,7 +21,7 @@ exit code: `0` = ok, `2` = compile_error, `3` = at least one reject in this run,
 | `--sensor NAME=VALUE` | sensor NAME has the value VALUE (a bare number without a unit); repeatable. `nan`, `inf` and `-inf` are accepted and mean the reading is missing (D76) | `--sensor force0=9.5` |
 | `--ai JOINT=VALUE` | an AI proposal for that joint (a bare number; repeating the same JOINT = the last one wins). `nan`, `inf` and `-inf` are accepted and are rejected by `guard` | `--ai shoulder=0.5` |
 | `--json` | print one line of JSON, schema v1, instead of text (same exit code) | `--json` |
-| `--check` | check only (parse + HIR gate) without running; pass prints `CHECK OK` rc 0, fail prints `COMPILE_ERROR` rc 2 | `--check` |
+| `--check` | check only (parse + HIR gate) without running; pass prints `CHECK OK` rc 0, fail prints `COMPILE_ERROR` rc 2; with `--json`, a pass is outcome `ok` with a last field `"check_only":true` | `--check` |
 | `--fmt` | reprint the program in the standard format; does not run, no gate beyond parsing | `--fmt` |
 | `--compile OUT.rs` | translate to Rust (std only) and write OUT.rs; a program outside the slice = compile_error rc 2 | `--compile out.rs` |
 | `--help`, `-h` / `--version`, `-V` | print help/version and exit | |
@@ -29,7 +29,7 @@ exit code: `0` = ok, `2` = compile_error, `3` = at least one reject in this run,
 A bad value for `--sensor`/`--ai`/`--rounds` (no `=`, empty value, letters mixed in, `1e999`) is always a **usage error, rc 64**.
 Values are never dropped silently: a value that disappears silently cannot be told apart from "sensor has no value" (Missing), which is dangerous.
 
-JSON (schema v1) fields: `outcome` (`ok|reject|trap|compile_error`), `lines` (lines printed with `print`), `motors` (joint → `"0.50rad"`), `rejects`, `overruns`, `trap` (message or null), `hold` (HOLD evidence), `error` (compile error message or null)
+JSON (schema v1) fields: `outcome` (`ok|reject|trap|compile_error`), `lines` (lines printed with `print`), `motors` (joint → `"0.50rad"`), `rejects`, `overruns`, `trap` (message or null), `hold` (HOLD evidence), `error` (compile error message or null), and, only from a passing `--check`, `check_only` (`true`: the program was validated, not run)
 
 Text mode (no `--json`): prints `lines`, then a last line `OK`/`REJECT`/`TRAP`/`COMPILE_ERROR`.
 If the program prints nothing and ends ok, the motor state is printed instead, always in the order declared in `joints:` (D35.7).
