@@ -39,6 +39,16 @@ Breaking:
   has the field. Binaries built with `--compile` print the same object.
 
 ### Changed
+- Text mode now prints what `--json` reports (D87): an `ok` run prints its
+  `REJECT_REASON` lines (`MULTI_SET`) and its HOLD lines (a missing sensor),
+  and a `reject` run prints its HOLD lines, all before the final `OK` or
+  `REJECT`. The `--compile` binary prints the same. `--json` is unchanged.
+- Docs (D87): SAFETY_CONTRACT S1, the README and the website no longer say
+  that a second command to a joint in one round is always rejected (it is
+  recorded as `MULTI_SET` and the last one wins, unless the sources cross)
+  or that only the reflex sets motors (`main` and `fn`s can; `think` never
+  can). SPEC section 10 no longer says that arithmetic producing a non-finite
+  value traps; it does not, and `guard` rejects the value.
 - A source file that is not valid UTF-8 still exits 66, but the message
   now names the first bad byte and its line: `cannot read f.hun: not valid
   UTF-8 at byte 6 (line 2); HUN source files must be UTF-8`.
