@@ -1,0 +1,30 @@
+# D2 task T05 written as a policy file. The host computes every command;
+# the engine decides what reaches the motors.
+
+[robot]
+name = "drill_press"
+hold = "zero"          # on a reject or a missing sensor: joints without a rate cap go to 0
+
+[sensors]
+stop_button = "dimensionless"
+depth_req = "mm"
+
+[joints.shoulder]
+unit = "rad"
+lo = -2.0
+hi = 2.0
+ratelimit = 0.1        # largest travel per control round
+requires = ["stop_button"]
+
+[joints.elbow]
+unit = "rad"
+lo = -2.5
+hi = 2.5
+ratelimit = 0.1
+requires = ["stop_button"]
+
+[joints.quill]
+unit = "m"
+lo = 0.0
+hi = 0.1
+requires = ["depth_req"]
