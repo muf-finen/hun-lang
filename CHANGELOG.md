@@ -40,6 +40,14 @@ Breaking:
   even when a local or parameter of that name shadows it.
   `present(<joint>)` and `present(proposal_<joint>)` are unchanged. No
   tracked `.hun` file changes outcome. Found by the audit (H-09).
+- `present(proposal_<j>)` and `guarded_ok(<j>)` can no longer steer
+  another joint (D89, audit H-10). A `set` of joint B under a condition on
+  joint A's presence or guard bit, or with a value that depends on one, is
+  a compile error; this includes reading back a joint commanded under
+  `present(proposal_<j>)` into another joint's command. Before, the AI
+  could steer B by one bit per round by proposing or not, or by proposing
+  outside A's limits. Using the bits for A itself still works. None of the
+  280 tracked `.hun` files changes outcome.
 
 ### Added
 - Printed output is capped at 1 MiB per run and per `Session` step (D88).
