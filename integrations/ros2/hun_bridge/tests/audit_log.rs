@@ -317,7 +317,12 @@ fn run(args: &[&str], input: &str) -> (i32, String, String) {
         .stderr(Stdio::piped())
         .spawn()
         .expect("start bridge");
-    child.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
+    // The bridge may exit before it reads all of its input (a failed log
+    // write stops it). Its exit code and output are what the tests check,
+    // so a closed pipe here is not a failure.
+    if let Err(e) = child.stdin.take().unwrap().write_all(input.as_bytes()) {
+        assert_eq!(e.kind(), std::io::ErrorKind::BrokenPipe, "writing the bridge's input: {e}");
+    }
     let out = child.wait_with_output().unwrap();
     (
         out.status.code().unwrap_or(-1),
@@ -364,6 +369,18 @@ fn binary_stops_with_code_3_when_a_write_fails() {
     let (code, out, err) = run(&["--audit-log", "/dev/full", &program()], "open j1=0,j2=0,j3=0\nstep j1=0.1;q1=0,q2=0,q3=0\n");
     assert_eq!(code, 3, "{out}{err}");
     assert!(!out.contains("\"commands\""), "{out}");
+}
+
+/// The bridge may stop before it has read all its input, as it does when a
+/// write to the log fails. The test helper must then still report the exit
+/// code instead of failing on the closed pipe. More input than a pipe holds
+/// makes the closed pipe certain, so this does not depend on timing.
+#[cfg(target_os = "linux")]
+#[test]
+fn helper_reports_the_exit_code_when_the_bridge_stops_before_reading_its_input() {
+    let input = "step j1=0.1;q1=0,q2=0,q3=0\n".repeat(40_000);
+    let (code, out, err) = run(&["--audit-log", "/dev/full", &program()], &input);
+    assert_eq!(code, 3, "{out}{err}");
 }
 
 #[test]
