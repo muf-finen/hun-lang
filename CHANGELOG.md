@@ -45,6 +45,16 @@ Breaking:
 - Printed output is capped at 1 MiB per run and per `Session` step (D88).
   A program that prints more traps with HOLD; before, a print loop could
   grow the host's memory until it ran out, which aborts a C ABI host.
+- The safety suites now check why each dangerous program fails, not only
+  the outcome and exit code (D90). `tests/suite_reasons.rs` checks every
+  program in `safety-tests/danger`, `safety-tests-v2/danger` and
+  `adversarial/redteam-m4` against a key phrase in
+  `safety-tests/expected-reasons.txt`. Programs that stop at another rule
+  than documented are marked there. New corrected programs in
+  `safety-tests/corrected/` reach the rule that `redteam-m4/24`,
+  `redteam-m4/32`, `d05` and `d14` were written for; those four stopped at
+  a parser error or another rule. `safety-tests/TABLE.md` now gives the
+  real reason for d05 and d14.
 - Every C ABI reply has an `unknown_inputs` list: the `ai_kv` and
   `sensor_kv` names the program does not declare, as the typed API's
   `StepReport::unknown_inputs` lists them. The CLI and compiled binaries
