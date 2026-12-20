@@ -80,18 +80,18 @@ Each entry below records what was decided at the time and is not edited afterwar
 | D81 | A robot has exactly one `reflex`, and a reflex takes no parameters | Approved by the owner 2026-12-19 (audit A-08). It rejects programs that compiled before; in v0.11.0 |
 | D82 | Block-scoped names, one type per name, bool conditions, bare sensor and proposal names are possibly Missing | Approved by the owner 2026-12-19 (audit A-01, A-10, A-14, A-26). It rejects some programs that compiled before; in v0.11.0 |
 | D83 | D2 run of the hazard benchmark: addendum to D59 and the 50% stop rule | Run 2026-12-19; stop rule fired (RU 0.281); owner accepted the result and chose a pivot to a library or policy DSL (2026-12-20) |
-| D84 | Both bounds of every `limits` row must be finite | Approved by the owner 2026-12-20 (audit 2026-12-20, F01/F-04). It rejects programs with infinite limits; next release |
-| D85 | Host inputs that cannot be read are an error, not silence; unknown names are reported (C ABI and CLI) | Asked by the owner 2026-12-20 (audit H-04); the owner chose reporting unknown names and approved edits to three frozen tests (2026-12-20) |
-| D86 | A late reflex round in a Session releases none of its commands; misses are counted per side | Approved by the owner 2026-12-20 (audit H-02, H-03): option 1, Session only; two frozen-test edits approved |
-| D87 | Docs match the code (MULTI_SET, who sets motors, non-finite arithmetic); text mode prints MULTI_SET and HOLD lines | Approved by the owner 2026-12-20 (audit H-05, H-14) |
-| D88 | Printed output is capped at 1 MiB per run and per `Session` step; past it the program traps | Approved by the owner 2026-12-20 (audit H-06) |
-| D89 | `present(proposal_<j>)` and `guarded_ok(<j>)` cannot steer another joint (closes two D53 channels) | Approved by the owner 2026-12-20 (audit H-10); the owner approved edits to 12 frozen tests and `scripts/diff_fuzz.py` (2026-12-20) |
-| D90 | The safety suites check why each program fails, not only how; corrected programs for four cases that stopped at another rule | Approved by the owner 2026-12-20 (audit H-13) |
-| D91 | `present(<sensor>)` is allowed only where `sense` is: in the reflex | Approved by the owner 2026-12-20 (audit H-09) |
-| D92 | `cargo clippy --all-targets -- -D warnings` passes and runs in CI; the C ABI's pointer contracts are written on each function | Approved by the owner 2026-12-20 (audit H-16) |
-| D93 | A nonzero number literal that underflows to 0 is a compile error | Approved by the owner 2026-12-20 (audit H-18) |
-| D94 | The `--compile` binary keeps the reflex overrun streak and traps at 10, as the interpreter does | Bug fix; the owner approved the one change to the frozen `tests/m5_diff.rs` block (2026-12-20) |
-| D95 | The pivot's first form is a policy file enforced by HUN's unchanged engine; the claim is deployment properties, not measured extra safety | Chosen by the owner 2026-12-20 |
+| D84 | Both bounds of every `limits` row must be finite | Approved by the owner 2026-12-20 (audit 2026-12-20, F01/F-04). It rejects programs with infinite limits; in v0.12.0 |
+| D85 | Host inputs that cannot be read are an error, not silence; unknown names are reported (C ABI and CLI) | Asked by the owner 2026-12-20 (audit H-04); the owner chose reporting unknown names and approved edits to three frozen tests (2026-12-20); in v0.12.0 |
+| D86 | A late reflex round in a Session releases none of its commands; misses are counted per side | Approved by the owner 2026-12-20 (audit H-02, H-03): option 1, Session only; two frozen-test edits approved; in v0.12.0 |
+| D87 | Docs match the code (MULTI_SET, who sets motors, non-finite arithmetic); text mode prints MULTI_SET and HOLD lines | Approved by the owner 2026-12-20 (audit H-05, H-14); in v0.12.0 |
+| D88 | Printed output is capped at 1 MiB per run and per `Session` step; past it the program traps | Approved by the owner 2026-12-20 (audit H-06); in v0.12.0 |
+| D89 | `present(proposal_<j>)` and `guarded_ok(<j>)` cannot steer another joint (closes two D53 channels) | Approved by the owner 2026-12-20 (audit H-10); the owner approved edits to 12 frozen tests and `scripts/diff_fuzz.py` (2026-12-20); in v0.12.0 |
+| D90 | The safety suites check why each program fails, not only how; corrected programs for four cases that stopped at another rule | Approved by the owner 2026-12-20 (audit H-13); in v0.12.0 |
+| D91 | `present(<sensor>)` is allowed only where `sense` is: in the reflex | Approved by the owner 2026-12-20 (audit H-09); in v0.12.0 |
+| D92 | `cargo clippy --all-targets -- -D warnings` passes and runs in CI; the C ABI's pointer contracts are written on each function | Approved by the owner 2026-12-20 (audit H-16); in v0.12.0 |
+| D93 | A nonzero number literal that underflows to 0 is a compile error | Approved by the owner 2026-12-20 (audit H-18); in v0.12.0 |
+| D94 | The `--compile` binary keeps the reflex overrun streak and traps at 10, as the interpreter does | Bug fix; the owner approved the one change to the frozen `tests/m5_diff.rs` block (2026-12-20); in v0.12.0 |
+| D95 | The pivot's first form is a policy file enforced by HUN's unchanged engine; the claim is deployment properties, not measured extra safety | Chosen by the owner 2026-12-20; a prototype in `measure/policy/`, not part of the `hun-interp` binary |
 
 The "Not yet decided" section below is out of date. For open work see `ROADMAP.md`.
 
