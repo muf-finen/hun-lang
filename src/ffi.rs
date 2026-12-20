@@ -12,10 +12,12 @@
 //!
 //! Panic-safety: inputs are validated (UTF-8, finite parse). Every
 //! function here catches internal panics so none unwinds into the host:
-//! `hun_run_json` answers a compile_error-shaped JSON, `hun_session_step`
-//! a trap-shaped JSON, `hun_session_open` NULL and `hun_session_close`
-//! nothing (audit A-12). This needs the default `panic = "unwind"`, which
-//! Cargo.toml keeps.
+//! `hun_run_json` answers a trap-shaped JSON when the panic came after
+//! the program passed the compile gate (during the run) and a
+//! compile_error-shaped JSON when it came before, `hun_session_step` a
+//! trap-shaped JSON (and every later step on that session too),
+//! `hun_session_open` NULL and `hun_session_close` nothing (audit A-12).
+//! This needs the default `panic = "unwind"`, which Cargo.toml keeps.
 //! Stack overflow is not a panic: it aborts the process, so the parser
 //! bounds every recursion (nesting, prefix operators, expression tree
 //! depth, call depth) with a compile error or trap instead (audit A-11).
@@ -210,6 +212,30 @@ pub fn parse_kv_for_test(s: &str) -> HashMap<String, f64> {
     seeds_list(c.as_ptr()).unwrap_or_default()
 }
 
+/// Test hook: make the next `hun_run_json` on this thread panic at one
+/// point, so the tests can check how a caught panic is reported.
+#[cfg(test)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum PanicAt {
+    /// While the compile gate reads the program's names.
+    Gate,
+    /// After the gate passed, where the run starts.
+    Run,
+}
+
+#[cfg(test)]
+thread_local! {
+    static RUN_JSON_PANIC_AT: std::cell::Cell<Option<PanicAt>> = const { std::cell::Cell::new(None) };
+}
+
+#[cfg(test)]
+fn inject_panic(at: PanicAt) {
+    if RUN_JSON_PANIC_AT.with(|c| c.get()) == Some(at) {
+        RUN_JSON_PANIC_AT.with(|c| c.set(None));
+        panic!("injected test panic ({at:?})");
+    }
+}
+
 #[no_mangle]
 pub extern "C" fn hun_run_json(
     source: *const c_char,
@@ -243,18 +269,34 @@ pub extern "C" fn hun_run_json(
         Err(e) => return to_cstring(input_error_json(&e, false)),
     };
     let rounds = rounds as usize;
+    // Set once the program has passed the compile gate. A panic after
+    // that happened while the program ran, so it is reported as a trap,
+    // not as a compile error.
+    let gate_passed = std::cell::Cell::new(false);
+    let unknown_seen = std::cell::RefCell::new(Vec::new());
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         // D85: names are read from a program that passes the gate (a
         // program that does not is reported as the compile error it is);
         // a name it does not declare is reported, not refused.
+        #[cfg(test)]
+        inject_panic(PanicAt::Gate);
         let unknown = match crate::declared_input_names(&src) {
-            Ok((joints, sensor_names)) => unknown_inputs(&ai, &sensors, &joints, &sensor_names),
+            Ok((joints, sensor_names)) => {
+                gate_passed.set(true);
+                unknown_inputs(&ai, &sensors, &joints, &sensor_names)
+            }
             Err(_) => Vec::new(),
         };
+        unknown_seen.borrow_mut().clone_from(&unknown);
+        #[cfg(test)]
+        inject_panic(PanicAt::Run);
         (crate::run_source(&src, rounds, &ai, &sensor_view(&sensors)), unknown)
     }));
     let json = match result {
         Ok((outcome, unknown)) => outcome_to_json(&outcome, None, &unknown),
+        Err(_) if gate_passed.get() => {
+            return to_cstring(run_trap_json("internal panic caught at C ABI boundary during the run", &unknown_seen.borrow()));
+        }
         Err(_) => {
             return fallback("internal panic caught at C ABI boundary");
         }
@@ -288,6 +330,13 @@ fn trap_json(msg: &str) -> String {
     // Same keys as a live session step reply (schema v1 + D71), so a host
     // reads every reply the same way. No joints are known here.
     format!("{{\"schema\":1,\"outcome\":\"trap\",\"lines\":[],\"motors\":{{}},\"motors_exact\":{{}},\"reject_reasons\":[],\"rejects\":0,\"overruns\":0,\"trap\":\"{}\",\"hold\":[],\"outcomes\":[],\"unknown_inputs\":[],\"error\":null}}", esc(msg))
+}
+
+/// A `hun_run_json` reply for a run that stopped on a caught panic: the
+/// same keys as a normal `hun_run_json` reply (no `outcomes`), outcome
+/// `trap`, no motor reported.
+fn run_trap_json(msg: &str, unknown: &[String]) -> String {
+    format!("{{\"schema\":1,\"outcome\":\"trap\",\"lines\":[],\"motors\":{{}},\"motors_exact\":{{}},\"reject_reasons\":[],\"rejects\":0,\"overruns\":0,\"trap\":\"{}\",\"hold\":[],\"unknown_inputs\":{},\"error\":null}}", esc(msg), str_list(unknown))
 }
 
 // D40 red-team fix: handles are (slot << 32) | generation validated
@@ -412,7 +461,13 @@ pub extern "C" fn hun_session_step(
         None => return to_cstring(trap_json("unknown or closed session handle")),
     };
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
-        let mut sess = sess_arc.lock().unwrap_or_else(|e| e.into_inner());
+        // A poisoned lock means an earlier call panicked while it held
+        // this session, so its state is not trusted: every later step is
+        // a trap and the program never runs on that state again.
+        let mut sess = match sess_arc.lock() {
+            Ok(s) => s,
+            Err(_) => return trap_json("session stopped after an internal panic"),
+        };
         // D85: a name the program does not declare is reported.
         let (joints, sensor_names) = sess.input_names();
         let unknown = unknown_inputs(&ai, &sensors, joints, sensor_names);
@@ -568,5 +623,94 @@ mod tests {
                 t.join().unwrap();
             }
         }
+    }
+}
+
+// H-11: how a panic caught at the C ABI boundary is reported, and what a
+// session does after a panic left its lock poisoned.
+#[cfg(test)]
+mod panic_outcome_tests {
+    use super::*;
+    use std::ffi::CString;
+
+    const PROGRAM: &str = "hun 0\nrobot r {\n  joints: a: rad\n  sensors: cmd0: rad\n  limits: a: -3.0rad..3.0rad\n  ratelimits: a: 0.1rad\n  reflex c() -> rad { deadline 0.002s\n    if present(sense cmd0) { set a = guard(sense cmd0, a) }\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s return 0.0 }\n  main { print(0) }\n}\n";
+
+    fn take_json(p: *mut c_char) -> String {
+        assert!(!p.is_null(), "the C ABI returned NULL");
+        let text = unsafe { CStr::from_ptr(p) }.to_str().unwrap().to_string();
+        hun_free_string(p);
+        text
+    }
+
+    fn run_json_with_panic(at: PanicAt) -> String {
+        let src = CString::new(PROGRAM).unwrap();
+        let sensors = CString::new("cmd0=0.05").unwrap();
+        RUN_JSON_PANIC_AT.with(|c| c.set(Some(at)));
+        let json = take_json(hun_run_json(src.as_ptr(), 1, std::ptr::null(), sensors.as_ptr()));
+        RUN_JSON_PANIC_AT.with(|c| c.set(None));
+        json
+    }
+
+    // A program that passed the compile gate and then panicked while it
+    // ran did not fail to compile: the host must read a trap (exit 4),
+    // with no motor reported.
+    #[test]
+    fn run_json_panic_during_the_run_is_a_trap() {
+        let json = run_json_with_panic(PanicAt::Run);
+        assert!(json.contains("\"outcome\":\"trap\""), "a panic during the run must be a trap: {json}");
+        assert!(json.contains("internal panic caught"), "{json}");
+        assert!(json.contains("\"motors\":{}"), "no motor may be reported: {json}");
+        assert!(json.contains("\"motors_exact\":{}"), "no motor may be reported: {json}");
+        assert!(!json.contains("\"outcomes\""), "hun_run_json replies have no outcomes key: {json}");
+    }
+
+    // A panic before the gate has passed is still reported as the
+    // compile_error-shaped reply it always was.
+    #[test]
+    fn run_json_panic_in_the_gate_stays_compile_error() {
+        let json = run_json_with_panic(PanicAt::Gate);
+        assert!(json.contains("\"outcome\":\"compile_error\""), "{json}");
+        assert!(json.contains("internal panic caught"), "{json}");
+        assert!(json.contains("\"motors\":{}"), "{json}");
+    }
+
+    // Without an injected panic the same call runs normally, so the
+    // hook itself changes nothing.
+    #[test]
+    fn run_json_without_a_panic_is_ok() {
+        let src = CString::new(PROGRAM).unwrap();
+        let sensors = CString::new("cmd0=0.05").unwrap();
+        let json = take_json(hun_run_json(src.as_ptr(), 1, std::ptr::null(), sensors.as_ptr()));
+        assert!(json.contains("\"outcome\":\"ok\""), "{json}");
+    }
+
+    // A panic while a step holds the session's lock leaves the lock
+    // poisoned and the session's state unknown. Later steps must not run
+    // the program on that state: each one is a trap with no motor.
+    #[test]
+    fn step_on_a_poisoned_session_is_a_trap_and_runs_nothing() {
+        let src = CString::new(PROGRAM).unwrap();
+        let seeds = CString::new("a=0.0").unwrap();
+        let sensors = CString::new("cmd0=0.05").unwrap();
+        let h = hun_session_open(src.as_ptr(), seeds.as_ptr(), std::ptr::null());
+        assert!(!h.is_null(), "seeded open must succeed");
+        let first = take_json(hun_session_step(h, std::ptr::null(), sensors.as_ptr()));
+        assert!(first.contains("\"outcome\":\"ok\""), "{first}");
+
+        // Poison the session's lock the way a panic inside a step would.
+        let arc = handle_validate(h).expect("live handle");
+        let poisoner = std::thread::spawn(move || {
+            let _guard = arc.lock().unwrap();
+            panic!("injected test panic while holding the session lock");
+        });
+        assert!(poisoner.join().is_err());
+
+        for _ in 0..3 {
+            let json = take_json(hun_session_step(h, std::ptr::null(), sensors.as_ptr()));
+            assert!(json.contains("\"outcome\":\"trap\""), "a poisoned session must trap: {json}");
+            assert!(json.contains("\"motors\":{}"), "no motor may be reported: {json}");
+            assert!(json.contains("\"motors_exact\":{}"), "no motor may be reported: {json}");
+        }
+        hun_session_close(h);
     }
 }
