@@ -580,6 +580,17 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                 if name == "sense" && !eff.allows_sense() {
                     out.push(format!("line {}: `sense` allowed only in reflex (effect={})", e.line, eff.name()));
                 }
+                // D91: `present(<sensor>)` narrows the sensor to its value
+                // inside the branch, so it is a sensor read and follows the
+                // same context rule as `sense`. A sensor name is refused
+                // here even if a local shadows it (fail closed).
+                if name == "present" && !eff.allows_sense() {
+                    if let Some(HExprKind::Var(v)) = args.first().map(|a| &a.kind) {
+                        if p.sensors.iter().any(|(n, _)| n == v) {
+                            out.push(format!("line {}: `present({v})` names sensor '{v}' and is allowed only in reflex, like `sense` (effect={}; SPEC §4, D91)", e.line, eff.name()));
+                        }
+                    }
+                }
                 if name == "ai" {
                     out.push(format!("line {}: `ai(...)` only via propose in think (effect={})", e.line, eff.name()));
                 }
