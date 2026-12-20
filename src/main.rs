@@ -123,7 +123,13 @@ fn main() {
         .stack_size(64 * 1024 * 1024)
         .spawn(move || main_inner(args))
         .expect("spawn hun-main worker");
-    handle.join().expect("hun-main worker panicked");
+    // A panic on the worker (its message is already on stderr) keeps Rust's
+    // exit code 101; say so in one line instead of a second panic message.
+    if handle.join().is_err() {
+        eprintln!("hun: internal error: the interpreter panicked (see the message above) and stopped with exit code 101. \
+                   If stdout was not closed early, this is a bug: please report it.");
+        std::process::exit(101);
+    }
 }
 
 fn main_inner(args: Vec<String>) {
@@ -240,8 +246,18 @@ fn main_inner(args: Vec<String>) {
         }
     }
 
-    let src = match std::fs::read_to_string(file) {
-        Ok(s) => s,
+    let src = match std::fs::read(file) {
+        Ok(bytes) => match String::from_utf8(bytes) {
+            Ok(s) => s,
+            // Still exit 66 (cannot read), but say where the file stops
+            // being UTF-8 instead of only "stream did not contain valid UTF-8".
+            Err(e) => {
+                let at = e.utf8_error().valid_up_to();
+                let line = e.as_bytes()[..at].iter().filter(|&&b| b == b'\n').count() + 1;
+                eprintln!("cannot read {file}: not valid UTF-8 at byte {at} (line {line}); HUN source files must be UTF-8");
+                std::process::exit(66);
+            }
+        },
         Err(e) => { eprintln!("cannot read {file}: {e}"); std::process::exit(66); }
     };
 
@@ -296,7 +312,13 @@ fn main_inner(args: Vec<String>) {
     }
     if check_mode {
         // B82: stop after the compile gate — no Interp, no execution.
-        if json_mode { print_json("ok", &[], &HashMap::new(), None, 0, 0, None, &[], None, 0); }
+        // H-17: the object a run that set nothing would print, plus a last
+        // field `check_only` (only here), so a consumer can tell that the
+        // program was validated, not run. `outcome` and the exit code stay.
+        if json_mode {
+            println!("{{\"schema\":1,\"outcome\":\"ok\",\"lines\":[],\"motors\":{{}},\"motors_exact\":{{}},\"reject_reasons\":[],\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null,\"check_only\":true}}");
+            std::process::exit(0);
+        }
         println!("CHECK OK");
         return;
     }

@@ -145,9 +145,10 @@ hun-interp --help | --version
 | `2` | Compile error. The program never ran |
 | `3` | Reject. A guard refused a value and HOLD applied |
 | `4` | Trap. A runtime fault stopped the program and HOLD applied |
-| `64` / `66` | Usage error / file cannot be read |
+| `64` / `66` | Usage error / file cannot be read (missing, or not valid UTF-8) |
+| `101` | The interpreter panicked. A bug, unless stdout was closed early; please report it |
 
-`--json` prints one schema-v1 object. `--check` validates without running, and `--fmt` prints the canonical form.
+`--json` prints one schema-v1 object. `--check` validates without running, and `--fmt` prints the canonical form. With `--json`, `--check` prints `"outcome":"ok"` and a last field `"check_only":true` that no other output has, so it cannot be mistaken for a run.
 
 ## Architecture
 

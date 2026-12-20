@@ -27,6 +27,17 @@ Breaking:
   `StepReport::unknown_inputs` lists them. The CLI and compiled binaries
   print `hun: warning: ...` on stderr for such a name. The round still
   runs (D85).
+- `--check --json` ends its object with `"check_only":true`, so a consumer
+  can tell a program that was only validated from one that ran and set
+  nothing. `outcome` stays `ok` and the exit code stays 0. No other output
+  has the field. Binaries built with `--compile` print the same object.
+
+### Changed
+- A source file that is not valid UTF-8 still exits 66, but the message
+  now names the first bad byte and its line: `cannot read f.hun: not valid
+  UTF-8 at byte 6 (line 2); HUN source files must be UTF-8`.
+- A panic inside the CLI still exits 101; the CLI now prints one plain line
+  saying so after the panic message, instead of a second panic message.
 
 ### Fixed
 - Docs only (H-19): the `demo/mujoco_pick2.py` docstring no longer says the

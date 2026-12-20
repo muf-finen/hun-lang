@@ -797,7 +797,8 @@ fn main() {
         match std::fs::read_to_string(_file) { Ok(src) => { print!("{src}"); return; } Err(e) => { eprintln!("cannot read {_file}: {e}"); std::process::exit(66); } }
     }
     if check_mode {
-        if json_mode { let c = Ctx::new(); print_json(&c, "ok", 0); }
+        // H-17: the same object as the interpreter, ending with check_only.
+        if json_mode { println!("{{\"schema\":1,\"outcome\":\"ok\",\"lines\":[],\"motors\":{{}},\"motors_exact\":{{}},\"reject_reasons\":[],\"rejects\":0,\"overruns\":0,\"trap\":null,\"hold\":[],\"error\":null,\"check_only\":true}}"); std::process::exit(0); }
         println!("CHECK OK"); return;
     }
     // D85 mirror: an --ai name that is no joint, or a --sensor name that
