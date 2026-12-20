@@ -311,23 +311,30 @@ fn unit_product(a: &str, b: &str, op: &str) -> String {
             _ => a.to_string(),
         }
     } else {
-        if b == "s" && (a == "m" || a == "rad" || a == "kg" || a == "N") { return format!("{a}/s"); }
-        if a == "kg" && b == "kg/s" { return "s".into(); }
-        if a == "m" && b == "m/s" { return "s".into(); }
-        if a == "rad" && b == "rad/s" { return "s".into(); }
-        if a == "m/s" && b == "m/s2" { return "s".into(); }
-        if a == "rad/s" && b == "rad/s2" { return "s".into(); }
-        if a == "N" && b == "N/s" { return "s".into(); }
-        if a == "J" && b == "m" { return "N".into(); }
-        if a == "J" && b == "N" { return "m".into(); }
-        if a == "m/s" && b == "s" { return "m/s2".into(); }
-        if a == "rad/s" && b == "s" { return "rad/s2".into(); }
-        if a == "N" && b == "kg" { return "m/s2".into(); }
-        if a == "N" && b == "m/s2" { return "kg".into(); }
-        if a == b { return String::new(); }
-        if b.is_empty() { return a.to_string(); }
-        a.to_string()
+        // H-08: the `/` table lives in unit_div; an unsupported quotient is
+        // trapped at the call site, so this fallback is never a motor unit.
+        unit_div(a, b).unwrap_or_default()
     }
+}
+/// Unit of `a / b`, or None when the quotient is not in the table (H-08:
+/// the interpreter traps `unit algebra not supported: <a>/<b>` there).
+fn unit_div(a: &str, b: &str) -> Option<String> {
+    if b == "s" && (a == "m" || a == "rad" || a == "kg" || a == "N") { return Some(format!("{a}/s")); }
+    if a == "kg" && b == "kg/s" { return Some("s".into()); }
+    if a == "m" && b == "m/s" { return Some("s".into()); }
+    if a == "rad" && b == "rad/s" { return Some("s".into()); }
+    if a == "m/s" && b == "m/s2" { return Some("s".into()); }
+    if a == "rad/s" && b == "rad/s2" { return Some("s".into()); }
+    if a == "N" && b == "N/s" { return Some("s".into()); }
+    if a == "J" && b == "m" { return Some("N".into()); }
+    if a == "J" && b == "N" { return Some("m".into()); }
+    if a == "m/s" && b == "s" { return Some("m/s2".into()); }
+    if a == "rad/s" && b == "s" { return Some("rad/s2".into()); }
+    if a == "N" && b == "kg" { return Some("m/s2".into()); }
+    if a == "N" && b == "m/s2" { return Some("kg".into()); }
+    if a == b { return Some(String::new()); }
+    if b.is_empty() { return Some(a.to_string()); }
+    None
 }
 fn json_escape(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
@@ -479,7 +486,14 @@ impl<'a> Gen<'a> {
                 } else {
                     format!("unit_product({}, {}, {:?})", rust_str(&lu), rust_str(&ru), op)
                 };
-                format!("{{ let a = {}; let b = {}; let fj = mix_fj(&a, &b); let a2 = match a {{ Val::FJ(x, u, _, _) => Val::F(x, u), v => v }}; let b2 = match b {{ Val::FJ(x, u, _, _) => Val::F(x, u), v => v }}; let r = match (a2, b2) {{ (Val::F(x, _), Val::F(y, _)) => {{ if \"{}\" == \"/\" && y == 0.0 {{ ctx.trap(format!(\"line {}: division by zero at runtime\")); Val::Missing }} else {{ Val::F(x {} y, {}) }} }}, (Val::F(x, _), Val::I(y)) => Val::F(x {} y as f64, {}), (Val::I(x), Val::F(y, _)) => Val::F(x as f64 {} y, {}), _ => Val::Missing }}; match (r, fj) {{ (Val::F(x, u), Some((o, e))) => Val::FJ(x, u, o, e), (v, _) => v }} }}", ls, rs, op, e.line, op, unit_expr, op, unit_expr, op, unit_expr)
+                // H-08: a `/` whose static unit quotient is not in the table
+                // traps like the interpreter (`unit algebra not supported`).
+                let ff_val = if op == "/" && !(lu.is_empty() && ru.is_empty()) {
+                    format!("match unit_div({}, {}) {{ Some(u) => Val::F(x / y, u), None => {{ ctx.trap(\"line {}: unit algebra not supported: {}/{}\".to_string()); Val::Missing }} }}", rust_str(&lu), rust_str(&ru), e.line, lu, ru)
+                } else {
+                    format!("Val::F(x {} y, {})", op, unit_expr)
+                };
+                format!("{{ let a = {}; let b = {}; let fj = mix_fj(&a, &b); let a2 = match a {{ Val::FJ(x, u, _, _) => Val::F(x, u), v => v }}; let b2 = match b {{ Val::FJ(x, u, _, _) => Val::F(x, u), v => v }}; let r = match (a2, b2) {{ (Val::F(x, _), Val::F(y, _)) => {{ if \"{}\" == \"/\" && y == 0.0 {{ ctx.trap(format!(\"line {}: division by zero at runtime\")); Val::Missing }} else {{ {} }} }}, (Val::F(x, _), Val::I(y)) => Val::F(x {} y as f64, {}), (Val::I(x), Val::F(y, _)) => Val::F(x as f64 {} y, {}), _ => Val::Missing }}; match (r, fj) {{ (Val::F(x, u), Some((o, e))) => Val::FJ(x, u, o, e), (v, _) => v }} }}", ls, rs, op, e.line, ff_val, op, unit_expr, op, unit_expr)
             }
             ">" | "<" | ">=" | "<=" | "==" | "!=" => {
                 format!("{{ let a = {}; let b = {}; let num = |v: &Val| match v {{ Val::F(x, _) => Some(*x), Val::FJ(x, _, _, _) => Some(*x), _ => None }}; match (num(&a), num(&b)) {{ (Some(x), Some(y)) => Val::B(x {} y), _ => match (&a, &b) {{ (Val::I(x), Val::I(y)) => Val::B(x {} y), (Val::B(x), Val::B(y)) => Val::B(x {} y), _ => Val::Missing }} }} }}", ls, rs, op, op, op)

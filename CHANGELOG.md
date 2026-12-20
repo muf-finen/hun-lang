@@ -45,6 +45,13 @@ Breaking:
   program that skips the compile gate reaches it: all 280 tracked `.hun`
   files and 324 audit probes give the same output before and after.
   `--compile` is not changed here.
+- The `--compile` runtime now traps `unit algebra not supported: <u>/<v>` on
+  an unsupported unit quotient, as the interpreter does (H-08, SAFETY_CONTRACT
+  S14). The HIR gate already rejects such quotients in source, so no valid
+  program reached the old fall-through; this closes the gap defensively.
+  Tested against the interpreter's table in
+  `tests/compiled_unit_quotient_trap.rs`. All 280 tracked `.hun` files give
+  the same interpreted and compiled output before and after.
 - The `--compile` binary now traps with HOLD after 10 consecutive reflex
   overruns, as the interpreter does (SPEC section 5, D94). Before, it only
   counted overruns: a compiled reflex that overran every round ended `ok`
