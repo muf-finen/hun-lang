@@ -6,6 +6,14 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 ## [Unreleased]
 
 Breaking:
+- In a `Session` (typed API, `Session::step`, `hun_session_step`), a reflex
+  round that misses its deadline releases none of its commands (D86). Every
+  joint keeps the last value that passed guard (HOLD(keep), also under
+  `hold: zero`); a joint in a rate unit such as `rad/s` is set to 0 when 0 is
+  within its limits and it has no ratelimit, otherwise the step traps.
+  Before, the late round's commands were applied. The one-shot paths only
+  count, as before. Reports gain `think_overruns`, `reflex_overruns` and
+  `deadline_miss` (Outcome, StepReport, C ABI JSON).
 - A number literal that is not zero but is too small for a 64-bit float,
   such as `1e-400rad`, is a compile error (D93). Before, it became 0 without
   a word, so `guard(1e-400rad, a)` commanded 0rad with outcome `ok`.

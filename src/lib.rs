@@ -44,6 +44,13 @@ pub struct Outcome {
     pub joint_order: Vec<String>,
     pub rejects: u64,
     pub overruns: u64,
+    /// D86: `overruns` split by side: deadline misses of `think` and of
+    /// the reflex (cumulative, like `overruns`).
+    pub think_overruns: u64,
+    pub reflex_overruns: u64,
+    /// D86: the sides that missed a deadline in this step (a `Session`) or
+    /// in this run (one-shot), from `"think"`, `"reflex"`; empty if none.
+    pub deadline_miss: Vec<String>,
     /// Trap reason when outcome == "trap".
     pub trap: Option<String>,
     /// HOLD evidence lines recorded on trap (empty otherwise).
@@ -299,6 +306,9 @@ fn run_source_inner(
                 joint_order: vec![],
                 rejects: 0,
                 overruns: 0,
+                think_overruns: 0,
+                reflex_overruns: 0,
+                deadline_miss: vec![],
                 trap: None,
                 hold: vec![],
                 error: Some(e),
@@ -353,6 +363,9 @@ fn run_source_inner(
         joint_order: prog.robot.joints.iter().map(|(n, _)| n.clone()).collect(),
         rejects: interp.rejects,
         overruns: interp.overruns,
+        think_overruns: interp.think_overruns,
+        reflex_overruns: interp.reflex_overruns,
+        deadline_miss: interp.deadline_miss.clone(),
         trap: interp.trap_msg.clone(),
         hold: interp.hold_log.clone(),
         error: None,
@@ -422,6 +435,9 @@ fn session_outcome(prog: &parser::Program, interp: &Interp, lines_since: usize, 
         joint_order: prog.robot.joints.iter().map(|(n, _)| n.clone()).collect(),
         rejects: interp.rejects,
         overruns: interp.overruns,
+        think_overruns: interp.think_overruns,
+        reflex_overruns: interp.reflex_overruns,
+        deadline_miss: interp.deadline_miss.clone(),
         trap: interp.trap_msg.clone(),
         hold: interp.hold_log.clone(),
         error: None,
@@ -499,7 +515,7 @@ impl Session {
     pub(crate) fn step_with_events(&mut self, ai: &HashMap<String, f64>, sensors: &HashMap<String, f64>) -> (Outcome, JointEvents) {
         let gone = || Outcome {
             outcome: "trap".into(), lines: vec![], motors: HashMap::new(), motors_exact: HashMap::new(), reject_reasons: vec![],
-            joint_order: self.joint_order.clone(), rejects: 0, overruns: 0,
+            joint_order: self.joint_order.clone(), rejects: 0, overruns: 0, think_overruns: 0, reflex_overruns: 0, deadline_miss: vec![],
             trap: Some("session worker gone".into()), hold: vec![], error: None,
         };
         let (rtx, rrx) = std::sync::mpsc::channel();
@@ -527,7 +543,7 @@ impl Session {
     pub(crate) fn step_with_motors(&mut self, ai: &HashMap<String, f64>, sensors: &HashMap<String, f64>) -> (Outcome, HashMap<String, f64>, JointEvents) {
         let gone = || Outcome {
             outcome: "trap".into(), lines: vec![], motors: HashMap::new(), motors_exact: HashMap::new(), reject_reasons: vec![],
-            joint_order: self.joint_order.clone(), rejects: 0, overruns: 0,
+            joint_order: self.joint_order.clone(), rejects: 0, overruns: 0, think_overruns: 0, reflex_overruns: 0, deadline_miss: vec![],
             trap: Some("session worker gone".into()), hold: vec![], error: None,
         };
         let (rtx, rrx) = std::sync::mpsc::channel();
@@ -669,6 +685,7 @@ fn session_round(
     interp.clear_output();
     interp.hold_log.clear();
     interp.reject_reasons.clear();
+    interp.deadline_miss.clear();
     if !interp.alive {
         *locked = Some((out.clone(), events.clone()));
     }
@@ -712,6 +729,8 @@ impl<'p> SessionCore<'p> {
     /// Seed, run `main`, and start with empty per-step buffers.
     fn new(prog: &'p parser::Program, seeds: &HashMap<String, f64>, sensors0: HashMap<String, f64>) -> SessionCore<'p> {
         let mut interp = Interp::new(&prog.robot);
+        // D86: a session drops a late reflex round's commands.
+        interp.drop_late_reflex = true;
         interp.sensors = sensors0.clone();
         // Seed capped joints from real state; uncapped joints may also be
         // seeded when the host provides a value (initial pose).
@@ -768,7 +787,7 @@ impl<'p> SessionCore<'p> {
                 self.poisoned = true;
                 let out = Outcome {
                     outcome: "trap".into(), lines: vec![], motors: HashMap::new(), motors_exact: HashMap::new(), reject_reasons: vec![],
-                    joint_order: self.prog.robot.joints.iter().map(|(n, _)| n.clone()).collect(), rejects: 0, overruns: 0,
+                    joint_order: self.prog.robot.joints.iter().map(|(n, _)| n.clone()).collect(), rejects: 0, overruns: 0, think_overruns: 0, reflex_overruns: 0, deadline_miss: vec![],
                     trap: Some("internal panic in a session step".into()), hold: vec![], error: None,
                 };
                 let events: JointEvents = self.prog.robot.joints.iter()
