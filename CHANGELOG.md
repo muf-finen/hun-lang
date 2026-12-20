@@ -22,6 +22,9 @@ Breaking:
   the v0.11.0 audit (F06, F07, F16).
 
 ### Added
+- Printed output is capped at 1 MiB per run and per `Session` step (D88).
+  A program that prints more traps with HOLD; before, a print loop could
+  grow the host's memory until it ran out, which aborts a C ABI host.
 - Every C ABI reply has an `unknown_inputs` list: the `ai_kv` and
   `sensor_kv` names the program does not declare, as the typed API's
   `StepReport::unknown_inputs` lists them. The CLI and compiled binaries
