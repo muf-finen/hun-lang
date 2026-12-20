@@ -25,6 +25,6 @@ than any crash.
 ## Supported versions
 
 Only the latest `0.x` release receives fixes (at the time of writing,
-v0.11.0). Earlier `0.x` releases are kept for reproducibility of the
+v0.12.0). Earlier `0.x` releases are kept for reproducibility of the
 safety evidence in the repo and are not patched in place: fixes go to
 `main` and ship in the next release.

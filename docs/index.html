@@ -215,7 +215,7 @@ footer ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 <div class="hero" id="top">
   <div class="wrap grid">
     <div>
-      <a class="release" href="https://github.com/muf-finen/hun-lang/releases/latest"><b>v0.11.0</b>Alpha, simulation only. See the release notes</a>
+      <a class="release" href="https://github.com/muf-finen/hun-lang/releases/latest"><b>v0.12.0</b>Alpha, simulation only. See the release notes</a>
       <h1>AI can suggest the motion. Only the guard can command it.</h1>
       <p class="lede">HUN is a programming language for robot control. Units are types, AI output is <code>Untrusted</code>, and the only path to a motor is <code>guard()</code>. A mistake that would move a robot the wrong way stops the program at compile time or shows up as a counted, reported reject.</p>
       <div class="cta">
@@ -242,11 +242,13 @@ reflex control() -> rad {
 }</code></pre>
 <pre class="out" aria-label="Output"><span class="p">$ hun-interp examples/pick.hun --rounds 1 --ai shoulder=0.5</span>
 shoulder=0.5rad
+HOLD(keep) (missing sensor)
 <span class="ok">OK</span>
 <span class="p">$ hun-interp examples/pick_phases.hun --rounds 1 --ai shoulder=9.9</span>
 0.75rad
 6.00J
 REJECT_REASON line 14: joint 'shoulder' value 9.9 out of range [-3, 3] (limits)
+HOLD(keep) (missing sensor)
 <span class="r">REJECT</span></pre>
     </div>
   </div>
@@ -311,7 +313,7 @@ REJECT_REASON line 14: joint 'shoulder' value 9.9 out of range [-3, 3] (limits)
 <section id="language">
   <div class="wrap">
     <h2>The language, by example</h2>
-    <p class="intro">Each output below is from <code>hun-interp</code> v0.11.0, with long lines wrapped and hints left out. The first and last examples run in CI on every push.</p>
+    <p class="intro">Each output below is from <code>hun-interp</code> v0.12.0, with long lines wrapped and hints left out. The first and last examples run in CI on every push.</p>
     <div class="examples">
       <div class="code">
         <div class="bar"><span>examples/hello.hun</span><span class="tag ok">runs</span></div>
@@ -372,7 +374,7 @@ got Unknown</pre>
     <table class="table">
       <thead><tr><th scope="col">Area</th><th scope="col">Result</th><th scope="col">Reproduce</th></tr></thead>
       <tbody>
-        <tr><td>Test suite</td><td>349 tests pass at v0.11.0: library (including the C ABI), binary, author guide, CLI, fault injection, interpreter-vs-transpiler, typed safety API, cube robot demo and doctest</td><td>cargo test</td></tr>
+        <tr><td>Test suite</td><td>426 tests pass at v0.12.0: library (including the C ABI), binary, author guide, CLI, fault injection, interpreter-vs-transpiler, typed safety API, cube robot demo and doctest</td><td>cargo test</td></tr>
         <tr><td>Fault injection</td><td>24 tests of dropouts, NaN and infinite values, overruns, runaway loops and hostile C ABI input. No unguarded value reached a motor. Frozen sensors are a recorded gap</td><td>cargo test --test fault_injection</td></tr>
         <tr><td>ROS 2 demo, offline</td><td>230 simulated ticks with a scripted fake AI: 34 rejected, 0 out-of-range commands reach the simulated arm. Not yet run on real ROS 2 in CI</td><td>python3 integrations/ros2/python/run_demo.py --check</td></tr>
         <tr><td>Frozen safety suites</td><td>60 of 60 files match their expected outcome and exit code: 40 dangerous programs rejected, 20 safe programs accepted</td><td>bash scripts/gate.sh<br>python scripts/gate_suites.py</td></tr>
@@ -408,7 +410,7 @@ got Unknown</pre>
       </ul></div>
       <div><h3><i style="background:var(--reject)"></i>Known gaps</h3><ul>
         <li>Index syntax <code>name[i]</code> is rejected</li>
-        <li>An AI value can still affect another joint by one bit per round through <code>present()</code>, <code>guarded_ok()</code> or <code>overruns()</code></li>
+        <li>An AI value can still affect another joint through timing (<code>overruns()</code>) and through <code>present(&lt;joint&gt;)</code>, which changes at most once per run</li>
         <li>In-process host code is trusted; HUN is not a sandbox</li>
       </ul></div>
       <div><h3><i style="background:var(--dim)"></i>Not available</h3><ul>
@@ -434,6 +436,7 @@ cargo build --release</code></pre></div></div></li>
       <li><div><h3>Run an example</h3>
         <div class="code"><pre><code>./target/release/hun-interp examples/pick.hun --rounds 1 --ai shoulder=0.5</code></pre>
 <pre class="out">shoulder=0.5rad
+HOLD(keep) (missing sensor)
 <span class="ok">OK</span>
 rejects=0 overruns=0</pre></div></div></li>
       <li><div><h3>Check your own program without running it</h3>

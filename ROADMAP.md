@@ -1,9 +1,9 @@
 # ROADMAP — HUN
 
-Updated 2026-12-20 (v0.11.0). This file is the only place that sets the work order.
+Updated 2026-12-20 (v0.12.0). This file is the only place that sets the work order.
 Do not skip a milestone that has not met its exit criteria. The order may change when the reason is recorded in `DECISIONS.md`.
 
-**Current status (main after v0.11.0, 2026-12-20):** the D2 run of the hazard benchmark is done (D83, PR #116): HUN cut dangerous commands by 28% against Python + guardlib (RU 0.281), below the owner's 50% stop rule, and the owner accepted the result and chose to pivot toward a library or a policy DSL on 2026-12-20. A policy-file prototype for that pivot is in PR #121 and waits for the owner's decision; it gives the same meaning as guardlib, so it adds deployment properties (one engine, an audit log, fail-closed), not measured extra safety. The D2 authors were AI models only (120 programs). Fixes from the two audits of v0.11.0 are on `main` but not in a release yet: D84 (finite limits), D85 (strict host inputs), D94 (`--compile` traps on the 10-overrun streak), H-07, H-08, H-12, H-15 and H-19. The rest of that audit plan waits for owner decisions D86 to D93. Growing the language stays paused; M6 has no code.
+**Current status (v0.12.0, 2026-12-20):** v0.12.0 ships the fixes from the two audits of v0.11.0, each approved by the owner: D84 (finite limits), D85 (strict host inputs), D86 (a late reflex round in a `Session` releases none of its commands), D87 to D93 and D94 (`--compile` traps on the 10-overrun streak), with H-07, H-08, H-11, H-12, H-15, H-17 and H-19. The D2 run of the hazard benchmark (D83, PR #116) cut dangerous commands by 28% against Python + guardlib (RU 0.281), below the owner's 50% stop rule; the owner accepted the result and chose to pivot toward a library or a policy DSL. The pivot's first form is a policy file enforced by HUN's unchanged engine (D95); its prototype is in `measure/policy/`, and its product form (a CLI command or a Python package) is not decided. The D2 authors were AI models only (120 programs), so the next benchmark needs outside engineers as authors. Open from the 2026-12-19 audit: A-15 and A-17 (`KNOWN_ISSUES.md`). Growing the language stays paused; M6 has no code.
 
 **Status at v0.11.0 (2026-12-19):** v0.11.0 closes every critical and high finding of the 2026-12-19 audit (D77 to D82, each approved by the owner) and ships the work from issues #53, #54 and #58 (D72 to D76). Open from that audit: A-15, A-16, A-17 and the repo and website work (`KNOWN_ISSUES.md`). M6 has no code.
 
@@ -53,6 +53,7 @@ Baseline: main 231f961 (v0.7.0) passed the full gate on Linux (cargo test 80+1+1
     | 8 | #62 Research notes on HUN's edge | 3 | Partly done in draft #77 (`docs/audit/PRODUCT_STRATEGY.md`: positioning, where the external review is right and wrong). The sustainability question is not answered | The owner first decides where audit documents live (#77) and anything on licence or money. Then a short note that answers the three questions using the #53 results |
 
 18. **Overrun limit from the FTTI** (TODO from D86): the trap after 10 consecutive reflex misses is fixed. Let a robot set its limit of consecutive misses from its fault-tolerant time interval, and decide what `hold: keep` does for a rate-unit joint on a trap, a reject or a missing sensor (KNOWN_ISSUES). Needs an owner decision
+19. **A-15 and A-17 need owner decisions** (`KNOWN_ISSUES.md`): whether a `ratelimits` row may carry a time unit such as `rad/s`, and whether a trapping round's commands stand (SPEC section 11)
 
 ## Milestones
 

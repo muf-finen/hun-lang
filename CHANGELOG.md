@@ -5,7 +5,44 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ## [Unreleased]
 
-Breaking:
+## [0.12.0] - 2026-12-20
+Alpha (0.x): interpreter and simulation evidence only; not hard real-time,
+not hardware safety. MINOR bump with breaking changes, each with a
+DECISIONS entry the owner approved (AGENTS.md invariant 8). Program files
+still start with `hun 0`. Most of this release comes from the two audits of
+v0.11.0 (D84 to D94). It also records the D2 run of the hazard benchmark
+(D83) and the owner's choice of a policy file as the first form of the
+pivot that followed (D95); neither changes the language or the runtime.
+
+Breaking: a program or host that does one of these worked on v0.11.0 and
+now fails to compile, rejects, traps or behaves differently:
+- runs a `Session` whose reflex misses its deadline (D86, the late round's
+  commands are dropped and every joint holds);
+- writes a nonzero number literal too small for a 64-bit float, such as
+  `1e-400rad` (D93, compile error);
+- declares a `limits` row with an infinite or overflowing bound (D84,
+  compile error);
+- sends host input the C ABI or the CLI cannot read, or a name twice
+  (D85, outcome `input_error`, exit 64, or NULL from `hun_session_open`);
+- uses `present(<sensor>)` with a bare sensor name outside the reflex
+  (D91, compile error);
+- commands one joint under a condition on, or with a value that depends
+  on, another joint's `present(proposal_<j>)` or `guarded_ok(<j>)` bit
+  (D89, compile error);
+- prints more than 1 MiB in one run or one `Session` step (D88, trap);
+- parses the CLI's text output: an `ok` or `reject` run can now print
+  `REJECT_REASON` and HOLD lines before its last line (D87).
+
+Of the 284 tracked `.hun` programs, run with default inputs and `--json`,
+one changes outcome kind or exit code between v0.11.0 and v0.12.0:
+`examples/i32_div_overflow.hun`, added with the H-07 fix, ends `ok` on
+v0.11.0 and traps on v0.12.0, as SPEC section 3 says it should.
+Existing tests changed only with the owner's yes: for D85, D86, D89, D92
+and D94 (each named in its DECISIONS entry), to keep temporary files under
+the build directory (#113, #114), and for a closed-pipe race in a bridge
+test (#138).
+
+### Breaking changes in detail
 - In a `Session` (typed API, `Session::step`, `hun_session_step`), a reflex
   round that misses its deadline releases none of its commands (D86). Every
   joint keeps the last value that passed guard (HOLD(keep), also under
@@ -50,6 +87,20 @@ Breaking:
   280 tracked `.hun` files changes outcome.
 
 ### Added
+- The D2 run of the hazard benchmark (D83): `docs/D2_HAZARD_RESULTS.md`,
+  with its method fixed beforehand in `docs/D2_HAZARD_PREREG.md` and the
+  tooling in `measure/hazard/d2/`. HUN cut dangerous commands by 28%
+  against Python with a small guard library, below the 50% bar the owner
+  set, and the per-program rates overlap. The authors were AI models only.
+  The owner accepted the result and chose to pivot toward a library or a
+  policy file.
+- A policy-file prototype for that pivot (D95), in `measure/policy/`: a
+  TOML file names joints, units, limits, rate caps, sensors and the hold
+  policy, and HUN's unchanged engine enforces it through the C ABI. It has
+  the same meaning as the guard library, so it adds deployment properties
+  (one engine for every host language, fail-closed inputs, the HOLD and
+  trap rules), not measured extra safety. It is not part of the
+  `hun-interp` binary.
 - Printed output is capped at 1 MiB per run and per `Session` step (D88).
   A program that prints more traps with HOLD; before, a print loop could
   grow the host's memory until it ran out, which aborts a C ABI host.
@@ -74,6 +125,9 @@ Breaking:
   has the field. Binaries built with `--compile` print the same object.
 
 ### Changed
+- CI pins every GitHub Action to a commit SHA and builds with Rust 1.100.1,
+  the version in `Cargo.toml` (H-15). `scripts/check_action_pins.py`
+  fails on an unpinned action.
 - Text mode now prints what `--json` reports (D87): an `ok` run prints its
   `REJECT_REASON` lines (`MULTI_SET`) and its HOLD lines (a missing sensor),
   and a `reject` run prints its HOLD lines, all before the final `OK` or
