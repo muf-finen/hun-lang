@@ -185,6 +185,8 @@ Re-run the listed command before you quote any of these numbers.
 
 The demo is a simulation. The friction grasp is sensitive to its parameters (see [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md)), and simulation results are not evidence of safety on physical hardware.
 
+**Grasp modes (weld vs friction).** The demo default is `GRASP=friction`: the cube is carried by finger contact friction only, and CI requires a positive measured lift. `GRASP=weld` is an alternative that, after the pinch, switches on a rigid MuJoCo `connect` constraint between the fingertip and the cube. It holds the cube by construction, so a lift in weld mode does not show that the grasp works. Compare the two with `GRASP=weld` and `GRASP=friction` (the interpreter and the guard path are the same in both). The history of the friction tuning is in the docstring of `demo/mujoco_pick2.py`.
+
 ### Reproduce the safety suites
 
 From a fresh clone, with Rust stable and Python 3 on `PATH`:

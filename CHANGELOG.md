@@ -12,6 +12,10 @@ Breaking:
   by both audits of v0.11.0 (F01, F-04).
 
 ### Fixed
+- Docs only (H-19): the `demo/mujoco_pick2.py` docstring no longer says the
+  default is weld (it is friction); the README now has the weld/friction
+  note the release body points to; `include/hun.h` says that freeing a
+  returned string twice is undefined behaviour.
 - `demo/mujoco_pick2.py` drives the simulator from `motors_exact`, not the
   2-decimal `motors` text (H-12). It strips exactly the joint's declared unit
   and stops on a mismatch or a missing value. Before, a regex that kept
