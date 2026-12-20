@@ -14,8 +14,8 @@
 //! - Think:  may `propose`/`ai`, may not `set`/`sense`
 //! - Main:   may `set` (guarded), may not `ai`/`sense`/`propose`
 //! - Fn:     inherits its caller's context at runtime; statically checked
-//!           under Fn rules in the checker (its body is re-checked per call
-//!           site only insofar as the AST checker already does).
+//!   under Fn rules in the checker (its body is re-checked per call
+//!   site only insofar as the AST checker already does).
 
 use crate::checker::Ty;
 use crate::parser::{Expr, Func, Robot, Stmt};
@@ -186,8 +186,8 @@ pub fn count_nodes(p: &HProgram) -> usize {
 /// gaps below the type layer): exactly-one-think, ≥1 joint/reflex, no
 /// duplicate joints, and *complete* limits (every joint has limits,
 /// lo<hi, no limits for unknown joints, no duplicate limit rows) must be
-/// mirrored here, plus deadline sanity (reflex/think deadline_s must be
-/// >0 and finite — parser already proved it is the first stmt; HIR
+/// mirrored here, plus deadline sanity (reflex/think deadline_s must
+/// be >0 and finite — parser already proved it is the first stmt; HIR
 /// re-asserts the *value* so a future HIR-only path cannot run a
 /// zero/NaN deadline). Missing-think is represented as `think: None`
 /// (lower keeps only the first think) so "found 0" and "found 2" are
@@ -240,6 +240,8 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                 if lu != ju {
                     struct_out.push(format!("limits for '{n}': unit {lu:?} does not match joint unit {ju:?}"));
                 }
+                // Written as !(lo < hi) so a NaN bound fails too.
+                #[allow(clippy::neg_cmp_op_on_partial_ord)]
                 if !(lo < hi) {
                     struct_out.push(format!("limits for '{n}': lo must be < hi"));
                 }
@@ -257,6 +259,8 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
         if p.limits[..i].iter().any(|(m, _, _, _)| m == n) {
             struct_out.push(format!("duplicate limits for joint '{n}'"));
         }
+        // Written as !(lo < hi) so a NaN bound fails too.
+        #[allow(clippy::neg_cmp_op_on_partial_ord)]
         if !(lo < hi) {
             struct_out.push(format!("limits for '{n}': lo must be < hi"));
         }
@@ -569,10 +573,8 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                                 out.push(format!("line {}: print needs at least 1 argument", e.line));
                             }
                         }
-                        "__true" | "__false" => {
-                            if !args.is_empty() {
-                                out.push(format!("line {}: '{name}' needs 0 arguments", e.line));
-                            }
+                        "__true" | "__false" if !args.is_empty() => {
+                            out.push(format!("line {}: '{name}' needs 0 arguments", e.line));
                         }
                         _ => {}
                     }
@@ -716,7 +718,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                 if matches!(lt, Ty::Unknown) || matches!(rt, Ty::Unknown) { return; }
                 // K-02/D24 mirror: proposal scaled by dimensionless keeps
                 // origin; proposal x proposal / physical factor rejected.
-                let f64p = |t: &Ty| match t { Ty::F64P(_, _) => true, _ => false };
+                let f64p = |t: &Ty| matches!(t, Ty::F64P(_, _));
                 let dimless = |t: &Ty| matches!(t, Ty::F64(w) if w.is_empty()) || matches!(t, Ty::I32);
                 if f64p(lt) && f64p(rt) {
                     out.push(format!("line {line}: '*' cannot multiply two proposal values (SPEC §6/D24)"));
@@ -752,7 +754,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
             "/" => {
                 if matches!(lt, Ty::Unknown) || matches!(rt, Ty::Unknown) { return; }
                 // K-02/D24 mirror (see '*' above).
-                let f64p = |t: &Ty| match t { Ty::F64P(_, _) => true, _ => false };
+                let f64p = |t: &Ty| matches!(t, Ty::F64P(_, _));
                 let dimless = |t: &Ty| matches!(t, Ty::F64(w) if w.is_empty()) || matches!(t, Ty::I32);
                 if f64p(lt) {
                     if !dimless(rt) {
@@ -962,7 +964,7 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
                 // decide from the type itself (origin must equal the
                 // set joint; mirror checker B10 guard rule).
                 crate::checker::Ty::F64P(u, origin) => {
-                    if origin != "*" && origin != &joint {
+                    if origin != "*" && *origin != joint {
                         v.push(format!("line {line}: proposal for joint '{origin}' cannot drive joint '{joint}': guard(x, {joint}) needs a value from proposal_{joint} or an ordinary value"));
                         return v;
                     }
@@ -1117,6 +1119,8 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
             HExprKind::Num(..) | HExprKind::StrLit(_) => {}
         }
     }
+    // The walk threads each piece of checker state separately, as the AST checker does.
+    #[allow(clippy::too_many_arguments)]
     fn walk_stmts(body: &[HStmt], out: &mut Vec<String>, eff_of: &dyn Fn(&str) -> Option<Eff>, p: &HProgram, present: &mut std::collections::HashMap<String, String>, guarded: &mut std::collections::HashMap<String, String>, ret_of: Option<(&str, &crate::checker::Ty)>, var_tys: &mut Scopes, var_origins: &mut std::collections::HashMap<String, String>, ai_joints: &mut std::collections::HashMap<String, String>) {
         for s in body {
             // D82: every name a statement reads must be visible here: a
@@ -2012,6 +2016,8 @@ pub fn lower(r: &Robot) -> HProgram {
                     }
                     if f64p_of(&rt).is_some() { return Ty::Unknown; }
                     match (&lt, &rt) {
+                        // Unit rule table: one row per rule so each can be reviewed against its decision; some rows share a result.
+                        #[allow(clippy::if_same_then_else)]
                         (Ty::F64(a), Ty::F64(b)) => {
                             if a.is_empty() && !b.is_empty() { Ty::Unknown }
                             else if b == "s" && (a == "m" || a == "rad" || a == "kg" || a == "N") { Ty::F64(format!("{a}/s")) }

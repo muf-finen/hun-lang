@@ -48,12 +48,16 @@ fn print_json_motors_exact(motors: &HashMap<String, f64>, prog_ok: Option<&parse
     }).collect()
 }
 
+// One argument per JSON field of the reply; grouping them is a refactor, not a lint fix.
+#[allow(clippy::too_many_arguments)]
 fn print_json(outcome: &str, lines: &[String], motors: &HashMap<String, f64>,
               prog_ok: Option<&parser::Program>, rejects: u64, overruns: u64,
               trap: Option<&str>, hold: &[String], error: Option<&str>, rc: i32) -> ! {
     print_json_full(outcome, lines, motors, prog_ok, rejects, overruns, trap, hold, error, rc, &[])
 }
 
+// One argument per JSON field of the reply; grouping them is a refactor, not a lint fix.
+#[allow(clippy::too_many_arguments)]
 fn print_json_full(outcome: &str, lines: &[String], motors: &HashMap<String, f64>,
               prog_ok: Option<&parser::Program>, rejects: u64, overruns: u64,
               trap: Option<&str>, hold: &[String], error: Option<&str>, rc: i32, reject_reasons: &[String]) -> ! {

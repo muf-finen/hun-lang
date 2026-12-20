@@ -1,7 +1,7 @@
 //! M5 (D34): HUN -> Rust transpiler (smallest first slice).
 //!
-//! A program reaches codegen only after `parser::parse` + `hir::lower`
-//! + `hir::effect_violations` give the same verdict as the interpreter
+//! A program reaches codegen only after `parser::parse`, `hir::lower`
+//! and `hir::effect_violations` give the same verdict as the interpreter
 //! pipeline. The generated Rust is self-contained (std only, no LLVM)
 //! and mirrors the interpreter's observable behaviour for the shapes it
 //! supports. Anything outside that slice is a hard error here, never a
@@ -536,7 +536,7 @@ impl<'a> Gen<'a> {
                         } else if self.p.joints.iter().any(|(n, _)| n == v) || self.p.sensors.iter().any(|(n, _)| n == v) {
                             format!("Val::B(ctx.present_val({}, __reflex__))", rust_str(v))
                         } else {
-                            format!("Val::B(false)")
+                            "Val::B(false)".to_string()
                             // plain unknown names are rejected by HIR gate before codegen
                         }
                     }
@@ -944,7 +944,7 @@ pub fn transpile(p: &HProgram) -> Result<String, String> {
     if let Some(rf) = reflexes.first() {
         let mut o = Out::new();
         let mut g = Gen::new(p);
-        o.push(format!("fn hun_reflex(ctx: &mut Ctx) -> Result<(), String> {{ let __reflex__ = true; let __start = std::time::Instant::now(); ctx.sensor_missing_round = false; let __r: Result<(), String> = (|| {{"));
+        o.push("fn hun_reflex(ctx: &mut Ctx) -> Result<(), String> { let __reflex__ = true; let __start = std::time::Instant::now(); ctx.sensor_missing_round = false; let __r: Result<(), String> = (|| {".to_string());
         g.stmts(&mut o, &rf.body, 1, None);
         o.push("Ok(())");
         o.push("})();");

@@ -36,7 +36,7 @@ fn joint_unit<'a>(r: &'a Robot, name: &str) -> Option<&'a str> {
 fn sensor_unit<'a>(r: &'a Robot, name: &str) -> Option<&'a str> {
     r.sensors.iter().find(|(n, _)| n == name).map(|(_, u)| u.as_str())
 }
-fn limits_of<'a>(r: &'a Robot, name: &str) -> Option<(f64, f64)> {
+fn limits_of(r: &Robot, name: &str) -> Option<(f64, f64)> {
     r.limits.iter().find(|(n, _, _, _)| n == name).map(|(_, lo, hi, _)| (*lo, *hi))
 }
 
@@ -192,8 +192,7 @@ impl<'a> Ctx<'a> {
 
     fn ty_of_var(&self, name: &str, ln: usize) -> Result<Ty, CheckError> {
         if let Some(t) = self.present.get(name) { return Ok(t.clone()); }
-        if name.starts_with("proposal_") {
-            let j = &name["proposal_".len()..];
+        if let Some(j) = name.strip_prefix("proposal_") {
             if joint_unit(self.robot, j).is_some() {
                 return Ok(Ty::Missing); // outside present() it is Maybe-Missing
             }
@@ -505,6 +504,8 @@ impl<'a> Ctx<'a> {
                     return Err(ce(ln, "'/' cannot divide by a proposal value (SPEC §6/D24)"));
                 }
                 match (&lt, &rt) {
+                    // Unit rule table: one row per rule so each can be reviewed against its decision; some rows share a result.
+                    #[allow(clippy::if_same_then_else)]
                     (Ty::F64(a), Ty::F64(b)) => {
                         if a.is_empty() && !b.is_empty() { Err(ce(ln, format!("dimensionless ÷ {b:?} not allowed"))) }
                         else if b == "s" && (a == "m" || a == "rad") { Ok(Ty::F64(format!("{a}/s"))) }
@@ -659,7 +660,7 @@ impl<'a> Ctx<'a> {
                 }
                 let r1 = self.check_block(then);
                 for n in &added { self.present.remove(n); }
-                if let Err(e) = r1 { return Err(e); }
+                r1?;
                 self.check_block(els)
             }
             Stmt::For(var, _start, _n, body, _) => {
@@ -719,8 +720,7 @@ fn present_target(e: Expr, ctx: &Ctx) -> Option<String> {
     }
 }
 fn inner_ty_of_present_target(name: &str, ctx: &Ctx) -> Option<Ty> {
-    if name.starts_with("proposal_") {
-        let j = &name["proposal_".len()..];
+    if let Some(j) = name.strip_prefix("proposal_") {
         if let Some(u) = joint_unit(ctx.robot, j) { return Some(Ty::Untrusted(j.to_string(), u.into())); }
         return None;
     }
@@ -1493,8 +1493,7 @@ impl<'a> Interp<'a> {
             }
             Expr::StrLit(s, _) => Ok(Val::Str(s.clone())),
             Expr::Var(name, ln) => {
-                if name.starts_with("proposal_") {
-                    let j = &name["proposal_".len()..];
+                if let Some(j) = name.strip_prefix("proposal_") {
                     return Ok(self.proposals.get(j).cloned().unwrap_or(Val::Missing));
                 }
                 // present-sensor reread: if var is a sensor name used inside present(sense) context,
@@ -1779,7 +1778,7 @@ impl<'a> Interp<'a> {
                 // the source unit); a wrong runtime shape fails closed.
                 // D38.2: FJ (AI readback) converts keeping its origin.
                 let v = self.eval(&args[0], env, mode)?;
-                match (&*name, v) {
+                match (name, v) {
                     ("to_rad", Val::F(x, _)) => Ok(Val::F(x * std::f64::consts::PI / 180.0, "rad".into())),
                     ("to_deg", Val::F(x, _)) => Ok(Val::F(x * 180.0 / std::f64::consts::PI, "deg".into())),
                     ("to_m", Val::F(x, _)) => Ok(Val::F(x / 1000.0, "m".into())),
@@ -1929,6 +1928,8 @@ impl<'a> Interp<'a> {
                     self.trap(format!("line {ln}: division by zero at runtime"));
                     return Ok(Val::Missing);
                 }
+                // Unit rule table: one row per rule so each can be reviewed against its decision; some rows share a result.
+                #[allow(clippy::if_same_then_else)]
                 let unit = if v == "s" && (u == "m" || u == "rad" || u == "kg" || u == "N") { format!("{u}/s") }
                     else if u == "kg" && v == "kg/s" { "s".into() }
                     else if u == "m" && v == "m/s" { "s".into() }

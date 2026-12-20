@@ -46,7 +46,7 @@ fn ok_run_prints_multi_set_reasons_and_hold_lines() {
     assert_eq!(rc, 0, "{out}");
     let lines: Vec<&str> = out.lines().collect();
     assert!(lines.iter().any(|l| l.starts_with("REJECT_REASON ") && l.contains("MULTI_SET")), "MULTI_SET reason missing from text mode:\n{out}");
-    assert!(lines.iter().any(|l| *l == "HOLD(keep) (missing sensor)"), "HOLD line missing from text mode:\n{out}");
+    assert!(lines.contains(&"HOLD(keep) (missing sensor)"), "HOLD line missing from text mode:\n{out}");
     assert_eq!(lines.last().copied(), Some("OK"), "the verdict stays the last line:\n{out}");
 }
 
