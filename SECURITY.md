@@ -31,6 +31,6 @@ Gaps already listed in `KNOWN_ISSUES.md` and the non-guarantees in
 ## Supported versions
 
 Only the latest `0.x` release receives fixes (at the time of writing,
-v0.12.0). Earlier `0.x` releases are kept for reproducibility of the
+v0.13.0). Earlier `0.x` releases are kept for reproducibility of the
 safety evidence in the repo and are not patched in place: fixes go to
 `main` and ship in the next release.

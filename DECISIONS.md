@@ -93,7 +93,7 @@ Each entry below records what was decided at the time and is not edited afterwar
 | D94 | The `--compile` binary keeps the reflex overrun streak and traps at 10, as the interpreter does | Bug fix; the owner approved the one change to the frozen `tests/m5_diff.rs` block (2026-12-20); in v0.12.0 |
 | D95 | The pivot's first form is a policy file enforced by HUN's unchanged engine; the claim is deployment properties, not measured extra safety | Chosen by the owner 2026-12-20; a prototype in `measure/policy/`, not part of the `hun-interp` binary |
 | D96 | Pre-registration of the D3 hazard benchmark with outside authors: three arms (H, B1, P), fresh private tasks, human authors, pre-registered review of findings | Approved by the owner 2026-12-20 after two pilots; tooling in `measure/hazard/d3/`, also fixes SPEC's `hold: zero` wording |
-| D97 | The policy file's product form is a CLI command: `hun-interp policy check` and `hun-interp policy compile`, a Rust port of the prototype with byte-identical output | Form chosen by the owner 2026-12-21; the owner approved a 2-line edit to the frozen `tests/policy_examples.rs` (2026-12-21); not released yet |
+| D97 | The policy file's product form is a CLI command: `hun-interp policy check` and `hun-interp policy compile`, a Rust port of the prototype with byte-identical output | Form chosen by the owner 2026-12-21; the owner approved a 2-line edit to the frozen `tests/policy_examples.rs` (2026-12-21); in v0.13.0 |
 
 The "Not yet decided" section below is out of date. For open work see `ROADMAP.md`.
 
