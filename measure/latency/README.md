@@ -199,5 +199,9 @@ passed under the same 8 busy loops (13 tests, 0 cases stopped).
   separate change (Phase 2, Priority 1), not this one.
 - Only the policy programs that `hun-interp policy compile` writes take the
   fast path. Every other program still runs on the engine at its old speed.
+  That includes a compiled policy whose line endings were changed to CRLF,
+  for example by a Git checkout on Windows with `core.autocrlf`: it is
+  decided the same, on the engine. The fixtures in
+  `tests/fastpolicy_fixtures/` are pinned to LF for that reason.
 - One machine, Linux only for the timings. Windows and macOS run the parity
   tests in CI where CI runs on them; no timings were taken there.

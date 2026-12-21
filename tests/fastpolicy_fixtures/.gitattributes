@@ -1,0 +1,4 @@
+# The fixtures are byte-exact `hun-interp policy compile` output, which the
+# fast path recognizes byte for byte (D100). Keep LF on every checkout,
+# Windows included, so the parity tests read the same bytes everywhere.
+* text eol=lf
