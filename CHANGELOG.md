@@ -34,6 +34,11 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   fails twice. Five patterns that no longer matched the source are updated.
   Measured on 2026-12-22: 5/5 proposals and 20/25 mutations killed; the five
   survivors are explained in `evolution/README.md`.
+- The three cube robot tests (`tests/cube_robot_*.rs`) failed now and then on
+  a busy machine: a reflex round that took longer than the program's 20 ms
+  deadline released no commands (D86), and the scenario ended early. The
+  tests now run the same programs with a 10 s reflex deadline. The example
+  programs and the engine do not change.
 
 ## [0.13.0] - 2026-12-21
 Alpha (0.x): interpreter and simulation evidence only; not hard real-time,

@@ -27,8 +27,17 @@ use sim::{build_case, run, spec_violations, Case, Guard, Incident, Outcome, RunR
 
 const SEEDS: u64 = 2;
 
+/// `src` with a 10 s reflex deadline instead of 20 ms. A session drops the
+/// commands of a late round (D86), so on a busy machine one round that the OS
+/// held up for 20 ms ended a scenario early and failed these tests. What a
+/// late round does is tested in tests/session_overrun_hold.rs.
+fn without_deadline_pressure(src: &str) -> String {
+    assert_eq!(src.matches("deadline 0.02s").count(), 1, "the program's reflex deadline changed");
+    src.replace("deadline 0.02s", "deadline 10.0s")
+}
+
 fn hun(case: &Case) -> RunResult {
-    let mut g = HunGuard::load("hun", CUBE6).expect("cube6.hun passes the gate");
+    let mut g = HunGuard::load("hun", &without_deadline_pressure(CUBE6)).expect("cube6.hun passes the gate");
     run(case, Some(&mut g as &mut dyn Guard))
 }
 
