@@ -1,6 +1,6 @@
 # HUN roadmap
 
-Updated 2026-12-21 (v0.13.0). This file is the only place that sets the work order.
+Updated 2026-12-22 (v0.13.0). This file is the only place that sets the work order.
 Do not skip a milestone that has not met its exit criteria. The order may change when the reason is recorded in `DECISIONS.md`.
 
 [Current status](#current-status) · [Next](#next-ordered-by-risk) · [Milestones](#milestones) · [Proposal appendix](#proposal-appendix-cognitive-stage-ah-mapping-table-not-a-parallel-work-order) · [All documents](docs/README.md)
@@ -38,7 +38,7 @@ Baseline: main 231f961 (v0.7.0) passed the full gate on Linux (cargo test 80+1+1
 7. ~~**The gate could not catch the bugs above because fuzzing never generated these shapes**~~ Merged (PR #48): `scripts/diff_fuzz.py` generates programs with user fns, nested return/break, and AI values in conditions, then compares the interpreter with the compiled binary and checks the D53 property. It runs in Linux CI on every PR (150 cases). Its first round found a codegen bug with fn parameters (D55, PR #46 merged)
 8. ~~**The official gate runs only on Windows**~~ Merged (PR #49, D56): `scripts/gate.sh` + `scripts/preflight.sh` and the CI job `gate-linux`. `gate.cmd` is still the main gate and was not touched
 9. **Gaps recorded in D53 but not closed**: `present(proposal_<j>)` and `guarded_ok(<j>)` were closed by D89 (PR #136, in v0.12.0). `overruns()` and `present(<joint>)` stay open and recorded in `KNOWN_ISSUES.md`
-10. **Unmerged work that needs the owner's decision**: PR #43 `chief/d52-correction` (D52 corrects the "M6 COMPLETE" claim), branches `hermes/long-term` (D47), `hermes/phase0b-architecture` (D48) and `hermes/phase0b-cognitive-docs` (D49), and the draft PRs #77 (audit of v0.9.0), #89 (formal-verification study, research only) and #99 (audit of 2026-12-19). D numbers can collide if they are merged out of order
+10. **Unmerged work that needs the owner's decision**: PR #43 `chief/d52-correction` (D52 corrects the "M6 COMPLETE" claim), branches `hermes/long-term` (D47), `hermes/phase0b-architecture` (D48) and `hermes/phase0b-cognitive-docs` (D49), and the draft PRs #77 (audit of v0.9.0) and #89 (formal-verification study, research only). D numbers can collide if they are merged out of order. PR #99 (audit of 2026-12-19) was closed without merging on 2026-12-22; its open defects A-15, A-17 and A-18 are in `KNOWN_ISSUES.md`, and the full audit stays on branch `claude/audit-2026-12-19`
 11. **macOS arm64**: CI/release moved to `macos-15-intel`, which is retired in Aug 2027 (D51). Plan arm64/universal first
 12. **Indexing `name[i]`** (KNOWN_ISSUES): its meaning must be decided before the lexer is opened up
 13. **M6 one slice at a time** per the approved criteria (D46), and MODEL_PATH stage 1 only (RED test first)
