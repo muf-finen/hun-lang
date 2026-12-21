@@ -14,7 +14,7 @@
 
 ## Verification
 - CI on the tagged commit: <run URL> (all jobs SUCCESS)
-- `scripts\gate.cmd`: exit 0 (<tests summary>, safety suites 60/60)
+- Gate (`bash scripts/gate.sh` or `scripts\gate.cmd`): exit 0 (<tests summary>, safety suites 60/60)
 - Assets: `sha256sum -c` OK and `--version` = X.Y.Z on win/linux/macos
 
 Full changelog: CHANGELOG.md · Known limits: KNOWN_ISSUES.md
