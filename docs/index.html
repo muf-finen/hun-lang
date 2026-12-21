@@ -378,9 +378,10 @@ got Unknown</pre>
         <tr><td>Fault injection</td><td>24 tests of dropouts, NaN and infinite values, overruns, runaway loops and hostile C ABI input. No unguarded value reached a motor. Frozen sensors are a recorded gap</td><td>cargo test --test fault_injection</td></tr>
         <tr><td>ROS 2 demo, offline</td><td>230 simulated ticks with a scripted fake AI: 34 rejected, 0 out-of-range commands reach the simulated arm. Not yet run on real ROS 2 in CI</td><td>python3 integrations/ros2/python/run_demo.py --check</td></tr>
         <tr><td>Frozen safety suites</td><td>60 of 60 files match their expected outcome and exit code: 40 dangerous programs rejected, 20 safe programs accepted</td><td>bash scripts/gate.sh<br>python scripts/gate_suites.py</td></tr>
-        <tr><td>Interpreter vs transpiler</td><td>Byte-identical <code>--json</code> on a 177-program corpus, on Linux, macOS and Windows in CI</td><td>cargo test --test m5_diff</td></tr>
+        <tr><td>Interpreter vs transpiler</td><td>Byte-identical <code>--json</code> on a 179-program corpus, on Linux, macOS and Windows in CI</td><td>cargo test --test m5_diff</td></tr>
         <tr><td>Differential fuzz</td><td>150 generated programs per PR, interpreter against compiled binary. Its first runs found the bugs fixed as D55 and D57</td><td>scripts/diff_fuzz.py</td></tr>
         <tr><td>Fuzz and properties</td><td>300 seeded fuzz cases end in controlled outcomes; 200 property cases with 0 failures</td><td>scripts/fuzz-smoke.py</td></tr>
+        <tr><td>Hazard benchmark (D2)</td><td>120 programs written by AI models for 20 tasks. An oracle counted 23 unsafe commands from HUN programs and 32 from Python with a small guard library: a 28% cut, below the 50% bar set before the run. <span class="em">This result is why the project now works on a policy file instead of growing the language.</span></td><td>docs/D2_HAZARD_RESULTS.md</td></tr>
         <tr><td>AI-authoring exam</td><td>Unseen problems: HUN 20/20, Python 20/20 on each of sets 4, 7, 8 and 9. <span class="em">Equal scores, so this does not show that HUN is better than Python.</span></td><td>DECISIONS.md D30 to D35</td></tr>
       </tbody>
     </table>
@@ -406,6 +407,8 @@ got Unknown</pre>
       </ul></div>
       <div><h3><i style="background:var(--ai)"></i>Experimental</h3><ul>
         <li><code>.hun → Rust</code> transpiler (M5 slice 1)</li>
+        <li>ROS 2 bridge and safety node, tested offline and against a stub <code>rclpy</code></li>
+        <li>Policy-file prototype (<code>measure/policy/</code>, D95): a safety policy as plain data, enforced by HUN's engine</li>
         <li>macOS arm64 builds, tested weekly but not released</li>
       </ul></div>
       <div><h3><i style="background:var(--reject)"></i>Known gaps</h3><ul>
@@ -446,7 +449,7 @@ rejects=0 overruns=0</pre></div></div></li>
     <div class="opts">
       <div><h3>Prebuilt binaries</h3><p>Windows, Linux and macOS (x86-64) on <a href="https://github.com/muf-finen/hun-lang/releases/latest">GitHub Releases</a>, each with a <code>.sha256</code> file. Assets are built only after the release gate passes.</p></div>
       <div><h3>Windows quickstart</h3><p><code>scripts\quickstart.ps1</code> builds and runs every verified example. It does not install Rust or change <code>PATH</code>.</p></div>
-      <div><h3>Embed in Rust</h3><p><code>hun_interp::run_source</code> returns a structured <code>Outcome</code>. Use <code>Session</code> when motor state must persist between steps.</p></div>
+      <div><h3>Embed in Rust</h3><p><code>hun_interp::safety</code> is the supported API: <code>SafetyController::step</code> returns a typed report with the verdict, the guarded commands and what happened to each joint. Not on crates.io yet; depend on the git repository.</p></div>
       <div><h3>Call from C or Python</h3><p><code>include/hun.h</code>: <code>hun_run_json</code> returns schema-v1 JSON. <code>examples/c_abi_consumer.py</code> exercises it in CI.</p></div>
     </div>
   </div>
@@ -455,7 +458,7 @@ rejects=0 overruns=0</pre></div></div></li>
 <section id="roadmap">
   <div class="wrap">
     <h2>Roadmap</h2>
-    <p class="intro">Milestones and their exit criteria live in <a href="https://github.com/muf-finen/hun-lang/blob/main/ROADMAP.md">ROADMAP.md</a>. Work does not move past a milestone until its criteria pass.</p>
+    <p class="intro">Milestones and their exit criteria live in <a href="https://github.com/muf-finen/hun-lang/blob/main/ROADMAP.md">ROADMAP.md</a>. Work does not move past a milestone until its criteria pass. Growing the language is paused: since 2026-12-20 the work goes into a policy file that HUN's engine enforces (D83, D95).</p>
     <ol class="miles">
       <li class="done"><b>M1 Language foundation.</b> <span>Passed at interpreter level.</span></li>
       <li class="done"><b>M2 Safety and effect system.</b> <span>Passed at interpreter level.</span></li>
