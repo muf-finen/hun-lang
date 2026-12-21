@@ -23,6 +23,17 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   recorded in weld mode.
 - The README and the website show the missed target of the D2 hazard
   benchmark ahead of the other results.
+- The interpreter copies less while it runs. A value's unit is a static
+  string, joint names and AI origins are shared instead of copied, and
+  variables borrow their names from the program. Decisions, outputs and error
+  messages do not change. Measured with the D1 cube robot latency harness, a
+  scratch harness that is not in the repository, run twice as
+  `D1_ARMS=rust_guard,hun,hun_inline <harness> --seeds 20 --reps 3` (59,276
+  checks per rep): an in-process step (`run_inline`) went from a p50 of
+  39.5-52.4 µs to 27.6-37.7 µs, and from 934 to 163 heap allocations per
+  check. A step through the worker thread, which the C ABI uses, went from
+  86.6-108.4 µs to 82.3-92.2 µs, because handing the step to the worker takes
+  most of that time.
 
 ### Changed (breaking for a program that used the spelling)
 - A `ratelimits` cap written with a time unit, such as `a: 2.0rad/s` on a
