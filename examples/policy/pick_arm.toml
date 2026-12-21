@@ -1,0 +1,31 @@
+# Safety policy for a small simulated pick arm. HUN's engine enforces it;
+# examples/python/policy_demo.py and examples/cpp/policy_demo.cpp use it.
+
+[robot]
+name = "pick_arm"
+hold = "keep"          # a joint that is not allowed to move keeps its last position
+
+[sensors]              # name = unit
+shoulder_angle = "rad"
+elbow_angle = "rad"
+grip_force = "N"
+
+[joints.shoulder]
+unit = "rad"
+lo = -1.5              # smallest allowed target
+hi = 1.5               # largest allowed target
+ratelimit = 0.1        # largest travel per control round (not per second)
+requires = ["shoulder_angle"]   # no reading, no movement
+
+[joints.elbow]
+unit = "rad"
+lo = -2.0
+hi = 2.0
+ratelimit = 0.1
+requires = ["elbow_angle"]
+
+[joints.gripper]       # opening between the fingers
+unit = "m"
+lo = 0.0
+hi = 0.08
+requires = ["grip_force"]
