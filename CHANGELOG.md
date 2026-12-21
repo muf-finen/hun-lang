@@ -11,6 +11,11 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   `measure/hazard/d3/`: a third arm for the policy file of D95, author kits
   with a check tool, counterbalanced assignment and a scorer for three arms.
   The task set stays private until every author has finished.
+- `docs/QUICKSTART.md`, a 10-minute guide to the policy file of D95 (#60),
+  with a Python and a C++ example that enforce `examples/policy/pick_arm.toml`
+  through the C ABI and print a result per joint (#59).
+  `tests/policy_examples.rs` runs both examples and the guide's commands.
+  No change to the language or the engine.
 
 ### Fixed
 - SPEC sections 4 and 11 said `hold: zero` sets every joint to 0; it sets

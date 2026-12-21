@@ -13,6 +13,7 @@
 <p align="center">
   <a href="https://muf-finen.github.io/hun-lang/"><b>Website</b></a> ·
   <a href="#quick-start"><b>Quick start</b></a> ·
+  <a href="docs/QUICKSTART.md"><b>Policy file in 10 minutes</b></a> ·
   <a href="SPEC.md"><b>Spec</b></a> ·
   <a href="AUTHOR_GUIDE.md"><b>Author guide</b></a> ·
   <a href="SAFETY_CONTRACT.md"><b>Safety contract</b></a> ·
@@ -32,6 +33,8 @@ HUN has its own lexer, parser, unit and provenance checker, effect gate and inte
 In a benchmark run on 2026-12-19, an automated oracle counted 28% fewer unsafe commands from programs written in HUN than from the same tasks in Python with a small guard library (23 against 32). The bar set before the run was 50%, and the two arms' per-program rates overlap ([`docs/D2_HAZARD_RESULTS.md`](docs/D2_HAZARD_RESULTS.md), D83). The project therefore stopped growing the language and turned toward a safety policy that other code can use (D83, D95).
 
 The first form of that is a **policy file**: plain data that names each joint's unit, limits and rate cap, the sensors each joint depends on, and the hold rule. A prototype in [`measure/policy/`](measure/policy/policy.py) turns the file into a HUN program, and HUN's unchanged engine checks every command the host sends. The prototype is not part of the `hun-interp` binary, and the product form (a CLI command or a Python package) is not decided. In this mode HUN cannot tell an AI value from a host value, so the provenance rules (S4 to S7) do not protect host code. A second benchmark, with engineers who did not build HUN as the authors, is being prepared.
+
+**Try it:** [`docs/QUICKSTART.md`](docs/QUICKSTART.md) goes from a clone to a blocked unsafe command in under 10 minutes, from Python or C++, without learning the language.
 
 The language, the interpreter and everything below keep working and keep their tests.
 
@@ -138,7 +141,7 @@ powershell -ExecutionPolicy Bypass -File scripts\quickstart.ps1
 | Local install, Linux and macOS | `bash scripts/install-unix.sh` installs to `~/.local/share/hun`. No `sudo`, no `PATH` changes |
 | Rust library | `hun_interp::safety` is the supported API (D61): `SafetyCore::load` checks a policy file, `SafetyController::step` returns a typed `StepReport` with the verdict, the guarded commands and the reasons. Not on crates.io yet; depend on the git repo. Lower-level `run_source` and `Session` stay available |
 | ROS 2 | `integrations/ros2/`: a bridge binary and a safety node that sit between an AI planner topic and a `ros2_control` command topic. Tested offline and against a stub `rclpy` in CI; not yet run on a real ROS 2 install in CI. See [its README](integrations/ros2/README.md) |
-| C ABI | `include/hun.h`: `hun_run_json` returns the schema-v1 JSON (free it with `hun_free_string`). `examples/c_abi_consumer.py` calls it from Python with `ctypes`, in CI |
+| C ABI | `include/hun.h`: `hun_run_json` returns the schema-v1 JSON (free it with `hun_free_string`). `examples/c_abi_consumer.py` calls it from Python with `ctypes`, in CI. For control loops, `examples/python/policy_demo.py` and `examples/cpp/policy_demo.cpp` use the session calls to enforce a policy file ([quickstart](docs/QUICKSTART.md)) |
 
 ### Command line
 
@@ -201,7 +204,7 @@ The demo is a simulation. The friction grasp is sensitive to its parameters (see
 
 ### Reproduce the safety suites
 
-From a fresh clone, with Rust stable and Python 3 on `PATH`:
+From a fresh clone, with Rust stable, Python 3.11 or later and, on Linux and macOS, a C++ compiler on `PATH`:
 
 ```bash
 # Linux: the full project gate (cargo test, release build, both suites).
@@ -249,6 +252,7 @@ The last command prints `gate suites: 60/60 files match expected (outcome kind +
 | Document | What it covers |
 |---|---|
 | [Website](https://muf-finen.github.io/hun-lang/) | Overview, examples and evidence |
+| [`docs/QUICKSTART.md`](docs/QUICKSTART.md) | Block an unsafe AI command with a policy file, from Python or C++, in under 10 minutes |
 | [`SPEC.md`](SPEC.md) | The normative language specification |
 | [`AUTHOR_GUIDE.md`](AUTHOR_GUIDE.md) | How to write correct HUN. Every fenced example is run by `tests/author_guide_examples.rs` |
 | [`SAFETY_CONTRACT.md`](SAFETY_CONTRACT.md) | Each guaranteed property with its test, and what is explicitly not guaranteed |

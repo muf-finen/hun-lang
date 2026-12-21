@@ -43,6 +43,9 @@ bash scripts/preflight.sh   # fails if a frozen path changed
 bash scripts/gate.sh        # Linux or macOS: tests, release build, both safety suites
 ```
 
+`cargo test` needs Python 3.11 or later and, on Linux and macOS, a C++
+compiler: `tests/policy_examples.rs` runs the policy-file examples.
+
 On Windows, run `cargo test`, `cargo build --release` and
 `python scripts\gate_suites.py target\release\hun-interp.exe`.
 `scripts\gate.cmd` expects a Rust toolchain inside the repository, so it
