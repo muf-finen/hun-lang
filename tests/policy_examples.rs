@@ -225,6 +225,8 @@ fn quickstart_commands_print_what_the_page_shows() {
     }
     let lib = cdylib();
     std::fs::copy(lib, repo.join("target/release").join(lib.file_name().unwrap())).unwrap();
+    // The build step also makes the CLI, which compiles the policy (D97).
+    std::fs::copy(env!("CARGO_BIN_EXE_hun-interp"), repo.join("target/release/hun-interp")).unwrap();
 
     let md = std::fs::read_to_string(root().join("docs/QUICKSTART.md")).unwrap();
     let blocks = fenced_blocks(&md);
