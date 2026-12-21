@@ -98,7 +98,7 @@ python scripts/build_assets.py           # write the light and dark files
 python scripts/build_assets.py --check   # fail if a built file is out of date
 ```
 
-The script uses only the Python standard library. The colour values live in it and in the custom properties at the top of `docs/index.html`; change both together.
+CI runs the check on every pull request, so commit the built files together with their source. The script uses only the Python standard library. The colour values live in it and in the custom properties at the top of `docs/index.html`; change both together.
 
 The script does not render `social-preview.png`. After editing `social-preview.svg`, export it at 1280 × 640 with a browser or a vector editor, then run the script to update the website's copy.
 
