@@ -214,9 +214,14 @@ fn fenced_blocks(md: &str) -> Vec<(String, String)> {
 fn quickstart_commands_print_what_the_page_shows() {
     python();
     let repo = tmp("repo");
+    let _ = std::fs::remove_dir_all(&repo);
     std::fs::create_dir_all(repo.join("target/release")).unwrap();
+    // Copies, not symlinks: the Python example finds the repo root from its
+    // own resolved path, so a link would lead it to the real target/release,
+    // which may be missing or stale.
     for d in ["examples", "include", "measure"] {
-        std::os::unix::fs::symlink(root().join(d), repo.join(d)).unwrap();
+        let copied = Command::new("cp").arg("-R").arg(root().join(d)).arg(&repo).status().unwrap();
+        assert!(copied.success(), "cannot copy {d}");
     }
     let lib = cdylib();
     std::fs::copy(lib, repo.join("target/release").join(lib.file_name().unwrap())).unwrap();
@@ -256,6 +261,7 @@ fn quickstart_commands_print_what_the_page_shows() {
         assert!(ran.contains(needed), "QUICKSTART.md no longer runs {needed}");
     }
     assert!(compared >= 4, "only {compared} outputs were compared");
+    let _ = std::fs::remove_dir_all(&repo);
 }
 
 #[cfg(unix)]
