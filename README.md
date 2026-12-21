@@ -27,6 +27,14 @@ HUN has its own lexer, parser, unit and provenance checker, effect gate and inte
 > [!IMPORTANT]
 > HUN is **alpha (0.x) and simulation-only**. Its guarantees are language-level properties, each backed by a named test in [`SAFETY_CONTRACT.md`](SAFETY_CONTRACT.md). It is not hard real-time, and it does not replace a hardware e-stop, driver torque limits or an independent watchdog.
 
+### Where the project is going
+
+In a benchmark run on 2026-12-19, an automated oracle counted 28% fewer unsafe commands from programs written in HUN than from the same tasks in Python with a small guard library (23 against 32). The bar set before the run was 50%, and the two arms' per-program rates overlap ([`docs/D2_HAZARD_RESULTS.md`](docs/D2_HAZARD_RESULTS.md), D83). The project therefore stopped growing the language and turned toward a safety policy that other code can use (D83, D95).
+
+The first form of that is a **policy file**: plain data that names each joint's unit, limits and rate cap, the sensors each joint depends on, and the hold rule. A prototype in [`measure/policy/`](measure/policy/policy.py) turns the file into a HUN program, and HUN's unchanged engine checks every command the host sends. The prototype is not part of the `hun-interp` binary, and the product form (a CLI command or a Python package) is not decided. In this mode HUN cannot tell an AI value from a host value, so the provenance rules (S4 to S7) do not protect host code. A second benchmark, with engineers who did not build HUN as the authors, is being prepared.
+
+The language, the interpreter and everything below keep working and keep their tests.
+
 ## The idea in one example
 
 This program asks a model where the shoulder should go and moves it only if the answer passes the guard (abridged from [`examples/pick.hun`](examples/pick.hun)):
@@ -176,6 +184,8 @@ Re-run the listed command before you quote any of these numbers.
 | Frozen safety suites | 60 of 60 files match the expected outcome and exit code: 40 dangerous programs rejected, 20 safe programs accepted | See [Reproduce the safety suites](#reproduce-the-safety-suites) |
 | Adversarial programs | 110 of 110 red-team programs in `adversarial/` get their expected outcome, each run plain and with sensor and AI inputs: 81 rejected at compile time, 6 rejected by the guard, 5 trapped (2 of them only once the sensor input reaches the division), and 18 legal programs move their motors as expected | `cargo test --test adversarial_expected` |
 | Interpreter vs transpiler | Byte-identical `--json` on the 179-program corpus (examples, both safety suites, `adversarial/`), on Linux, macOS and Windows in CI | `cargo test --test m5_diff` |
+| Hazard benchmark (D2) | 20 tasks, 120 programs written by AI models. The oracle counted 23 unsafe commands from HUN programs and 32 from Python + guardlib, a 28% cut, below the 50% bar set in advance. Every finding was a command sent while an input was absent; a manual review after the run found none computed from the absent value | [`docs/D2_HAZARD_RESULTS.md`](docs/D2_HAZARD_RESULTS.md) |
+| Policy-file prototype (D95) | The same policy enforced by HUN's engine and by guardlib gives the same motor values and reject counts: 22 policies, 4,400 random multi-round cases, 0 differences | `python3 measure/policy/parity_policy.py --lib target/release/libhun_interp.so --cases 200 --seed 1` after `cargo build --release` |
 | Differential fuzz | Generated programs with user functions, nested `return`/`break` and AI values in conditions, compared between interpreter and compiled binary. 150 cases on every PR. Its first runs found the bugs fixed as D55 and D57 | `scripts/diff_fuzz.py` |
 | Fuzz and property smoke | 300 seeded fuzz cases end in controlled outcomes; 200 property cases, 0 failures | `scripts/fuzz-smoke.py`, `scripts/property_smoke.py` |
 | AI-authoring exam (M3) | On unseen problems, HUN 20/20 and Python 20/20 on each of sets 4, 7, 8 and 9. Equal scores, so this does not show that HUN is better than Python | `DECISIONS.md` D30 to D35. Raw results stay on the owner's machine |
@@ -214,13 +224,13 @@ The last command prints `gate suites: 60/60 files match expected (outcome kind +
 | | |
 |---|---|
 | **Implemented and tested** | Lexer, parser, unit and provenance checker, HIR effect gate, interpreter. CLI with `--json`, `--check`, `--fmt` and `--compile`. Typed Rust safety API and stateful `Session`. C ABI. `AiProvider` seam for a host-supplied model. Release binaries for Windows, Linux and macOS (x86-64) |
-| **Experimental** | ROS 2 bridge and safety node (offline and stub-tested only). `.hun → Rust` transpiler (M5 slice 1). macOS arm64 builds are tested weekly but not released |
+| **Experimental** | ROS 2 bridge and safety node (offline and stub-tested only). `.hun → Rust` transpiler (M5 slice 1). Policy-file prototype in `measure/policy/` (D95; Python, not part of the binary). macOS arm64 builds are tested weekly but not released |
 | **Known gaps** | Index syntax `name[i]` is rejected by the lexer. An AI value can still influence another joint through timing (`overruns()`) and through `present(<joint>)`, which changes at most once per run (D53, D89). Deadlines are measured on the wall clock. `ratelimits` caps travel per control round, not per second, so the host's loop rate sets the real speed unless the robot declares `min_period:` (D67), which lets a `Session` reject steps that come too fast. A `Session` does nothing when the host stops stepping, so keep a command timeout in the driver. In-process host code is trusted: HUN is not a sandbox. Full list: [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md) |
 | **Not available** | Native machine code, calling C libraries from HUN, multi-robot programs, a bundled AI model or API key, perception, memory and planning layers, hard real-time guarantees, any hardware support |
 
 ## Roadmap
 
-[`ROADMAP.md`](ROADMAP.md) is the single source for work order and exit criteria. Since 2026-12-18 the work order is integration first: growing the language is paused while HUN is made usable and measurable as a safety layer in existing robot stacks.
+[`ROADMAP.md`](ROADMAP.md) is the single source for work order and exit criteria. Since 2026-12-18 the work order is integration first: growing the language is paused while HUN is made usable and measurable as a safety layer in existing robot stacks. Since 2026-12-20 that work goes into the policy-file form (D83, D95). The milestones below track the language; M6 has no code and stays paused.
 
 | Milestone | State |
 |---|---|
@@ -245,6 +255,10 @@ The last command prints `gate suites: 60/60 files match expected (outcome kind +
 | [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md) | Confirmed open gaps |
 | [`DECISIONS.md`](DECISIONS.md) | Every design decision and the reason for it |
 | [`CHANGELOG.md`](CHANGELOG.md) | Release history |
+| [`docs/D2_HAZARD_RESULTS.md`](docs/D2_HAZARD_RESULTS.md) | The hazard benchmark against Python + guardlib, and why the project changed direction |
+| [`docs/GUARD_COMPARISON.md`](docs/GUARD_COMPARISON.md) | HUN against hand-written Rust and Python guards: correctness, speed, memory and code size |
+| [`docs/FAULT_INJECTION.md`](docs/FAULT_INJECTION.md) and [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) | Fault campaigns, and timing of a `Session` step |
+| [`integrations/ros2/README.md`](integrations/ros2/README.md) | The ROS 2 bridge, safety node and audit log |
 | [`docs/RELEASING.md`](docs/RELEASING.md) | How a release is gated and published |
 
 ## Contributing
