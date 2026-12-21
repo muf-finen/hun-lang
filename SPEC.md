@@ -1,6 +1,7 @@
 # SPEC — HUN (หุ่น)
 The single specification of the language, matching interpreter v0.12.0 (program files still start with `hun 0`).
 Items the code does not fully implement yet are marked **[incomplete]** and listed in `KNOWN_ISSUES.md`.
+References to decisions (D numbers, in `DECISIONS.md`), `KNOWN_ISSUES.md`, `SAFETY_CONTRACT.md` and tests point to other files in the HUN repository. They give the history and the proofs; you do not need them to write a program.
 Section numbers stay fixed because the code and error messages refer to them.
 
 ## 0. Fixed constraints (same as v0)
@@ -29,7 +30,7 @@ robot <name> {
 }
 ```
 The order `joints < sensors < limits < ratelimits < min_period < hold < fn* < reflex < think < main` is mandatory; any other order is a compile error.
-A robot has exactly one `reflex` (D81). Zero reflexes, a second reflex (with any name, the same one included) and a reflex with parameters are compile errors at every entry point (CLI, `--check`, `--compile`, the Rust API and the C ABI). Before D81 a second reflex compiled and never ran, and a reflex parameter compiled and then trapped because nothing binds it. Put every reflex check in the one reflex; shared code can go in a `fn` it calls. A reflex reads its inputs with `sense(...)`.
+A robot has exactly one `reflex` (D81). Zero reflexes, a second reflex (with any name, the same one included) and a reflex with parameters are compile errors at every entry point (CLI, `--check`, `--compile`, the Rust API and the C ABI). Before D81 a second reflex compiled and never ran, and a reflex parameter compiled and then trapped because nothing binds it. Put every reflex check in the one reflex; shared code can go in a `fn` it calls. A reflex reads its inputs with `sense <sensor>` (section 4).
 
 ## 3. Types, units and arithmetic (v0.2: units are physical dimensions, and valid unit products are allowed)
 Base units: `rad m s N kg` + dimensionless (kg was added additively in B87/D20). Printable compound units: `m/s rad/s J m/s2 kg/s N/s rad/s2` (J = N·m, work/energy; m/s2 = acceleration = N/kg, B87; kg/s and N/s were added additively in D27 as rates per time in the same way as m/s; rad/s2 was added in D29).
@@ -66,7 +67,7 @@ Base units: `rad m s N kg` + dimensionless (kg was added additively in B87/D20).
 - Using a possibly Missing value outside `present` = compile error; adding Missing directly = compile error
 - Only a condition that is exactly `present(...)` narrows, and only in its then-branch. `if !present(sense f) { stop } else { ... sense f ... }` does not narrow either branch (D79): reading `sense f` in either branch is a compile error. Write the check the other way round: `if present(sense f) { ... sense f ... } else { stop }`
 - A bare sensor name (`force0` instead of `sense force0`) and a bare `proposal_<joint>` are possibly Missing in the same way (D82): outside `present(...)` they cannot be bound with `let`, used in arithmetic, compared, passed to `guard` or printed, in a reflex, `think`, `main` or a `fn` alike. Inside `present(<sensor>)` or `present(sense <sensor>)` the bare name reads the checked value. Because of that, `present(<sensor>)` is itself a sensor read and is allowed only where `sense` is, in a reflex (D91)
-- A Missing sensor in a reflex applies the robot's `hold` behaviour (section 11) and moves on to the next round. It is not a trap, and it is not always the same as `hold: keep`. Touching a Missing sensor in a round (either reading the value directly or a `present(sense ...)` that answers false) counts as a Missing event for that round: the reflex still runs to the end as usual (gating with `present(...)` relies on this and does not change), but when the reflex ends the interpreter applies the robot's `hold` to that round. `hold: keep` keeps the latest motor command that **passed guard**, including commands the reflex set in the same round; `hold: zero` sets **every joint** to 0 (under the robot's `hold`, default keep)
+- A Missing sensor in a reflex applies the robot's `hold` behaviour (section 11) and moves on to the next round. It is not a trap, and it is not always the same as `hold: keep`. Touching a Missing sensor in a round (either reading the value directly or a `present(sense ...)` that answers false) counts as a Missing event for that round: the reflex still runs to the end as usual (gating with `present(...)` relies on this and does not change), but when the reflex ends the interpreter applies the robot's `hold` to that round. `hold: keep` keeps the latest motor command that **passed guard**, including commands the reflex set in the same round; `hold: zero` sets every joint **without `ratelimits`** to 0 and keeps the others at their latest guard-approved value (section 11) (under the robot's `hold`, default keep)
 - `sense` or `present(<sensor>)` in think, main or a `fn` = compile error (sensors can be read only in a reflex; D91 for `present(<sensor>)`). A `fn` is refused even if only the reflex calls it, as for `sense`, and a sensor name inside `present(...)` is refused there even when a local or parameter of that name shadows it. `present(<joint>)` and `present(proposal_<joint>)` are not sensor reads and stay allowed there
 - Reading a joint's current value (D35.5): a joint name used as a value reads the latest guard-approved value of that joint. Before the first successful guard (including after a guard is rejected) the joint has no value yet and is Possibly-Missing, like a sensor or proposal. Using a possibly Missing value outside `present(<joint>)` (`let`, add/subtract, compare, passing to `guard`, `print` directly) is a compile error with a message that says how to fix it (`present(...)` first). Inside `present(<joint>)` the narrowed branch can read it again, like a sensor. The gate is compile-time: even after a `set` in the same block, the read must still be wrapped in `present(<joint>)`. A fake current value must never be created from a rejected guard
 
@@ -99,7 +100,8 @@ Where values come from:
 - `ai("<instruction>")` is allowed only in think, and only as the argument of `propose`.
   It returns `Untrusted<T>` where T = the unit of the target joint
 - `propose <joint> = ai("...")` (the only form in v0.1; any other form is a compile error):
-  sends a proposal to that joint's proposal slot, kept for the next reflex round
+  sends a proposal to that joint's proposal slot, kept for the next reflex round.
+  The text is the instruction for the planner: the typed API passes it to the host's AI provider (D25). The C ABI session takes the planner's value by joint name and does not read the text
 - The slot in a reflex: the fixed variable name is `proposal_<joint>`, for example `proposal_shoulder`
   of type `Value<Untrusted<rad>> | Missing`. If think has never proposed, or the previous proposal was already used, it is Missing.
   A proposal lives for one round (D73): a round starts with every slot empty, so a proposal that this round's reflex did not use
@@ -141,7 +143,7 @@ Where values come from:
 ## 7. Structs/user functions and control flow
 `fn name(param: type) -> type { ... }` may be declared outside or inside the robot (v0.1: inside the robot, before reflex).
 It can be called from reflex/think under the caller's restrictions; `if/else` is allowed; `for i in A..<B` is allowed (A, B constant integers, A ≤ B; `0..<N` means A=0, D32).
-An unbounded `while` is a compile error everywhere.
+An unbounded `while` is a compile error everywhere. There is no `else if`: put the second `if` inside `else { ... }`. A negative literal such as `-1.2rad` works anywhere a value does (prefix `-`).
 - Parameter types, argument counts and return values are checked at compile time
 - The effects of `set`, `sense`, `propose`, `ai` inside a function count as the caller's effects, traced through every level of the call graph (`think` cannot call a function that does `set`)
 - A variable keeps its type and unit throughout; reassigning a different type (including inside `if`/`for`) = compile error. A second `let` of a name that is still visible is allowed only in the same block and with exactly the same type and unit; with another type or unit, or inside a nested block even with the same type, it is a compile error (D82). Change a variable with `x = ...` instead
@@ -211,16 +213,16 @@ variable index out of range, 10 consecutive reflex overruns, printed output over
 ## 11. The definition of "stop" = HOLD (fixes a v0 gap)
 (K-01 closed + D39: `hold: zero` really sets a motor to 0 only for joints **without** `ratelimits`. A joint with ratelimits **keeps its latest guard-approved value** in every event (reject/trap/sensor Missing), because setting it to 0 is itself a motor command that would bypass the rate ceiling. A reject sets only the rejected joint (if it has no ratelimits), a trap sets every joint without ratelimits, and `keep` keeps every joint as it was.)
 Breakdown by event (this table decides whenever another section refers to `hold`):
-- Sensor Missing (§4: the reflex touched a sensor with no value at least once in that round): `hold` applies to **the whole robot**. `keep` keeps all guard-approved commands (including those from the same round), `zero` sets every joint to 0. It does not count as a trap and does not stop the program
-- guard reject (§6): `hold` applies **only to the joint rejected in that round**. `keep` keeps the previous value, `zero` sets only that joint to 0. Rejects are counted; it is not a trap
-- trap (§9): stops the whole program and applies `hold` to **every joint**. `keep` holds the current pose, `zero` sets every joint to 0
+- Sensor Missing (§4: the reflex touched a sensor with no value at least once in that round): `hold` applies to **the whole robot**. `keep` keeps all guard-approved commands (including those from the same round), `zero` sets every joint without ratelimits to 0. It does not count as a trap and does not stop the program
+- guard reject (§6): `hold` applies **only to the joint rejected in that round**. `keep` keeps the previous value, `zero` sets only that joint to 0, and only if it has no ratelimits. Rejects are counted; it is not a trap
+- trap (§9): stops the whole program and applies `hold` to **every joint**. `keep` holds the current pose, `zero` sets every joint without ratelimits to 0
 - overrun (§5): in a `Session`, a late reflex round's commands are not released (D86): every joint keeps the last value that passed guard, HOLD(keep) also under `hold: zero`, except a joint in a rate unit, which is set to 0 or traps as section 5 says. In the one-shot paths an overrun does not change the motors. In both, an overrun is counted and 10 consecutive overruns trap (the trap row above). One overrun must never be read as a trap or as motors going to zero
 - `hold: keep` (default): the motors keep the latest command that **passed guard**, in the joint's own declared unit. No force is cut and nothing is dropped. For a joint declared in a rate unit (for example `rad/s`) that value is a speed, so keeping it keeps the joint moving: D86 sets such a joint to 0 on a late round, but a trap, a reject and a missing sensor under `keep` still keep its last speed (KNOWN_ISSUES)
   Used on: sensor Missing, guard reject, trap, overrun
   ("Stop" in HUN does not mean cutting to 0: a robot holding something will not drop it because of a safety mechanism)
 - `hold: zero`: sets the motors to 0 on the events above, **only for joints without `ratelimits`**. Joints with ratelimits keep their latest guard-approved value (D39: setting to 0 is also a motor command and must not bypass the ceiling). Only the robot can declare it; the default is keep
   - Compile error (D72): if a joint **without** `ratelimits` has limits that do not contain 0 (`lo > 0` or `hi < 0`, for example a gripper with `0.02m..0.08m`), `hold: zero` is a compile error that names the joint, because setting that joint to 0 would command it outside its own limits. A limit exactly at 0 (`0.0m..0.08m`) is allowed. A joint with `ratelimits` is not checked, because `hold: zero` keeps its last guard-approved value. To fix it, use `hold: keep`, or give the joint `ratelimits`. Widening the limits to take in 0 also compiles, but it loosens the guard for every command, so do it only when 0 really is a safe position for that joint
-- trap = the whole program loop stops, but every joint is in the state given by `hold` (keep = holds the pose / zero = goes to 0),
+- trap = the whole program loop stops, but every joint is in the state given by `hold` (keep = holds the pose / zero = joints without ratelimits go to 0),
   with the reason + line + accumulated rejects/overruns recorded. The motor list in HOLD evidence and in text mode always follows the declaration order in `joints:` (D35.7)
 
 ## 12. Current scope

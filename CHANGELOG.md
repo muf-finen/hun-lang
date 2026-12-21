@@ -5,6 +5,20 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ## [Unreleased]
 
+### Added
+- The pre-registration of the D3 hazard benchmark with outside authors
+  (`docs/D3_OUTSIDE_AUTHORS_PREREG.md`, D96) and its tooling in
+  `measure/hazard/d3/`: a third arm for the policy file of D95, author kits
+  with a check tool, counterbalanced assignment and a scorer for three arms.
+  The task set stays private until every author has finished.
+
+### Fixed
+- SPEC sections 4 and 11 said `hold: zero` sets every joint to 0; it sets
+  only joints without `ratelimits` (D39), which is what the engine does.
+  SPEC and AUTHOR_GUIDE also say that there is no `else if`, that negative
+  literals work, what the text in `ai("...")` is for, and fix two smaller
+  slips. No behaviour changed.
+
 ## [0.12.0] - 2026-12-20
 Alpha (0.x): interpreter and simulation evidence only; not hard real-time,
 not hardware safety. MINOR bump with breaking changes, each with a
