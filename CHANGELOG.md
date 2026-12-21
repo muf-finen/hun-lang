@@ -8,14 +8,15 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 ## [0.13.0] - 2026-12-21
 Alpha (0.x): interpreter and simulation evidence only; not hard real-time,
 not hardware safety. MINOR bump for a new CLI command, `hun-interp policy`
-(D97). The language, the engine, `SPEC.md` and the C ABI (`include/hun.h`)
-do not change. Of the 284 tracked `.hun` programs, run with default inputs
-and `--json`, none changes outcome kind or exit code between v0.12.0 and
-v0.13.0. The one change a user can see outside the new command: a program
-file named `policy` must now be run as `./policy` (see Added). The policy
-file adds deployment properties (one engine for every host language, no
-Python on the host, errors with the line in the policy file), not measured
-extra safety (D95, D97).
+(D97). The language, the engine and the C ABI (`include/hun.h`) do not
+change; `SPEC.md` has corrected and clearer wording only (see Fixed). Of the
+284 tracked `.hun` programs, run with default inputs and `--json`, none
+changes outcome kind or exit code between v0.12.0 and v0.13.0. The one
+change a user can see outside the new command: a program file named `policy`
+must now be run as `./policy` (see Added). The policy file adds deployment
+properties (one engine for every host language, no Python on the host,
+errors with the line in the policy file), not measured extra safety (D95,
+D97).
 
 ### Added
 - The pre-registration of the D3 hazard benchmark with outside authors
