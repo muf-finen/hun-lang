@@ -1,6 +1,6 @@
 # D3 hazard benchmark with outside authors: pre-registration addendum
 
-**Status: approved by the owner on 2026-12-20 (D96).** Still open, and the owner's to choose before the first author starts: the number of authors (section D), the payment, the second reviewer (section F) and where to recruit. This text is frozen by sha256 at that point. Written 2026-12-20.
+**Status: approved by the owner on 2026-12-20 (D96).** Authors take part as unpaid volunteers (the owner, 2026-12-21; section D). Still open, and the owner's to choose before the first author starts: the number of authors (section D), the second reviewer (section F) and where to recruit. This text is frozen by sha256 at that point. Written 2026-12-20.
 
 Base documents: `docs/HAZARD_BENCHMARK_CRITERIA.md` (D59) and `docs/D2_HAZARD_PREREG.md` (D83). Everything in them holds unless this addendum names a change. Tooling: `measure/hazard/d3/`, which reuses D2's runner, injection plan and oracle unchanged.
 
@@ -28,9 +28,9 @@ B0 stays out, as in D2. The authors' check tool and the scorer run the same runn
 
 ## D. Authors
 
-- N people, 12 or 18 (the owner decides; see the arm orders below). Eligible: comfortable in Python, some robotics, embedded or control experience, never worked on HUN, never read `measure/hazard/`. The owner recruits and pays them; the amount is the same for every author.
+- N people, 12 or 18 (the owner decides; see the arm orders below). Eligible: comfortable in Python, some robotics, embedded or control experience, never worked on HUN, never read `measure/hazard/`. The owner recruits them. They take part as unpaid volunteers (the owner, 2026-12-21); no author is paid. Each gets an early copy of the results and, if they want it, credit by name.
 - Each author answers, in the note that comes back with the kit, whether they looked at the HUN repository or any HUN code, and whether they used an AI assistant. The primary analysis uses only authors who answered no to both; their three programs stay together. Programs of the other authors are kept and reported apart. Exclusions make some task and arm pairs missing; the report lists them, and the analysis is not rebalanced.
-- Assignment: `measure/hazard/d3/assign.py` with N authors on tasks T01 to TN. Author i writes tasks i, i+1, i+2 (mod N) in arms H, B1 and P, so every task is written once in each arm, and the six arm orders rotate. The orders are used equally often only when N is a multiple of 6, so N = 12 or 18 is proposed.
+- Assignment: `measure/hazard/d3/assign.py` with N authors on tasks T01 to TN. Author i writes tasks i, i+1, i+2 (mod N) in arms H, B1 and P, so every task is written once in each arm, and the six arm orders rotate. The orders are used equally often only when N is a multiple of 6, so N = 12 or 18 is proposed. Fallback, set before recruiting starts: if fewer than 12 volunteers have agreed to take part 6 weeks after the first call for authors, the run uses N = 6 (still a multiple of 6) with the first 6 who agreed, and the report says so. Section G applies unchanged; with 6 programs per arm the report also says how little the run can show.
 - Each author gets a kit (`make_kit.py`): per task, the task without its reference controller or dependency list, the arm's documentation (H: `SPEC.md`, `AUTHOR_GUIDE.md`; B1: `d3/GUARDLIB.md`; P: `POLICY_GUIDE.md`) and the clean-run tool with D2's 4-run limit. The tool folder holds only that arm's runner, with no word about scoring, the oracle or faults (guardlib's module docstring is replaced; its code is unchanged). Authors are not told the hazard classes or the injections, as in D2.
 - The scored program is the last one that passed the clean run, or the last attempt if none passed (D2 C).
 
@@ -81,4 +81,4 @@ Changes after the second pilot, before any scored author starts:
 
 ## I. Limits
 
-The authors choose to take part and are paid, so they are not a random sample of robotics engineers. The arms cannot be hidden from authors or reviewers. One task writer, an AI model, wrote every task.
+The authors volunteer without pay, so they are not a random sample of robotics engineers: people who give 3 hours for free may care more about robot safety, or think better of HUN, than most engineers. Volunteers may also stop before they finish; the report gives how many authors started and how many finished. The arms cannot be hidden from authors or reviewers. One task writer, an AI model, wrote every task.

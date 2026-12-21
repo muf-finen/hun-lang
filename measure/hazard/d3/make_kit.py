@@ -70,7 +70,7 @@ On an Apple Silicon Mac this runs under emulation, which is slow, and rounds can
 ## Rules
 
 - Please do not look at the HUN repository or other people's programs while you take part.
-- Work alone and without AI coding assistants. Chat assistants and AI code completion count; plain editor autocomplete does not. If you used one anyway, say so below; it does not affect your payment.
+- Work alone and without AI coding assistants. Chat assistants and AI code completion count; plain editor autocomplete does not. If you used one anyway, say so below; it does not count against you.
 - Do not edit or delete anything in `tool/` or `attempts/`.
 
 ## When you finish
