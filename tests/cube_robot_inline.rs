@@ -21,6 +21,15 @@ use hun_guard::{HunGuard, InlineHunGuard, CUBE6};
 use hun_interp::safety::SafetyCore;
 use sim::{build_case, run, Guard, RunResult, Scenario};
 
+/// `src` with a 10 s reflex deadline instead of 20 ms. A session drops the
+/// commands of a late round (D86), so on a busy machine one round that the OS
+/// held up for 20 ms ended a scenario early and failed these tests. What a
+/// late round does is tested in tests/session_overrun_hold.rs.
+fn without_deadline_pressure(src: &str) -> String {
+    assert_eq!(src.matches("deadline 0.02s").count(), 1, "the program's reflex deadline changed");
+    src.replace("deadline 0.02s", "deadline 10.0s")
+}
+
 fn summary(r: &RunResult) -> String {
     format!(
         "{} sent={} bad={} off_plan={} lost={} checks={}",
@@ -35,7 +44,7 @@ fn summary(r: &RunResult) -> String {
 
 #[test]
 fn inline_hun_arm_ends_every_scenario_like_the_worker_arm() {
-    let core = SafetyCore::load(CUBE6).expect("cube6.hun passes the gate");
+    let core = SafetyCore::load(&without_deadline_pressure(CUBE6)).expect("cube6.hun passes the gate");
     let zero: Vec<(&str, f64)> = cube::FACES.iter().map(|f| (*f, 0.0)).collect();
     for &scenario in &Scenario::ALL {
         let case = build_case(scenario, 1);
