@@ -24,6 +24,17 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 - The README and the website show the missed target of the D2 hazard
   benchmark ahead of the other results.
 
+### Fixed
+- `scripts/mutation_smoke.py` and `scripts/evolution_loop.py` reported
+  `KILLED` for every mutation they could apply since `benches/` was added on 2026-12-18
+  (audit A-18): their scratch copy left that folder out, cargo could not
+  build it, and the failure was counted as a caught mutation. Both now copy
+  the whole repo, void the run when the unmutated copy does not pass, name
+  the test that caught each mutation, and count a kill only when that test
+  fails twice. Five patterns that no longer matched the source are updated.
+  Measured on 2026-12-22: 5/5 proposals and 20/25 mutations killed; the five
+  survivors are explained in `evolution/README.md`.
+
 ## [0.13.0] - 2026-12-21
 Alpha (0.x): interpreter and simulation evidence only; not hard real-time,
 not hardware safety. MINOR bump for a new CLI command, `hun-interp policy`

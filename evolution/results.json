@@ -1,5 +1,6 @@
 {
  "accept_if": "KILLED",
+ "baseline": "pass",
  "killed": [
   "hold_zero_trap",
   "hold_zero_reject",
@@ -9,26 +10,44 @@
  ],
  "survived": [],
  "mutation_broken": [],
+ "timeout": [],
  "verdicts": {
   "hold_zero_trap": {
    "verdict": "KILLED",
-   "accepted": true
+   "accepted": true,
+   "failing_tests": [
+    "rlib hun_interp: tests::hold_zero_keeps_ratelimited_joint_on_reject_trap_missing",
+    "rlib hun_interp: tests::hold_zero_zeroes_motor_on_trap"
+   ]
   },
   "hold_zero_reject": {
    "verdict": "KILLED",
-   "accepted": true
+   "accepted": true,
+   "failing_tests": [
+    "test text_mode_events: compiled_binary_prints_the_same_text",
+    "test text_mode_events: reject_run_prints_its_hold_lines"
+   ]
   },
   "d24_proposal_times_proposal": {
    "verdict": "KILLED",
-   "accepted": true
+   "accepted": true,
+   "failing_tests": [
+    "rlib hun_interp: tests::proposal_dimensionless_scale_keeps_origin"
+   ]
   },
   "d25_provider_bypass_untrusted": {
    "verdict": "KILLED",
-   "accepted": true
+   "accepted": true,
+   "failing_tests": [
+    "rlib hun_interp: tests::ai_provider_answers_through_proposal_path_only"
+   ]
   },
   "guard_finite_check": {
    "verdict": "KILLED",
-   "accepted": true
+   "accepted": true,
+   "failing_tests": [
+    "test safety_api_faults: api_campaign_moves_joints_only_to_guarded_proposals"
+   ]
   }
  }
 }

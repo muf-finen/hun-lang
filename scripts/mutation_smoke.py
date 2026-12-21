@@ -1,25 +1,30 @@
 #!/usr/bin/env python3
 """Mutation smoke for HUN checker/HIR safety gates (B16, measured).
 
-For each mutation: copy src/ + Cargo.toml to a scratch dir, apply ONE
-textual mutation that disables a safety check, run `cargo test --release`
-there. KILLED = at least one test fails (the suite bites). SURVIVED =
-all tests pass despite the broken gate (a real coverage hole).
+For each mutation: copy the repo to a scratch dir, apply ONE textual
+mutation that disables a safety check, run the release test suite there.
+KILLED = a test fails, twice in a row (the suite bites). SURVIVED = all
+tests pass despite the broken gate (a real coverage hole).
+MUTATION-BROKEN (does not compile) and TIMEOUT count as neither.
 
-Usage: .venv/Scripts/python.exe scripts/mutation_smoke.py [--only NAME]
-Scratch lives under the repo's tmp dir and is removed afterwards.
+The unmutated copy is measured as well. If it does not pass, or a pattern
+below no longer matches the source, the run is VOID and exits 2; otherwise
+the exit code is 0. mutation_common.py does the measuring.
+
+Usage: python scripts/mutation_smoke.py [--only NAME] [--jobs N]
+Scratch lives under tmp-probes/ (gitignored) and is removed afterwards.
 """
-import argparse, pathlib, shutil, subprocess, sys, tempfile
+import argparse, sys
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
-CARGO = str(pathlib.Path.home() / ".cargo" / "bin" / "cargo.exe")
+import mutation_common as mc
 
-# (name, file, old, new) — old must occur exactly once in the file.
+# (name, file, old, new[, n]) — old must occur exactly n times (default 1);
+# every occurrence is replaced.
 MUTATIONS = [
     # checker.rs gates
     ("chk_guard_unit", "src/checker.rs",
      'if *u != ju { return Err(ce(ln, format!("unit mismatch: value is {u:?} but joint \'{jt}\' is {ju:?}"))); }\n                        Ok(Ty::Guarded(jt.clone(), ju))',
-     'if false { return Err(ce(ln, format!("unit mismatch: value is {u:?} but joint \'{jt}\' is {ju:?}"))); }\n                        Ok(Ty::Guarded(jt.clone(), ju))'),
+     'if false { return Err(ce(ln, format!("unit mismatch: value is {u:?} but joint \'{jt}\' is {ju:?}"))); }\n                        Ok(Ty::Guarded(jt.clone(), ju))', 2),  # plain and proposal values
     ("chk_guard_untrusted", "src/checker.rs",
      'Ty::Untrusted(_, _) => Err(ce(ln, "guard cannot take Untrusted directly: use unwrap_untrusted first (SPEC §6)")),',
      'Ty::Untrusted(_, _) => Ok(Ty::Guarded(jt.clone(), ju)),'),
@@ -31,7 +36,7 @@ MUTATIONS = [
      'if false && old != t && old != Ty::Unknown && t != Ty::Unknown {'),
     ("chk_set_joint", "src/checker.rs",
      'if gj != *joint {',
-     'if false && gj != *joint {'),
+     'if false && gj != *joint {', 2),  # compile time and run time
     ("chk_return_type", "src/checker.rs",
      'if *want != Ty::Unknown && t != Ty::Unknown && *want != t {',
      'if false && *want != Ty::Unknown && t != Ty::Unknown && *want != t {'),
@@ -68,14 +73,14 @@ MUTATIONS = [
      'Expr::Var(j, _) => Ok(Val::B(self.guard_last_ok.get(j).copied().unwrap_or(false))),',
      'Expr::Var(j, _) => Ok(Val::B(!self.guard_last_ok.get(j).copied().unwrap_or(false))),'),
     ("chk_rate_limit_off", "src/checker.rs",
-     'if !x.is_finite() || x < lo || x > hi || rate_bad {',
-     'if !x.is_finite() || x < lo || x > hi {'),
+     'if !x.is_finite() || x < lo || x > hi || rate_bad || origin_bad || multi_bad {',
+     'if !x.is_finite() || x < lo || x > hi || origin_bad || multi_bad {'),
     ("chk_kg_div_off", "src/checker.rs",
      'else if a == "N" && b == "kg" { Ok(Ty::F64("m/s2".into())) }',
      'else if false && a == "N" && b == "kg" { Ok(Ty::F64("m/s2".into())) }'),
     ("chk_kg_mul_off", "src/checker.rs",
-     'else if (a == "kg" && b == "m/s2") || (a == "m/s2" && b == "kg") { Ok(Ty::F64("N".into())) }',
-     'else if false && ((a == "kg" && b == "m/s2") || (a == "m/s2" && b == "kg")) { Ok(Ty::F64("N".into())) }'),
+     'if (a == "kg" && b == "m/s2") || (a == "m/s2" && b == "kg") { return Ok("N".into()); }',
+     'if false && ((a == "kg" && b == "m/s2") || (a == "m/s2" && b == "kg")) { return Ok("N".into()); }'),
     ("chk_overruns_zero", "src/checker.rs",
      'Ok(Val::I(self.overruns.min(i32::MAX as u64) as i64))',
      'Ok(Val::I(0))'),
@@ -87,7 +92,7 @@ MUTATIONS = [
 # one run, so KILLED means the end-to-end pipeline test suite bites.
 DUAL = {
     "dual_set_joint": [
-        ("src/checker.rs", "if gj != *joint {", "if false && gj != *joint {"),
+        ("src/checker.rs", "if gj != *joint {", "if false && gj != *joint {", 2),
         ("src/hir.rs", "Some(gj) if gj == joint => v,", "Some(gj) if true => v,"),
     ],
     "dual_return_type": [
@@ -108,50 +113,28 @@ DUAL = {
     ],
 }
 
-def run_one(name, muts, scratch_root: pathlib.Path) -> str:
-    work = scratch_root / name
-    (work / "src").mkdir(parents=True)
-    for f in (ROOT / "src").glob("*.rs"):
-        shutil.copy2(f, work / "src" / f.name)
-    shutil.copy2(ROOT / "Cargo.toml", work / "Cargo.toml")
-    if (ROOT / "Cargo.lock").exists():
-        shutil.copy2(ROOT / "Cargo.lock", work / "Cargo.lock")
-    for d in ("examples", "safety-tests", "safety-tests-v2", "adversarial"):
-        src = ROOT / d
-        if src.exists():
-            shutil.copytree(src, work / d, ignore=shutil.ignore_patterns("__pycache__"))
-    for rel, old, new in muts:
-        target = work / rel
-        text = target.read_text(encoding="utf-8")
-        n = text.count(old)
-        assert n >= 1, f"{name}: pattern not found in {rel}"
-        target.write_text(text.replace(old, new), encoding="utf-8")
-    env = dict(**{k: v for k, v in __import__("os").environ.items() if k != "RUST_MIN_STACK"})
-    r = subprocess.run([CARGO, "test", "--release", "--quiet"], cwd=work,
-                       capture_output=True, text=True, timeout=600, env=env)
-    out = (r.stdout or "") + (r.stderr or "")
-    if r.returncode != 0:
-        # killed by failing tests (not by compile error of the mutation itself)
-        if "error[E" in out or "could not compile" in out:
-            return "MUTATION-BROKEN (compile)"
-        return "KILLED"
-    return "SURVIVED"
-
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--only", default=None)
+    ap.add_argument("--only", default=None, help="measure just this mutation (and the baseline)")
+    ap.add_argument("--jobs", type=int, default=2, help="how many mutated trees to measure at a time")
     args = ap.parse_args()
-    single = {m[0]: [(m[1], m[2], m[3])] for m in MUTATIONS}
-    single.update(DUAL)
-    muts = [(k, v) for k, v in single.items() if args.only is None or k == args.only]
-    results = {}
-    with tempfile.TemporaryDirectory(dir=str(ROOT / "tmp-probes"), prefix="mut-") as td:
-        for name, rels in muts:
-            verdict = run_one(name, rels, pathlib.Path(td))
-            results[name] = verdict
-            print(f"{name:22s} {verdict}", flush=True)
-    killed = sum(1 for v in results.values() if v == "KILLED")
-    print(f"mutation score: {killed}/{len(results)} killed (survivors: {[k for k,v in results.items() if v!='KILLED']})")
+    muts = {m[0]: [tuple(m[1:])] for m in MUTATIONS}
+    muts.update(DUAL)
+    if args.only is not None:
+        if args.only not in muts:
+            ap.error(f"no mutation named {args.only!r}")
+        muts = {args.only: muts[args.only]}
+
+    def show(name, verdict, why):
+        print(f"{name:22s} {verdict:16s} {why[0] if why else ''}", flush=True)
+
+    results = mc.run_all(muts, max(1, args.jobs), show)
+    if results is None:
+        return 2
+    by = {v: [k for k, r in results.items() if r[0] == v]
+          for v in (mc.KILLED, mc.SURVIVED, mc.BROKEN, mc.TIMEOUT)}
+    print(f"mutation score: {len(by[mc.KILLED])}/{len(results)} killed "
+          f"(survived: {by[mc.SURVIVED]}, broken: {by[mc.BROKEN]}, timeout: {by[mc.TIMEOUT]})")
     return 0
 
 if __name__ == "__main__":
