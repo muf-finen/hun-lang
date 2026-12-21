@@ -275,10 +275,11 @@ pub fn effect_violations(p: &HProgram) -> Vec<String> {
     for (i, (n, v, ru)) in p.ratelimits.iter().enumerate() {
         match p.joints.iter().find(|(j, _)| j == n) {
             None => struct_out.push(format!("ratelimit for unknown joint '{n}'")),
-            Some((_, ju)) if ru != ju && format!("{ju}/s") != *ru => {
-                struct_out.push(format!("ratelimit for '{n}': unit {ru:?} does not match joint unit {ju:?} (or {ju}/s)"));
+            Some((_, ju)) => {
+                if let Some(msg) = crate::checker::ratelimit_unit_violation(n, *v, ru, ju) {
+                    struct_out.push(msg);
+                }
             }
-            _ => {}
         }
         if !v.is_finite() || *v <= 0.0 {
             struct_out.push(format!("ratelimit for '{n}': must be > 0"));

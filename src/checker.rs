@@ -749,6 +749,33 @@ pub fn hold_zero_violation(joint: &str, lo: f64, hi: f64, unit: &str, ratelimite
     ))
 }
 
+/// D98: a `ratelimits` cap is written in the joint's own unit and is the
+/// most the joint may move in one control round (SPEC §6). Before D98 the
+/// joint's unit with `/s` after it was also accepted, so `a: 2.0rad/s`
+/// compiled and meant 2.0 rad per round, not per second (audit A-15).
+/// A cap with a time unit is now refused with advice on how to write it.
+/// Shared by the AST checker, the HIR gate and `transpile`, so all three
+/// give the same verdict and message. `None` when the unit is the joint's.
+pub fn ratelimit_unit_violation(joint: &str, cap: f64, cap_unit: &str, joint_unit: &str) -> Option<String> {
+    if cap_unit == joint_unit {
+        return None;
+    }
+    // The spellings of "the joint's unit per second": `rad` -> `rad/s`, and
+    // for a speed joint `m/s` -> `m/s2` (D29 writes (m/s)/s as m/s2).
+    let per_second = cap_unit == format!("{joint_unit}/s")
+        || (joint_unit.ends_with("/s") && cap_unit == format!("{joint_unit}2"));
+    if per_second {
+        // Show the number only when it is a valid cap; a bad number gets
+        // its own "must be > 0" error once the unit is fixed.
+        let shown = if cap.is_finite() && cap > 0.0 { cap.to_string() } else { "<cap>".to_string() };
+        Some(format!(
+            "ratelimit for '{joint}': {cap}{cap_unit} reads as a rate per second, but a ratelimits cap is how far the joint may move per round, in its own unit {joint_unit:?} (SPEC §6, D98). For a per-round cap write `{joint}: {shown}{joint_unit}`, and use `min_period:` to bound how often rounds run (the fastest the joint can then move is the cap divided by min_period)"
+        ))
+    } else {
+        Some(format!("ratelimit for '{joint}': unit {cap_unit:?} does not match joint unit {joint_unit:?}"))
+    }
+}
+
 /// D84: both bounds of a `limits` row must be finite. Before D84 only
 /// `lo < hi` was checked, so `-infrad..infrad` (or `1e309rad`, which the
 /// lexer reads as infinity) compiled and `guard` accepted every finite
@@ -826,7 +853,7 @@ pub fn check_program(prog: &Program) -> Result<(), CheckError> {
             Some(u) => u,
             None => return Err(CheckError(format!("ratelimit for unknown joint '{n}'"))),
         };
-        if ru != ju && format!("{ju}/s") != *ru { return Err(CheckError(format!("ratelimit for joint '{n}': unit {ru:?} does not match joint unit {ju:?} (or {ju}/s)"))); }
+        if let Some(msg) = ratelimit_unit_violation(n, *v, ru, ju) { return Err(CheckError(msg)); }
         if !v.is_finite() || *v <= 0.0 { return Err(CheckError(format!("ratelimit for '{n}': must be > 0"))); }
         if r.ratelimits.iter().filter(|(m, _, _)| m == n).count() > 1 { return Err(CheckError(format!("duplicate ratelimit for joint '{n}'"))); }
     }
@@ -968,6 +995,12 @@ pub struct Interp<'a> {
     // unwrapped proposal; absent = ordinary). A readback of that value
     // is typed F64P(unit, origin) at compile time, so provenance sticks.
     motor_origin: HashMap<String, String>,
+    // D99: the motors and their AI origins as they were released before
+    // the current round started (taken in anchor_rates, at the start of
+    // `main` and of every round). A trap puts the motors back to this
+    // before it applies `hold`, so a trapping round releases none of its
+    // new commands. None until the first round starts.
+    released: Option<(HashMap<String, f64>, HashMap<String, String>)>,
     // D38 B1b: (origin joint, value bits) of FJ readback/unwrapped values
     // that have already commanded via guard. Re-guarding the same FJ
     // value copy a second time (env reuse) must reject: one AI proposal
@@ -1113,6 +1146,11 @@ impl<'a> Interp<'a> {
                 cannot_stop = Some(format!("reflex overrun: joint '{n}' is in {u} and cannot be set to 0 within {why}, so its speed would be repeated (D86)"));
             }
         }
+        // D99: the state HUN just left is what a trap in this round (the
+        // 10-in-a-row trap, or the one just below) keeps; the round's own
+        // commands are already gone, and a speed joint stopped here must
+        // stay stopped.
+        self.released = Some((self.motors.clone(), self.motor_origin.clone()));
         let line = if stopped.is_empty() {
             "HOLD(keep) (reflex overrun)".to_string()
         } else {
@@ -1166,7 +1204,7 @@ impl<'a> Interp<'a> {
 
     pub fn new(robot: &'a Robot) -> Self {
         Interp { robot, out: Vec::new(), out_bytes: 0, rejects: 0, overruns: 0, think_overruns: 0, reflex_overruns: 0, deadline_miss: Vec::new(), drop_late_reflex: false, reflex_overrun_streak: 0, proposals: HashMap::new(),
-                 motors: HashMap::new(), rate_anchor: HashMap::new(), rate_travel: HashMap::new(), motor_origin: HashMap::new(), spent_fj: std::collections::HashSet::new(), consumed_untrusted: std::collections::HashSet::new(), fj_seq: 0, fj_round_base: 0, guard_last_ok: HashMap::new(), reject_reasons: Vec::new(), commanded_this_round: std::collections::HashMap::new(), sensors: HashMap::new(), ai_provider: None, alive: true, trap_msg: None, hold_log: Vec::new(), rounds: 0, call_depth: 0, ret_val: None, fuel: MAX_FUEL, sensor_missing_this_round: false, joint_events: HashMap::new() }
+                 motors: HashMap::new(), rate_anchor: HashMap::new(), rate_travel: HashMap::new(), motor_origin: HashMap::new(), released: None, spent_fj: std::collections::HashSet::new(), consumed_untrusted: std::collections::HashSet::new(), fj_seq: 0, fj_round_base: 0, guard_last_ok: HashMap::new(), reject_reasons: Vec::new(), commanded_this_round: std::collections::HashMap::new(), sensors: HashMap::new(), ai_provider: None, alive: true, trap_msg: None, hold_log: Vec::new(), rounds: 0, call_depth: 0, ret_val: None, fuel: MAX_FUEL, sensor_missing_this_round: false, joint_events: HashMap::new() }
     }
 
     /// Spend one unit of deterministic budget; trap+HOLD when exhausted.
@@ -1201,6 +1239,14 @@ impl<'a> Interp<'a> {
 
     fn trap(&mut self, msg: String) {
         if self.alive {
+            // D99: a round that traps releases none of its new commands.
+            // Every joint goes back to the value released before the round
+            // started (the same principle as D86 for a late round); the
+            // robot's `hold` then applies to that state.
+            if let Some((motors, origin)) = &self.released {
+                self.motors = motors.clone();
+                self.motor_origin = origin.clone();
+            }
             // HOLD evidence (SPEC §11): honor `hold: zero` — zero every motor
             // on trap; `keep` leaves the last guarded value in place.
             if self.robot.hold_zero {
@@ -1244,6 +1290,8 @@ impl<'a> Interp<'a> {
                 self.rate_anchor.insert(n.clone(), *v);
             }
         }
+        // D99: what was released before this round, for a trap to go back to.
+        self.released = Some((self.motors.clone(), self.motor_origin.clone()));
     }
 
     pub fn run_main(&mut self) {

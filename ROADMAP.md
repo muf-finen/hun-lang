@@ -7,7 +7,7 @@ Do not skip a milestone that has not met its exit criteria. The order may change
 
 ## Current status
 
-**v0.13.0 (2026-12-21)** ships the policy file's product form, `hun-interp policy check` and `policy compile` (D97, chosen by the owner 2026-12-21), a Rust port of the prototype in `measure/policy/` that writes the same bytes. It also ships `docs/QUICKSTART.md` with Python and C++ examples (#59, #60) and the pre-registration and tooling of the D3 hazard benchmark with outside authors (D96), who take part as unpaid volunteers. The language, the engine and the C ABI do not change. The policy file adds deployment properties, not measured extra safety (D95). Open: A-15 and A-17 (`KNOWN_ISSUES.md`). Growing the language stays paused; M6 has no code.
+**v0.13.0 (2026-12-21)** ships the policy file's product form, `hun-interp policy check` and `policy compile` (D97, chosen by the owner 2026-12-21), a Rust port of the prototype in `measure/policy/` that writes the same bytes. It also ships `docs/QUICKSTART.md` with Python and C++ examples (#59, #60) and the pre-registration and tooling of the D3 hazard benchmark with outside authors (D96), who take part as unpaid volunteers. The language, the engine and the C ABI do not change. The policy file adds deployment properties, not measured extra safety (D95). Open at release: A-15 and A-17, fixed on main for the next release (D98, D99). Growing the language stays paused; M6 has no code.
 
 <details>
 <summary>Status at earlier releases (v0.12.0, v0.11.0, v0.10.0)</summary>
@@ -64,7 +64,7 @@ Baseline: main 231f961 (v0.7.0) passed the full gate on Linux (cargo test 80+1+1
     | 8 | #62 Research notes on HUN's edge | 3 | Partly done in draft #77 (`docs/audit/PRODUCT_STRATEGY.md`: positioning, where the external review is right and wrong). The sustainability question is not answered | The owner first decides where audit documents live (#77) and anything on licence or money. Then a short note that answers the three questions using the #53 results |
 
 18. **Overrun limit from the FTTI** (TODO from D86): the trap after 10 consecutive reflex misses is fixed. Let a robot set its limit of consecutive misses from its fault-tolerant time interval, and decide what `hold: keep` does for a rate-unit joint on a trap, a reject or a missing sensor (KNOWN_ISSUES). Needs an owner decision
-19. **A-15 and A-17 need owner decisions** (`KNOWN_ISSUES.md`): whether a `ratelimits` row may carry a time unit such as `rad/s`, and whether a trapping round's commands stand (SPEC section 11)
+19. ~~**A-15 and A-17 need owner decisions** (`KNOWN_ISSUES.md`): whether a `ratelimits` row may carry a time unit such as `rad/s`, and whether a trapping round's commands stand (SPEC section 11)~~ Decided by the owner 2026-12-22 and fixed on main for the next release: a cap with a time unit is a compile error (D98), and a round that traps releases none of its new commands (D99)
 
 ## Milestones
 
