@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="t">
   <title id="t">HUN mark</title>
-  <!-- Two rails joined only by a valve: nothing crosses from one side to the other except through guard(). -->
-  <rect x="9" y="8" width="9" height="48" rx="1.5" fill="#E6EBF1"/>
-  <rect x="46" y="8" width="9" height="48" rx="1.5" fill="#E6EBF1"/>
-  <path d="M18 23 L32 32 L18 41 Z M46 23 L32 32 L46 41 Z" fill="#3FD6E8"/>
-  <path d="M32 32 V19 M27 19 H37" stroke="#3FD6E8" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+  <!-- An H whose crossbar is a valve: an untrusted value (yellow) comes in, a guarded value (blue) goes out, and there is no other way across. -->
+  <style>.s{fill:#17191C}@media (prefers-color-scheme:dark){.s{fill:#F2F4F5}}</style>
+  <path class="s" d="M7 8 H18 V56 H7 Z M46 8 H57 V56 H46 Z"/>
+  <path d="M18 19 L32 32 L18 45 Z" fill="#FFC400"/>
+  <path d="M46 19 L32 32 L46 45 Z" fill="#1C7ED6"/>
 </svg>

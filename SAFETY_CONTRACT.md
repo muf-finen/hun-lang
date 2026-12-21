@@ -1,6 +1,8 @@
-# SAFETY_CONTRACT — HUN (what is guaranteed, and what is not)
+# HUN safety contract: what is guaranteed, and what is not
 
 Checked against v0.13.0. The typed Rust API (D61) and the ROS 2 bridge (D62) wrap `Session`, so the `Session` rows apply to them; S16 covers the API's own input rules.
+
+[Guaranteed properties](#guaranteed-properties-each-has-a-test) · [Not guaranteed](#not-guaranteed-explicit-non-guarantees) · [How to verify](#how-to-verify-this-contract) · [All documents](docs/README.md)
 
 HUN is a safety-first language for robot/AI brains (Rust interpreter, std
 only). This contract lists **only properties that have a named test**.

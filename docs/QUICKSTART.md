@@ -1,5 +1,7 @@
 # Quickstart: block an unsafe AI command in 10 minutes
 
+[All documents](README.md)
+
 You have an AI model that proposes joint targets, and you want a fixed set of rules between it and the motors. In this guide you write those rules in a TOML file, the **policy**. The `hun-interp` tool checks the file, and HUN's engine checks every target against it. You do not need to learn the HUN language.
 
 ```text

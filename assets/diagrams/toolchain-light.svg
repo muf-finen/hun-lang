@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 416" role="img" aria-labelledby="t d">
+  <title id="t">Toolchain: nothing runs until the checks pass</title>
+  <desc id="d">A .hun file goes through the lexer, the parser, the unit and provenance checker and the HIR gate, which checks effects and AI value flow. A failure in any of them is a COMPILE_ERROR with exit code 2 and the program never runs. The checked HIR then runs in the interpreter (command line, Rust library, C ABI), or --compile turns it into standalone Rust that rustc builds. A run ends OK 0, REJECT 3 or TRAP 4.</desc>
+  <style>
+    text{font-family:-apple-system,'Segoe UI','Helvetica Neue',Arial,sans-serif}
+    .m{font-family:ui-monospace,SFMono-Regular,'Cascadia Mono',Consolas,Menlo,monospace}
+  </style>
+  <rect x="0" y="0" width="150" height="96" fill="#F0F2F3"/><text x="16" y="34" font-size="18" font-weight="700" class="m" fill="#17191C">file.hun</text><text x="16" y="60" font-size="16" fill="#4A5157">source</text>
+  <rect x="200" y="0" width="150" height="96" fill="#F0F2F3"/><text x="216" y="34" font-size="18" font-weight="700" class="m" fill="#17191C">lexer</text><text x="216" y="60" font-size="16" fill="#4A5157">tokens</text>
+  <rect x="400" y="0" width="150" height="96" fill="#F0F2F3"/><text x="416" y="34" font-size="18" font-weight="700" class="m" fill="#17191C">parser</text><text x="416" y="60" font-size="16" fill="#4A5157">syntax tree</text>
+  <rect x="600" y="0" width="190" height="96" fill="#F0F2F3"/><text x="616" y="34" font-size="18" font-weight="700" class="m" fill="#17191C">checker</text><text x="616" y="60" font-size="16" fill="#4A5157">units and</text>
+  <text x="616" y="82" font-size="16" fill="#4A5157">provenance</text>
+  <rect x="840" y="0" width="190" height="96" fill="#F0F2F3"/><text x="856" y="34" font-size="18" font-weight="700" class="m" fill="#17191C">HIR gate</text><text x="856" y="60" font-size="16" fill="#4A5157">effects and</text>
+  <text x="856" y="82" font-size="16" fill="#4A5157">AI value flow</text>
+  <path d="M154 48 H182" stroke="#17191C" stroke-width="3"/><path d="M180 39 L196 48 L180 57 Z" fill="#17191C"/><path d="M354 48 H382" stroke="#17191C" stroke-width="3"/><path d="M380 39 L396 48 L380 57 Z" fill="#17191C"/><path d="M554 48 H582" stroke="#17191C" stroke-width="3"/><path d="M580 39 L596 48 L580 57 Z" fill="#17191C"/><path d="M794 48 H822" stroke="#17191C" stroke-width="3"/><path d="M820 39 L836 48 L820 57 Z" fill="#17191C"/>
+  <path d="M275 96 V122 H935 V96 M475 96 V122 M695 96 V122 M275 122 V146" stroke="#C3202B" stroke-width="3" fill="none"/><path d="M265 142 L275 158 L285 142 Z" fill="#C3202B"/>
+  <g transform="translate(259 162) scale(1)"><path d="M9.4 0 H22.6 L32 9.4 V22.6 L22.6 32 H9.4 L0 22.6 V9.4 Z" fill="#C3202B"/><path d="M10 10 L22 22 M22 10 L10 22" stroke="#FFFFFF" stroke-width="3.6" fill="none"/></g><text x="306" y="184" font-size="18" font-weight="700" fill="#B3151F">COMPILE_ERROR, exit 2.</text><text x="516" y="184" font-size="17" fill="#4A5157">The program never runs, on either path.</text>
+  <path d="M1030 48 H1100 V226 H140 V250 M700 226 V250" stroke="#0B62B0" stroke-width="4" fill="none"/>
+  <path d="M129 246 L140 264 L151 246 Z M689 246 L700 264 L711 246 Z" fill="#0B62B0"/><text x="1112" y="54" font-size="16" font-weight="700" fill="#0B5CA6">passed</text>
+  <rect x="0" y="266" width="520" height="84" fill="#F0F2F3"/><text x="18" y="299" font-size="18" font-weight="700" fill="#17191C">Interpreter</text><text x="18" y="326" font-size="16" fill="#4A5157">command line, Rust library, C ABI</text>
+  <rect x="560" y="266" width="640" height="84" fill="#F0F2F3"/><text x="578" y="299" font-size="18" font-weight="700" fill="#17191C">Transpiler (experimental)</text><text x="578" y="326" font-size="16" fill="#4A5157"><tspan class="m" fill="#17191C">--compile</tspan> writes Rust and rustc builds it; tested against the interpreter</text>
+  <text x="0" y="398" font-size="17" font-weight="700" fill="#17191C">A run ends with</text>
+  <g transform="translate(148 380) scale(0.75)"><circle cx="16" cy="16" r="16" fill="#0B62B0"/><path d="M8.5 16.5 L14 22 L24 10.5" stroke="#FFFFFF" stroke-width="3.6" fill="none"/></g><text x="180" y="398" font-size="17" fill="#17191C">OK, exit 0</text>
+  <g transform="translate(290 380) scale(0.75)"><path d="M9.4 0 H22.6 L32 9.4 V22.6 L22.6 32 H9.4 L0 22.6 V9.4 Z" fill="#C3202B"/><path d="M10 10 L22 22 M22 10 L10 22" stroke="#FFFFFF" stroke-width="3.6" fill="none"/></g><text x="322" y="398" font-size="17" fill="#17191C">REJECT, exit 3: a guard refused a value; HOLD applies</text>
+  <g transform="translate(764 380) scale(0.75)"><path d="M9.4 0 H22.6 L32 9.4 V22.6 L22.6 32 H9.4 L0 22.6 V9.4 Z" fill="#C3202B"/><path d="M10 10 L22 22 M22 10 L10 22" stroke="#FFFFFF" stroke-width="3.6" fill="none"/></g><text x="796" y="398" font-size="17" fill="#17191C">TRAP, exit 4: a run-time fault; HOLD applies</text>
+</svg>

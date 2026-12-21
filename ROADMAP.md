@@ -1,9 +1,16 @@
-# ROADMAP — HUN
+# HUN roadmap
 
 Updated 2026-12-21 (v0.13.0). This file is the only place that sets the work order.
 Do not skip a milestone that has not met its exit criteria. The order may change when the reason is recorded in `DECISIONS.md`.
 
-**Current status (v0.13.0, 2026-12-21):** v0.13.0 ships the policy file's product form, `hun-interp policy check` and `policy compile` (D97, chosen by the owner 2026-12-21), a Rust port of the prototype in `measure/policy/` that writes the same bytes. It also ships `docs/QUICKSTART.md` with Python and C++ examples (#59, #60) and the pre-registration and tooling of the D3 hazard benchmark with outside authors (D96), who take part as unpaid volunteers. The language, the engine and the C ABI do not change. The policy file adds deployment properties, not measured extra safety (D95). Open: A-15 and A-17 (`KNOWN_ISSUES.md`). Growing the language stays paused; M6 has no code.
+[Current status](#current-status) · [Next](#next-ordered-by-risk) · [Milestones](#milestones) · [Proposal appendix](#proposal-appendix-cognitive-stage-ah-mapping-table-not-a-parallel-work-order) · [All documents](docs/README.md)
+
+## Current status
+
+**v0.13.0 (2026-12-21)** ships the policy file's product form, `hun-interp policy check` and `policy compile` (D97, chosen by the owner 2026-12-21), a Rust port of the prototype in `measure/policy/` that writes the same bytes. It also ships `docs/QUICKSTART.md` with Python and C++ examples (#59, #60) and the pre-registration and tooling of the D3 hazard benchmark with outside authors (D96), who take part as unpaid volunteers. The language, the engine and the C ABI do not change. The policy file adds deployment properties, not measured extra safety (D95). Open: A-15 and A-17 (`KNOWN_ISSUES.md`). Growing the language stays paused; M6 has no code.
+
+<details>
+<summary>Status at earlier releases (v0.12.0, v0.11.0, v0.10.0)</summary>
 
 **Status at v0.12.0 (2026-12-20):** v0.12.0 ships the fixes from the two audits of v0.11.0, each approved by the owner: D84 (finite limits), D85 (strict host inputs), D86 (a late reflex round in a `Session` releases none of its commands), D87 to D93 and D94 (`--compile` traps on the 10-overrun streak), with H-07, H-08, H-11, H-12, H-15, H-17 and H-19. The D2 run of the hazard benchmark (D83, PR #116) cut dangerous commands by 28% against Python + guardlib (RU 0.281), below the owner's 50% stop rule; the owner accepted the result and chose to pivot toward a library or a policy DSL. The pivot's first form is a policy file enforced by HUN's unchanged engine (D95); its product form is a CLI command, `hun-interp policy check` and `policy compile` (D97, chosen by the owner 2026-12-21, released in v0.13.0), ported from the prototype in `measure/policy/`. The D2 authors were AI models only (120 programs), so the next benchmark needs outside engineers as authors. Open from the 2026-12-19 audit: A-15 and A-17 (`KNOWN_ISSUES.md`). Growing the language stays paused; M6 has no code.
 
@@ -12,6 +19,8 @@ Do not skip a milestone that has not met its exit criteria. The order may change
 **Status at v0.10.0 (2026-12-18):** the owner chose "integration first" on 2026-12-18 (D61). Growing the language is paused. v0.10.0 closes the P0 list from the independent audit of v0.9.0 (PR #77) and the three changes it led to, each approved by the owner: `min_period:` so HUN times session steps itself (D67), a bounded record of spent AI values (D68) and a per-joint outcome in `StepReport` (D69). It also fixes an S5 bug found in review, where an AI value could drive another joint after a second `guard`. M6 has no code and stays paused.
 
 The earlier status paragraph (v0.6.2) is in the git history of this file.
+
+</details>
 
 ## Next (ordered by risk)
 

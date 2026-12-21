@@ -1,5 +1,7 @@
 # HUN against hand-written Rust and Python guards (issue #53)
 
+[All documents](README.md)
+
 Issue #53 asks how HUN compares with a guard a team writes by hand, on
 correctness, latency, memory, lines of code and bugs caught. The cube robot
 demo (`examples/cube_robot`) already compares HUN with a hand-written Rust

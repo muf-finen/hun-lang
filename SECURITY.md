@@ -1,4 +1,6 @@
-# Security Policy
+# Security policy
+
+[Reporting](#reporting) · [What counts](#what-counts-as-a-security-issue-here) · [Supported versions](#supported-versions) · [All documents](docs/README.md)
 
 HUN is a safety-first language for robot control. A bug that lets an
 unguarded value reach a motor is a **safety bug**, treated more seriously
@@ -25,8 +27,8 @@ than any crash.
   (`include/hun.h`), or a command that the ROS 2 bridge passes on without
   a guard.
 
-Gaps already listed in `KNOWN_ISSUES.md` and the non-guarantees in
-`SAFETY_CONTRACT.md` are known; a new way to exploit one is still welcome.
+Gaps already listed in [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md) and the non-guarantees in
+[`SAFETY_CONTRACT.md`](SAFETY_CONTRACT.md) are known; a new way to exploit one is still welcome.
 
 ## Supported versions
 

@@ -1,5 +1,7 @@
 # Fault injection (issue #55)
 
+[All documents](README.md)
+
 `tests/fault_injection.rs` feeds a running HUN session the faults a robot
 host actually produces and checks that HUN fails closed the way
 `SAFETY_CONTRACT.md` says. It runs with the rest of the tests

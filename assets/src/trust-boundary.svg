@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 456" role="img" aria-labelledby="t d">
+  <title id="t">The trust boundary: the only path from an AI value to a motor</title>
+  <desc id="d">ai() answers through the host's AiProvider. propose j = ai() in think gives an Untrusted value or Missing. present() is required before the value can be read, in reflex. unwrap_untrusted() keeps the value bound to joint j and can be used once. guard(x, j) checks at run time that the value is finite, has the right unit, is within limits and within the rate cap. Then set j commands that motor. A failed guard is a REJECT, exit 3, and HOLD applies. Any other route to set j is a COMPILE_ERROR, exit 2, and the program never runs.</desc>
+  <style>
+    text{font-family:-apple-system,'Segoe UI','Helvetica Neue',Arial,sans-serif}
+    .m{font-family:ui-monospace,SFMono-Regular,'Cascadia Mono',Consolas,Menlo,monospace}
+  </style>
+  <rect x="0" y="0" width="760" height="44" fill="{{yellow}}"/><text x="18" y="29" font-size="18" font-weight="600" fill="{{on-yellow}}">Untrusted: an AI value, bound to the joint it was proposed for</text>
+  <rect x="980" y="0" width="220" height="44" fill="{{blue}}"/><text x="998" y="29" font-size="18" font-weight="600" fill="{{on-blue}}">Guarded</text><text x="870" y="29" font-size="16" text-anchor="middle" fill="{{ink-2}}">Checked on every command</text>
+  <rect x="0" y="44" width="760" height="170" fill="{{yellow-wash}}"/><rect x="980" y="44" width="220" height="170" fill="{{blue-wash}}"/>
+  <text x="18" y="98" font-size="18" font-weight="700" class="m" fill="{{ink}}">ai("...")</text><text x="18" y="126" font-size="16" fill="{{ink-2}}">answered by the</text>
+  <text x="18" y="148" font-size="16" fill="{{ink-2}}">host's AiProvider</text>
+  <text x="190" y="98" font-size="18" font-weight="700" class="m" fill="{{ink}}">propose j</text><text x="190" y="126" font-size="16" fill="{{ink-2}}">in think only:</text>
+  <text x="190" y="148" font-size="16" fill="{{ink-2}}">value or Missing</text>
+  <text x="366" y="98" font-size="18" font-weight="700" class="m" fill="{{ink}}">present()</text><text x="366" y="126" font-size="16" fill="{{ink-2}}">in reflex, before</text>
+  <text x="366" y="148" font-size="16" fill="{{ink-2}}">any read</text>
+  <text x="540" y="98" font-size="18" font-weight="700" class="m" fill="{{ink}}">unwrap_untrusted()</text><text x="540" y="126" font-size="16" fill="{{ink-2}}">stays bound to j,</text>
+  <text x="540" y="148" font-size="16" fill="{{ink-2}}">usable once</text>
+  <text x="998" y="98" font-size="18" font-weight="700" class="m" fill="{{ink}}">set j</text><text x="998" y="126" font-size="16" fill="{{ink-2}}">one motor command,</text>
+  <text x="998" y="148" font-size="16" fill="{{ink-2}}">for joint j only</text>
+  <path d="M18 184 H800" stroke="{{yellow}}" stroke-width="5" stroke-dasharray="14 8"/>
+  <path d="M940 184 H1168" stroke="{{blue-line}}" stroke-width="5"/><path d="M1164 173 L1184 184 L1164 195 Z" fill="{{blue-line}}"/>
+  <g fill="{{bg}}" stroke="{{ink}}" stroke-width="3"><circle cx="25" cy="184" r="6"/><circle cx="197" cy="184" r="6"/><circle cx="373" cy="184" r="6"/><circle cx="547" cy="184" r="6"/></g>
+  <text x="870" y="98" font-size="20" font-weight="700" class="m" text-anchor="middle" fill="{{ink}}">guard(x, j)</text>
+  <path d="M870 184 V250" stroke="{{ink}}" stroke-width="2"/>
+  <path d="M800 146 L870 184 L800 222 Z" fill="{{yellow}}"/><path d="M940 146 L870 184 L940 222 Z" fill="{{blue}}"/>
+  <path d="M690 250 H1050 V294 H690 Z M768 250 V294 M838 250 V294 M930 250 V294" fill="{{bg}}" stroke="{{ink}}" stroke-width="2"/>
+  <text x="729" y="278" font-size="17" text-anchor="middle" fill="{{ink}}">finite</text><text x="803" y="278" font-size="17" text-anchor="middle" fill="{{ink}}">unit</text><text x="884" y="278" font-size="17" text-anchor="middle" fill="{{ink}}">limits</text><text x="990" y="278" font-size="17" text-anchor="middle" fill="{{ink}}">rate cap</text>
+  <text x="0" y="258" font-size="17" fill="{{ink-2}}">The compiler checks every step up to the guard.</text>
+  <text x="0" y="282" font-size="17" fill="{{ink-2}}">guard() then checks the value itself, on every command.</text>
+  <text x="0" y="306" font-size="17" fill="{{ink-2}}">A wrong unit is normally caught earlier, as a compile error.</text>
+  <path d="M870 295 V336" stroke="{{red-line}}" stroke-width="5"/><path d="M859 332 L870 350 L881 332 Z" fill="{{red-line}}"/>
+  <rect x="0" y="352" width="660" height="104" fill="{{panel}}"/><g transform="translate(18 370) scale(1)"><path d="M9.4 0 H22.6 L32 9.4 V22.6 L22.6 32 H9.4 L0 22.6 V9.4 Z" fill="{{red}}"/><path d="M10 10 L22 22 M22 10 L10 22" stroke="{{on-red}}" stroke-width="3.6" fill="none"/></g><text x="64" y="393" font-size="19" font-weight="700" fill="{{red-ink}}">COMPILE_ERROR, exit 2</text>
+  <text x="64" y="420" font-size="16" fill="{{ink-2}}">Any other route to a motor, such as <tspan class="m" fill="{{ink}}">set j = ai("...")</tspan>, or</text>
+  <text x="64" y="442" font-size="16" fill="{{ink-2}}">guarding the value for another joint. The program never runs.</text>
+  <rect x="690" y="352" width="510" height="104" fill="{{panel}}"/><g transform="translate(708 370) scale(1)"><path d="M9.4 0 H22.6 L32 9.4 V22.6 L22.6 32 H9.4 L0 22.6 V9.4 Z" fill="{{red}}"/><path d="M10 10 L22 22 M22 10 L10 22" stroke="{{on-red}}" stroke-width="3.6" fill="none"/></g><text x="754" y="393" font-size="19" font-weight="700" fill="{{red-ink}}">REJECT, exit 3</text>
+  <text x="754" y="420" font-size="16" fill="{{ink-2}}">The command is skipped and counted, and HOLD</text>
+  <text x="754" y="442" font-size="16" fill="{{ink-2}}">applies. By default a joint keeps its last guarded value.</text>
+</svg>
