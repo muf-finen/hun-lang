@@ -1,8 +1,8 @@
 # HUN known issues
 
-Updated 2026-12-21 (v0.13.0). Open items only. For closed items see `CHANGELOG.md`; what v0.12.0 closed is in its 0.12.0 section. v0.13.0 closes no item.
+Updated 2026-12-22 (v0.13.0). Open items only. For closed items see `CHANGELOG.md`; what v0.12.0 closed is in its 0.12.0 section. v0.13.0 closes no item.
 
-[Safety](#safety) · [Performance and memory](#performance-and-memory) · [Language limits](#language-limits) · [Demo](#demo) · [ROS 2 integration](#ros-2-integration) · [All documents](docs/README.md)
+[Safety](#safety) · [Performance and memory](#performance-and-memory) · [Language limits](#language-limits) · [Demo](#demo) · [ROS 2 integration](#ros-2-integration) · [Test tooling](#test-tooling) · [All documents](docs/README.md)
 
 ## Safety
 - (K-01 closed 2026-12-13, see `CHANGELOG.md`: `hold: zero` really sets the motor to 0 on a reject, and all motors on a trap; `keep` keeps the previous value.)
@@ -46,3 +46,6 @@ Updated 2026-12-21 (v0.13.0). Open items only. For closed items see `CHANGELOG.m
 - The audit log is flushed to the operating system on every record but not synced to disk, so a power cut can lose the last records. It has no rotation (about 0.8 KB per step, 3.3 GB a day at 50 Hz): start a new file by restarting the bridge with another path. Its SHA-256 chain shows edited and removed lines inside a session, but not the removal of a session's last records or of whole sessions: what is left still chains. `--replay` names every session with no `close` record as incomplete and still exits 0 for that alone, because a host that ends without `close` leaves the same picture. A session removed whole leaves no trace. Whoever can write the file can rewrite the whole chain. The `source` label is the host's claim.
 - With `--audit-log`, a full disk or any failed write stops the bridge, and the robot gets no new commands until it is restarted.
 - The demo program `arm3.hun` checks only that each sensor is present, not that it agrees with the last command, so a sensor far from the commanded position does not stop a move.
+
+## Test tooling
+- `scripts/mutation_smoke.py` and `scripts/evolution_loop.py` report `KILLED` for every mutation, even with no mutation applied (audit A-18). Their scratch copy leaves out `benches/`, so cargo cannot read `Cargo.toml` (`can't find hun_bench bench`) and the script counts that failure as a caught mutation. Checked on 2026-12-22 by running `cargo test` in both layouts with no mutation. Do not quote a mutation score from either script until this is fixed. CI does not run them.
