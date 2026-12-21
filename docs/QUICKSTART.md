@@ -10,7 +10,7 @@ Everything here is a simulation. The "AI" is a short script of targets, some of 
 
 ## What you need
 
-- Git and [Rust](https://rustup.rs) (stable)
+- Git and [Rust](https://rustup.rs) 1.100.1 or later. If you already have Rust, run `rustup update` first: an older version stops the build
 - Python 3.11 or later. The examples use only its standard library
 - For step 4 only: a C++17 compiler
 

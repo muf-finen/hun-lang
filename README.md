@@ -102,7 +102,7 @@ General-purpose languages do not check for the mistakes below, and each one can 
 
 ## Quick start
 
-You need [Rust](https://rustup.rs) (stable). The crate has no dependencies.
+You need [Rust](https://rustup.rs) 1.100.1 or later (`Cargo.toml` sets `rust-version`; run `rustup update` if yours is older). The crate has no dependencies.
 
 ```bash
 git clone https://github.com/muf-finen/hun-lang.git
@@ -204,7 +204,7 @@ The demo is a simulation. The friction grasp is sensitive to its parameters (see
 
 ### Reproduce the safety suites
 
-From a fresh clone, with Rust stable, Python 3.11 or later and, on Linux and macOS, a C++ compiler on `PATH`:
+From a fresh clone, with Rust 1.100.1 or later, Python 3.11 or later and, on Linux and macOS, a C++ compiler on `PATH`:
 
 ```bash
 # Linux: the full project gate (cargo test, release build, both suites).
