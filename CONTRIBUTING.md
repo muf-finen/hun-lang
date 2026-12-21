@@ -1,5 +1,7 @@
 # Contributing to HUN
 
+[Ground rules](#ground-rules) · [Workflow](#workflow) · [Before you start](#before-you-start) · [License of contributions](#license-of-contributions) · [All documents](docs/README.md)
+
 Thanks for stopping by. HUN is alpha and simulation-only. It has an
 interpreter, a `.hun → Rust` transpiler, a typed Rust safety API, a C ABI
 and an experimental ROS 2 bridge. Growing the language is paused
@@ -71,11 +73,16 @@ Open an issue before a large change. Small fixes and new test cases are
 welcome as they are. Fill in the pull request template, including the
 commands you ran.
 
-Key docs: [`SPEC.md`](SPEC.md) (normative), [`AUTHOR_GUIDE.md`](AUTHOR_GUIDE.md)
-(how to write correct programs; every example is run by a test),
-[`SAFETY_CONTRACT.md`](SAFETY_CONTRACT.md), [`DECISIONS.md`](DECISIONS.md),
-[`ROADMAP.md`](ROADMAP.md) and [`SECURITY.md`](SECURITY.md). The
-invariants in [`AGENTS.md`](AGENTS.md) apply to every code change.
+Key documents:
+
+- [`SPEC.md`](SPEC.md): the normative specification.
+- [`AUTHOR_GUIDE.md`](AUTHOR_GUIDE.md): how to write correct programs; every
+  example is run by a test.
+- [`SAFETY_CONTRACT.md`](SAFETY_CONTRACT.md), [`DECISIONS.md`](DECISIONS.md),
+  [`ROADMAP.md`](ROADMAP.md) and [`SECURITY.md`](SECURITY.md).
+- [`AGENTS.md`](AGENTS.md): its invariants apply to every code change.
+- [`assets/README.md`](assets/README.md): colours, logo and diagrams, and how
+  to rebuild them.
 
 ## License of contributions
 

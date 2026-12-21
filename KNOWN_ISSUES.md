@@ -1,6 +1,8 @@
-# KNOWN_ISSUES — HUN
+# HUN known issues
 
 Updated 2026-12-21 (v0.13.0). Open items only. For closed items see `CHANGELOG.md`; what v0.12.0 closed is in its 0.12.0 section. v0.13.0 closes no item.
+
+[Safety](#safety) · [Performance and memory](#performance-and-memory) · [Language limits](#language-limits) · [Demo](#demo) · [ROS 2 integration](#ros-2-integration) · [All documents](docs/README.md)
 
 ## Safety
 - (K-01 closed 2026-12-13, see `CHANGELOG.md`: `hold: zero` really sets the motor to 0 on a reject, and all motors on a trap; `keep` keeps the previous value.)

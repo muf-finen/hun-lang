@@ -4,207 +4,334 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HUN: a safety-first programming language for robot control</title>
-<meta name="description" content="HUN is a programming language for robot control in which AI output cannot reach a motor without passing guard(). Units are types, AI values are Untrusted, and failures hold the robot's pose. Alpha, simulation only.">
-<meta name="theme-color" content="#0E1116">
+<meta name="description" content="HUN is a programming language for robot control in which AI output cannot reach a motor without passing guard(). Python and C++ programs can use its engine through a policy file. Units are types, AI values are Untrusted, and failures hold the robot's pose. Alpha, simulation only.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111315" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="assets/hun-mark.svg" type="image/svg+xml">
 <link rel="canonical" href="https://muf-finen.github.io/hun-lang/">
+<link rel="preload" href="assets/fonts/NationalPark-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/NationalPark-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <meta property="og:type" content="website">
 <meta property="og:title" content="HUN: a safety-first programming language for robot control">
 <meta property="og:description" content="AI output is Untrusted. The only path to a motor is guard(). Alpha, simulation only.">
 <meta property="og:url" content="https://muf-finen.github.io/hun-lang/">
 <meta property="og:image" content="https://muf-finen.github.io/hun-lang/assets/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="AI can suggest the motion. Only the guard can command it. The AI asks for shoulder 9.9 rad, guard() rejects it, and the motor stays at 0.05 rad.">
 <meta name="twitter:card" content="summary_large_image">
 <style>
+@font-face{font-family:"National Park";src:url(assets/fonts/NationalPark-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"National Park";src:url(assets/fonts/NationalPark-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Red Hat Mono";src:url(assets/fonts/RedHatMono-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Red Hat Mono";src:url(assets/fonts/RedHatMono-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+
+/* Colours follow the machine-safety sign convention: yellow = caution (Untrusted), blue = mandatory (guard),
+   red = stop (reject, trap, compile error). Keep in step with scripts/build_assets.py; see assets/README.md. */
 :root{
-  --bg:#0E1116; --panel:#151A21; --panel-2:#1A2029; --line:#273040;
-  --text:#E6EBF1; --muted:#8B97A6; --dim:#6B7685;
-  --guard:#3FD6E8; --ai:#F2B544; --reject:#F0565C; --num:#A9BCCF;
-  --sans:"Segoe UI Variable Text","Segoe UI",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Inter,Roboto,Arial,sans-serif;
-  --display:"Segoe UI Variable Display","Segoe UI",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Inter,Roboto,Arial,sans-serif;
-  --mono:ui-monospace,"Cascadia Code","JetBrains Mono",SFMono-Regular,Menlo,Consolas,monospace;
-  --wrap:1120px;
+  --bg:#FFFFFF; --panel:#F0F2F3; --line:#CDD2D6; --ink:#17191C; --ink-2:#4A5157;
+  --yellow:#FFC400; --on-yellow:#17191C; --blue:#0B62B0; --on-blue:#FFFFFF; --red:#C3202B; --on-red:#FFFFFF;
+  --yellow-ink:#7A5600; --blue-ink:#0B5CA6; --red-ink:#B3151F; --yellow-wash:#FFF6D6; --blue-wash:#E6F0FA;
+  --blue-line:#0B62B0; --red-line:#C3202B;
+  --sans:"National Park","Segoe UI",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+  --mono:"Red Hat Mono",ui-monospace,SFMono-Regular,"Cascadia Mono",Menlo,Consolas,monospace;
+  color-scheme:light dark;
 }
-*{box-sizing:border-box}
-html{scroll-behavior:smooth;scroll-padding-top:72px}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 var(--sans);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
-a{color:var(--guard);text-decoration-thickness:1px;text-underline-offset:3px}
-a:hover{color:#8BE8F3}
-:focus-visible{outline:2px solid var(--guard);outline-offset:3px;border-radius:4px}
-code,pre,kbd{font-family:var(--mono);font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#111315; --panel:#1F2326; --line:#3A4147; --ink:#F2F4F5; --ink-2:#B3BAC0;
+  --yellow-ink:#FFD04D; --blue-ink:#74B8F2; --red-ink:#FF8A80; --yellow-wash:#2A2410; --blue-wash:#10243A;
+  --blue-line:#3D97E8; --red-line:#E5484D;
+}}
+*,*::before,*::after{box-sizing:border-box}
 *{scrollbar-color:var(--line) transparent;scrollbar-width:thin}
-:not(pre)>code{font-size:.88em;background:var(--panel-2);border:1px solid var(--line);border-radius:5px;padding:.08em .38em;color:var(--text)}
-.wrap{max-width:var(--wrap);margin:0 auto;padding:0 24px}
-.skip{position:absolute;left:-999px;top:8px;background:var(--guard);color:var(--bg);padding:8px 12px;border-radius:6px;z-index:10}
+html{scroll-behavior:smooth;scroll-padding-top:84px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.6 var(--sans);text-rendering:optimizeLegibility}
+::selection{background:var(--yellow);color:var(--on-yellow)}
+a{color:var(--blue-ink);text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:3px solid var(--blue-line);outline-offset:3px}
+code,pre{font-family:var(--mono);font-variant-ligatures:none}
+:not(pre)>code{font-size:.95em;overflow-wrap:anywhere}
+b,strong{font-weight:700}
+h1,h2,h3,p,ul,ol,figure,pre{margin:0}
+h1,h2,h3{font-weight:700;text-wrap:balance}
+h1{font-size:clamp(2.35rem,5.6vw,4.75rem);line-height:1.04;letter-spacing:-.022em}
+h2{font-size:clamp(1.8rem,3.2vw,2.6rem);line-height:1.12;letter-spacing:-.015em}
+h3{font-size:1.18rem;line-height:1.3}
+.wrap{max-width:1240px;margin:0 auto;padding:0 32px}
+@media (max-width:640px){.wrap{padding:0 20px}}
+.skip{position:absolute;left:-999px;top:8px;background:var(--blue);color:var(--on-blue);padding:10px 14px;z-index:10}
 .skip:focus{left:8px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 /* header */
-header.top{position:sticky;top:0;z-index:5;background:rgba(14,17,22,.86);backdrop-filter:saturate(140%) blur(10px);border-bottom:1px solid var(--line)}
-header.top .wrap{display:flex;align-items:center;gap:28px;height:60px}
-.brand{display:flex;align-items:center;gap:10px;color:var(--text);text-decoration:none;font:700 18px/1 var(--display);letter-spacing:.14em}
-.brand img{width:26px;height:26px}
-nav.links{display:flex;gap:22px;margin-left:auto;font-size:14.5px}
-nav.links a{color:var(--muted);text-decoration:none}
-nav.links a:hover{color:var(--text)}
-.gh{font-size:14px;color:var(--text);text-decoration:none;border:1px solid var(--line);border-radius:8px;padding:7px 12px;white-space:nowrap}
-.gh:hover{border-color:var(--muted);color:var(--text)}
-/* Below 860px the section links move to a second row that scrolls sideways: every section stays one tap away, no script needed. */
-@media (max-width:860px){
-  html{scroll-padding-top:116px}
-  header.top .wrap{flex-wrap:wrap;height:auto;gap:0 16px;padding-top:10px}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:28px;min-height:64px}
+.brand{display:block;color:var(--ink);line-height:0}
+.brand svg{height:30px;width:auto}
+.links{display:flex;gap:24px;margin-left:auto;font-size:16px}
+.links a{color:var(--ink);text-decoration:none;padding:8px 0}
+.links a:hover{text-decoration:underline}
+.gh{font-size:16px;font-weight:700;color:var(--ink);text-decoration:none;border:2px solid var(--ink);padding:6px 14px;white-space:nowrap}
+.gh:hover{background:var(--ink);color:var(--bg)}
+/* On small screens the section links get their own row that scrolls sideways, so no script is needed. */
+@media (max-width:940px){
+  html{scroll-padding-top:124px}
+  .top .wrap{flex-wrap:wrap;gap:0 16px;padding-top:10px}
   .gh{margin-left:auto}
-  nav.links{order:3;flex:0 0 100%;margin:8px -24px 0;padding:0 24px 8px;gap:6px;overflow-x:auto;scrollbar-width:none;
+  .links{order:3;flex:0 0 100%;gap:22px;overflow-x:auto;scrollbar-width:none;margin-top:4px;
     -webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
-  nav.links::-webkit-scrollbar{display:none}
-  nav.links a{flex:0 0 auto;display:flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:999px;font-size:14px}
-  nav.links a:focus-visible{outline-offset:-2px}
+  .links a{flex:0 0 auto;padding:11px 0}
+  .links a:last-child{padding-right:48px}
+  .links a:focus-visible{outline-offset:-3px}
 }
 
 /* hero */
-.hero{padding:76px 0 28px}
-.hero .grid{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:48px;align-items:start}
-.hero pre{font-size:13px}
-@media (max-width:1080px){.hero .grid{grid-template-columns:1fr;gap:40px}h1{max-width:18ch}}
-.release{display:inline-flex;gap:10px;align-items:center;font-size:13.5px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 12px 4px 6px;text-decoration:none;margin-bottom:26px}
-.release b{font-weight:600;color:var(--bg);background:var(--ai);border-radius:999px;padding:1px 9px;font-size:12.5px}
-.release:hover{color:var(--text);border-color:var(--muted)}
-h1{font:650 clamp(2.3rem,4.6vw,3.6rem)/1.06 var(--display);letter-spacing:-.025em;margin:0 0 22px;max-width:15ch}
-.lede{font-size:1.15rem;color:var(--muted);max-width:52ch;margin:0 0 30px}
-.lede strong{color:var(--text);font-weight:600}
+.hero{padding:64px 0 0}
+.pitch{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px 64px;align-items:end;margin-top:28px}
+.pitch p{font-size:1.18rem;line-height:1.5;color:var(--ink-2);max-width:58ch;text-wrap:pretty}
 .cta{display:flex;flex-wrap:wrap;gap:12px}
-.btn{display:inline-block;font-weight:600;font-size:15px;text-decoration:none;border-radius:8px;padding:11px 18px;border:1px solid var(--line);color:var(--text)}
-.btn.primary{background:var(--guard);border-color:var(--guard);color:#071317}
-.btn.primary:hover{background:#7FE6F2;color:#071317}
-.btn:hover{border-color:var(--muted);color:var(--text)}
-.tagline{margin:34px 0 0;color:var(--dim);font-size:14px}
+.btn{display:inline-block;font-weight:700;font-size:17px;line-height:1.2;text-decoration:none;padding:14px 22px;border:2px solid var(--ink);color:var(--ink)}
+.btn:hover{background:var(--ink);color:var(--bg)}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:var(--on-blue)}
+.btn.primary:hover{background:#084E8E;border-color:#084E8E}
+.release{display:inline-block;margin-top:14px;font-size:16px;color:var(--ink-2)}
+.release b{color:var(--ink)}
+@media (max-width:900px){.hero{padding-top:40px}.pitch{grid-template-columns:1fr}}
 
-/* code */
-.code{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.code .bar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);font:13px var(--mono);color:var(--muted)}
-.code .bar .tag{font-family:var(--sans);font-size:12.5px;padding:2px 9px;border-radius:999px;border:1px solid}
-.tag.ok{color:var(--guard);border-color:rgba(63,214,232,.4)}
-.tag.err{color:var(--reject);border-color:rgba(240,86,92,.45)}
-pre{margin:0;padding:18px 20px;overflow-x:auto;font-size:13.8px;line-height:1.7;tab-size:2}
-pre.out{background:#0B0E12;border-top:1px solid var(--line);color:var(--muted);font-size:13px;padding:14px 20px}
-pre.out .r{color:var(--reject)} pre.out .ok{color:var(--guard)} pre.out .p{color:var(--dim)}
-.k{color:#C9D3DE;font-weight:600}
-.g{color:var(--guard);font-weight:600}
-.a{color:var(--ai)}
-.n{color:var(--num)}
-.c{color:var(--dim);font-style:italic}
-.s{color:#B8C7A0}
-
-/* signature trace */
-.trace{margin:56px 0 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:
-  linear-gradient(var(--bg),var(--bg)) padding-box,
-  repeating-linear-gradient(90deg,transparent 0 31px,#161C24 31px 32px);}
-.trace svg{display:block;width:100%;height:auto;max-height:220px}
-.trace .pulse{opacity:0}
-@media (prefers-reduced-motion:no-preference){
-  .trace .pulse.go{animation:travel 2.6s cubic-bezier(.45,0,.2,1) .6s 1 forwards}
-  .trace .pulse.bad{animation:travelBad 2.6s cubic-bezier(.45,0,.2,1) 1.4s 1 forwards}
+/* the recorded run */
+.run{margin-top:44px}
+.runbar{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.runbar h2{font-size:1.18rem;letter-spacing:0;line-height:1.35}
+.rounds{display:flex;gap:4px;max-width:100%}
+.rounds button{font:700 16px/1 var(--sans);font-variant-numeric:tabular-nums;color:var(--ink);background:var(--panel);border:0;flex:0 1 46px;min-width:40px;height:44px;padding:0;cursor:pointer}
+.rounds button:hover{box-shadow:inset 0 -3px var(--ink)}
+.rounds button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.rounds[hidden]{display:none}
+.rounds span{align-self:center;margin-right:8px;color:var(--ink-2);font-size:16px}
+.bench{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:8px}
+.lanes{display:grid;gap:8px;align-content:start}
+.lane{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.28fr) minmax(0,1fr);min-height:86px}
+.lane.head{min-height:0;color:var(--ink-2);font-size:16px}
+.lane.head>div:nth-child(2){padding-left:56px}.lane.head>div:nth-child(3){padding-left:20px}
+.ask,.got{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 20px}
+.ask{background:var(--yellow);color:var(--on-yellow)}
+.got{background:var(--blue);color:var(--on-blue);position:relative}
+.ask span,.got span{white-space:nowrap}
+.ask b,.got b{font:700 clamp(1.15rem,2vw,1.6rem)/1 var(--mono);white-space:nowrap}
+.why{display:flex;align-items:center;gap:14px;background:var(--panel);padding:10px 34px 10px 56px;position:relative}
+.why::before{content:"";position:absolute;left:-2px;top:0;bottom:0;width:37px;background:var(--yellow);clip-path:polygon(0 0,100% 50%,0 100%)}
+.lane.pass .got::before{content:"";position:absolute;right:calc(100% - 1px);top:0;bottom:0;width:32px;background:var(--blue);clip-path:polygon(100% 0,0 50%,100% 100%)}
+.why b{display:block;line-height:1.25}
+.why span{display:block;color:var(--ink-2);font-size:16px;line-height:1.35}
+.ic{width:30px;height:30px;flex:none}
+.pass .why b{color:var(--blue-ink)}.reject .why b{color:var(--red-ink)}
+.arm{background:var(--panel);position:relative;min-height:290px}
+.arm svg{display:block;width:100%;height:100%}
+.arm .link{transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.arm .ghost{opacity:0;transition:opacity .2s}
+.arm .ghost.on{opacity:1}
+.arm .ghost.swing .link{transition:transform 1.3s cubic-bezier(.3,0,.1,1)}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.arm .link,.arm .ghost,.arm .ghost.swing .link{transition:none}}
+.runnote{margin-top:12px;color:var(--ink-2);font-size:16px;max-width:100ch}
+@media (max-width:1080px){.bench{grid-template-columns:1fr}.arm{min-height:0}.arm svg{height:300px}}
+@media (max-width:640px){
+  .lane{grid-template-columns:1fr 1fr;grid-template-areas:"ask got" "why why"}
+  .lane.head{grid-template-areas:"ask got"}
+  .lane.head>div:nth-child(1){grid-area:ask}.lane.head>div:nth-child(2){display:none}.lane.head>div:nth-child(3){grid-area:got;padding-left:14px}
+  .ask{grid-area:ask}.got{grid-area:got}.why{grid-area:why}
+  .ask,.got{min-height:64px;padding:8px 14px;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px}
+  .why{padding:12px 14px;min-height:68px}
+  .why::before,.lane.pass .got::before{display:none}
 }
-@keyframes travel{0%{opacity:1;offset-distance:0%}92%{opacity:1}100%{opacity:1;offset-distance:100%}}
-@keyframes travelBad{0%{opacity:1;offset-distance:0%}100%{opacity:1;offset-distance:100%}}
 
 /* sections */
-section{padding:88px 0 0}
-section:last-of-type{padding-bottom:40px}
-h2{font:650 clamp(1.7rem,3vw,2.3rem)/1.15 var(--display);letter-spacing:-.02em;margin:0 0 14px}
-h3{font:600 1.08rem/1.3 var(--sans);margin:0 0 8px}
-.intro{color:var(--muted);max-width:66ch;margin:0 0 36px;font-size:1.05rem}
-.figure{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.figure img{display:block;width:100%;height:auto}
-.figure.demo{margin-top:32px;max-width:760px}
-@media (max-width:640px){.trace{display:none}.figure{overflow-x:auto}.figure img{min-width:720px}.figure.demo img{min-width:0}.figure figcaption{position:sticky;left:0}}
-.figure figcaption{padding:12px 18px;border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
+main>section{padding:104px 0 0}
+.intro{color:var(--ink-2);max-width:66ch;margin:16px 0 40px;font-size:1.1rem;text-wrap:pretty}
+@media (max-width:640px){main>section{padding-top:72px}.intro{margin-bottom:28px}}
 
 /* rules */
-.rules{border-top:1px solid var(--line)}
-.rule{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.6fr) 110px;gap:28px;padding:22px 0;border-bottom:1px solid var(--line)}
-.rule .f{color:var(--muted)}
-.rule .f b{display:block;color:var(--text);font-weight:600;margin-bottom:2px}
-.rule .when{font-size:13px;color:var(--muted);text-align:right;white-space:nowrap}
-.rule .when span{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 10px}
-.rule .when .rt{border-color:rgba(63,214,232,.45);color:var(--guard)}
-@media (max-width:760px){.rule{grid-template-columns:1fr;gap:6px}.rule .when{text-align:left}}
+.rules{border-top:2px solid var(--ink)}
+.rule{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.6fr) 132px;gap:8px 40px;padding:22px 0;border-bottom:1px solid var(--line)}
+.rule h3+p{color:var(--ink-2);margin-top:2px}
+.rule>p:last-child{color:var(--ink-2)}
+@media (max-width:860px){.rule{grid-template-columns:1fr}}
 
-/* examples */
-.examples{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
-.examples .code pre{font-size:13px}
-.examples p{color:var(--muted);font-size:14.5px;margin:0;padding:14px 20px 0}
-@media (max-width:1000px){.examples{grid-template-columns:1fr}}
+/* trust boundary, built in HTML so it reflows on a phone */
+.path{display:grid;grid-template-columns:minmax(0,3.5fr) 210px minmax(0,1fr)}
+.zone h3{padding:11px 18px;font-size:1.05rem}
+.zone.u h3{background:var(--yellow);color:var(--on-yellow)}
+.zone.g h3{background:var(--blue);color:var(--on-blue)}
+.zone{display:flex;flex-direction:column}
+.zone.u{background:var(--yellow-wash)}.zone.g{background:var(--blue-wash)}
+.zone ol{list-style:none;padding:22px 0 0;display:grid;grid-template-columns:1fr 1.05fr 1.05fr 1.35fr;flex:1}
+.zone.g ol{grid-template-columns:1fr}
+.zone li{padding:0 10px 58px 18px;position:relative;font-size:16px;line-height:1.4;color:var(--ink-2)}
+.zone li code{display:block;font-weight:700;font-size:1.02rem;color:var(--ink);margin-bottom:6px;overflow-wrap:normal}
+.zone li::before{content:"";position:absolute;left:0;right:0;bottom:29px;border-bottom:5px dashed var(--yellow)}
+.zone.u li:first-child::before{left:18px}
+.zone li::after{content:"";position:absolute;left:18px;bottom:22px;width:19px;height:19px;border-radius:50%;border:3px solid var(--ink);background:var(--bg)}
+.zone.g li::before{border-bottom:5px solid var(--blue-line);right:26px}
+.zone.g li::after{left:auto;right:14px;bottom:21px;width:18px;height:21px;border:0;border-radius:0;background:var(--blue-line);clip-path:polygon(0 0,100% 50%,0 100%)}
+.valve{display:flex;flex-direction:column;align-items:center;text-align:center;font-size:16px;color:var(--ink-2);line-height:1.4;padding-top:11px}
+.valve code{color:var(--ink);font-weight:700;font-size:1.1rem;margin-top:auto;padding-bottom:10px}
+.valve svg{width:100%;height:63px;display:block;flex:none}
+.checks{display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px;margin:26px 0;color:var(--ink-2)}
+.checks ul{display:flex;list-style:none;padding:0;border:2px solid var(--ink);color:var(--ink)}
+.checks li{padding:8px 18px;border-left:2px solid var(--ink)}.checks li:first-child{border-left:0}
+.checks p{flex:1 1 380px}
+.stops{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stop{background:var(--panel);padding:20px;display:grid;grid-template-columns:32px minmax(0,1fr);gap:4px 14px;color:var(--ink-2)}
+.stop .ic{grid-row:1/3;width:32px;height:32px}
+.stop h3{color:var(--red-ink);padding-top:3px}
+@media (max-width:980px){
+  .path{grid-template-columns:1fr}
+  .zone ol,.zone.g ol{grid-template-columns:1fr;padding:18px 0}
+  .zone li{padding:0 18px 20px 52px}
+  .zone li::before,.zone.g li::before{left:23px;right:auto;top:14px;bottom:-12px;border:0;border-left:5px dashed var(--yellow)}
+  .zone.u li:first-child::before{left:23px}
+  .zone li::after,.zone.g li::after{left:18px;right:auto;top:4px;bottom:auto}
+  .zone.g li::before{display:none}
+  .zone.g li{padding-bottom:4px}
+  .zone.g li::after{clip-path:none;width:15px;height:15px;left:18px}
+  .valve{flex-direction:row;gap:18px;padding:12px 18px 12px 0;text-align:left;flex-wrap:nowrap}
+  .valve svg{width:52px;height:76px;order:-1}
+  .valve code{margin:0;padding:0;white-space:nowrap;order:0}
+  .valve span{order:1}
+  .valve svg .h{display:none}.valve svg .v{display:inline}
+  .stops{grid-template-columns:1fr}
+}
+.valve svg .v{display:none}
+@media (max-width:980px){.valve svg .v{display:inline}}
+
+/* code */
+.code{background:var(--panel);min-width:0}
+.code figcaption,.code .cap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 16px;padding:14px 20px 0;font-size:16px;color:var(--ink-2)}
+.code .cap b,.code figcaption b{font:700 16px/1.5 var(--mono);color:var(--ink)}
+.code>p{padding:4px 20px 0;color:var(--ink-2);font-size:16px}
+pre{padding:16px 20px 18px;overflow-x:auto;font-size:15px;line-height:1.62;tab-size:2}
+pre.out{border-top:1px solid var(--line);color:var(--ink-2)}
+pre .r{color:var(--red-ink);font-weight:700} pre .ok{color:var(--blue-ink);font-weight:700} pre .p{color:var(--ink)}
+pre .k{font-weight:700} pre .g{color:var(--blue-ink);font-weight:700} pre .a{color:var(--yellow-ink);font-weight:700} pre .c{color:var(--ink-2)}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+.stack{display:grid;gap:20px;min-width:0}
+@media (max-width:980px){.pair{grid-template-columns:1fr}}
+.note{margin-top:24px;color:var(--ink-2);max-width:72ch}
+.note+.note{margin-top:12px}
+
+/* toolchain */
+.chain{list-style:none;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:30px}
+.chain li{background:var(--panel);padding:16px 18px;position:relative;color:var(--ink-2);font-size:16px;line-height:1.4}
+.chain code{display:block;font-weight:700;color:var(--ink);font-size:1.05rem;margin-bottom:4px}
+.chain li+li::before{content:"";position:absolute;left:-23px;top:50%;width:16px;height:18px;margin-top:-9px;background:var(--ink);clip-path:polygon(0 0,100% 50%,0 100%)}
+.after{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:30px}
+.after>div{padding:18px 20px;border-top:5px solid var(--blue-line);background:var(--panel);color:var(--ink-2)}
+.after>div.no{border-color:var(--red-line)}
+.after h3{color:var(--ink);margin-bottom:4px}
+.clock{display:grid;grid-template-columns:150px 1fr 1.4fr;margin-top:8px}
+.clock>div{padding:18px 20px}
+.clock .m{background:var(--panel);color:var(--ink-2)}.clock .m h3{color:var(--ink)}
+.clock .t{background:var(--yellow);color:var(--on-yellow)}
+.clock .x{background:var(--blue);color:var(--on-blue)}
+@media (max-width:980px){.chain{grid-template-columns:1fr;gap:26px}.chain li+li::before{left:50%;top:-22px;margin:0 0 0 -9px;width:18px;height:16px;clip-path:polygon(0 0,100% 0,50% 100%)}.after,.clock{grid-template-columns:1fr}}
 
 /* evidence */
-.table{width:100%;border-collapse:collapse;font-size:15px}
-.table th{text-align:left;font-weight:600;color:var(--muted);font-size:13.5px;padding:0 16px 12px 0;border-bottom:1px solid var(--line)}
-.table td{padding:16px 16px 16px 0;border-bottom:1px solid var(--line);vertical-align:top}
-.table td:first-child{font-weight:600;white-space:nowrap}
-.table td:last-child{font-family:var(--mono);font-size:13px;color:var(--muted);white-space:nowrap}
-.table .em{color:var(--ai)}
+.d2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 64px;margin-bottom:64px;align-items:center}
+.d2 p+p{margin-top:12px}.d2 p{color:var(--ink-2)}.d2 p strong{color:var(--ink)}.d2 h3{font-size:1.5rem;margin-bottom:12px}
+.bars{position:relative;padding:34px 0 4px;display:grid;gap:18px}
+.bars .lab{display:flex;justify-content:space-between;margin-bottom:5px}
+.bars .lab span{background:var(--bg);position:relative;z-index:1;padding-right:8px}
+.bars .lab b{font-variant-numeric:tabular-nums}
+.bars .bar{height:26px;background:var(--ink-2);border-radius:0 4px 4px 0}
+.bars .bar.hun{background:var(--ink)}
+.bars .goal{position:absolute;left:50%;top:0;bottom:0;border-left:3px dashed var(--red-line)}
+.bars .goal span{position:absolute;left:10px;top:-2px;white-space:nowrap;font-size:16px;color:var(--red-ink);font-weight:700}
+@media (max-width:860px){.d2{grid-template-columns:1fr}.bars .goal{left:50%}.bars .goal span{left:auto;right:10px}}
 .scroll{overflow-x:auto}
-.note{margin:22px 0 0;color:var(--muted);font-size:14.5px;max-width:72ch}
+.table{width:100%;border-collapse:collapse;border-top:2px solid var(--ink)}
+.table th{text-align:left;padding:12px 24px 12px 0;border-bottom:1px solid var(--line)}
+.table td{padding:16px 24px 16px 0;border-bottom:1px solid var(--line);vertical-align:top;color:var(--ink-2)}
+.table td:first-child{font-weight:700;color:var(--ink);min-width:150px}
+.table td:last-child{font:15px/1.6 var(--mono);color:var(--ink);padding-right:0;min-width:230px;overflow-wrap:anywhere}
+.table .em{color:var(--ink);font-weight:700}
+@media (max-width:760px){
+  .table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .table,.table tbody,.table tr,.table td{display:block}
+  .table tr{border-bottom:1px solid var(--line);padding:16px 0}
+  .table td{border:0;padding:0 0 6px}
+}
+.demo{margin-top:56px}
+.demo ol{list-style:none;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;font-size:16px;color:var(--ink-2)}
+.demo li div{aspect-ratio:5/4;background:#262626 url(assets/pick2_sheet.png) 0 0/560%;margin-bottom:6px}
+.demo figcaption{color:var(--ink-2);margin-top:18px;max-width:84ch}
+@media (max-width:760px){.demo ol{grid-template-columns:1fr 1fr;gap:16px 8px}}
 
 /* status */
-.status{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.status > div{background:var(--panel);padding:22px}
-.status h3{display:flex;align-items:center;gap:9px}
-.status h3 i{width:9px;height:9px;border-radius:50%;display:inline-block}
-.status ul{margin:0;padding:0 0 0 18px;color:var(--muted);font-size:14.5px}
-.status li{margin:0 0 6px}
+.status{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:32px;border-top:2px solid var(--ink);padding-top:24px}
+.status h3{margin-bottom:10px}
+.status ul{padding:0 0 0 18px;color:var(--ink-2);font-size:16px;line-height:1.5}
+.status li{margin:0 0 8px}
+.nb code{white-space:nowrap}
 @media (max-width:1000px){.status{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:600px){.status{grid-template-columns:1fr}}
 
 /* install */
-.steps{counter-reset:s;display:grid;gap:18px;max-width:820px;padding:0;margin:0;list-style:none}
-.steps li{counter-increment:s;display:grid;grid-template-columns:34px minmax(0,1fr);gap:16px}
-.steps li::before{content:counter(s);font:600 14px/32px var(--mono);text-align:center;width:32px;height:32px;border:1px solid var(--line);border-radius:50%;color:var(--muted)}
+.steps{display:grid;gap:28px;padding:0;list-style:none;min-width:0}
+.steps>li{min-width:0}
 .steps .code{margin-top:10px}
-.steps p{margin:4px 0 0;color:var(--muted)}
-.opts{margin-top:30px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;max-width:980px}
-.opts > div{border:1px solid var(--line);border-radius:10px;padding:18px 20px}
-.opts p{margin:0;color:var(--muted);font-size:14.5px}
-@media (max-width:760px){.opts{grid-template-columns:1fr}}
+.steps p{margin-top:8px;color:var(--ink-2)}
+.setup{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:40px 64px}
+.opts{padding:0;list-style:none;display:grid;gap:24px;align-content:start}
+.opts p{color:var(--ink-2)}
+@media (max-width:980px){.setup{grid-template-columns:1fr}}
 
 /* roadmap */
-.miles{list-style:none;margin:0;padding:0;border-left:2px solid var(--line);max-width:760px}
-.miles li{position:relative;padding:0 0 18px 26px}
-.miles li::before{content:"";position:absolute;left:-7px;top:7px;width:12px;height:12px;border-radius:50%;background:var(--bg);border:2px solid var(--line)}
-.miles li.done::before{background:var(--guard);border-color:var(--guard)}
-.miles li.part::before{border-color:var(--guard)}
-.miles b{font-weight:600}
-.miles span{color:var(--muted)}
+.miles{list-style:none;padding:0;border-top:2px solid var(--ink)}
+.miles li{display:grid;grid-template-columns:52px minmax(0,1.2fr) minmax(0,1.4fr);gap:4px 20px;padding:12px 0;border-bottom:1px solid var(--line)}
+.miles span{color:var(--ink-2)}
+.miles i{font-style:normal;font-weight:700}
+@media (max-width:640px){.miles li{grid-template-columns:44px 1fr}.miles span{grid-column:2}}
 
 /* docs */
-.docs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-.docs a{display:block;text-decoration:none;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
-.docs a:hover{border-color:var(--guard)}
-.docs a b{display:block;font-family:var(--mono);font-size:14.5px;color:var(--guard);font-weight:600;margin-bottom:4px}
-.docs a span{color:var(--muted);font-size:14.5px}
-@media (max-width:900px){.docs{grid-template-columns:1fr 1fr}}
-@media (max-width:560px){.docs{grid-template-columns:1fr}}
+.docs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px}
+.docs h3{padding-bottom:10px;border-bottom:2px solid var(--ink)}
+.docs ul{list-style:none;padding:0}
+.docs li{padding:14px 0;border-bottom:1px solid var(--line);color:var(--ink-2)}
+.docs a{display:block;font-weight:700;font-size:1.05rem}
+@media (max-width:900px){.docs{grid-template-columns:1fr}}
 
-footer{margin-top:96px;border-top:1px solid var(--line);padding:36px 0 56px;color:var(--muted);font-size:14.5px}
-footer .wrap{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:40px}
-footer p{margin:0 0 10px;max-width:60ch}
-footer .limits{border-left:3px solid var(--ai);padding-left:16px}
-footer ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-@media (max-width:760px){footer .wrap{grid-template-columns:1fr}.hero .grid{grid-template-columns:1fr;gap:40px}.hero{padding-top:48px}}
+footer{margin-top:112px;background:#17191C;color:#B3BAC0;padding:48px 0 56px}
+footer .wrap{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px 80px}
+footer b{color:#F2F4F5}footer a{color:#F2F4F5}
+footer p{max-width:62ch}footer p+p{margin-top:14px}
+footer ul{list-style:none;padding:0;display:grid;gap:8px;align-content:start}
+footer svg{height:34px;width:auto;margin-bottom:20px;color:#F2F4F5;display:block}
+footer :focus-visible{outline-color:#74B8F2}
+@media (max-width:760px){footer .wrap{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="hun" viewBox="7 8 166 48"><path fill="currentColor" d="M7 8H18V56H7ZM46 8H57V56H46ZM70 8H81V35A10 10 0 0 0 101 35V8H112V35A21 21 0 0 1 70 35ZM125 8H136L162 40V8H173V56H162L136 24V56H125Z"/><path fill="#FFC400" d="M18 19L32 32L18 45Z"/><path fill="#1C7ED6" d="M46 19L32 32L46 45Z"/></symbol>
+  <symbol id="i-pass" viewBox="0 0 32 32"><circle cx="16" cy="16" r="16" fill="var(--blue)"/><path d="M8.5 16.5L14 22L24 10.5" stroke="#fff" stroke-width="3.6" fill="none"/></symbol>
+  <symbol id="i-reject" viewBox="0 0 32 32"><path d="M9.4 0H22.6L32 9.4V22.6L22.6 32H9.4L0 22.6V9.4Z" fill="var(--red)"/><path d="M10 10L22 22M22 10L10 22" stroke="#fff" stroke-width="3.6"/></symbol>
+  <symbol id="i-hold" viewBox="0 0 32 32"><rect width="32" height="32" fill="var(--ink-2)"/><path d="M11.5 8V24M20.5 8V24" stroke="var(--bg)" stroke-width="4"/></symbol>
+  <symbol id="i-none" viewBox="0 0 32 32"><rect x="1.5" y="1.5" width="29" height="29" fill="none" stroke="var(--ink-2)" stroke-width="3"/><path d="M9 16H23" stroke="var(--ink-2)" stroke-width="3"/></symbol>
+</svg>
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="#top" aria-label="HUN home"><img src="assets/hun-mark.svg" alt="" width="26" height="26">HUN</a>
+    <a class="brand" href="#top" aria-label="HUN home"><svg viewBox="0 0 166 48" width="104" height="30" aria-hidden="true"><use href="#hun"/></svg></a>
     <nav class="links" aria-label="Sections">
-      <a href="#why">Why HUN</a>
+      <a href="#why">Why</a>
+      <a href="#boundary">How it works</a>
+      <a href="#policy">Policy file</a>
       <a href="#language">Language</a>
       <a href="#evidence">Evidence</a>
       <a href="#status">Status</a>
       <a href="#install">Install</a>
-      <a href="#roadmap">Roadmap</a>
       <a href="#docs">Docs</a>
     </nav>
     <a class="gh" href="https://github.com/muf-finen/hun-lang">GitHub</a>
@@ -213,73 +340,58 @@ footer ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 
 <main id="main">
 <div class="hero" id="top">
-  <div class="wrap grid">
-    <div>
-      <a class="release" href="https://github.com/muf-finen/hun-lang/releases/latest"><b>v0.13.0</b>Alpha, simulation only. See the release notes</a>
-      <h1>AI can suggest the motion. Only the guard can command it.</h1>
-      <p class="lede">HUN is a programming language for robot control. Units are types, AI output is <code>Untrusted</code>, and the only path to a motor is <code>guard()</code>. A mistake that would move a robot the wrong way stops the program at compile time or shows up as a counted, reported reject.</p>
-      <div class="cta">
-        <a class="btn primary" href="#install">Get started</a>
-        <a class="btn" href="https://github.com/muf-finen/hun-lang/blob/main/SPEC.md">Read the spec</a>
+  <div class="wrap">
+    <h1>AI can suggest the motion.<br>Only the guard can command it.</h1>
+    <div class="pitch">
+      <p>HUN is a programming language and a policy engine for robot control. In the language, AI output is <code>Untrusted</code>, and the only path to a motor is <code>guard()</code>. A value that fails the guard is rejected and reported, never quietly corrected.</p>
+      <div>
+        <div class="cta">
+          <a class="btn primary" href="#install">Get started</a>
+          <a class="btn" href="https://github.com/muf-finen/hun-lang/blob/main/SPEC.md">Read the spec</a>
+        </div>
+        <a class="release" href="https://github.com/muf-finen/hun-lang/releases/latest"><b>v0.13.0</b>, alpha, simulation only</a>
       </div>
-      <p class="tagline">Safety at the core. Intelligence in motion. หุ่น (<i>hun</i>) means robot in Thai.</p>
     </div>
 
-    <div class="code" role="group" aria-label="Example: an AI proposal guarded before it reaches the shoulder joint">
-      <div class="bar"><span>examples/pick.hun</span><span class="tag ok">compiles</span></div>
-<pre><code data-hun>think plan() -> dimensionless {
-  deadline 0.1s
-  propose shoulder = ai("pick the box")
-  return 0.0
-}
-
-reflex control() -> rad {
-  deadline 0.002s
-  if present(proposal_shoulder) {
-    set shoulder = guard(unwrap_untrusted(proposal_shoulder), shoulder)
-  }
-  return 0.0rad
-}</code></pre>
-<pre class="out" aria-label="Output"><span class="p">$ hun-interp examples/pick.hun --rounds 1 --ai shoulder=0.5</span>
-shoulder=0.5rad
-HOLD(keep) (missing sensor)
-<span class="ok">OK</span>
-<span class="p">$ hun-interp examples/pick_phases.hun --rounds 1 --ai shoulder=9.9</span>
-0.75rad
-6.00J
-REJECT_REASON line 14: joint 'shoulder' value 9.9 out of range [-3, 3] (limits)
-HOLD(keep) (missing sensor)
-<span class="r">REJECT</span></pre>
-    </div>
-  </div>
-
-  <div class="trace" aria-hidden="true">
-    <div class="wrap">
-      <svg viewBox="0 0 1120 200" font-family="ui-monospace,'Cascadia Code',SFMono-Regular,Menlo,Consolas,monospace" font-size="14">
-        <defs>
-          <marker id="tc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3FD6E8"/></marker>
-          <marker id="tr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#F0565C"/></marker>
-        </defs>
-        <text x="20" y="54" fill="#F2B544">ai("pick the box")</text>
-        <circle cx="28" cy="80" r="6" fill="#F2B544"/>
-        <path d="M34 80H612" stroke="#F2B544" stroke-width="2.5" stroke-dasharray="7 7"/>
-        <text x="120" y="112" fill="#8B97A6">propose</text>
-        <text x="250" y="112" fill="#8B97A6">present()</text>
-        <text x="400" y="112" fill="#8B97A6">unwrap_untrusted()</text>
-        <path d="M662 30V180" stroke="#273040" stroke-width="2" stroke-dasharray="3 5"/>
-        <text x="642" y="194" text-anchor="end" fill="#6B7685">untrusted</text>
-        <text x="682" y="194" fill="#6B7685">guarded</text>
-        <path d="M620 62L662 80L620 98Z M704 62L662 80L704 98Z" fill="#3FD6E8"/>
-        <path d="M662 80V48M650 48H674" stroke="#3FD6E8" stroke-width="2.5" stroke-linecap="round"/>
-        <text x="662" y="36" text-anchor="middle" fill="#3FD6E8">guard(x, shoulder)</text>
-        <path d="M704 80H1000" stroke="#3FD6E8" stroke-width="2.5" marker-end="url(#tc)"/>
-        <text x="1012" y="85" fill="#E6EBF1">set shoulder</text>
-        <path d="M662 98V150H1000" stroke="#F0565C" stroke-width="2" fill="none" marker-end="url(#tr)"/>
-        <text x="682" y="140" fill="#F0565C">REJECT: NaN, out of range, wrong unit</text>
-        <text x="1012" y="155" fill="#E6EBF1">HOLD</text>
-        <circle class="pulse go" r="5" fill="#F2B544" style="offset-path:path('M28 80H662H1000')"/>
-        <circle class="pulse bad" r="5" fill="#F0565C" style="offset-path:path('M28 80H662V150H1000')"/>
-      </svg>
+    <div class="run" id="run">
+      <div class="runbar">
+        <h2 id="run-title" aria-live="polite">Round 2: the AI sends an unsafe shoulder target</h2>
+        <div class="rounds" role="group" aria-label="Choose a round of the recorded run" hidden><span aria-hidden="true">Round</span></div>
+      </div>
+      <div class="bench">
+        <div class="lanes" role="table" aria-labelledby="run-title">
+          <div class="lane head" role="row"><div role="columnheader">The AI asks for</div><div role="columnheader">guard() decides</div><div role="columnheader">The motor gets</div></div>
+          <div class="lane reject" role="row"><div class="ask" role="cell"><span>shoulder</span><b>9.9 rad</b></div><div class="why" role="cell"><svg class="ic" aria-hidden="true"><use href="#i-reject"/></svg><div><b>REJECT</b><span>exceeds ratelimit (per-round travel cap)</span></div></div><div class="got" role="cell"><span>stays at</span><b>0.05 rad</b></div></div>
+          <div class="lane pass" role="row"><div class="ask" role="cell"><span>elbow</span><b>-0.1 rad</b></div><div class="why" role="cell"><svg class="ic" aria-hidden="true"><use href="#i-pass"/></svg><div><b>PASS</b><span>every check passed</span></div></div><div class="got" role="cell"><span>moves to</span><b>-0.1 rad</b></div></div>
+          <div class="lane pass" role="row"><div class="ask" role="cell"><span>gripper</span><b>0.05 m</b></div><div class="why" role="cell"><svg class="ic" aria-hidden="true"><use href="#i-pass"/></svg><div><b>PASS</b><span>every check passed</span></div></div><div class="got" role="cell"><span>moves to</span><b>0.05 m</b></div></div>
+        </div>
+        <div class="arm">
+          <svg viewBox="0 0 330 300" role="img" aria-label="Side view of the simulated arm. Solid: where the motors are. Dashed yellow: where the AI asked the rejected joints to go.">
+            <path d="M0 208H330" stroke="var(--line)" stroke-width="3"/>
+            <g id="arm-ghost" class="ghost on" fill="none" stroke="var(--yellow-ink)" stroke-width="4" stroke-dasharray="9 7">
+              <g class="link" data-l="s" style="transform:translate(150px,166px) rotate(-629.23deg)">
+                <path data-p="s" d="M0 -10H112M0 10H112"/>
+                <g class="link" data-l="e" style="transform:translate(112px,0) rotate(85.73deg)"><path data-p="e" d="M0 -8H78M0 8H78"/>
+                  <g><path data-p="g" d="M104 -8.75H78V8.75H104"/></g></g>
+              </g>
+            </g>
+            <path d="M112 208L128 166H172L188 208Z" fill="var(--ink)"/>
+            <g id="arm-solid">
+              <g class="link" data-l="s" style="transform:translate(150px,166px) rotate(-64.86deg)">
+                <rect y="-11" width="112" height="22" fill="var(--ink)"/>
+                <g class="link" data-l="e" style="transform:translate(112px,0) rotate(85.73deg)">
+                  <rect y="-9" width="78" height="18" fill="var(--ink)"/><path d="M78 -20V20" stroke="var(--ink)" stroke-width="7"/>
+                  <path class="link" data-l="a" style="transform:translate(0,-8.75px)" d="M78 -2.5H104" stroke="var(--ink)" stroke-width="6"/><path class="link" data-l="b" style="transform:translate(0,8.75px)" d="M78 2.5H104" stroke="var(--ink)" stroke-width="6"/>
+                  <circle r="14" fill="var(--blue-line)" stroke="var(--panel)" stroke-width="4"/>
+                </g>
+                <circle r="17" fill="var(--blue-line)" stroke="var(--panel)" stroke-width="4"/>
+              </g>
+            </g>
+            <text x="14" y="28" font-size="15" fill="var(--ink-2)">Dashed: what the AI asked for</text>
+          </svg>
+        </div>
+      </div>
+      <p class="runnote">Recorded output of <a href="https://github.com/muf-finen/hun-lang/blob/main/docs/QUICKSTART.md">the policy demo</a> at v0.13.0, one policy file enforced by HUN's engine. The "AI" is a script with some bad targets on purpose. The arm is drawn from the motor values; its resting pose is only for illustration.</p>
     </div>
   </div>
 </div>
@@ -289,64 +401,170 @@ HOLD(keep) (missing sensor)
     <h2>Why HUN exists</h2>
     <p class="intro">General-purpose languages do not check for the mistakes below, and each one can move a robot. HUN gives each a rule, enforced before the program runs or checked on every motor command.</p>
     <div class="rules">
-      <div class="rule"><div class="f"><b>Units mixed up</b>radians added to seconds, degrees read as radians</div><div>Units are types. <code>0.5rad + 2.0s</code> does not compile, while <code>2.0N * 3.0m</code> is <code>6.00J</code>. Conversions go only through <code>to_rad</code>, <code>to_deg</code>, <code>to_m</code> and <code>to_mm</code>.</div><div class="when"><span>compile time</span></div></div>
-      <div class="rule"><div class="f"><b>Bad values reach a motor</b>NaN, infinity, out of range, too fast</div><div><code>set j = guard(x, j)</code> is the only way to command a motor. The guard checks finiteness, unit, limits, and the per-round rate cap. A failure is a counted reject with a reason. A second command to the same joint in one round is recorded as <code>MULTI_SET</code> (the last one wins), and is rejected when an AI value and a plain value cross. Values are never clipped.</div><div class="when"><span class="rt">every command</span></div></div>
-      <div class="rule"><div class="f"><b>Model output drives an actuator</b>raw, unchecked, or aimed at the wrong joint</div><div>AI values are <code>Untrusted</code>. They follow <code>propose → present → unwrap_untrusted → guard → set</code> and stay bound to the joint they were proposed for, through arithmetic, functions and control flow.</div><div class="when"><span>compile time</span></div></div>
-      <div class="rule"><div class="f"><b>The planner moves the arm</b>slow code in the fast loop, or the reverse</div><div><code>think</code> plans, may only propose and can never set a motor, even through a <code>fn</code>. Motors are set by the deadline-bound <code>reflex</code> (no <code>ai()</code>, only bounded loops), by <code>main</code> and by the <code>fn</code>s they call.</div><div class="when"><span>compile time</span></div></div>
-      <div class="rule"><div class="f"><b>A missing reading becomes zero</b>a sensor drops out, a model does not answer</div><div>Sensors and proposals are <code>Value | Missing</code>. A possibly-missing value can be used only inside <code>present(...)</code>. No answer means <code>Missing</code>, never an invented <code>0.0</code>.</div><div class="when"><span>compile time</span></div></div>
-      <div class="rule"><div class="f"><b>Stopping drops the load</b>torque cut on the first error</div><div>On a reject or trap the robot holds. <code>hold: keep</code>, the default, keeps the last guarded pose. <code>hold: zero</code> is opt-in per robot.</div><div class="when"><span class="rt">on failure</span></div></div>
+      <div class="rule"><div><h3>Units mixed up</h3><p>radians added to seconds, degrees read as radians</p></div><div>Units are types. <code>0.5rad + 2.0s</code> does not compile, while <code>2.0N * 3.0m</code> is <code>6.00J</code>. Conversions go only through <code>to_rad</code>, <code>to_deg</code>, <code>to_m</code> and <code>to_mm</code>.</div><p>at compile time</p></div>
+      <div class="rule"><div><h3>A bad value reaches a motor</h3><p>NaN, infinity, out of range, too far in one round</p></div><div><code>set j = guard(x, j)</code> is the only way to command a motor. The guard checks finiteness, unit, limits, and the per-round rate cap. A failure is a counted reject with a reason. A second command to the same joint in one round is recorded as <code>MULTI_SET</code> (the last one wins), and is rejected when an AI value and a plain value cross. Values are never clipped.</div><p>on every command</p></div>
+      <div class="rule"><div><h3>Model output drives an actuator</h3><p>raw, unchecked, or aimed at the wrong joint</p></div><div>AI values are <code>Untrusted</code>. They follow <code>propose → present → unwrap_untrusted → guard → set</code> and stay bound to the joint they were proposed for, through arithmetic, functions and control flow.</div><p>at compile time</p></div>
+      <div class="rule"><div><h3>The planner moves the arm</h3><p>slow code in the fast loop, or the reverse</p></div><div><code>think</code> plans, may only propose and can never set a motor, even through a <code>fn</code>. Motors are set by the deadline-bound <code>reflex</code> (no <code>ai()</code>, only bounded loops), by <code>main</code> and by the <code>fn</code>s they call.</div><p>at compile time</p></div>
+      <div class="rule"><div><h3>A missing reading becomes zero</h3><p>a sensor drops out, a model does not answer</p></div><div>Sensors and proposals are <code>Value | Missing</code>. A possibly-missing value can be used only inside <code>present(...)</code>. No answer means <code>Missing</code>, never an invented <code>0.0</code>.</div><p>at compile time</p></div>
+      <div class="rule"><div><h3>Stopping drops the load</h3><p>torque cut on the first error</p></div><div>On a reject or trap the robot holds. <code>hold: keep</code>, the default, keeps the last guarded pose. <code>hold: zero</code> is opt-in per robot.</div><p>on failure</p></div>
     </div>
   </div>
 </section>
 
 <section id="boundary">
   <div class="wrap">
-    <h2>The trust boundary</h2>
-    <p class="intro">Every step before the guard is checked by the compiler. The guard is the one runtime check, and it applies to human-written values and AI values alike.</p>
-    <figure class="figure">
-      <img src="assets/trust-boundary.svg" width="1200" height="560" loading="lazy" alt="AI output enters through propose in think as Untrusted or Missing, is read only inside present() in reflex, unwrapped with unwrap_untrusted (bound to its joint, consumed once), and must pass guard(x, j) before set j. A failed guard is REJECT, exit 3, and HOLD applies. Any other route to set is a COMPILE_ERROR.">
-      <figcaption>Specified in SPEC §6. Each property is listed with its test in SAFETY_CONTRACT.md.</figcaption>
-    </figure>
+    <h2>The only path to a motor</h2>
+    <p class="intro">Every step before the guard is checked by the compiler. The guard is the one run-time check, and it applies to human-written values and AI values alike.</p>
+    <div class="path">
+      <div class="zone u">
+        <h3>Untrusted: bound to the joint it was proposed for</h3>
+        <ol>
+          <li><code>ai("...")</code>answered by the host's <code style="display:inline;font-weight:400;font-size:.93em">AiProvider</code></li>
+          <li><code>propose j</code>in think only: a value or Missing</li>
+          <li><code>present()</code>in reflex, before any read</li>
+          <li><code>unwrap_untrusted()</code>stays bound to j, usable once</li>
+        </ol>
+      </div>
+      <div class="valve">
+        <span>Checked on every command</span>
+        <code>guard(x, j)</code>
+        <svg viewBox="0 0 210 63" preserveAspectRatio="none" aria-hidden="true"><g class="h"><path d="M0 31.5H40" stroke="var(--yellow)" stroke-width="5" stroke-dasharray="12 8"/><path d="M170 31.5H210" stroke="var(--blue-line)" stroke-width="5"/><path d="M36 0L105 31.5L36 63Z" fill="var(--yellow)"/><path d="M174 0L105 31.5L174 63Z" fill="var(--blue)"/></g><g class="v"><path d="M20 0H190L105 31.5Z" fill="var(--yellow)"/><path d="M20 63H190L105 31.5Z" fill="var(--blue)"/></g></svg>
+      </div>
+      <div class="zone g">
+        <h3>Guarded</h3>
+        <ol><li><code>set j</code>one motor command, for joint j only</li></ol>
+      </div>
+    </div>
+    <div class="checks">
+      <ul aria-label="What guard checks"><li>finite</li><li>unit</li><li>limits</li><li>rate cap</li></ul>
+      <p>The guard's checks at run time. A wrong unit is normally caught earlier, as a compile error.</p>
+    </div>
+    <div class="stops">
+      <div class="stop"><svg class="ic" aria-hidden="true"><use href="#i-reject"/></svg><h3>COMPILE_ERROR, exit 2</h3><p>Any other route to a motor, such as <code>set j = ai("...")</code> or guarding the value for another joint. The program never runs.</p></div>
+      <div class="stop"><svg class="ic" aria-hidden="true"><use href="#i-reject"/></svg><h3>REJECT, exit 3</h3><p>The guard refused a value. The command is skipped and counted, and HOLD applies: by default a joint keeps its last guarded value.</p></div>
+    </div>
+    <p class="note">Specified in <a href="https://github.com/muf-finen/hun-lang/blob/main/SPEC.md">SPEC.md</a>, section 6. Each property is listed with its test in <a href="https://github.com/muf-finen/hun-lang/blob/main/SAFETY_CONTRACT.md">SAFETY_CONTRACT.md</a>.</p>
+  </div>
+</section>
+
+<section id="policy">
+  <div class="wrap">
+    <h2>Use it from Python or C++ with a policy file</h2>
+    <p class="intro">You do not have to write HUN to use its engine. Put each joint's unit, limits, rate cap and required sensors in a TOML file, compile it, and send every target through the engine before it goes to the motors.</p>
+    <div class="pair">
+      <figure class="code">
+        <figcaption><b>pick_arm.toml</b><span>one joint of the example policy</span></figcaption>
+<pre tabindex="0" aria-label="Policy file example"><code>[robot]
+name = "pick_arm"
+hold = "keep"
+
+[sensors]
+shoulder_angle = "rad"
+
+[joints.shoulder]
+unit = "rad"
+lo = -1.5
+hi = 1.5
+ratelimit = 0.1    <span class="c"># per control round</span>
+requires = ["shoulder_angle"]</code></pre>
+      </figure>
+      <div class="code">
+        <div class="cap"><b>terminal</b><span>round 2 of the demo</span></div>
+<pre tabindex="0" aria-label="Commands and output"><code><span class="p">$ hun-interp policy compile \
+    examples/policy/pick_arm.toml -o target/pick_arm.hun</span>
+COMPILED target/pick_arm.hun
+
+<span class="p">$ python3 examples/python/policy_demo.py \
+    --policy target/pick_arm.hun</span>
+Round 2: the AI sends an unsafe shoulder target
+  joint     AI target  result  motor
+  shoulder  9.9        <span class="r">REJECT</span>  0.05rad
+  elbow     -0.1       <span class="ok">PASS</span>    -0.1rad
+  gripper   0.05       <span class="ok">PASS</span>    0.05m</code></pre>
+      </div>
+    </div>
+    <p class="note"><a href="https://github.com/muf-finen/hun-lang/blob/main/docs/QUICKSTART.md">The quickstart</a> goes from a clone to this blocked command in under 10 minutes. The reason column is left out here.</p>
+    <p class="note"><b>What it does not do.</b> The engine cannot tell an AI value from one your code computed, so HUN's provenance rules do not protect host code. The policy file adds deployment properties, such as one engine for every host language; it has not been measured to add safety beyond a guard library. It is experimental, since v0.13.0.</p>
   </div>
 </section>
 
 <section id="language">
   <div class="wrap">
     <h2>The language, by example</h2>
-    <p class="intro">Each output below is from <code>hun-interp</code> v0.13.0, with long lines wrapped and hints left out. The first and last examples run in CI on every push.</p>
-    <div class="examples">
-      <div class="code">
-        <div class="bar"><span>examples/hello.hun</span><span class="tag ok">runs</span></div>
-        <p>Units are physical dimensions, so they multiply and divide correctly.</p>
-<pre><code data-hun>main {
+    <p class="intro">Each output below is from <code>hun-interp</code> v0.13.0, with long lines wrapped and hints left out. CI runs <code>pick.hun</code>, <code>hello.hun</code> and <code>bad_direct_ai.hun</code> on every push.</p>
+    <div class="pair">
+      <div class="stack">
+        <div class="code">
+          <div class="cap"><b>examples/pick.hun</b><span>abridged</span></div>
+          <p>A model proposes a shoulder angle. It moves the joint only if it is present and passes the guard.</p>
+<pre tabindex="0" aria-label="pick.hun source"><code data-hun>think plan() -> dimensionless {
+  deadline 0.1s
+  propose shoulder = ai("pick the box")
+  return 0.0
+}
+
+reflex control() -> rad {
+  deadline 0.002s
+  if present(proposal_shoulder) {
+    set shoulder = guard(
+      unwrap_untrusted(proposal_shoulder),
+      shoulder)
+  }
+  return 0.0rad
+}</code></pre>
+<pre class="out" tabindex="0" aria-label="pick.hun output"><span class="p">$ hun-interp examples/pick.hun \
+    --rounds 1 --ai shoulder=0.5</span>
+shoulder=0.5rad
+HOLD(keep) (missing sensor)
+<span class="ok">OK</span></pre>
+        </div>
+        <div class="code">
+          <div class="cap"><b>examples/pick_phases.hun</b><span>rejected at run time</span></div>
+          <p>The same kind of program, with an answer outside the joint's limits.</p>
+<pre class="out" style="border:0" tabindex="0" aria-label="pick_phases.hun output"><span class="p">$ hun-interp examples/pick_phases.hun \
+    --rounds 1 --ai shoulder=9.9</span>
+0.75rad
+6.00J
+REJECT_REASON line 14: joint 'shoulder'
+  value 9.9 out of range [-3, 3] (limits)
+HOLD(keep) (missing sensor)
+<span class="r">REJECT</span></pre>
+        </div>
+      </div>
+      <div class="stack">
+        <div class="code">
+          <div class="cap"><b>examples/bad_direct_ai.hun</b><span>does not compile</span></div>
+          <p>Model output wired straight to a motor.</p>
+<pre tabindex="0" aria-label="bad_direct_ai.hun source"><code data-hun>main {
+  set shoulder = ai("pick the box")
+}</code></pre>
+<pre class="out" tabindex="0" aria-label="bad_direct_ai.hun output"><span class="r">COMPILE_ERROR</span>
+HIR effect check: line 15: set needs
+Guarded&lt;T&gt; from guard(..., shoulder),
+got Unknown</pre>
+        </div>
+        <div class="code">
+          <div class="cap"><b>a unit mistake</b><span>does not compile</span></div>
+          <p>An angle added to a duration.</p>
+<pre tabindex="0" aria-label="Unit mistake source"><code data-hun>main {
+  let t = 0.5rad + 2.0s
+}</code></pre>
+<pre class="out" tabindex="0" aria-label="Unit mistake output"><span class="r">COMPILE_ERROR</span>
+HIR effect check: line 14: unit mismatch
+in '+': "rad" vs "s"</pre>
+        </div>
+        <div class="code">
+          <div class="cap"><b>examples/hello.hun</b><span>runs</span></div>
+          <p>Units are physical dimensions, so they multiply and divide correctly.</p>
+<pre tabindex="0" aria-label="hello.hun source"><code data-hun>main {
   set shoulder = guard(0.5rad, shoulder)
   print(2.0N * 3.0m)
   print(1.0m / 0.5s)
 }</code></pre>
-<pre class="out">6.00J
+<pre class="out" tabindex="0" aria-label="hello.hun output">6.00J
 2.00m/s
 <span class="ok">OK</span></pre>
-      </div>
-      <div class="code">
-        <div class="bar"><span>a unit mistake</span><span class="tag err">compile error</span></div>
-        <p>Adding an angle to a duration is caught before anything runs.</p>
-<pre><code data-hun>main {
-  let t = 0.5rad + 2.0s
-}</code></pre>
-<pre class="out"><span class="r">COMPILE_ERROR</span>
-HIR effect check: line 14: unit mismatch
-in '+': "rad" vs "s"</pre>
-      </div>
-      <div class="code">
-        <div class="bar"><span>examples/bad_direct_ai.hun</span><span class="tag err">compile error</span></div>
-        <p>Model output wired straight to a motor does not compile.</p>
-<pre><code data-hun>main {
-  set shoulder = ai("pick the box")
-}</code></pre>
-<pre class="out"><span class="r">COMPILE_ERROR</span>
-HIR effect check: line 15: set needs
-Guarded&lt;T&gt; from guard(..., shoulder),
-got Unknown</pre>
+        </div>
       </div>
     </div>
   </div>
@@ -355,14 +573,27 @@ got Unknown</pre>
 <section id="architecture">
   <div class="wrap">
     <h2>Architecture</h2>
-    <p class="intro">Rust, <code>std</code> only, no LLVM. The interpreter and the <code>--compile</code> transpiler share one checked intermediate representation, so a program that fails the gate never runs on either path.</p>
-    <figure class="figure">
-      <img src="assets/compiler-pipeline.svg" width="1200" height="400" loading="lazy" alt="file.hun goes through lexer, parser, checker (units, provenance) and HIR gate (effects, AI flow). Any failure is COMPILE_ERROR, exit 2. The checked HIR runs in the interpreter (CLI, Rust library, C ABI) or is transpiled with --compile to Rust and built with rustc. Run outcomes: OK 0, REJECT 3, TRAP 4.">
-    </figure>
-    <figure class="figure" style="margin-top:20px">
-      <img src="assets/reflex-think.svg" width="1200" height="500" loading="lazy" alt="main runs once; then each control round runs think (deadline 0.1s, may only propose) and then reflex (deadline 0.002s, sets motors through guard). Ten consecutive reflex overruns trap the program and the robot holds. Not hard real-time.">
-      <figcaption>Two clocks. Deadlines are measured on the wall clock of a general-purpose OS; overruns are counted, not prevented.</figcaption>
-    </figure>
+    <p class="intro">Rust, <code>std</code> only, no LLVM. The interpreter and the <code>--compile</code> transpiler share one checked intermediate representation, the HIR, so a program that fails the gate never runs on either path.</p>
+    <ol class="chain" aria-label="Toolchain">
+      <li><code>file.hun</code>source</li>
+      <li><code>lexer</code>tokens</li>
+      <li><code>parser</code>syntax tree</li>
+      <li><code>checker</code>units and provenance</li>
+      <li><code>HIR gate</code>effects and AI value flow</li>
+    </ol>
+    <div class="after">
+      <div class="no"><h3>A check fails</h3>COMPILE_ERROR, exit 2. The program never runs.</div>
+      <div><h3>Interpreter</h3>Command line, Rust library and C ABI. A run ends OK (0), REJECT (3) or TRAP (4); the last two apply HOLD.</div>
+      <div><h3>Transpiler, experimental</h3><code>--compile</code> writes standalone Rust that <code>rustc</code> builds. Tested against the interpreter for byte-identical output.</div>
+    </div>
+    <h3 style="margin:56px 0 6px;font-size:1.5rem">One control round</h3>
+    <p class="intro" style="margin:0 0 22px"><code>main</code> runs once. Then every round runs <code>think</code>, followed by <code>reflex</code>.</p>
+    <div class="clock">
+      <div class="m"><h3>main</h3>runs once, first</div>
+      <div class="t"><h3>think</h3>Plans slowly, for example within 0.1 s. It may only propose. It cannot set a motor, directly or through any chain of functions.</div>
+      <div class="x"><h3>reflex</h3>Reads sensors and sets motors through <code>guard()</code>, for example within 0.002 s. No <code>ai()</code> and no unbounded loop. Ten late rounds in a row trap the program, and HOLD applies.</div>
+    </div>
+    <p class="note">Deadlines are measured on the wall clock of a general-purpose OS. Overruns are counted, not prevented. This is not hard real-time.</p>
   </div>
 </section>
 
@@ -370,25 +601,43 @@ got Unknown</pre>
   <div class="wrap">
     <h2>Evidence</h2>
     <p class="intro">Each result lists the command that reproduces it. Re-run it on the commit you care about before you quote a number.</p>
+    <div class="d2">
+      <div>
+        <h3>The benchmark HUN did not win</h3>
+        <p>AI models wrote 120 programs for 20 tasks, half in HUN and half in Python with a small guard library. An automated oracle counted the unsafe commands: 23 from HUN and 32 from Python, a cut of 28%. <strong>The target, set before the run, was 50%.</strong></p>
+        <p>The per-program rates overlap, so at this sample size there is no measured difference. This result is why the project now works on a policy file instead of growing the language. <a href="https://github.com/muf-finen/hun-lang/blob/main/docs/D2_HAZARD_RESULTS.md">Method and full results</a></p>
+      </div>
+      <div class="bars" role="img" aria-label="Unsafe commands counted. HUN: 23. Python with a guard library: 32. The target was 16 or fewer for HUN.">
+        <div class="goal"><span>Target: 16 or fewer</span></div>
+        <div style="width:71.875%"><div class="lab"><span>HUN</span><b>23</b></div><div class="bar hun"></div></div>
+        <div><div class="lab"><span>Python with a guard library</span><b>32</b></div><div class="bar"></div></div>
+      </div>
+    </div>
     <div class="scroll">
     <table class="table">
       <thead><tr><th scope="col">Area</th><th scope="col">Result</th><th scope="col">Reproduce</th></tr></thead>
       <tbody>
         <tr><td>Test suite</td><td>447 tests pass at v0.13.0: library (including the C ABI), binary, author guide, CLI, fault injection, interpreter-vs-transpiler, typed safety API, cube robot demo and doctest</td><td>cargo test</td></tr>
-        <tr><td>Fault injection</td><td>24 tests of dropouts, NaN and infinite values, overruns, runaway loops and hostile C ABI input. No unguarded value reached a motor. Frozen sensors are a recorded gap</td><td>cargo test --test fault_injection</td></tr>
-        <tr><td>ROS 2 demo, offline</td><td>230 simulated ticks with a scripted fake AI: 34 rejected, 0 out-of-range commands reach the simulated arm. Not yet run on real ROS 2 in CI</td><td>python3 integrations/ros2/python/run_demo.py --check</td></tr>
         <tr><td>Frozen safety suites</td><td>60 of 60 files match their expected outcome and exit code: 40 dangerous programs rejected, 20 safe programs accepted</td><td>bash scripts/gate.sh<br>python scripts/gate_suites.py</td></tr>
+        <tr><td>Adversarial programs</td><td>110 of 110 red-team programs get their expected outcome: 81 rejected at compile time, 6 rejected by the guard, 5 trapped, and 18 legal programs that move their motors as expected</td><td>cargo test --test adversarial_expected</td></tr>
+        <tr><td>Fault injection</td><td>24 tests of dropouts, NaN and infinite values, overruns, runaway loops and hostile C ABI input. No unguarded value reached a motor. Frozen sensors are a recorded gap</td><td>cargo test --test fault_injection</td></tr>
         <tr><td>Interpreter vs transpiler</td><td>Byte-identical <code>--json</code> on a 179-program corpus, on Linux, macOS and Windows in CI</td><td>cargo test --test m5_diff</td></tr>
         <tr><td>Differential fuzz</td><td>150 generated programs per PR, interpreter against compiled binary. Its first runs found the bugs fixed as D55 and D57</td><td>scripts/diff_fuzz.py</td></tr>
-        <tr><td>Fuzz and properties</td><td>300 seeded fuzz cases end in controlled outcomes; 200 property cases with 0 failures</td><td>scripts/fuzz-smoke.py</td></tr>
-        <tr><td>Hazard benchmark (D2)</td><td>120 programs written by AI models for 20 tasks. An oracle counted 23 unsafe commands from HUN programs and 32 from Python with a small guard library: a 28% cut, below the 50% bar set before the run. <span class="em">This result is why the project now works on a policy file instead of growing the language.</span></td><td>docs/D2_HAZARD_RESULTS.md</td></tr>
+        <tr><td>Fuzz and properties</td><td>300 seeded fuzz cases end in controlled outcomes; 200 property cases with 0 failures</td><td>scripts/fuzz-smoke.py<br>scripts/property_smoke.py</td></tr>
+        <tr><td>ROS 2 demo, offline</td><td>230 simulated ticks with a scripted fake AI: 34 rejected, 0 out-of-range commands reach the simulated arm. Not yet run on real ROS 2 in CI</td><td>python3 integrations/ros2/python/run_demo.py --check</td></tr>
+        <tr><td>Hazard benchmark (D2)</td><td>23 unsafe commands from HUN programs and 32 from Python with a guard library: a 28% cut, below the 50% bar set before the run. <span class="em">HUN missed its target.</span></td><td>docs/D2_HAZARD_RESULTS.md</td></tr>
         <tr><td>AI-authoring exam</td><td>Unseen problems: HUN 20/20, Python 20/20 on each of sets 4, 7, 8 and 9. <span class="em">Equal scores, so this does not show that HUN is better than Python.</span></td><td>DECISIONS.md D30 to D35</td></tr>
       </tbody>
     </table>
     </div>
-    <figure class="figure demo">
-      <img src="assets/pick2_sheet.png" loading="lazy" alt="MuJoCo pick demo storyboard: the arm descends under guard, pinches the cube and lifts it.">
-      <figcaption>MuJoCo pick demo (<code>demo/mujoco_pick2.py</code>): every waypoint passes through the guard. It defaults to a friction grasp, which is sensitive to its parameters; <code>GRASP=weld</code> is an opt-in comparison. Simulation results are not evidence of safety on hardware.</figcaption>
+    <figure class="demo">
+      <ol aria-label="Cropped frames from the MuJoCo pick demo, recorded with the weld grasp">
+        <li><div style="background-position:22.83% 20.72%"></div>Descend</li>
+        <li><div style="background-position:83.7% 20.72%"></div>Pinch, weld on</li>
+        <li><div style="background-position:22.83% 80.8%"></div>Lift, cube at 0.168 m</li>
+        <li><div style="background-position:83.7% 80.8%"></div>Lift, cube at 0.230 m</li>
+      </ol>
+      <figcaption><b>MuJoCo pick demo</b> (<code>demo/mujoco_pick2.py</code>). Every waypoint passes through the guard. These frames were recorded in <code>GRASP=weld</code> mode, which fixes the cube to the gripper. The demo now defaults to a friction grasp, which is sensitive to its parameters. Simulation results are not evidence of safety on hardware. <a href="assets/pick2_sheet.png">Full frames</a></figcaption>
     </figure>
   </div>
 </section>
@@ -398,25 +647,26 @@ got Unknown</pre>
     <h2>What exists today</h2>
     <p class="intro">HUN is alpha. Parts of it are built and tested, some are experimental, and some do not exist yet.</p>
     <div class="status">
-      <div><h3><i style="background:var(--guard)"></i>Implemented and tested</h3><ul>
+      <div><h3>Implemented and tested</h3><ul>
         <li>Lexer, parser, unit and provenance checker, HIR effect gate, interpreter</li>
-        <li>CLI: <code>--json</code>, <code>--check</code>, <code>--fmt</code>, <code>--compile</code></li>
+        <li class="nb">CLI: <code>--json</code>, <code>--check</code>, <code>--fmt</code>, <code>--compile</code></li>
         <li>Rust library with stateful <code>Session</code>, and a C ABI</li>
         <li><code>AiProvider</code> seam for a host-supplied model</li>
         <li>Release binaries for Windows, Linux and macOS (x86-64)</li>
       </ul></div>
-      <div><h3><i style="background:var(--ai)"></i>Experimental</h3><ul>
+      <div><h3>Experimental</h3><ul>
+        <li>Policy files (<code>hun-interp policy compile</code>, D95 and D97, since v0.13.0): a safety policy as plain data, enforced by HUN's engine</li>
         <li><code>.hun → Rust</code> transpiler (M5 slice 1)</li>
         <li>ROS 2 bridge and safety node, tested offline and against a stub <code>rclpy</code></li>
-        <li>Policy files (<code>hun-interp policy compile</code>, D95 and D97, since v0.13.0): a safety policy as plain data, enforced by HUN's engine</li>
         <li>macOS arm64 builds, tested weekly but not released</li>
       </ul></div>
-      <div><h3><i style="background:var(--reject)"></i>Known gaps</h3><ul>
+      <div><h3>Known gaps</h3><ul>
         <li>Index syntax <code>name[i]</code> is rejected</li>
         <li>An AI value can still affect another joint through timing (<code>overruns()</code>) and through <code>present(&lt;joint&gt;)</code>, which changes at most once per run</li>
+        <li><code>ratelimits</code> caps travel per round, not per second</li>
         <li>In-process host code is trusted; HUN is not a sandbox</li>
       </ul></div>
-      <div><h3><i style="background:var(--dim)"></i>Not available</h3><ul>
+      <div><h3>Not available</h3><ul>
         <li>Native machine code, calling C from HUN</li>
         <li>Perception, memory and planning layers</li>
         <li>Hard real-time guarantees</li>
@@ -431,26 +681,30 @@ got Unknown</pre>
   <div class="wrap">
     <h2>Install and run</h2>
     <p class="intro">You need Rust 1.100.1 or later (run <code>rustup update</code> if yours is older). The crate has no dependencies, so building takes one command.</p>
-    <ol class="steps">
-      <li><div><h3>Clone and build</h3>
-        <div class="code"><pre><code>git clone https://github.com/muf-finen/hun-lang.git
+    <div class="setup">
+      <ol class="steps">
+        <li><h3>1. Clone and build</h3>
+          <div class="code"><pre tabindex="0" aria-label="Clone and build commands"><code>git clone https://github.com/muf-finen/hun-lang.git
 cd hun-lang
-cargo build --release</code></pre></div></div></li>
-      <li><div><h3>Run an example</h3>
-        <div class="code"><pre><code>./target/release/hun-interp examples/pick.hun --rounds 1 --ai shoulder=0.5</code></pre>
-<pre class="out">shoulder=0.5rad
+cargo build --release</code></pre></div></li>
+        <li><h3>2. Run an example</h3>
+          <div class="code"><pre tabindex="0" aria-label="Run an example"><code>./target/release/hun-interp examples/pick.hun \
+  --rounds 1 --ai shoulder=0.5</code></pre>
+<pre class="out" tabindex="0" aria-label="Example output">shoulder=0.5rad
 HOLD(keep) (missing sensor)
 <span class="ok">OK</span>
-rejects=0 overruns=0</pre></div></div></li>
-      <li><div><h3>Check your own program without running it</h3>
-        <div class="code"><pre><code>./target/release/hun-interp my_robot.hun --check</code></pre></div>
-        <p>Exit codes: 0 OK, 2 compile error, 3 reject, 4 trap, 64 usage, 66 unreadable file.</p></div></li>
-    </ol>
-    <div class="opts">
-      <div><h3>Prebuilt binaries</h3><p>Windows, Linux and macOS (x86-64) on <a href="https://github.com/muf-finen/hun-lang/releases/latest">GitHub Releases</a>, each with a <code>.sha256</code> file. Assets are built only after the release gate passes.</p></div>
-      <div><h3>Windows quickstart</h3><p><code>scripts\quickstart.ps1</code> builds and runs every verified example. It does not install Rust or change <code>PATH</code>.</p></div>
-      <div><h3>Embed in Rust</h3><p><code>hun_interp::safety</code> is the supported API: <code>SafetyController::step</code> returns a typed report with the verdict, the guarded commands and what happened to each joint. Not on crates.io yet; depend on the git repository.</p></div>
-      <div><h3>Call from C or Python</h3><p><code>include/hun.h</code>: <code>hun_run_json</code> returns schema-v1 JSON. <code>examples/c_abi_consumer.py</code> exercises it in CI.</p></div>
+rejects=0 overruns=0</pre></div></li>
+        <li><h3>3. Check your own program without running it</h3>
+          <div class="code"><pre tabindex="0" aria-label="Check command"><code>./target/release/hun-interp my_robot.hun --check</code></pre></div>
+          <p>Exit codes: 0 OK, 2 compile error, 3 reject, 4 trap, 64 usage, 66 unreadable file.</p></li>
+      </ol>
+      <ul class="opts">
+        <li><h3>Prebuilt binaries</h3><p>Windows, Linux and macOS (x86-64) on <a href="https://github.com/muf-finen/hun-lang/releases/latest">GitHub Releases</a>, each with a <code>.sha256</code> file. Assets are built only after the release gate passes.</p></li>
+        <li><h3>Windows quickstart</h3><p><code>scripts\quickstart.ps1</code> builds and runs every verified example. It does not install Rust or change <code>PATH</code>.</p></li>
+        <li><h3>Embed in Rust</h3><p><code>hun_interp::safety</code> is the supported API: <code>SafetyController::step</code> returns a typed report with the verdict, the guarded commands and what happened to each joint. Not on crates.io yet; depend on the git repository.</p></li>
+        <li><h3>Call from C, C++ or Python</h3><p><code>include/hun.h</code>: <code>hun_run_json</code> returns schema-v1 JSON, and the session calls serve a control loop. <code>examples/c_abi_consumer.py</code> exercises it in CI.</p></li>
+        <li><h3>ROS 2</h3><p><a href="https://github.com/muf-finen/hun-lang/blob/main/integrations/ros2/README.md">A bridge and a safety node</a> that sit between a planner topic and a <code>ros2_control</code> command topic. Experimental.</p></li>
+      </ul>
     </div>
   </div>
 </section>
@@ -460,15 +714,15 @@ rejects=0 overruns=0</pre></div></div></li>
     <h2>Roadmap</h2>
     <p class="intro">Milestones and their exit criteria live in <a href="https://github.com/muf-finen/hun-lang/blob/main/ROADMAP.md">ROADMAP.md</a>. Work does not move past a milestone until its criteria pass. Growing the language is paused: since 2026-12-20 the work goes into a policy file that HUN's engine enforces (D83, D95).</p>
     <ol class="miles">
-      <li class="done"><b>M1 Language foundation.</b> <span>Passed at interpreter level.</span></li>
-      <li class="done"><b>M2 Safety and effect system.</b> <span>Passed at interpreter level.</span></li>
-      <li class="done"><b>M3 AI-native language.</b> <span>Passed: tied Python on unseen problems.</span></li>
-      <li class="part"><b>M4 Learning and evolution.</b> <span>First loop measured.</span></li>
-      <li class="part"><b>M5 Native compiler.</b> <span>Slice 1 passed: <code>.hun → Rust</code>, no LLVM.</span></li>
-      <li><b>M6 AI brain: perception, memory, planning.</b> <span>Measurement criteria approved; no code yet.</span></li>
-      <li class="part"><b>M7 Robotics simulation.</b> <span>Pick demo in MuJoCo.</span></li>
-      <li><b>M8 Advanced robotics.</b> <span>Not started.</span></li>
-      <li><b>M9 Self-evolving ecosystem.</b> <span>Not started.</span></li>
+      <li><i>M1</i><b>Language foundation</b><span>Passed at interpreter level</span></li>
+      <li><i>M2</i><b>Safety and effect system</b><span>Passed at interpreter level</span></li>
+      <li><i>M3</i><b>AI-native language</b><span>Passed: tied Python on unseen problems</span></li>
+      <li><i>M4</i><b>Learning and evolution</b><span>First loop measured</span></li>
+      <li><i>M5</i><b>Native compiler</b><span>Slice 1 passed: <code>.hun → Rust</code>, no LLVM</span></li>
+      <li><i>M6</i><b>AI brain: perception, memory, planning</b><span>Measurement criteria approved; no code yet</span></li>
+      <li><i>M7</i><b>Robotics simulation</b><span>Pick demo in MuJoCo</span></li>
+      <li><i>M8</i><b>Advanced robotics</b><span>Not started</span></li>
+      <li><i>M9</i><b>Self-evolving ecosystem</b><span>Not started</span></li>
     </ol>
   </div>
 </section>
@@ -476,14 +730,23 @@ rejects=0 overruns=0</pre></div></div></li>
 <section id="docs">
   <div class="wrap">
     <h2>Documentation</h2>
-    <p class="intro">The documentation lives in the repository. Start with the author guide, and use the spec when you need the exact rule.</p>
+    <p class="intro">The documentation lives in the repository. Start with the quickstart or the author guide, and use the spec when you need the exact rule.</p>
     <div class="docs">
-      <a href="https://github.com/muf-finen/hun-lang/blob/main/AUTHOR_GUIDE.md"><b>AUTHOR_GUIDE.md</b><span>How to write correct HUN. Every example in it is run by a test.</span></a>
-      <a href="https://github.com/muf-finen/hun-lang/blob/main/SPEC.md"><b>SPEC.md</b><span>The normative language specification.</span></a>
-      <a href="https://github.com/muf-finen/hun-lang/blob/main/SAFETY_CONTRACT.md"><b>SAFETY_CONTRACT.md</b><span>Each guaranteed property with its test, and what is not guaranteed.</span></a>
-      <a href="https://github.com/muf-finen/hun-lang/blob/main/KNOWN_ISSUES.md"><b>KNOWN_ISSUES.md</b><span>Confirmed gaps that are still open.</span></a>
-      <a href="https://github.com/muf-finen/hun-lang/blob/main/DECISIONS.md"><b>DECISIONS.md</b><span>Every design decision and the reason for it.</span></a>
-      <a href="https://github.com/muf-finen/hun-lang/blob/main/CHANGELOG.md"><b>CHANGELOG.md</b><span>What changed in each release.</span></a>
+      <div><h3>Start here</h3><ul>
+        <li><a href="https://github.com/muf-finen/hun-lang/blob/main/docs/QUICKSTART.md">Quickstart</a>Block an unsafe command from Python or C++ in under 10 minutes.</li>
+        <li><a href="https://github.com/muf-finen/hun-lang/blob/main/AUTHOR_GUIDE.md">Author guide</a>How to write correct HUN. Every example in it is run by a test.</li>
+        <li><a href="https://github.com/muf-finen/hun-lang/blob/main/docs/README.md">All documents</a>An index of everything in <code>docs/</code>.</li>
+      </ul></div>
+      <div><h3>Look up a rule</h3><ul>
+        <li><a href="https://github.com/muf-finen/hun-lang/blob/main/SPEC.md">Specification</a>The normative language specification.</li>
+        <li><a href="https://github.com/muf-finen/hun-lang/blob/main/SAFETY_CONTRACT.md">Safety contract</a>Each guaranteed property with its test, and what is not guaranteed.</li>
+        <li><a href="https://github.com/muf-finen/hun-lang/blob/main/KNOWN_ISSUES.md">Known issues</a>Confirmed gaps that are still open.</li>
+      </ul></div>
+      <div><h3>Follow the project</h3><ul>
+        <li><a href="https://github.com/muf-finen/hun-lang/blob/main/DECISIONS.md">Decisions</a>Every design decision and the reason for it.</li>
+        <li><a href="https://github.com/muf-finen/hun-lang/blob/main/CHANGELOG.md">Changelog</a>What changed in each release.</li>
+        <li><a href="https://github.com/muf-finen/hun-lang/blob/main/CONTRIBUTING.md">Contributing</a>What helps most, and the rules for tests and claims.</li>
+      </ul></div>
     </div>
   </div>
 </section>
@@ -492,20 +755,73 @@ rejects=0 overruns=0</pre></div></div></li>
 <footer>
   <div class="wrap">
     <div>
-      <p class="limits"><b style="color:var(--text)">Simulation only.</b> HUN's guarantees are language-level properties, each backed by a named test. HUN is not hard real-time and does not replace a hardware e-stop, driver torque limits or an independent watchdog.</p>
+      <svg viewBox="0 0 166 48" width="118" height="34" aria-hidden="true"><use href="#hun"/></svg>
+      <p><b>Simulation only.</b> HUN's guarantees are language-level properties, each backed by a named test. HUN is not hard real-time and does not replace a hardware e-stop, driver torque limits or an independent watchdog.</p>
       <p>Licensed under MIT or Apache-2.0, at your option. Report a guard bypass privately, as described in <a href="https://github.com/muf-finen/hun-lang/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+      <p><span lang="th">หุ่น</span> (<i>hun</i>) means robot in Thai.</p>
     </div>
     <ul>
       <li><a href="https://github.com/muf-finen/hun-lang">Source on GitHub</a></li>
-      <li><a href="https://github.com/muf-finen/hun-lang/blob/main/CONTRIBUTING.md">Contributing</a></li>
       <li><a href="https://github.com/muf-finen/hun-lang/releases">Releases</a></li>
       <li><a href="https://github.com/muf-finen/hun-lang/actions/workflows/ci.yml">CI status</a></li>
+      <li><a href="https://github.com/muf-finen/hun-lang/issues">Issues</a></li>
     </ul>
   </div>
 </footer>
 
 <script>
-// Minimal HUN highlighter. Colors carry meaning: amber = AI/untrusted, cyan = the guarded motor path.
+// The recorded run. These are the five rounds that examples/python/policy_demo.py prints for
+// examples/policy/pick_arm.toml, as shown in docs/QUICKSTART.md, which tests/policy_examples.rs checks.
+// [AI target, result, motor, reason] for shoulder (rad), elbow (rad) and gripper (m).
+(function(){
+  var U=['rad','rad','m'], J=['shoulder','elbow','gripper'];
+  var R=[
+    ['safe targets',[['0.05','PASS','0.05'],['-0.05','PASS','-0.05'],['0.06','PASS','0.06']]],
+    ['the AI sends an unsafe shoulder target',[['9.9','REJECT','0.05','exceeds ratelimit (per-round travel cap)'],['-0.1','PASS','-0.1'],['0.05','PASS','0.05']]],
+    ['the AI sends a NaN and a target outside the limits',[['0.1','PASS','0.1'],['nan','REJECT','-0.1','value is not finite'],['0.5','REJECT','0.05','out of range [0, 0.08] (limits)']]],
+    ['the grip force sensor fails (NaN)',[['0.15','PASS','0.15'],['-0.15','PASS','-0.15'],['0.04','HOLD','0.05','missing sensor']]],
+    ['the sensor is back, the AI answers for one joint only',[['-','NONE','0.15','no target sent'],['-','NONE','-0.15','no target sent'],['0.04','PASS','0.04']]]
+  ];
+  var lanes=[].slice.call(document.querySelectorAll('.lane:not(.head)')), title=document.getElementById('run-title'),
+      solid=document.getElementById('arm-solid'), ghost=document.getElementById('arm-ghost'), box=document.querySelector('.rounds');
+  function pose(g,v){
+    var deg=180/Math.PI, half=v[2]*350/2;
+    var t={s:'translate(150px,166px) rotate('+(-62-v[0]*deg)+'deg)', e:'translate(112px,0) rotate('+(80-v[1]*deg)+'deg)', a:'translate(0,'+(-half)+'px)', b:'translate(0,'+half+'px)'};
+    g.querySelectorAll('[data-l]').forEach(function(n){n.style.transform=t[n.getAttribute('data-l')]});
+  }
+  // Draw only the ghost parts that differ from the real arm, so accepted joints stay clean.
+  function outline(motor,ask){
+    var off=ask.map(function(a,k){return a!==motor[k]}), half=ask[2]*350/2, on={s:off[0],e:off[0]||off[1],g:off[0]||off[1]||off[2]};
+    ghost.querySelectorAll('[data-p]').forEach(function(n){n.style.display=on[n.getAttribute('data-p')]?'':'none'});
+    ghost.querySelector('[data-p=g]').setAttribute('d','M104 '+(-half)+'H78V'+half+'H104');
+  }
+  function show(i){
+    var rows=R[i][1], motor=rows.map(function(r){return +r[2]}), ask=motor.slice(), blocked=false;
+    title.textContent='Round '+(i+1)+': '+R[i][0];
+    rows.forEach(function(r,k){
+      var l=lanes[k], res=r[1], none=r[0]==='-', num=isFinite(parseFloat(r[0]));
+      l.className='lane '+res.toLowerCase();
+      l.querySelector('.ask b').textContent=none?'none':num?r[0]+' '+U[k]:'NaN';
+      l.querySelector('use').setAttribute('href','#i-'+res.toLowerCase());
+      l.querySelector('.why b').textContent=res;
+      l.querySelector('.why span').textContent=r[3]||'every check passed';
+      l.querySelector('.got span').textContent=res==='PASS'?'moves to':'stays at';
+      l.querySelector('.got b').textContent=r[2]+' '+U[k];
+      if((res==='REJECT'||res==='HOLD')&&num){ask[k]=+r[0];blocked=true}
+    });
+    // The dashed arm starts at the real pose and swings to where the AI wanted it.
+    ghost.classList.remove('swing','on'); pose(ghost,motor); pose(solid,motor); outline(motor,ask);
+    if(blocked){ghost.getBoundingClientRect();ghost.classList.add('swing','on');pose(ghost,ask)}
+    box.querySelectorAll('button').forEach(function(b,k){b.setAttribute('aria-pressed',k===i)});
+  }
+  R.forEach(function(r,i){
+    var b=document.createElement('button'); b.type='button'; b.textContent=i+1; b.setAttribute('aria-label','Round '+(i+1)+': '+r[0]);
+    b.addEventListener('click',function(){show(i)}); box.appendChild(b);
+  });
+  box.hidden=false; show(1);
+})();
+
+// Minimal HUN highlighter. Colours carry meaning: yellow = AI value, blue = the guarded motor path.
 (function(){
   var esc=function(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')};
   var rules=[

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 392" role="img" aria-labelledby="t d">
+  <title id="t">Policy file: HUN's engine checks the targets of another program</title>
+  <desc id="d">Once, before running: hun-interp policy compile turns pick_arm.toml, which holds units, limits, rate caps, required sensors and the hold rule, into pick_arm.hun. Every control round: your loop in Python or C++ sends targets and sensor readings to HUN's engine through the C ABI. The engine returns motor positions and one result per joint: PASS, REJECT, HOLD or NONE. In this mode HUN cannot tell an AI value from a value your code computed.</desc>
+  <style>
+    text{font-family:-apple-system,'Segoe UI','Helvetica Neue',Arial,sans-serif}
+    .m{font-family:ui-monospace,SFMono-Regular,'Cascadia Mono',Consolas,Menlo,monospace}
+  </style>
+  <text x="0" y="22" font-size="18" font-weight="700" fill="#17191C">Once, before the robot runs</text>
+  <rect x="0" y="40" width="380" height="110" fill="#F0F2F3"/><text x="20" y="74" font-size="19" font-weight="700" class="m" fill="#17191C">pick_arm.toml</text><text x="20" y="102" font-size="16" fill="#4A5157">unit, limits, rate cap and required</text>
+  <text x="20" y="124" font-size="16" fill="#4A5157">sensors for each joint; the hold rule</text>
+  <path d="M396 95 H782" stroke="#17191C" stroke-width="3"/><path d="M778 85 L796 95 L778 105 Z" fill="#17191C"/>
+  <text x="590" y="80" font-size="17" class="m" text-anchor="middle" fill="#17191C">hun-interp policy compile</text><text x="590" y="122" font-size="16" text-anchor="middle" fill="#4A5157">a mistake in the file is a compile error</text>
+  <rect x="810" y="40" width="390" height="110" fill="#F0F2F3"/><text x="830" y="74" font-size="19" font-weight="700" class="m" fill="#17191C">pick_arm.hun</text><text x="830" y="102" font-size="16" fill="#4A5157">an ordinary HUN program, checked</text>
+  <text x="830" y="124" font-size="16" fill="#4A5157">like any other</text>
+  <text x="0" y="200" font-size="18" font-weight="700" fill="#17191C">Every control round</text>
+  <path d="M0 218 H380 L428 280 L380 342 H0 Z" fill="#FFC400"/><text x="20" y="252" font-size="19" font-weight="700" fill="#17191C">Your loop, in Python or C++</text><text x="20" y="282" font-size="16" fill="#17191C">sends the targets, from an AI or from</text>
+  <text x="20" y="304" font-size="16" fill="#17191C">your own code, and the sensor readings</text>
+  <path d="M380 218 H810 L762 280 L810 342 H380 L428 280 Z" fill="#F0F2F3"/>
+  <text x="595" y="254" font-size="19" font-weight="700" text-anchor="middle" fill="#17191C">HUN engine, C ABI</text><text x="595" y="283" font-size="16" text-anchor="middle" fill="#4A5157">checks every target and answers</text><text x="595" y="312" font-size="16" class="m" text-anchor="middle" fill="#17191C">PASS REJECT HOLD NONE</text>
+  <path d="M1200 218 H810 L762 280 L810 342 H1200 Z" fill="#0B62B0"/><text x="830" y="252" font-size="19" font-weight="700" fill="#FFFFFF">Positions for the motors</text><text x="830" y="282" font-size="16" fill="#FFFFFF">A rejected or held joint keeps its last</text>
+  <text x="830" y="304" font-size="16" fill="#FFFFFF">position (hold = "keep"). Never clipped.</text>
+  <text x="0" y="380" font-size="16" fill="#4A5157">In this mode HUN cannot tell an AI value from a value your code computed. It checks both the same way.</text>
+</svg>

@@ -5,6 +5,25 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ## [Unreleased]
 
+### Added
+- `docs/README.md`, an index of every document, and section links at the top
+  of the longer ones.
+- `assets/README.md`, which describes the visual system, and
+  `scripts/build_assets.py`, which builds the light and dark versions of the
+  logo, banner and diagrams from `assets/src/`.
+
+### Changed
+- The README, the website and the visual identity are redesigned. The
+  language, the engine, the CLI and the C ABI do not change. Yellow now marks
+  an untrusted value, blue a guarded one and red a stop, each with its own
+  shape.
+- The website follows the reader's light or dark setting, works on a phone,
+  steps through the recorded output of the policy demo, and has a section on
+  policy files. The caption of the MuJoCo frames now says that they were
+  recorded in weld mode.
+- The README and the website show the missed target of the D2 hazard
+  benchmark ahead of the other results.
+
 ## [0.13.0] - 2026-12-21
 Alpha (0.x): interpreter and simulation evidence only; not hard real-time,
 not hardware safety. MINOR bump for a new CLI command, `hun-interp policy`

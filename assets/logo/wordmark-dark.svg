@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 64" role="img" aria-labelledby="t">
+  <title id="t">HUN</title>
+  <!-- The mark is the H. U and N use the same 11-unit stem, drawn as shapes, so no font is needed. -->
+  <g transform="translate(0 0)"><g fill="#F2F4F5"><path d="M7 8 H18 V56 H7 Z M46 8 H57 V56 H46 Z"/><path d="M70 8 H81 V35 A10 10 0 0 0 101 35 V8 H112 V35 A21 21 0 0 1 70 35 Z"/><path d="M125 8 H136 L162 40 V8 H173 V56 H162 L136 24 V56 H125 Z"/></g><path d="M18 19 L32 32 L18 45 Z" fill="#FFC400"/><path d="M46 19 L32 32 L46 45 Z" fill="#1C7ED6"/></g>
+</svg>

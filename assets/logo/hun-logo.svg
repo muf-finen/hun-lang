@@ -1,12 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="t">
   <title id="t">HUN logo</title>
-  <rect width="256" height="256" rx="48" fill="#0E1116"/>
-  <rect x="1.5" y="1.5" width="253" height="253" rx="46.5" fill="none" stroke="#273040" stroke-width="3"/>
-  <!-- Mark scaled from hun-mark.svg (64 -> 160) and centred. -->
-  <g transform="translate(48 48) scale(2.5)">
-    <rect x="9" y="8" width="9" height="48" rx="1.5" fill="#E6EBF1"/>
-    <rect x="46" y="8" width="9" height="48" rx="1.5" fill="#E6EBF1"/>
-    <path d="M18 23 L32 32 L18 41 Z M46 23 L32 32 L46 41 Z" fill="#3FD6E8"/>
-    <path d="M32 32 V19 M27 19 H37" stroke="#3FD6E8" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+  <!-- hun-mark.svg on a charcoal tile, for avatars and places with an unknown background. -->
+  <rect width="256" height="256" rx="40" fill="#17191C"/>
+  <g transform="translate(40 40) scale(2.75)">
+    <path d="M7 8 H18 V56 H7 Z M46 8 H57 V56 H46 Z" fill="#F2F4F5"/>
+    <path d="M18 19 L32 32 L18 45 Z" fill="#FFC400"/>
+    <path d="M46 19 L32 32 L46 45 Z" fill="#1C7ED6"/>
   </g>
 </svg>
