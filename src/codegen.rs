@@ -66,9 +66,11 @@ pub struct Ctx {
     pub reflex_overran: bool, pub reflex_overrun_streak: u32,
     // D88: bytes printed so far (each line plus one for its line break).
     pub out_bytes: usize,
+    // D99 mirror: motors and origins released before this round.
+    pub released: Option<(HashMap<String, f64>, HashMap<String, String>)>,
 }
 impl Ctx {
-    pub fn new() -> Self { Ctx { out: Vec::new(), holds: Vec::new(), rejects: 0, overruns: 0, alive: true, trap: None, motors: HashMap::new(), proposals: HashMap::new(), sensors: HashMap::new(), guard_ok: HashMap::new(), fuel: 10_000_000, depth: 0, sensor_missing_round: false, rate_anchor: HashMap::new(), motor_origin: HashMap::new(), reject_reasons: Vec::new(), commanded_round: std::collections::HashMap::new(), fj_seq: 0, fj_round_base: 0, spent_fj: std::collections::HashSet::new(), consumed_untrusted: std::collections::HashSet::new(), rate_travel: HashMap::new(), reflex_overran: false, reflex_overrun_streak: 0, out_bytes: 0 } }
+    pub fn new() -> Self { Ctx { out: Vec::new(), holds: Vec::new(), rejects: 0, overruns: 0, alive: true, trap: None, motors: HashMap::new(), proposals: HashMap::new(), sensors: HashMap::new(), guard_ok: HashMap::new(), fuel: 10_000_000, depth: 0, sensor_missing_round: false, rate_anchor: HashMap::new(), motor_origin: HashMap::new(), reject_reasons: Vec::new(), commanded_round: std::collections::HashMap::new(), fj_seq: 0, fj_round_base: 0, spent_fj: std::collections::HashSet::new(), consumed_untrusted: std::collections::HashSet::new(), rate_travel: HashMap::new(), reflex_overran: false, reflex_overrun_streak: 0, out_bytes: 0, released: None } }
     // D88: the interpreter's print cap (checker::Interp::emit_line).
     pub fn emit_line(&mut self, line: String) {
         let n = line.len() + 1;
@@ -105,6 +107,8 @@ impl Ctx {
         for (n, _) in RATELIMITS {
             if let Some(v) = self.motors.get(*n) { self.rate_anchor.insert(n.to_string(), *v); }
         }
+        // D99 mirror: what was released before this round.
+        self.released = Some((self.motors.clone(), self.motor_origin.clone()));
     }
     pub fn burn(&mut self) -> bool {
         if self.fuel == 0 { self.trap("fuel exhausted: deterministic execution budget (H-HUN-01)".into()); return false; }
@@ -112,6 +116,8 @@ impl Ctx {
     }
     pub fn trap(&mut self, msg: String) {
         if self.alive {
+            // D99 mirror: a trapping round releases none of its new commands.
+            if let Some((m, o)) = &self.released { self.motors = m.clone(); self.motor_origin = o.clone(); }
             if HOLD_ZERO { self.apply_hold_zero(None); }
             let held: Vec<String> = JOINTS.iter().map(|(n, u)| match self.motors.get(*n) {
                 Some(x) => format!("{n}={x:.2}{u}"), None => format!("{n}=<unset>"),
@@ -905,6 +911,15 @@ pub fn transpile(p: &HProgram) -> Result<String, String> {
     for (n, lo, hi, _) in &p.limits {
         if let Some(msg) = crate::checker::limits_finite_violation(n, *lo, *hi) {
             return Err(msg);
+        }
+    }
+    // D98: never emit a RATELIMITS table that reads a per-second number
+    // as a per-round cap.
+    for (n, v, ru) in &p.ratelimits {
+        if let Some((_, ju)) = p.joints.iter().find(|(j, _)| j == n) {
+            if let Some(msg) = crate::checker::ratelimit_unit_violation(n, *v, ru, ju) {
+                return Err(msg);
+            }
         }
     }
     let reflexes: Vec<&HFunc> = p.reflexes.iter().collect();

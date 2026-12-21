@@ -24,7 +24,25 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 - The README and the website show the missed target of the D2 hazard
   benchmark ahead of the other results.
 
+### Changed (breaking for a program that used the spelling)
+- A `ratelimits` cap written with a time unit, such as `a: 2.0rad/s` on a
+  `rad` joint, is now a compile error (D98, audit A-15). It compiled before and
+  meant 2.0 rad per round, not per second, so someone could believe the joint
+  was capped per second. The message says the cap is per round in the joint's
+  own unit, shows the per-round spelling (`a: 2rad`) and points to
+  `min_period:` for how often rounds run. A joint whose own unit is a speed
+  (`w: rad/s`) still takes its cap in `rad/s`. None of the 284 `.hun` files in
+  the repo used the spelling.
+
 ### Fixed
+- A round that traps no longer releases its new commands (D99, audit A-17).
+  Before, a joint set earlier in that round was reported `Held`, but
+  `StepReport::commands`, `motors_exact` and the HOLD line carried the new
+  value, and under `hold: keep` it stood. Now every joint first goes back to
+  its value from before the round and then `hold` applies, on every path: the
+  typed API, `Session`, the C ABI, `run_source`, the CLI and the `--compile`
+  binary. A trap in `main` keeps none of `main`'s commands. Commands of
+  earlier rounds still stand.
 - `scripts/mutation_smoke.py` and `scripts/evolution_loop.py` reported
   `KILLED` for every mutation they could apply since `benches/` was added on 2026-12-18
   (audit A-18): their scratch copy left that folder out, cargo could not

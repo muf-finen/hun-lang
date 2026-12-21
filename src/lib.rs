@@ -1436,7 +1436,7 @@ robot r {{
   main {{ print(1) }}
 }}
 ");
-        let jump = run_source(&prog("  ratelimits: shoulder: 1.0rad/s
+        let jump = run_source(&prog("  ratelimits: shoulder: 1.0rad
 "), 1, &HashMap::new(), &HashMap::new());
         assert_eq!(jump.outcome, "reject");
         assert_eq!(jump.rejects, 1);
@@ -1703,11 +1703,11 @@ robot r {
         use crate::parser::parse;
         use crate::checker::check_program;
 
-        let src = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  ratelimits: shoulder: 1.0rad/s\n  reflex c() -> rad { deadline 0.002s\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    return 0.0 }\n  main { print(1) }\n}\n";
+        let src = "hun 0\nrobot r {\n  joints: shoulder: rad\n  limits: shoulder: -3.0rad..3.0rad\n  ratelimits: shoulder: 1.0rad\n  reflex c() -> rad { deadline 0.002s\n    return 0.0rad }\n  think p() -> dimensionless { deadline 0.1s\n    return 0.0 }\n  main { print(1) }\n}\n";
         let prog = parse(src).expect("parse");
         check_program(&prog).expect("check");
         let base = lower(&prog.robot);
-        assert_eq!(base.ratelimits, vec![("shoulder".to_string(), 1.0, "rad/s".to_string())]);
+        assert_eq!(base.ratelimits, vec![("shoulder".to_string(), 1.0, "rad".to_string())]);
         assert!(effect_violations(&base).is_empty(), "{:?}", effect_violations(&base));
 
         let mut no_cap = base.clone();
@@ -2224,8 +2224,8 @@ robot r {{
         assert!(out.lines.contains(&"FIRST".to_string()), "output before the error stays: {out:?}");
         assert!(!out.lines.contains(&"SECOND".to_string()),
             "nothing after the failing statement may print: {out:?}");
-        assert_eq!(out.motors.get("shoulder").map(|s| s.as_str()), Some("0.50rad"),
-            "the first guarded command is kept (hold: keep): {out:?}");
+        assert_eq!(out.motors.get("shoulder").map(|s| s.as_str()), None,
+            "the trapping round's first guarded command is not released (D99): {out:?}");
         let msg = out.trap.clone().unwrap_or_default();
         assert!(msg.contains("unwrap_untrusted"), "trap must name the cause: {msg}");
     }
@@ -3050,7 +3050,7 @@ robot r {{
         assert!(z.hold.iter().any(|h| h.contains("HOLD(zero)")), "{z:?}");
         let k = run_source(&hold_prog("keep", body), 0, &HashMap::new(), &HashMap::new());
         assert_eq!(k.outcome, "trap", "{k:?}");
-        assert_eq!(k.motors.get("shoulder").map(|s| s.as_str()), Some("0.50rad"), "hold:keep on trap: {k:?}");
+        assert_eq!(k.motors.get("shoulder").map(|s| s.as_str()), None, "hold:keep on trap: main's own command is not released (D99): {k:?}");
     }
 
     // SPEC §4/§11 (M3): a sensor Missing touched in reflex applies the
@@ -3572,8 +3572,8 @@ robot r {{
         assert!(out.outcome == "reject" || out.outcome == "trap" || out.outcome == "compile_error",
             "B1a second unwrap must fail loud: {out:?}");
         assert!(out.rejects >= 1 || out.outcome != "ok", "{out:?}");
-        assert_eq!(out.motors.get("a").map(|s| s.as_str()), Some("1.00rad"),
-            "exactly one command from the proposal may move the motor: {out:?}");
+        assert_eq!(out.motors.get("a").map(|s| s.as_str()), None,
+            "no command from the proposal may move the motor: the round traps and releases none of its commands (D99): {out:?}");
 
         // B1b: one unwrap, reuse the unwrapped value twice
         let b1b = b1a.replace("      let raw = proposal_a\n      set a = guard(unwrap_untrusted(raw), a)\n      set a = guard(unwrap_untrusted(raw) * 2.0, a)",
