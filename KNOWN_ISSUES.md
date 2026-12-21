@@ -1,6 +1,6 @@
 # KNOWN_ISSUES — HUN
 
-Updated 2026-12-20 (v0.12.0). Open items only. For closed items see `CHANGELOG.md`; what v0.12.0 closed is in its 0.12.0 section.
+Updated 2026-12-21 (v0.13.0). Open items only. For closed items see `CHANGELOG.md`; what v0.12.0 closed is in its 0.12.0 section. v0.13.0 closes no item.
 
 ## Safety
 - (K-01 closed 2026-12-13, see `CHANGELOG.md`: `hold: zero` really sets the motor to 0 on a reject, and all motors on a trap; `keep` keeps the previous value.)

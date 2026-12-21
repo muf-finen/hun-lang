@@ -1,5 +1,5 @@
 # SPEC — HUN (หุ่น)
-The single specification of the language, matching interpreter v0.12.0 (program files still start with `hun 0`).
+The single specification of the language, matching interpreter v0.13.0 (program files still start with `hun 0`).
 Items the code does not fully implement yet are marked **[incomplete]** and listed in `KNOWN_ISSUES.md`.
 References to decisions (D numbers, in `DECISIONS.md`), `KNOWN_ISSUES.md`, `SAFETY_CONTRACT.md` and tests point to other files in the HUN repository. They give the history and the proofs; you do not need them to write a program.
 Section numbers stay fixed because the code and error messages refer to them.

@@ -32,7 +32,7 @@ HUN has its own lexer, parser, unit and provenance checker, effect gate and inte
 
 In a benchmark run on 2026-12-19, an automated oracle counted 28% fewer unsafe commands from programs written in HUN than from the same tasks in Python with a small guard library (23 against 32). The bar set before the run was 50%, and the two arms' per-program rates overlap ([`docs/D2_HAZARD_RESULTS.md`](docs/D2_HAZARD_RESULTS.md), D83). The project therefore stopped growing the language and turned toward a safety policy that other code can use (D83, D95).
 
-The first form of that is a **policy file**: plain data that names each joint's unit, limits and rate cap, the sensors each joint depends on, and the hold rule. `hun-interp policy compile` turns the file into a HUN program (D97; on `main`, not in v0.12.0), and HUN's unchanged engine checks every command the host sends. In this mode HUN cannot tell an AI value from a host value, so the provenance rules (S4 to S7) do not protect host code. A second benchmark, with engineers who did not build HUN as the authors, is being prepared.
+The first form of that is a **policy file**: plain data that names each joint's unit, limits and rate cap, the sensors each joint depends on, and the hold rule. `hun-interp policy compile` turns the file into a HUN program (D97, since v0.13.0), and HUN's unchanged engine checks every command the host sends. In this mode HUN cannot tell an AI value from a host value, so the provenance rules (S4 to S7) do not protect host code. A second benchmark, with engineers who did not build HUN as the authors, is being prepared.
 
 **Try it:** [`docs/QUICKSTART.md`](docs/QUICKSTART.md) goes from a clone to a blocked unsafe command in under 10 minutes, from Python or C++, without learning the language.
 
@@ -180,7 +180,7 @@ Re-run the listed command before you quote any of these numbers.
 
 | Area | Result | Reproduce |
 |---|---|---|
-| Test suite | 426 tests pass at v0.12.0: library (including the C ABI), binary, author guide, CLI, fault injection, M5 differential, typed safety API, cube robot demo and doctest | `cargo test` |
+| Test suite | 447 tests pass at v0.13.0: library (including the C ABI), binary, author guide, CLI, fault injection, M5 differential, typed safety API, cube robot demo and doctest | `cargo test` |
 | Fault injection | 24 tests feed a `Session` and the C ABI sensor dropouts, NaN and infinite values, overruns, runaway loops, malformed C ABI input and forged handles. No unguarded value reached a motor. Frozen sensors and small sign flips are recorded gaps | [`docs/FAULT_INJECTION.md`](docs/FAULT_INJECTION.md) |
 | ROS 2 demo, offline | 230 simulated ticks with a scripted fake AI: 34 rejected ticks, 11 with a missing sensor, 0 out-of-range commands reach the simulated arm | `python3 integrations/ros2/python/run_demo.py --check` |
 | Timing | A `Session` step has a median of 27 to 44 µs for the three benchmark programs, with tails in milliseconds on a general-purpose OS. Not real-time | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) |
@@ -227,7 +227,7 @@ The last command prints `gate suites: 60/60 files match expected (outcome kind +
 | | |
 |---|---|
 | **Implemented and tested** | Lexer, parser, unit and provenance checker, HIR effect gate, interpreter. CLI with `--json`, `--check`, `--fmt` and `--compile`. Typed Rust safety API and stateful `Session`. C ABI. `AiProvider` seam for a host-supplied model. Release binaries for Windows, Linux and macOS (x86-64) |
-| **Experimental** | ROS 2 bridge and safety node (offline and stub-tested only). `.hun → Rust` transpiler (M5 slice 1). Policy files: `hun-interp policy check` and `policy compile` (D95, D97; after v0.12.0). macOS arm64 builds are tested weekly but not released |
+| **Experimental** | ROS 2 bridge and safety node (offline and stub-tested only). `.hun → Rust` transpiler (M5 slice 1). Policy files: `hun-interp policy check` and `policy compile` (D95, D97; since v0.13.0). macOS arm64 builds are tested weekly but not released |
 | **Known gaps** | Index syntax `name[i]` is rejected by the lexer. An AI value can still influence another joint through timing (`overruns()`) and through `present(<joint>)`, which changes at most once per run (D53, D89). Deadlines are measured on the wall clock. `ratelimits` caps travel per control round, not per second, so the host's loop rate sets the real speed unless the robot declares `min_period:` (D67), which lets a `Session` reject steps that come too fast. A `Session` does nothing when the host stops stepping, so keep a command timeout in the driver. In-process host code is trusted: HUN is not a sandbox. Full list: [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md) |
 | **Not available** | Native machine code, calling C libraries from HUN, multi-robot programs, a bundled AI model or API key, perception, memory and planning layers, hard real-time guarantees, any hardware support |
 
