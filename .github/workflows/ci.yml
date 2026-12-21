@@ -223,6 +223,8 @@ jobs:
         run: python3 -m unittest discover -s demo -p "test_*.py"
       - name: GitHub Actions are pinned to commit SHAs (H-15)
         run: python3 scripts/check_action_pins.py
+      - name: Built logo and diagram files match their sources
+        run: python3 scripts/build_assets.py --check
       # D92: clippy with warnings as errors. Library, binary, bench and
       # example code must pass every default lint (`--benches` is not used
       # because it also builds the library's unit tests). Test targets are
