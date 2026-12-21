@@ -1383,6 +1383,9 @@ impl<'a> Interp<'a> {
                 self.trap(format!("runtime error in think: {e}"));
             }
             let el = start.elapsed().as_secs_f64();
+            // Tests only: a parity test may make this think late.
+            #[cfg(test)]
+            let el = if crate::test_late_rounds::take_think() { t.deadline_s + 1.0 } else { el };
             if el > t.deadline_s {
                 // D16: a late think is counted, never held or trapped.
                 self.overruns += 1;
@@ -1419,6 +1422,9 @@ impl<'a> Interp<'a> {
                     self.mark_hold("missing sensor", self.robot.hold_zero);
                 }
                 let el = start.elapsed().as_secs_f64();
+                // Tests only: a parity test may make this reflex late.
+                #[cfg(test)]
+                let el = if crate::test_late_rounds::take_reflex() { rf.deadline_s + 1.0 } else { el };
                 if el > rf.deadline_s {
                     self.overruns += 1;
                     self.reflex_overruns += 1;

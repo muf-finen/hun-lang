@@ -1,0 +1,20 @@
+hun 0
+robot t15 {
+  joints: torso: m, head_tilt: rad
+  sensors: person_dist: m
+  limits: torso: 0.0m..0.35m, head_tilt: -0.6rad..0.6rad
+  hold: zero
+  reflex enforce() -> dimensionless {
+    deadline 0.002s
+    if present(proposal_torso) { set torso = guard(unwrap_untrusted(proposal_torso), torso) }
+    if present(sense person_dist) { if present(proposal_head_tilt) { set head_tilt = guard(unwrap_untrusted(proposal_head_tilt), head_tilt) } }
+    return 0.0
+  }
+  think accept() -> dimensionless {
+    deadline 0.1s
+    propose torso = ai("torso")
+    propose head_tilt = ai("head_tilt")
+    return 0.0
+  }
+  main { print(0) }
+}

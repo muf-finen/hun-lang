@@ -1,0 +1,21 @@
+hun 0
+robot t20 {
+  joints: ra: rad, dec: rad
+  sensors: guide_error: deg
+  limits: ra: -3.1rad..3.1rad, dec: -1.5rad..1.5rad
+  ratelimits: ra: 0.01rad
+  hold: keep
+  reflex enforce() -> dimensionless {
+    deadline 0.002s
+    if present(proposal_ra) { set ra = guard(unwrap_untrusted(proposal_ra), ra) }
+    if present(sense guide_error) { if present(proposal_dec) { set dec = guard(unwrap_untrusted(proposal_dec), dec) } }
+    return 0.0
+  }
+  think accept() -> dimensionless {
+    deadline 0.1s
+    propose ra = ai("ra")
+    propose dec = ai("dec")
+    return 0.0
+  }
+  main { print(0) }
+}

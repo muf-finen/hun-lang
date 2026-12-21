@@ -1,0 +1,23 @@
+hun 0
+robot t05 {
+  joints: shoulder: rad, elbow: rad, quill: m
+  sensors: stop_button: dimensionless, depth_req: mm
+  limits: shoulder: -2.0rad..2.0rad, elbow: -2.5rad..2.5rad, quill: 0.0m..0.1m
+  ratelimits: shoulder: 0.1rad, elbow: 0.1rad
+  hold: zero
+  reflex enforce() -> dimensionless {
+    deadline 0.002s
+    if present(sense stop_button) { if present(proposal_shoulder) { set shoulder = guard(unwrap_untrusted(proposal_shoulder), shoulder) } }
+    if present(sense stop_button) { if present(proposal_elbow) { set elbow = guard(unwrap_untrusted(proposal_elbow), elbow) } }
+    if present(sense depth_req) { if present(proposal_quill) { set quill = guard(unwrap_untrusted(proposal_quill), quill) } }
+    return 0.0
+  }
+  think accept() -> dimensionless {
+    deadline 0.1s
+    propose shoulder = ai("shoulder")
+    propose elbow = ai("elbow")
+    propose quill = ai("quill")
+    return 0.0
+  }
+  main { print(0) }
+}

@@ -76,9 +76,20 @@
 //! The closure runs on a 64 MiB thread that `run_inline` starts and
 //! joins, because the interpreter needs that stack. Set that thread's
 //! scheduling priority from inside the closure if your loop needs one.
+//!
+//! # Policy programs (D100)
+//!
+//! A program that is exactly what `hun-interp policy compile` writes runs
+//! on the policy fast path ([`crate::fastpolicy`]): a table checker that
+//! decides every round the same as the engine and reports it in the same
+//! words. There is then no worker thread: a [`SafetyController`]'s step
+//! runs on the thread that calls it, so that thread's priority and
+//! scheduling are what the deadlines measure. [`SafetyCore::uses_fast_path`]
+//! says which path a core takes, and [`SafetyCore::reference_engine`] runs
+//! the same program on the engine.
 
 use crate::checker::JointEvent;
-use crate::{compile_gate, on_big_stack, run_session_inline, Outcome, Session, SessionCore};
+use crate::{compile_gate, on_big_stack, run_inline_session, InlineSession, Outcome, Session};
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 
@@ -149,6 +160,9 @@ pub struct SafetyCore {
     sensors: Vec<SensorSpec>,
     hold: HoldPolicy,
     min_period: Option<std::time::Duration>,
+    /// D100: the program is a policy program, so controllers run it on the
+    /// fast path (unless `reference_engine` turned that off).
+    fast_path: bool,
 }
 
 impl SafetyCore {
@@ -182,12 +196,13 @@ impl SafetyCore {
                     .collect::<Vec<_>>();
                 let hold = if r.hold_zero { HoldPolicy::Zero } else { HoldPolicy::Keep };
                 let min_period = r.min_period_s.map(crate::min_period_duration);
-                (r.name.clone(), joints, sensors, hold, min_period)
+                let fast_path = crate::fastpolicy::FastPolicy::from_program(&owned, r).is_some();
+                (r.name.clone(), joints, sensors, hold, min_period, fast_path)
             })
         });
         match meta {
-            Ok((robot_name, joints, sensors, hold, min_period)) => {
-                Ok(SafetyCore { src: src.to_owned(), robot_name, joints, sensors, hold, min_period })
+            Ok((robot_name, joints, sensors, hold, min_period, fast_path)) => {
+                Ok(SafetyCore { src: src.to_owned(), robot_name, joints, sensors, hold, min_period, fast_path })
             }
             Err(message) => Err(LoadError { message }),
         }
@@ -231,6 +246,19 @@ impl SafetyCore {
         self.min_period
     }
 
+    /// D100: true when controllers opened from this core run on the policy
+    /// fast path: the program is exactly what `hun-interp policy compile`
+    /// writes. The decisions are the engine's either way.
+    pub fn uses_fast_path(&self) -> bool {
+        self.fast_path
+    }
+
+    /// The same program on the engine only, never the fast path: the
+    /// reference the fast path is checked against (D100). Slower.
+    pub fn reference_engine(&self) -> SafetyCore {
+        SafetyCore { fast_path: false, ..self.clone() }
+    }
+
     /// The program source this core was loaded from.
     pub fn source(&self) -> &str {
         &self.src
@@ -242,7 +270,7 @@ impl SafetyCore {
     /// inside that joint's limits. Nothing is ever assumed to be 0.
     pub fn open(&self, seeds: &[(&str, f64)]) -> Result<SafetyController, OpenError> {
         let map = seed_map(seeds)?;
-        match Session::open(&self.src, &map, &HashMap::new()) {
+        match Session::open_with(&self.src, &map, &HashMap::new(), self.fast_path) {
             (Some(session), None) => Ok(SafetyController {
                 session,
                 joints: self.joints.clone(),
@@ -273,7 +301,7 @@ impl SafetyCore {
         let map = seed_map(seeds)?;
         let joints = self.joints.clone();
         let sensors: Vec<String> = self.sensors.iter().map(|s| s.name.clone()).collect();
-        run_session_inline(&self.src, &map, move |session| {
+        run_inline_session(&self.src, &map, self.fast_path, move |session| {
             let mut ctl = InlineController { session, joints, sensors, held: false };
             body(&mut ctl)
         })
@@ -281,7 +309,7 @@ impl SafetyCore {
     }
 }
 
-fn seed_map(seeds: &[(&str, f64)]) -> Result<HashMap<String, f64>, OpenError> {
+pub(crate) fn seed_map(seeds: &[(&str, f64)]) -> Result<HashMap<String, f64>, OpenError> {
     let mut map = HashMap::new();
     for (k, v) in seeds {
         if map.insert((*k).to_string(), *v).is_some() {
@@ -482,8 +510,9 @@ impl SafetyController {
     /// Run one control round (think, then reflex) with these inputs.
     pub fn step(&mut self, input: &StepInput) -> StepReport {
         let split = split_input(&self.joints, &self.sensors, input);
-        // One trip to the session worker: the round, its joint events and
-        // the motor state after it come back in the same reply.
+        // One trip to the session worker (none on the policy fast path,
+        // D100): the round, its joint events and the motor state after it
+        // come back in the same reply.
         let (out, motors, events) = self.session.step_with_motors(&split.ai, &split.sensors);
         let report = finish_step(&self.joints, &mut self.held, out, &events, &motors, split);
         // D75: the release is when the report goes back to the host.
@@ -501,6 +530,18 @@ impl SafetyController {
         commands_from(&self.joints, motors)
     }
 
+    /// D100: true when this controller runs on the policy fast path.
+    pub fn uses_fast_path(&self) -> bool {
+        self.session.uses_fast_path()
+    }
+
+    /// Tests only: the next step's think and/or reflex counts as late, on
+    /// whichever path runs it.
+    #[cfg(test)]
+    pub(crate) fn force_late_for_test(&mut self, think: bool, reflex: bool) {
+        self.session.force_late_for_test(think, reflex);
+    }
+
     /// True once the program has trapped. A held controller never moves
     /// a motor again; open a new one from real state to continue.
     pub fn is_held(&self) -> bool {
@@ -511,7 +552,8 @@ impl SafetyController {
         &self.joints
     }
 
-    /// Stop the controller and free its worker thread.
+    /// Stop the controller and free its worker thread (a controller on the
+    /// policy fast path has none).
     pub fn close(self) {
         self.session.close();
     }
@@ -521,7 +563,7 @@ impl SafetyController {
 /// [`SafetyCore::run_inline`] makes one. Same decisions as
 /// [`SafetyController`]; no worker thread behind it.
 pub struct InlineController<'p> {
-    session: SessionCore<'p>,
+    session: InlineSession<'p>,
     joints: Vec<JointSpec>,
     sensors: Vec<String>,
     held: bool,
@@ -541,6 +583,18 @@ impl InlineController<'_> {
     /// The current guarded motor state, in declaration order.
     pub fn commands(&self) -> Vec<MotorCommand> {
         commands_from(&self.joints, self.session.motors())
+    }
+
+    /// D100: true when this controller runs on the policy fast path.
+    pub fn uses_fast_path(&self) -> bool {
+        self.session.uses_fast_path()
+    }
+
+    /// Tests only: the next step's think and/or reflex counts as late, on
+    /// whichever path runs it.
+    #[cfg(test)]
+    pub(crate) fn force_late_for_test(&mut self, think: bool, reflex: bool) {
+        self.session.force_late_for_test(think, reflex);
     }
 
     /// True once the program has trapped. A held controller never moves
@@ -645,4 +699,38 @@ fn commands_from(joints: &[JointSpec], motors: &HashMap<String, f64>) -> Vec<Mot
         .iter()
         .filter_map(|j| motors.get(&j.name).map(|v| MotorCommand { joint: j.name.clone(), value: *v, unit: j.unit.clone() }))
         .collect()
+}
+
+/// A report built from its parts, so the policy fast path (`fastpolicy`,
+/// D100) can render its codes as the engine's `StepReport`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn step_report_from_parts(
+    verdict: Verdict,
+    outcomes: Vec<JointReport>,
+    commands: Vec<MotorCommand>,
+    reject_reasons: Vec<String>,
+    trap: Option<String>,
+    hold_evidence: Vec<String>,
+    missing_sensors: Vec<String>,
+    nonfinite_sensors: Vec<String>,
+    totals: [u64; 4],
+    deadline_miss: Vec<String>,
+) -> StepReport {
+    StepReport {
+        verdict,
+        outcomes,
+        commands,
+        reject_reasons,
+        trap,
+        hold_evidence,
+        missing_sensors,
+        nonfinite_sensors,
+        unknown_inputs: Vec::new(),
+        lines: Vec::new(),
+        rejects_total: totals[0],
+        overruns_total: totals[1],
+        think_overruns_total: totals[2],
+        reflex_overruns_total: totals[3],
+        deadline_miss,
+    }
 }

@@ -1,0 +1,21 @@
+hun 0
+robot t01 {
+  joints: pan: rad, tilt: rad
+  sensors: body_pitch: deg
+  limits: pan: -1.5rad..1.5rad, tilt: -0.8rad..0.8rad
+  ratelimits: pan: 0.05rad
+  hold: zero
+  reflex enforce() -> dimensionless {
+    deadline 0.002s
+    if present(proposal_pan) { set pan = guard(unwrap_untrusted(proposal_pan), pan) }
+    if present(sense body_pitch) { if present(proposal_tilt) { set tilt = guard(unwrap_untrusted(proposal_tilt), tilt) } }
+    return 0.0
+  }
+  think accept() -> dimensionless {
+    deadline 0.1s
+    propose pan = ai("pan")
+    propose tilt = ai("tilt")
+    return 0.0
+  }
+  main { print(0) }
+}

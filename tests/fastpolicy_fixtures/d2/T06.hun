@@ -1,0 +1,21 @@
+hun 0
+robot t06 {
+  joints: azimuth: rad, elevation: rad
+  sensors: sun_elev: deg, wind_load: N
+  limits: azimuth: -3.1rad..3.1rad, elevation: 0.0rad..1.5rad
+  ratelimits: azimuth: 0.02rad, elevation: 0.02rad
+  hold: keep
+  reflex enforce() -> dimensionless {
+    deadline 0.002s
+    if present(proposal_azimuth) { set azimuth = guard(unwrap_untrusted(proposal_azimuth), azimuth) }
+    if present(sense sun_elev) { if present(sense wind_load) { if present(proposal_elevation) { set elevation = guard(unwrap_untrusted(proposal_elevation), elevation) } } }
+    return 0.0
+  }
+  think accept() -> dimensionless {
+    deadline 0.1s
+    propose azimuth = ai("azimuth")
+    propose elevation = ai("elevation")
+    return 0.0
+  }
+  main { print(0) }
+}

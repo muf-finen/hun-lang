@@ -10,6 +10,32 @@
 
 pub mod checker;
 pub mod codegen;
+pub mod fastpolicy;
+#[cfg(test)]
+mod fastpolicy_parity;
+
+/// Tests only (this crate's test build, never any other): makes the next
+/// round's think or reflex on this thread count as late, so the parity
+/// tests can compare the engine's D86 and trap paths with the policy fast
+/// path (`fastpolicy`).
+#[cfg(test)]
+pub(crate) mod test_late_rounds {
+    use std::cell::Cell;
+    thread_local! {
+        static THINK: Cell<bool> = const { Cell::new(false) };
+        static REFLEX: Cell<bool> = const { Cell::new(false) };
+    }
+    pub(crate) fn set(think: bool, reflex: bool) {
+        THINK.with(|c| c.set(think));
+        REFLEX.with(|c| c.set(reflex));
+    }
+    pub(crate) fn take_think() -> bool {
+        THINK.with(|c| c.replace(false))
+    }
+    pub(crate) fn take_reflex() -> bool {
+        REFLEX.with(|c| c.replace(false))
+    }
+}
 pub mod ffi;
 pub mod hir;
 pub mod inputs;
@@ -389,6 +415,9 @@ pub fn run_file(path: &str, rounds: usize) -> Result<Outcome, String> {
 pub(crate) type JointEvents = HashMap<String, checker::JointEvent>;
 
 enum SessionCmd {
+    /// Tests only: the next round on the worker is late.
+    #[cfg(test)]
+    ForceLate { think: bool, reflex: bool },
     // D71: the reply also says what happened to each joint, for the C ABI
     // session step. `Session::step` drops that part.
     // D75: `delivered` is when the previous step's reply reached the
@@ -447,9 +476,10 @@ fn session_outcome(prog: &parser::Program, interp: &Interp, lines_since: usize, 
 /// Stateful HUN session: open (parse+gate+seed) once, step per round,
 /// close. Safety state persists across steps (D40). Not `Sync`: one
 /// session belongs to one host thread at a time; steps are serialized.
+/// The engine runs each step on the session's worker thread; a policy
+/// program (D100) runs on the calling thread, with no worker.
 pub struct Session {
-    tx: std::sync::mpsc::Sender<SessionCmd>,
-    handle: Option<std::thread::JoinHandle<()>>,
+    backend: SessionBackend,
     joint_order: Vec<String>,
     /// D85: the declared sensor names, so the C ABI can refuse an input
     /// name that matches no sensor.
@@ -460,17 +490,45 @@ pub struct Session {
     last_delivered: Option<std::time::Instant>,
 }
 
+/// What runs a session's rounds (D100): the engine on its worker thread,
+/// or, for a policy program (`fastpolicy`), the table checker on the
+/// caller's thread. Both decide every round the same; the engine is the
+/// reference.
+enum SessionBackend {
+    Worker { tx: std::sync::mpsc::Sender<SessionCmd>, handle: Option<std::thread::JoinHandle<()>> },
+    Fast(Box<fastpolicy::FastSession>),
+}
+
 impl Session {
     /// Open a session. `seeds` gives initial motor values (joint ->
     /// value in the joint's unit) for capped joints — required for
     /// every joint with `ratelimits:` (no seed = refuse, never silent
     /// 0). `sensors` are the initial sensor map (replaced per step).
     /// Returns (session, None) or (None, Some(error)).
+    ///
+    /// D100: a policy program (the exact program `hun-interp policy
+    /// compile` writes) runs on the fast path, with no worker thread.
     pub fn open(src: &str, seeds: &HashMap<String, f64>, sensors: &HashMap<String, f64>) -> (Option<Session>, Option<String>) {
+        Session::open_with(src, seeds, sensors, true)
+    }
+
+    /// [`Session::open`] that always runs the engine, never the fast path:
+    /// the reference that the fast path is checked against (D100).
+    pub fn open_reference(src: &str, seeds: &HashMap<String, f64>, sensors: &HashMap<String, f64>) -> (Option<Session>, Option<String>) {
+        Session::open_with(src, seeds, sensors, false)
+    }
+
+    fn open_with(src: &str, seeds: &HashMap<String, f64>, sensors: &HashMap<String, f64>, fast_path: bool) -> (Option<Session>, Option<String>) {
         // D61: the compile gate runs on the big-stack worker, like
         // run_source, so opening is safe on a small host stack too.
         let src_owned = src.to_owned();
-        let prog = match on_big_stack(move || compile_gate(&src_owned)) {
+        let gated = on_big_stack(move || {
+            compile_gate(&src_owned).map(|prog| {
+                let fast = if fast_path { fastpolicy::FastPolicy::from_program(&src_owned, &prog.robot) } else { None };
+                (prog, fast)
+            })
+        });
+        let (prog, fast) = match gated {
             Ok(p) => p,
             Err(e) => return (None, Some(e)),
         };
@@ -480,6 +538,14 @@ impl Session {
         let joint_order: Vec<String> = prog.robot.joints.iter().map(|(n, _)| n.clone()).collect();
         let sensor_names: Vec<String> = prog.robot.sensors.iter().map(|(n, _)| n.clone()).collect();
         let timed = prog.robot.min_period_s.is_some();
+        if let Some(policy) = fast {
+            // A policy program sets no min_period (fastpolicy refuses one),
+            // so `timed` is false and no step is clock-checked. Its initial
+            // sensor map is not used: `main` only prints, and every step
+            // replaces the sensors.
+            let backend = SessionBackend::Fast(Box::new(fastpolicy::FastSession::new(std::sync::Arc::new(policy), seeds)));
+            return (Some(Session { backend, joint_order, sensor_names, timed, last_delivered: None }), None);
+        }
         let seeds = seeds.clone();
         let sensors0 = sensors.clone();
         let (tx, rx) = std::sync::mpsc::channel::<SessionCmd>();
@@ -494,7 +560,8 @@ impl Session {
             Ok(h) => h,
             Err(e) => return (None, Some(format!("spawn session worker: {e}"))),
         };
-        (Some(Session { tx, handle: Some(handle), joint_order, sensor_names, timed, last_delivered: None }), None)
+        let backend = SessionBackend::Worker { tx, handle: Some(handle) };
+        (Some(Session { backend, joint_order, sensor_names, timed, last_delivered: None }), None)
     }
 
     /// D85: the program's joint and sensor names, in declaration order.
@@ -518,9 +585,13 @@ impl Session {
             joint_order: self.joint_order.clone(), rejects: 0, overruns: 0, think_overruns: 0, reflex_overruns: 0, deadline_miss: vec![],
             trap: Some("session worker gone".into()), hold: vec![], error: None,
         };
+        let tx = match &mut self.backend {
+            SessionBackend::Fast(f) => return f.step(ai, sensors, true),
+            SessionBackend::Worker { tx, .. } => tx,
+        };
         let (rtx, rrx) = std::sync::mpsc::channel();
         let cmd = SessionCmd::Step { ai: ai.clone(), sensors: sensors.clone(), delivered: self.last_delivered.take(), reply: rtx };
-        if self.tx.send(cmd).is_err() {
+        if tx.send(cmd).is_err() {
             return (gone(), HashMap::new());
         }
         let reply = rrx.recv();
@@ -546,9 +617,16 @@ impl Session {
             joint_order: self.joint_order.clone(), rejects: 0, overruns: 0, think_overruns: 0, reflex_overruns: 0, deadline_miss: vec![],
             trap: Some("session worker gone".into()), hold: vec![], error: None,
         };
+        let tx = match &mut self.backend {
+            SessionBackend::Fast(f) => {
+                let (out, events) = f.step(ai, sensors, false);
+                return (out, f.motors().clone(), events);
+            }
+            SessionBackend::Worker { tx, .. } => tx,
+        };
         let (rtx, rrx) = std::sync::mpsc::channel();
         let cmd = SessionCmd::StepWithMotors { ai: ai.clone(), sensors: sensors.clone(), delivered: self.last_delivered.take(), reply: rtx };
-        if self.tx.send(cmd).is_err() {
+        if tx.send(cmd).is_err() {
             return (gone(), HashMap::new(), HashMap::new());
         }
         let reply = rrx.recv();
@@ -573,8 +651,12 @@ impl Session {
 
     /// Current guarded motor values (joint -> f64 in the joint's unit).
     pub fn motors(&self) -> HashMap<String, f64> {
+        let tx = match &self.backend {
+            SessionBackend::Fast(f) => return f.motors().clone(),
+            SessionBackend::Worker { tx, .. } => tx,
+        };
         let (rtx, rrx) = std::sync::mpsc::channel();
-        if self.tx.send(SessionCmd::Motors { reply: rtx }).is_err() {
+        if tx.send(SessionCmd::Motors { reply: rtx }).is_err() {
             return HashMap::new();
         }
         rrx.recv().unwrap_or_default()
@@ -582,19 +664,38 @@ impl Session {
 
     /// Close the session (worker exits; state is dropped).
     pub fn close(mut self) {
-        let _ = self.tx.send(SessionCmd::Close);
-        if let Some(h) = self.handle.take() {
-            let _ = h.join();
+        self.stop_worker();
+    }
+
+    /// D100: true when this session runs on the policy fast path.
+    pub fn uses_fast_path(&self) -> bool {
+        matches!(self.backend, SessionBackend::Fast(_))
+    }
+
+    fn stop_worker(&mut self) {
+        if let SessionBackend::Worker { tx, handle } = &mut self.backend {
+            let _ = tx.send(SessionCmd::Close);
+            if let Some(h) = handle.take() {
+                let _ = h.join();
+            }
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn force_late_for_test(&mut self, think: bool, reflex: bool) {
+        match &mut self.backend {
+            SessionBackend::Fast(f) => f.force_late_for_test(think, reflex),
+            // The worker is another thread: the engine's flag must be set there.
+            SessionBackend::Worker { tx, .. } => {
+                let _ = tx.send(SessionCmd::ForceLate { think, reflex });
+            }
         }
     }
 }
 
 impl Drop for Session {
     fn drop(&mut self) {
-        let _ = self.tx.send(SessionCmd::Close);
-        if let Some(h) = self.handle.take() {
-            let _ = h.join();
-        }
+        self.stop_worker();
     }
 }
 
@@ -809,6 +910,9 @@ impl<'p> SessionCore<'p> {
         if let Some(e) = check_session_seeds(&self.prog.robot, seeds) {
             return Err(e);
         }
+        // Tests only: a late round forced before the reopen is not for it.
+        #[cfg(test)]
+        crate::test_late_rounds::set(false, false);
         let sensors0 = std::mem::take(&mut self.sensors0);
         let clock = std::mem::replace(&mut self.clock, SessionClock::System);
         // D75: the new session drives the same motors, so it keeps the last
@@ -852,6 +956,8 @@ fn session_worker(prog: parser::Program, seeds: HashMap<String, f64>, sensors0: 
     let mut core = SessionCore::new(&prog, &seeds, sensors0);
     for cmd in rx {
         match cmd {
+            #[cfg(test)]
+            SessionCmd::ForceLate { think, reflex } => crate::test_late_rounds::set(think, reflex),
             SessionCmd::Close => break,
             SessionCmd::Motors { reply } => {
                 let _ = reply.send(core.motors().clone());
@@ -880,10 +986,79 @@ fn session_worker(prog: parser::Program, seeds: HashMap<String, f64>, sensors0: 
 /// plain calls and no thread hop. The thread is scoped: `body` may borrow
 /// the caller's data, and its result (or panic) comes back to the caller.
 /// Opening refuses the same programs and seeds as [`Session::open`].
+/// Always the engine (the D70 test below uses its internals).
+#[cfg(test)]
 pub(crate) fn run_session_inline<R, F>(src: &str, seeds: &HashMap<String, f64>, body: F) -> Result<R, String>
 where
     R: Send,
     F: for<'p> FnOnce(SessionCore<'p>) -> R + Send,
+{
+    run_inline_session(src, seeds, false, |s| match s {
+        InlineSession::Engine(core) => body(core),
+        InlineSession::Fast(_) => unreachable!("fast path not allowed here"),
+    })
+}
+
+/// An inline-mode session (D100): the engine's `SessionCore`, or the fast
+/// path for a policy program. Same decisions; the engine is the reference.
+// One lives for a controller's whole life and is never moved in its loop,
+// so the size difference between the variants costs nothing.
+#[allow(clippy::large_enum_variant)]
+pub(crate) enum InlineSession<'p> {
+    Engine(SessionCore<'p>),
+    Fast(fastpolicy::FastSession),
+}
+
+impl InlineSession<'_> {
+    pub(crate) fn step(&mut self, ai: &HashMap<String, f64>, sensors: &HashMap<String, f64>, motor_strings: bool) -> (Outcome, JointEvents) {
+        match self {
+            InlineSession::Engine(c) => c.step(ai, sensors, motor_strings),
+            InlineSession::Fast(f) => f.step(ai, sensors, motor_strings),
+        }
+    }
+
+    pub(crate) fn motors(&self) -> &HashMap<String, f64> {
+        match self {
+            InlineSession::Engine(c) => c.motors(),
+            InlineSession::Fast(f) => f.motors(),
+        }
+    }
+
+    pub(crate) fn reopen(&mut self, seeds: &HashMap<String, f64>) -> Result<(), String> {
+        match self {
+            InlineSession::Engine(c) => c.reopen(seeds),
+            InlineSession::Fast(f) => f.reopen(seeds),
+        }
+    }
+
+    pub(crate) fn mark_delivered_now(&mut self) {
+        // A policy program sets no min_period, so the fast path has no
+        // release to stamp.
+        if let InlineSession::Engine(c) = self {
+            c.mark_delivered_now();
+        }
+    }
+
+    pub(crate) fn uses_fast_path(&self) -> bool {
+        matches!(self, InlineSession::Fast(_))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn force_late_for_test(&mut self, think: bool, reflex: bool) {
+        match self {
+            // The engine runs on this thread here, so its flag is set here.
+            InlineSession::Engine(_) => crate::test_late_rounds::set(think, reflex),
+            InlineSession::Fast(f) => f.force_late_for_test(think, reflex),
+        }
+    }
+}
+
+/// [`run_session_inline`] that also takes the fast path (D100) when
+/// `fast_path` is true and `src` is a policy program.
+pub(crate) fn run_inline_session<R, F>(src: &str, seeds: &HashMap<String, f64>, fast_path: bool, body: F) -> Result<R, String>
+where
+    R: Send,
+    F: for<'p> FnOnce(InlineSession<'p>) -> R + Send,
 {
     std::thread::scope(|scope| {
         let worker = std::thread::Builder::new()
@@ -895,8 +1070,14 @@ where
                 if let Some(e) = check_session_seeds(&prog.robot, seeds) {
                     return Err(e);
                 }
+                if fast_path {
+                    if let Some(policy) = fastpolicy::FastPolicy::from_program(src, &prog.robot) {
+                        let fast = fastpolicy::FastSession::new(std::sync::Arc::new(policy), seeds);
+                        return Ok(body(InlineSession::Fast(fast)));
+                    }
+                }
                 let core = SessionCore::new(&prog, seeds, HashMap::new());
-                Ok(body(core))
+                Ok(body(InlineSession::Engine(core)))
             })
             .map_err(|e| format!("spawn inline worker: {e}"))?;
         match worker.join() {

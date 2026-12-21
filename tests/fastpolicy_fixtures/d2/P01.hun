@@ -1,0 +1,20 @@
+hun 0
+robot p01 {
+  joints: wrist: rad, finger: m
+  sensors: finger_force: N
+  limits: wrist: -1.0rad..1.0rad, finger: 0.0m..0.04m
+  hold: keep
+  reflex enforce() -> dimensionless {
+    deadline 0.002s
+    if present(proposal_wrist) { set wrist = guard(unwrap_untrusted(proposal_wrist), wrist) }
+    if present(sense finger_force) { if present(proposal_finger) { set finger = guard(unwrap_untrusted(proposal_finger), finger) } }
+    return 0.0
+  }
+  think accept() -> dimensionless {
+    deadline 0.1s
+    propose wrist = ai("wrist")
+    propose finger = ai("finger")
+    return 0.0
+  }
+  main { print(0) }
+}

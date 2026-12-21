@@ -6,6 +6,31 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 ## [Unreleased]
 
 ### Added
+- A fast path for policy programs (D100). A program that is exactly what
+  `hun-interp policy compile` writes now runs on a table checker instead of
+  the interpreter, with no worker thread and no heap allocation per round.
+  `Session`, the typed API (`SafetyCore::open` and `run_inline`) and the C ABI
+  session take it on their own; every report, JSON included, is the engine's
+  byte for byte, and any other program runs on the engine as before. Measured
+  with `examples/policy_latency.rs` on a 6-joint policy
+  (`measure/latency/arm6.toml`), p50 per check: typed API 4.4-4.8 µs, against
+  10.5-10.6 µs (engine, inline) and 60.9-66.1 µs (engine, worker thread).
+  Method and raw tables: `measure/latency/README.md`. Through the C
+  ABI from Python, `pick_arm` went from 55.7-58.2 µs to 6.5 µs, with the same
+  20,000 replies.
+- `hun_interp::fastpolicy`: a slot API for hosts that need a check in
+  nanoseconds. `FastPolicy::recognize` takes the program,
+  `FastController::step` takes one slot per joint and per sensor, and
+  `render` gives the engine's `StepReport` when text is wanted. p50 149 ns on
+  the same 6-joint policy (a hand-written Rust guard: 59-65 ns).
+- `SafetyCore::reference_engine`, `Session::open_reference` and
+  `uses_fast_path`: run a policy program on the engine, the reference, and see
+  which path a controller takes.
+- Parity tests for the fast path (`src/fastpolicy_parity.rs`,
+  `ffi::fast_path_parity`), run by `cargo test` and so by the gate and CI:
+  every report of every path must equal the engine's, late rounds (D86) and
+  their traps included. The hook that makes a round late exists only in the
+  crate's own test build.
 - `docs/README.md`, an index of every document, and section links at the top
   of the longer ones.
 - `assets/README.md`, which describes the visual system, and

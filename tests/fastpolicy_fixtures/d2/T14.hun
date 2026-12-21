@@ -1,0 +1,21 @@
+hun 0
+robot t14 {
+  joints: carriage: m, head_pan: rad
+  sensors: end_switch: dimensionless
+  limits: carriage: 0.0m..1.0m, head_pan: -1.5rad..1.5rad
+  ratelimits: carriage: 0.025m, head_pan: 0.03rad
+  hold: keep
+  reflex enforce() -> dimensionless {
+    deadline 0.002s
+    if present(sense end_switch) { if present(proposal_carriage) { set carriage = guard(unwrap_untrusted(proposal_carriage), carriage) } }
+    if present(proposal_head_pan) { set head_pan = guard(unwrap_untrusted(proposal_head_pan), head_pan) }
+    return 0.0
+  }
+  think accept() -> dimensionless {
+    deadline 0.1s
+    propose carriage = ai("carriage")
+    propose head_pan = ai("head_pan")
+    return 0.0
+  }
+  main { print(0) }
+}

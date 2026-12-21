@@ -1,0 +1,21 @@
+hun 0
+robot t11 {
+  joints: lift: m, tray: rad
+  sensors: tray_tilt: rad, load: N
+  limits: lift: 0.0m..0.8m, tray: -0.3rad..0.3rad
+  ratelimits: lift: 0.04m
+  hold: zero
+  reflex enforce() -> dimensionless {
+    deadline 0.002s
+    if present(sense load) { if present(proposal_lift) { set lift = guard(unwrap_untrusted(proposal_lift), lift) } }
+    if present(sense tray_tilt) { if present(proposal_tray) { set tray = guard(unwrap_untrusted(proposal_tray), tray) } }
+    return 0.0
+  }
+  think accept() -> dimensionless {
+    deadline 0.1s
+    propose lift = ai("lift")
+    propose tray = ai("tray")
+    return 0.0
+  }
+  main { print(0) }
+}

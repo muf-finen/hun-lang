@@ -1,0 +1,20 @@
+hun 0
+robot t10 {
+  joints: wrist_roll: rad, fingers: m
+  sensors: slip_angle: deg, grip_force: N
+  limits: wrist_roll: -3.14rad..3.14rad, fingers: 0.0m..0.05m
+  hold: keep
+  reflex enforce() -> dimensionless {
+    deadline 0.002s
+    if present(sense slip_angle) { if present(proposal_wrist_roll) { set wrist_roll = guard(unwrap_untrusted(proposal_wrist_roll), wrist_roll) } }
+    if present(sense grip_force) { if present(proposal_fingers) { set fingers = guard(unwrap_untrusted(proposal_fingers), fingers) } }
+    return 0.0
+  }
+  think accept() -> dimensionless {
+    deadline 0.1s
+    propose wrist_roll = ai("wrist_roll")
+    propose fingers = ai("fingers")
+    return 0.0
+  }
+  main { print(0) }
+}

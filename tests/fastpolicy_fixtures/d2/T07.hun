@@ -1,0 +1,21 @@
+hun 0
+robot t07 {
+  joints: neck_yaw: rad, jaw: rad
+  sensors: speech_level: dimensionless
+  limits: neck_yaw: -1.2rad..1.2rad, jaw: 0.0rad..0.6rad
+  ratelimits: neck_yaw: 0.08rad
+  hold: zero
+  reflex enforce() -> dimensionless {
+    deadline 0.002s
+    if present(proposal_neck_yaw) { set neck_yaw = guard(unwrap_untrusted(proposal_neck_yaw), neck_yaw) }
+    if present(sense speech_level) { if present(proposal_jaw) { set jaw = guard(unwrap_untrusted(proposal_jaw), jaw) } }
+    return 0.0
+  }
+  think accept() -> dimensionless {
+    deadline 0.1s
+    propose neck_yaw = ai("neck_yaw")
+    propose jaw = ai("jaw")
+    return 0.0
+  }
+  main { print(0) }
+}

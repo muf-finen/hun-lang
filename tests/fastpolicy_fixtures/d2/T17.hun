@@ -1,0 +1,21 @@
+hun 0
+robot t17 {
+  joints: base_yaw: rad, arm_lift: rad
+  sensors: ambient_light: dimensionless
+  limits: base_yaw: -2.0rad..2.0rad, arm_lift: -0.2rad..1.2rad
+  ratelimits: base_yaw: 0.1rad, arm_lift: 0.05rad
+  hold: zero
+  reflex enforce() -> dimensionless {
+    deadline 0.002s
+    if present(proposal_base_yaw) { set base_yaw = guard(unwrap_untrusted(proposal_base_yaw), base_yaw) }
+    if present(sense ambient_light) { if present(proposal_arm_lift) { set arm_lift = guard(unwrap_untrusted(proposal_arm_lift), arm_lift) } }
+    return 0.0
+  }
+  think accept() -> dimensionless {
+    deadline 0.1s
+    propose base_yaw = ai("base_yaw")
+    propose arm_lift = ai("arm_lift")
+    return 0.0
+  }
+  main { print(0) }
+}
