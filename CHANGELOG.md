@@ -16,6 +16,14 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   through the C ABI and print a result per joint (#59).
   `tests/policy_examples.rs` runs both examples and the guide's commands.
   No change to the language or the engine.
+- `hun-interp policy check <file.toml>` and `hun-interp policy compile
+  <file.toml> -o <out.hun>` (D97): the policy-file compiler of D95 is now part
+  of the binary and needs no Python. It writes the same bytes as the Python
+  prototype and reports mistakes with the line in the policy file. It also
+  refuses keys it does not know, such as a misspelt `ratelimit`, which the
+  prototype ignores. The quickstart and both examples use it. `policy` as the
+  first argument is now a command: run a program in a file of that name as
+  `./policy`.
 
 ### Fixed
 - SPEC sections 4 and 11 said `hold: zero` sets every joint to 0; it sets

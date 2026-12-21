@@ -1,5 +1,6 @@
 //! HUN v0.2 command-line interpreter (lexer/parser/checker/interpreter only).
 //! Usage: hun <file.hun> [--rounds N] [--sensor NAME=VALUE]... [--ai JOINT=VALUE]... [--json]
+//!        hun policy check <file.toml> | hun policy compile <file.toml> -o <out.hun>
 //!        hun --version | hun --help
 //! Exit codes: 0 = ran (value), 2 = compile_error, 3 = reject-only run, 4 = trap.
 //! Default stdout ends with the decision token (SPEC §10):
@@ -8,6 +9,8 @@
 //! {"schema":1,"outcome":"ok|reject|trap|compile_error","lines":[...],
 //!  "motors":{joint:"0.50rad",...},"rejects":N,"overruns":N,
 //!  "trap":null|"...","hold":[...],"error":null|"..."} — exit codes unchanged.
+
+mod policy;
 
 use hun_interp::checker::Interp;
 use hun_interp::parser::{self, parse};
@@ -86,6 +89,8 @@ fn print_help() {
     println!();
     println!("USAGE");
     println!("  hun <file.hun> [--rounds N] [--sensor NAME=VALUE]... [--ai JOINT=VALUE]... [--json] [--check]");
+    println!("  hun policy check <file.toml>                 check a safety policy file");
+    println!("  hun policy compile <file.toml> -o <out.hun>  write the HUN program that enforces it");
     println!("  hun --help | --version");
     println!();
     println!("OPTIONS");
@@ -105,6 +110,64 @@ fn print_help() {
     println!("  hun examples/hello.hun");
     println!("  hun examples/pick.hun --rounds 1 --ai shoulder=0.5");
     println!("  hun examples/pick_phases.hun --rounds 1 --ai shoulder=9.9   # REJECT (rc=3)");
+    println!("  hun policy compile examples/policy/pick_arm.toml -o target/pick_arm.hun");
+}
+
+/// The file as text, or exit 66. `kind` names it in the UTF-8 message.
+fn read_source(file: &str, kind: &str) -> String {
+    match std::fs::read(file) {
+        Ok(bytes) => match String::from_utf8(bytes) {
+            Ok(s) => s,
+            // Still exit 66 (cannot read), but say where the file stops
+            // being UTF-8 instead of only "stream did not contain valid UTF-8".
+            Err(e) => {
+                let at = e.utf8_error().valid_up_to();
+                let line = e.as_bytes()[..at].iter().filter(|&&b| b == b'\n').count() + 1;
+                eprintln!("cannot read {file}: not valid UTF-8 at byte {at} (line {line}); {kind} must be UTF-8");
+                std::process::exit(66);
+            }
+        },
+        Err(e) => { eprintln!("cannot read {file}: {e}"); std::process::exit(66); }
+    }
+}
+
+/// `hun policy check <file.toml>` and `hun policy compile <file.toml> -o
+/// <out.hun>` (D97). Same output and exit codes as `--check` and `--compile`.
+fn policy_command(args: &[String]) {
+    let usage = |problem: &str| -> ! {
+        eprintln!("hun policy: {problem}");
+        eprintln!("usage: hun policy check <file.toml>");
+        eprintln!("       hun policy compile <file.toml> -o <out.hun>");
+        std::process::exit(64);
+    };
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let (file, out) = match args[..] {
+        ["check", file] if !file.starts_with('-') => (file, None),
+        ["compile", file, "-o", out] | ["compile", "-o", out, file] if !file.starts_with('-') => (file, Some(out)),
+        ["check", ..] => usage("check takes one policy file"),
+        ["compile", ..] => usage("compile takes one policy file and -o with the file to write"),
+        [other, ..] => usage(&format!("unknown command '{other}'")),
+        [] => usage("expected check or compile"),
+    };
+    if let Some(out) = out {
+        if let (Ok(a), Ok(b)) = (std::fs::canonicalize(file), std::fs::canonicalize(out)) {
+            if a == b { usage("the program would replace the policy file; choose another name for -o"); }
+        }
+    }
+    let program = match policy::compile(&read_source(file, "policy files")) {
+        Ok(program) => program,
+        Err(e) => {
+            println!("COMPILE_ERROR");
+            eprintln!("{file}: {e}");
+            std::process::exit(2);
+        }
+    };
+    let Some(out) = out else { println!("CHECK OK"); return };
+    if let Err(e) = std::fs::write(out, program) {
+        eprintln!("cannot write {out}: {e}");
+        std::process::exit(66);
+    }
+    println!("COMPILED {out}");
 }
 
 fn main() {
@@ -149,6 +212,10 @@ fn main_inner(args: Vec<String>) {
         eprintln!("usage: hun <file.hun> [--rounds N] [--sensor NAME=VALUE]... [--ai JOINT=VALUE]... [--json]");
         eprintln!("try: hun --help");
         std::process::exit(64);
+    }
+    // A program in a file named `policy` still runs as `./policy`.
+    if args[0] == "policy" {
+        return policy_command(&args[1..]);
     }
     let file = &args[0];
     let mut rounds: usize = 1;
@@ -250,20 +317,7 @@ fn main_inner(args: Vec<String>) {
         }
     }
 
-    let src = match std::fs::read(file) {
-        Ok(bytes) => match String::from_utf8(bytes) {
-            Ok(s) => s,
-            // Still exit 66 (cannot read), but say where the file stops
-            // being UTF-8 instead of only "stream did not contain valid UTF-8".
-            Err(e) => {
-                let at = e.utf8_error().valid_up_to();
-                let line = e.as_bytes()[..at].iter().filter(|&&b| b == b'\n').count() + 1;
-                eprintln!("cannot read {file}: not valid UTF-8 at byte {at} (line {line}); HUN source files must be UTF-8");
-                std::process::exit(66);
-            }
-        },
-        Err(e) => { eprintln!("cannot read {file}: {e}"); std::process::exit(66); }
-    };
+    let src = read_source(file, "HUN source files");
 
     let prog = match parse(&src) {
         Ok(p) => p,

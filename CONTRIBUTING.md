@@ -4,7 +4,7 @@ Thanks for stopping by. HUN is alpha and simulation-only. It has an
 interpreter, a `.hun → Rust` transpiler, a typed Rust safety API, a C ABI
 and an experimental ROS 2 bridge. Growing the language is paused
 (D61, D83). Current work goes into a policy file that HUN's engine
-enforces (D95, prototype in `measure/policy/`).
+enforces (D95), compiled by `hun-interp policy compile` (D97).
 
 The most useful contributions right now are:
 
@@ -12,7 +12,7 @@ The most useful contributions right now are:
   (report a guard bypass privately, see [`SECURITY.md`](SECURITY.md));
 - a test that pins down a gap listed in [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md);
 - wording in the docs that does not match what the code does;
-- feedback from running HUN, or the policy prototype, next to a robot
+- feedback from running HUN, or a policy file, next to a robot
   stack in simulation.
 
 ## Ground rules
@@ -44,7 +44,8 @@ bash scripts/gate.sh        # Linux or macOS: tests, release build, both safety 
 ```
 
 `cargo test` needs Python 3.11 or later and, on Linux and macOS, a C++
-compiler: `tests/policy_examples.rs` runs the policy-file examples.
+compiler: `tests/policy_examples.rs` runs the policy-file examples, and
+`tests/policy_cli.rs` compares the policy compiler with the Python prototype.
 
 On Windows, run `cargo test`, `cargo build --release` and
 `python scripts\gate_suites.py target\release\hun-interp.exe`.

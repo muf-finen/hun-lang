@@ -1,18 +1,21 @@
 """Check AI joint targets against a safety policy, from Python.
 
-The policy is a TOML file (examples/policy/pick_arm.toml). HUN's engine
-enforces it through the C ABI (include/hun.h), called here with ctypes.
+The policy is a TOML file (examples/policy/pick_arm.toml). `hun-interp policy
+compile` turns it into a HUN program, and HUN's engine enforces that program
+through the C ABI (include/hun.h), called here with ctypes.
 
     AI targets + sensor readings -> HUN engine -> positions for the motors
 
 Run it from the repository root after `cargo build --release`:
 
-    python3 examples/python/policy_demo.py
-    python3 examples/python/policy_demo.py --policy my_policy.toml
-    python3 examples/python/policy_demo.py --emit-hun target/pick_arm.hun
+    target/release/hun-interp policy compile examples/policy/pick_arm.toml -o target/pick_arm.hun
+    python3 examples/python/policy_demo.py --policy target/pick_arm.hun
 
-The last form writes the HUN program made from the policy, for hosts in
-other languages (examples/cpp/policy_demo.cpp), and runs no round.
+Without --policy, or with a .toml file, the demo compiles the policy itself
+with the Python prototype in measure/policy/. --emit-hun FILE writes that
+program and runs no round. Both compilers write the same program
+(tests/policy_cli.rs); hun-interp also finds mistakes that the prototype does
+not, such as a misspelt setting, and names the line.
 
 Results, one per joint and round:
     PASS    the target passed every check and is the new motor position
@@ -33,8 +36,6 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "measure" / "policy"))
-import policy  # noqa: E402  the policy-file prototype (DECISIONS.md, D95)
 
 # The engine's word for what happened to a joint -> what this demo prints.
 RESULT = {"commanded": "PASS", "rejected": "REJECT", "held": "HOLD", "unchanged": "NONE"}
@@ -84,6 +85,17 @@ def pairs(values):
     return ",".join(f"{name}={float(v)!r}" for name, v in values.items()).encode()
 
 
+def load_program(path):
+    """The HUN program that enforces the policy: a compiled .hun file as it
+    is, or a .toml file compiled by the Python prototype."""
+    path = Path(path)
+    if path.suffix == ".hun":
+        return path.read_text(encoding="utf-8")
+    sys.path.insert(0, str(ROOT / "measure" / "policy"))
+    import policy  # the prototype (DECISIONS.md, D95)
+    return policy.to_hun(policy.load_toml(path))
+
+
 class Engine:
     """One HUN session that enforces one policy."""
 
@@ -121,13 +133,14 @@ class Engine:
 
 def main():
     args = argparse.ArgumentParser(description="Check AI joint targets against a safety policy.")
-    args.add_argument("--policy", default=ROOT / "examples" / "policy" / "pick_arm.toml", help="policy file (TOML)")
+    args.add_argument("--policy", default=ROOT / "examples" / "policy" / "pick_arm.toml",
+                      help="compiled policy (.hun) or policy file (.toml)")
     args.add_argument("--emit-hun", metavar="FILE", help="write the HUN program and exit")
     args = args.parse_args()
 
     lib = load_library()
     try:
-        source = policy.to_hun(policy.load_toml(args.policy))
+        source = load_program(args.policy)
         engine = Engine(lib, source, START)
     except (OSError, ValueError) as e:
         print(f"policy refused: {e}", file=sys.stderr)

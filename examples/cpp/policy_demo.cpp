@@ -2,12 +2,12 @@
  *
  * This is examples/python/policy_demo.py in C++: the same policy, the same
  * rounds, the same output. HUN's engine enforces the policy through the C ABI
- * (include/hun.h). The program reads the HUN file made from the TOML policy,
- * so it needs no TOML parser and no Python at run time.
+ * (include/hun.h). The program reads the HUN file that `hun-interp policy
+ * compile` makes from the TOML policy, so it needs no TOML parser and no Python.
  *
  * From the repository root, on Linux, after `cargo build --release`:
  *
- *   python3 examples/python/policy_demo.py --emit-hun target/pick_arm.hun
+ *   target/release/hun-interp policy compile examples/policy/pick_arm.toml -o target/pick_arm.hun
  *   c++ -std=c++17 examples/cpp/policy_demo.cpp -Iinclude \
  *       -Ltarget/release -lhun_interp -Wl,-rpath,"$PWD/target/release" \
  *       -o target/policy_demo
