@@ -45,6 +45,28 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   (`w: rad/s`) still takes its cap in `rad/s`. None of the 284 `.hun` files in
   the repo used the spelling.
 
+### Changed (breaking for Rust hosts that call `run_source` or `Session`)
+- A NaN or infinite sensor reading is now Missing in Rust `run_source` and
+  `Session` too (D101), as it already was in the typed API (D61), the C ABI,
+  the CLI and `--compile` binaries (D76). Before, these two passed it to the
+  program as a present reading. A program written as "stop if the stop input
+  is above 0.5, else move" then moved the joint when that input was NaN or
+  -inf, through these two entry points only. Now the program sees the sensor
+  as Missing and its hold rule applies. What a Rust host calling them sees
+  change: a step that guarded such a reading directly reports `ok` with a
+  `HOLD(...) (missing sensor)` line instead of `reject`, and `rejects` no
+  longer counts it; `to_int` of such a reading no longer traps (and no longer
+  locks a session). No motor moves where it did not move before. AI
+  proposals are unchanged: a non-finite proposal still reaches `guard` and is
+  rejected. Four frozen tests in `tests/fault_injection.rs` changed with the
+  owner's approval (two renamed); every motor check in them is unchanged.
+- New test `tests/entry_point_diff.rs` runs eight entry points (`run_source`,
+  `hun_run_json`, the CLI, the `--compile` binary, `Session`, the typed API in
+  worker and inline mode, the C ABI session) side by side on 76
+  scenario-steps and 9 open cases, and fails on any difference outside three
+  documented ones. It also checks that a NaN, +inf or -inf emergency-stop
+  input moves nothing on any of the eight.
+
 ### Fixed
 - A round that traps no longer releases its new commands (D99, audit A-17).
   Before, a joint set earlier in that round was reported `Held`, but

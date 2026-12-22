@@ -1,6 +1,6 @@
 # HUN known issues
 
-Updated 2026-12-22 (v0.13.0). Open items only. For closed items see `CHANGELOG.md`; what v0.12.0 closed is in its 0.12.0 section. v0.13.0 closes no item. Fixed on main for the next release: A-15, a `ratelimits` cap with a time unit, is a compile error (D98), and A-17, a round that traps no longer releases its new commands (D99); see `CHANGELOG.md`.
+Updated 2026-12-22 (v0.13.0). Open items only. For closed items see `CHANGELOG.md`; what v0.12.0 closed is in its 0.12.0 section. v0.13.0 closes no item. Fixed on main for the next release: A-15, a `ratelimits` cap with a time unit, is a compile error (D98), A-17, a round that traps no longer releases its new commands (D99), and a NaN or infinite sensor reading is Missing in Rust `run_source` and `Session` too (D101); see `CHANGELOG.md`.
 
 [Safety](#safety) · [Performance and memory](#performance-and-memory) · [Language limits](#language-limits) · [Demo](#demo) · [ROS 2 integration](#ros-2-integration) · [All documents](docs/README.md)
 
@@ -11,7 +11,6 @@ Updated 2026-12-22 (v0.13.0). Open items only. For closed items see `CHANGELOG.m
 
 - No watchdog for a host that stops stepping. A `Session` acts only when the host calls `step`, so if the host loop hangs, the last commands stay on the motors until the motor driver's own timeout acts. `min_period:` (D67) covers steps that come too fast, not steps that stop coming. Keep a command timeout in the driver or firmware.
 - `min_period:` (D67, D75) is checked at HUN's own release boundary: when a step's report reaches the host's thread. HUN does not see when the host writes to the hardware, so a host that holds replies and sends two together, or two sessions driving the same motors, are outside the check: each `open` starts a session whose first step is not checked (`InlineController::reopen` keeps the last release and is checked). On a fixed tick, the step's own time comes out of the interval, so set `min_period` below the tick minus the longest step and the timer jitter. It is a timing rule, not hard real time.
-- `run_source` and `Session` in Rust still pass a NaN or infinite sensor value to the program as present (D76 left them alone because the frozen fault-injection tests pin that the value reaches `guard` and is rejected). A program that only compares the value can let it through. Rust hosts should use the typed API (`hun_interp::safety`), which treats it as Missing. `guard()` rejects a non-finite motor command on every path.
 - In Rust, `run_source`, `Session::open` and the typed API panic when a 64 MiB worker thread cannot start. The panic unwinds, so a Rust host can catch it; only the C ABI turns it into NULL or JSON. Each session holds one such thread, so the number of sessions a host can open is bounded by its address space or thread limit.
 - A sensor key spelled `ai:<joint>` is read as that joint's AI proposal when no `AiProvider` is set (the legacy D17 channel). It still has to pass `guard`, but a host cannot use that name for a real sensor. Pinned by `gap_sensor_map_key_ai_prefix_acts_as_a_proposal_but_stays_guarded`.
 
