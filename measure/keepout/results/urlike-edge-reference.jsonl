@@ -1,0 +1,200 @@
+{"min_clearance": 0.010000001000098901, "where": "segment 5 vs keep_out glass", "t": 0.0, "samples": 513, "i": 0, "tag": "edge"}
+{"min_clearance": 0.01000000100006515, "where": "segment 2 vs keep_out glass", "t": 0.0, "samples": 2049, "i": 1, "tag": "edge"}
+{"min_clearance": 0.01000000100012853, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 513, "i": 2, "tag": "edge"}
+{"min_clearance": 0.01000000100000463, "where": "segment 6 vs keep_out table", "t": 0.0, "samples": 308, "i": 3, "tag": "edge"}
+{"min_clearance": 0.010000001000101025, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 65, "i": 4, "tag": "edge"}
+{"min_clearance": 0.010000001000203124, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 2049, "i": 5, "tag": "edge"}
+{"min_clearance": 0.010000001000123326, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 1025, "i": 6, "tag": "edge"}
+{"min_clearance": 0.010000001000038783, "where": "segment 6 vs keep_out table", "t": 0.0, "samples": 513, "i": 7, "tag": "edge"}
+{"min_clearance": 0.01000000100003115, "where": "segment 4 vs keep_out column", "t": 0.0, "samples": 1025, "i": 8, "tag": "edge"}
+{"min_clearance": 0.010000001000071104, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 513, "i": 9, "tag": "edge"}
+{"min_clearance": 0.010000001000020367, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 1025, "i": 10, "tag": "edge"}
+{"min_clearance": 0.010000001000011166, "where": "segment 4 vs keep_out column", "t": 0.0, "samples": 257, "i": 11, "tag": "edge"}
+{"min_clearance": 0.010000001000033024, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 513, "i": 12, "tag": "edge"}
+{"min_clearance": 0.010000001000050773, "where": "segment 2 vs keep_out glass", "t": 0.0, "samples": 2049, "i": 13, "tag": "edge"}
+{"min_clearance": 0.010000001000058045, "where": "segment 5 vs keep_out glass", "t": 0.0, "samples": 2049, "i": 14, "tag": "edge"}
+{"min_clearance": 0.010000001000001799, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 1025, "i": 15, "tag": "edge"}
+{"min_clearance": 0.010000001000042849, "where": "segment 3 vs keep_out table", "t": 0.0, "samples": 513, "i": 16, "tag": "edge"}
+{"min_clearance": 0.010000001000058698, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 257, "i": 17, "tag": "edge"}
+{"min_clearance": 0.010000001000011291, "where": "segment 5 vs keep_out column", "t": 0.0, "samples": 1025, "i": 18, "tag": "edge"}
+{"min_clearance": 0.01000000100013454, "where": "segment 5 vs keep_out column", "t": 0.0, "samples": 1025, "i": 19, "tag": "edge"}
+{"min_clearance": 0.01000000100006282, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 2049, "i": 20, "tag": "edge"}
+{"min_clearance": 0.010000001000154995, "where": "segment 5 vs keep_out column", "t": 0.0, "samples": 513, "i": 21, "tag": "edge"}
+{"min_clearance": 0.010000001000013845, "where": "segment 5 vs keep_out column", "t": 0.0, "samples": 513, "i": 22, "tag": "edge"}
+{"min_clearance": 0.010000001000146308, "where": "segment 5 vs keep_out column", "t": 0.0, "samples": 2049, "i": 23, "tag": "edge"}
+{"min_clearance": 0.010000001000055811, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 2049, "i": 24, "tag": "edge"}
+{"min_clearance": 0.010000001000004088, "where": "segment 4 vs keep_out column", "t": 0.0, "samples": 513, "i": 25, "tag": "edge"}
+{"min_clearance": 0.01000000100006744, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 1025, "i": 26, "tag": "edge"}
+{"min_clearance": 0.010000001000035424, "where": "segment 2 vs keep_out table", "t": 0.0, "samples": 1025, "i": 27, "tag": "edge"}
+{"min_clearance": 0.01000000100001372, "where": "segment 4 vs keep_out column", "t": 0.0, "samples": 1025, "i": 28, "tag": "edge"}
+{"min_clearance": 0.01000000100003727, "where": "segment 5 vs keep_out column", "t": 0.0, "samples": 4097, "i": 29, "tag": "edge"}
+{"min_clearance": 0.010000001000071257, "where": "segment 5 vs keep_out table", "t": 0.0, "samples": 257, "i": 30, "tag": "edge"}
+{"min_clearance": 0.010000001000118414, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 1025, "i": 31, "tag": "edge"}
+{"min_clearance": 0.010000001000019965, "where": "segment 4 vs keep_out glass", "t": 0.0, "samples": 513, "i": 32, "tag": "edge"}
+{"min_clearance": 0.010000001000103759, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 2049, "i": 33, "tag": "edge"}
+{"min_clearance": 0.010000001000043363, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 2049, "i": 34, "tag": "edge"}
+{"min_clearance": 0.01000000100002385, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 513, "i": 35, "tag": "edge"}
+{"min_clearance": 0.010000001000133263, "where": "segment 5 vs keep_out column", "t": 0.0, "samples": 1025, "i": 36, "tag": "edge"}
+{"min_clearance": 0.010000001000077807, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 513, "i": 37, "tag": "edge"}
+{"min_clearance": 0.010000001000022268, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 2049, "i": 38, "tag": "edge"}
+{"min_clearance": 0.010000001000024489, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 257, "i": 39, "tag": "edge"}
+{"min_clearance": 0.010000001000038491, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 513, "i": 40, "tag": "edge"}
+{"min_clearance": 0.010000001000046055, "where": "segment 6 vs keep_out glass", "t": 0.0, "samples": 257, "i": 41, "tag": "edge"}
+{"min_clearance": 0.010000001000002756, "where": "segment 3 vs keep_out table", "t": 0.0, "samples": 513, "i": 42, "tag": "edge"}
+{"min_clearance": 0.01000000100000542, "where": "segment 6 vs keep_out table", "t": 0.0, "samples": 1025, "i": 43, "tag": "edge"}
+{"min_clearance": 0.010000001000064776, "where": "segment 4 vs keep_out column", "t": 0.0, "samples": 513, "i": 44, "tag": "edge"}
+{"min_clearance": 0.010000001000091172, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 257, "i": 45, "tag": "edge"}
+{"min_clearance": 0.010000001000072464, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 1025, "i": 46, "tag": "edge"}
+{"min_clearance": 0.010000001000052286, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 1025, "i": 47, "tag": "edge"}
+{"min_clearance": 0.010000001000110698, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 1025, "i": 48, "tag": "edge"}
+{"min_clearance": 0.010000001000001368, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 1025, "i": 49, "tag": "edge"}
+{"min_clearance": 0.010000001000108782, "where": "segment 5 vs keep_out glass", "t": 0.0, "samples": 1025, "i": 50, "tag": "edge"}
+{"min_clearance": 0.010000001000013803, "where": "segment 4 vs keep_out glass", "t": 0.0, "samples": 33, "i": 51, "tag": "edge"}
+{"min_clearance": 0.010000001000033787, "where": "segment 5 vs keep_out glass", "t": 0.0, "samples": 1025, "i": 52, "tag": "edge"}
+{"min_clearance": 0.01000000100005434, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 2049, "i": 53, "tag": "edge"}
+{"min_clearance": 0.010000001000064498, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 257, "i": 54, "tag": "edge"}
+{"min_clearance": 0.010000001000051967, "where": "segment 4 vs keep_out column", "t": 0.0, "samples": 513, "i": 55, "tag": "edge"}
+{"min_clearance": 0.010000001000054493, "where": "segment 6 vs keep_out table", "t": 0.0, "samples": 1025, "i": 56, "tag": "edge"}
+{"min_clearance": 0.010000001000058545, "where": "segment 5 vs keep_out glass", "t": 0.0, "samples": 513, "i": 57, "tag": "edge"}
+{"min_clearance": 0.010000001000099734, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 1025, "i": 58, "tag": "edge"}
+{"min_clearance": 0.010000001000073644, "where": "segment 2 vs keep_out glass", "t": 0.0, "samples": 513, "i": 59, "tag": "edge"}
+{"min_clearance": 0.01000000100000667, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 2049, "i": 60, "tag": "edge"}
+{"min_clearance": 0.010000001000066344, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 61, "tag": "edge"}
+{"min_clearance": 0.010000001000075087, "where": "segment 4 vs keep_out glass", "t": 0.0, "samples": 1025, "i": 62, "tag": "edge"}
+{"min_clearance": 0.010000001000071854, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 513, "i": 63, "tag": "edge"}
+{"min_clearance": 0.010000001000069952, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 257, "i": 64, "tag": "edge"}
+{"min_clearance": 0.010000001000002687, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 1025, "i": 65, "tag": "edge"}
+{"min_clearance": 0.010000001000027056, "where": "segment 6 vs keep_out table", "t": 0.0, "samples": 257, "i": 66, "tag": "edge"}
+{"min_clearance": 0.01000000100003258, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 513, "i": 67, "tag": "edge"}
+{"min_clearance": 0.010000001000027098, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 1025, "i": 68, "tag": "edge"}
+{"min_clearance": 0.010000001000011069, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 2049, "i": 69, "tag": "edge"}
+{"min_clearance": 0.01000000100003269, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 33, "i": 70, "tag": "edge"}
+{"min_clearance": 0.010000001000003922, "where": "segment 6 vs keep_out glass", "t": 0.0, "samples": 513, "i": 71, "tag": "edge"}
+{"min_clearance": 0.01000000100000431, "where": "segment 5 vs keep_out table", "t": 0.0, "samples": 257, "i": 72, "tag": "edge"}
+{"min_clearance": 0.010000001000261438, "where": "segment 5 vs keep_out glass", "t": 0.0, "samples": 2049, "i": 73, "tag": "edge"}
+{"min_clearance": 0.010000001000080083, "where": "segment 5 vs keep_out table", "t": 0.0, "samples": 2049, "i": 74, "tag": "edge"}
+{"min_clearance": 0.010000001000041739, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 257, "i": 75, "tag": "edge"}
+{"min_clearance": 0.01000000100003974, "where": "segment 2 vs keep_out table", "t": 0.0, "samples": 1025, "i": 76, "tag": "edge"}
+{"min_clearance": 0.010000001000037714, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 2049, "i": 77, "tag": "edge"}
+{"min_clearance": 0.010000001000001632, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 513, "i": 78, "tag": "edge"}
+{"min_clearance": 0.010000001000044278, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 1025, "i": 79, "tag": "edge"}
+{"min_clearance": 0.010000001000003048, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 80, "tag": "edge"}
+{"min_clearance": 0.010000001000049635, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 513, "i": 81, "tag": "edge"}
+{"min_clearance": 0.010000001000064429, "where": "segment 6 vs keep_out glass", "t": 0.0, "samples": 2049, "i": 82, "tag": "edge"}
+{"min_clearance": 0.010000001000146863, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 1025, "i": 83, "tag": "edge"}
+{"min_clearance": 0.010000001000022837, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 257, "i": 84, "tag": "edge"}
+{"min_clearance": 0.01000000100007245, "where": "segment 5 vs keep_out column", "t": 0.0, "samples": 257, "i": 85, "tag": "edge"}
+{"min_clearance": 0.01000000100004661, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 257, "i": 86, "tag": "edge"}
+{"min_clearance": 0.010000001000003242, "where": "segment 6 vs keep_out table", "t": 0.0, "samples": 513, "i": 87, "tag": "edge"}
+{"min_clearance": 0.010000001000077918, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 513, "i": 88, "tag": "edge"}
+{"min_clearance": 0.010000001000017439, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 65, "i": 89, "tag": "edge"}
+{"min_clearance": 0.010000001000002867, "where": "segment 4 vs keep_out glass", "t": 0.0, "samples": 2049, "i": 90, "tag": "edge"}
+{"min_clearance": 0.010000001000010084, "where": "segment 6 vs keep_out table", "t": 0.0, "samples": 33, "i": 91, "tag": "edge"}
+{"min_clearance": 0.010000001000128059, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 129, "i": 92, "tag": "edge"}
+{"min_clearance": 0.010000001000018688, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 444, "i": 93, "tag": "edge"}
+{"min_clearance": 0.010000001000052203, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 634, "i": 94, "tag": "edge"}
+{"min_clearance": 0.010000001000184347, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 2049, "i": 95, "tag": "edge"}
+{"min_clearance": 0.010000001000049802, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 9, "i": 96, "tag": "edge"}
+{"min_clearance": 0.010000001000047831, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 1025, "i": 97, "tag": "edge"}
+{"min_clearance": 0.010000001000011582, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 2049, "i": 98, "tag": "edge"}
+{"min_clearance": 0.010000001000007808, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 581, "i": 99, "tag": "edge"}
+{"min_clearance": 0.010000001000002604, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 895, "i": 100, "tag": "edge"}
+{"min_clearance": 0.010000001000035064, "where": "segment 6 vs keep_out glass", "t": 0.0, "samples": 1025, "i": 101, "tag": "edge"}
+{"min_clearance": 0.010000001000049275, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 513, "i": 102, "tag": "edge"}
+{"min_clearance": 0.010000001000057351, "where": "segment 4 vs keep_out column", "t": 0.0, "samples": 1025, "i": 103, "tag": "edge"}
+{"min_clearance": 0.010000001000186054, "where": "segment 5 vs keep_out glass", "t": 0.0, "samples": 257, "i": 104, "tag": "edge"}
+{"min_clearance": 0.010000001000031872, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 1025, "i": 105, "tag": "edge"}
+{"min_clearance": 0.010000001000025488, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 513, "i": 106, "tag": "edge"}
+{"min_clearance": 0.0100000010002807, "where": "segment 4 vs keep_out column", "t": 0.0, "samples": 513, "i": 107, "tag": "edge"}
+{"min_clearance": 0.010000001000041128, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 1552, "i": 108, "tag": "edge"}
+{"min_clearance": 0.01000000100034068, "where": "segment 5 vs keep_out column", "t": 0.0, "samples": 257, "i": 109, "tag": "edge"}
+{"min_clearance": 0.01000000100005373, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 1025, "i": 110, "tag": "edge"}
+{"min_clearance": 0.010000001000005324, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 2049, "i": 111, "tag": "edge"}
+{"min_clearance": 0.010000001000060835, "where": "segment 2 vs keep_out table", "t": 0.0, "samples": 513, "i": 112, "tag": "edge"}
+{"min_clearance": 0.010000001000129655, "where": "segment 5 vs keep_out glass", "t": 0.0, "samples": 2049, "i": 113, "tag": "edge"}
+{"min_clearance": 0.010000001000094433, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 1025, "i": 114, "tag": "edge"}
+{"min_clearance": 0.010000001000010902, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 257, "i": 115, "tag": "edge"}
+{"min_clearance": 0.010000001000081832, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 1025, "i": 116, "tag": "edge"}
+{"min_clearance": 0.010000001000041753, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 513, "i": 117, "tag": "edge"}
+{"min_clearance": 0.010000001000055658, "where": "segment 2 vs keep_out glass", "t": 0.0, "samples": 33, "i": 118, "tag": "edge"}
+{"min_clearance": 0.010000001000034911, "where": "segment 5 vs keep_out table", "t": 0.0, "samples": 513, "i": 119, "tag": "edge"}
+{"min_clearance": 0.010000001000107589, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 2049, "i": 120, "tag": "edge"}
+{"min_clearance": 0.010000001000028486, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 158, "i": 121, "tag": "edge"}
+{"min_clearance": 0.010000001000025488, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 971, "i": 122, "tag": "edge"}
+{"min_clearance": 0.010000001000127781, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 1025, "i": 123, "tag": "edge"}
+{"min_clearance": 0.010000001000004963, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 1025, "i": 124, "tag": "edge"}
+{"min_clearance": 0.010000001000088396, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 125, "tag": "edge"}
+{"min_clearance": 0.010000001000068426, "where": "segment 6 vs keep_out table", "t": 0.0, "samples": 513, "i": 126, "tag": "edge"}
+{"min_clearance": 0.010000001000031206, "where": "segment 5 vs keep_out column", "t": 0.0, "samples": 1025, "i": 127, "tag": "edge"}
+{"min_clearance": 0.010000001000175507, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 2049, "i": 128, "tag": "edge"}
+{"min_clearance": 0.010000001000020103, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 33, "i": 129, "tag": "edge"}
+{"min_clearance": 0.010000001000022213, "where": "segment 2 vs keep_out table", "t": 0.0, "samples": 513, "i": 130, "tag": "edge"}
+{"min_clearance": 0.010000000999999994, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 3803, "i": 131, "tag": "edge"}
+{"min_clearance": 0.010000001000086162, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 257, "i": 132, "tag": "edge"}
+{"min_clearance": 0.010000001000010542, "where": "segment 6 vs keep_out table", "t": 0.0, "samples": 1025, "i": 133, "tag": "edge"}
+{"min_clearance": 0.010000001000022476, "where": "segment 6 vs keep_out table", "t": 0.0, "samples": 513, "i": 134, "tag": "edge"}
+{"min_clearance": 0.010000001000023045, "where": "segment 4 vs keep_out column", "t": 0.0, "samples": 257, "i": 135, "tag": "edge"}
+{"min_clearance": 0.01000000100000989, "where": "segment 5 vs keep_out column", "t": 0.0, "samples": 1025, "i": 136, "tag": "edge"}
+{"min_clearance": 0.010000001000028319, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 1025, "i": 137, "tag": "edge"}
+{"min_clearance": 0.010000001000012054, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 33, "i": 138, "tag": "edge"}
+{"min_clearance": 0.010000001000148778, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 513, "i": 139, "tag": "edge"}
+{"min_clearance": 0.010000001000007724, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 513, "i": 140, "tag": "edge"}
+{"min_clearance": 0.010000001000032094, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 513, "i": 141, "tag": "edge"}
+{"min_clearance": 0.010000001000060876, "where": "segment 6 vs keep_out table", "t": 0.0, "samples": 1025, "i": 142, "tag": "edge"}
+{"min_clearance": 0.010000001000057823, "where": "segment 3 vs keep_out table", "t": 0.0, "samples": 1025, "i": 143, "tag": "edge"}
+{"min_clearance": 0.01000000100000828, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 1025, "i": 144, "tag": "edge"}
+{"min_clearance": 0.010000001000174452, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 17, "i": 145, "tag": "edge"}
+{"min_clearance": 0.0100000010000591, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 2049, "i": 146, "tag": "edge"}
+{"min_clearance": 0.010000001000183265, "where": "segment 5 vs keep_out column", "t": 0.0, "samples": 513, "i": 147, "tag": "edge"}
+{"min_clearance": 0.01000000100001966, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 148, "tag": "edge"}
+{"min_clearance": 0.010000001000019312, "where": "segment 6 vs keep_out table", "t": 0.0, "samples": 1025, "i": 149, "tag": "edge"}
+{"min_clearance": 0.01000000100027848, "where": "segment 6 vs keep_out glass", "t": 0.0, "samples": 513, "i": 150, "tag": "edge"}
+{"min_clearance": 0.01000000100006905, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 2049, "i": 151, "tag": "edge"}
+{"min_clearance": 0.010000001000145461, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 513, "i": 152, "tag": "edge"}
+{"min_clearance": 0.010000001000003145, "where": "segment 2 vs keep_out glass", "t": 0.0, "samples": 4097, "i": 153, "tag": "edge"}
+{"min_clearance": 0.010000001000040185, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 2049, "i": 154, "tag": "edge"}
+{"min_clearance": 0.010000001000445666, "where": "segment 2 vs keep_out table", "t": 0.0, "samples": 129, "i": 155, "tag": "edge"}
+{"min_clearance": 0.010000001000438297, "where": "segment 6 vs keep_out glass", "t": 0.0, "samples": 1025, "i": 156, "tag": "edge"}
+{"min_clearance": 0.01000000100017151, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 1025, "i": 157, "tag": "edge"}
+{"min_clearance": 0.010000001000496694, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 8193, "i": 158, "tag": "edge"}
+{"min_clearance": 0.01000000100002743, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 8193, "i": 159, "tag": "edge"}
+{"min_clearance": 0.010000001000270126, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 129, "i": 160, "tag": "edge"}
+{"min_clearance": 0.010000001000587733, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 1025, "i": 161, "tag": "edge"}
+{"min_clearance": 0.010000001000103342, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 2049, "i": 162, "tag": "edge"}
+{"min_clearance": 0.010000001000251932, "where": "segment 5 vs keep_out table", "t": 0.0, "samples": 2049, "i": 163, "tag": "edge"}
+{"min_clearance": 0.010000001000317962, "where": "segment 5 vs keep_out glass", "t": 0.0, "samples": 8193, "i": 164, "tag": "edge"}
+{"min_clearance": 0.010000001001460299, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 129, "i": 165, "tag": "edge"}
+{"min_clearance": 0.010000001001227748, "where": "segment 4 vs keep_out glass", "t": 0.0, "samples": 2049, "i": 166, "tag": "edge"}
+{"min_clearance": 0.010000001000077446, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 257, "i": 167, "tag": "edge"}
+{"min_clearance": 0.010000001000449635, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 4097, "i": 168, "tag": "edge"}
+{"min_clearance": 0.010000001000199168, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 4097, "i": 169, "tag": "edge"}
+{"min_clearance": 0.010000001000300074, "where": "segment 6 vs keep_out glass", "t": 0.0, "samples": 4097, "i": 170, "tag": "edge"}
+{"min_clearance": 0.010000001000336614, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 4484, "i": 171, "tag": "edge"}
+{"min_clearance": 0.010000001000337766, "where": "segment 5 vs keep_out column", "t": 0.0, "samples": 257, "i": 172, "tag": "edge"}
+{"min_clearance": 0.010000001000028721, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 513, "i": 173, "tag": "edge"}
+{"min_clearance": 0.010000001000381925, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 4097, "i": 174, "tag": "edge"}
+{"min_clearance": 0.010000001000017356, "where": "segment 4 vs keep_out glass", "t": 0.0, "samples": 2049, "i": 175, "tag": "edge"}
+{"min_clearance": 0.010000001000773778, "where": "segment 6 vs keep_out table", "t": 0.0, "samples": 8193, "i": 176, "tag": "edge"}
+{"min_clearance": 0.010000001000397177, "where": "segment 3 vs keep_out table", "t": 0.0, "samples": 4097, "i": 177, "tag": "edge"}
+{"min_clearance": 0.01000000100026896, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 2049, "i": 178, "tag": "edge"}
+{"min_clearance": 0.010000001000477807, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 1025, "i": 179, "tag": "edge"}
+{"min_clearance": 0.010000001000101122, "where": "segment 4 vs keep_out glass", "t": 0.0, "samples": 1025, "i": 180, "tag": "edge"}
+{"min_clearance": 0.010000001000108838, "where": "segment 4 vs keep_out glass", "t": 0.0, "samples": 4639, "i": 181, "tag": "edge"}
+{"min_clearance": 0.010000001001379266, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 8193, "i": 182, "tag": "edge"}
+{"min_clearance": 0.010000001000336406, "where": "segment 5 vs keep_out column", "t": 0.0, "samples": 8193, "i": 183, "tag": "edge"}
+{"min_clearance": 0.01000000100047009, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 1025, "i": 184, "tag": "edge"}
+{"min_clearance": 0.010000001000252792, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 1025, "i": 185, "tag": "edge"}
+{"min_clearance": 0.010000001000253791, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 8193, "i": 186, "tag": "edge"}
+{"min_clearance": 0.010000001000879055, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 2049, "i": 187, "tag": "edge"}
+{"min_clearance": 0.010000001000174508, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 2049, "i": 188, "tag": "edge"}
+{"min_clearance": 0.010000001000043168, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 4097, "i": 189, "tag": "edge"}
+{"min_clearance": 0.010000001001680234, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 8193, "i": 190, "tag": "edge"}
+{"min_clearance": 0.010000001000243008, "where": "segment 6 vs keep_out glass", "t": 0.0, "samples": 4097, "i": 191, "tag": "edge"}
+{"min_clearance": 0.010000001000490685, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 11348, "i": 192, "tag": "edge"}
+{"min_clearance": 0.01000000100041469, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 257, "i": 193, "tag": "edge"}
+{"min_clearance": 0.010000001000318726, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 2049, "i": 194, "tag": "edge"}
+{"min_clearance": 0.010000001000025627, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 2049, "i": 195, "tag": "edge"}
+{"min_clearance": 0.010000001000149833, "where": "segment 6 vs keep_out glass", "t": 0.0, "samples": 5993, "i": 196, "tag": "edge"}
+{"min_clearance": 0.010000001000107506, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 4097, "i": 197, "tag": "edge"}
+{"min_clearance": 0.01000000100027583, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 4097, "i": 198, "tag": "edge"}
+{"min_clearance": 0.010000001000068592, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 4097, "i": 199, "tag": "edge"}

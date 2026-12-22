@@ -1,0 +1,12 @@
+[package]
+name = "keepout-harness"
+version = "0.0.0"
+edition = "2021"
+publish = false
+# Measurement tool for D102 (not part of HUN): runs HUN's keep-out check on
+# the scenario moves. See ../README.md.
+
+[dependencies]
+hun-interp = { path = "../../.." }
+
+[workspace]

@@ -1,0 +1,30 @@
+arm6: 766 moves; reference: 309 touch a zone (17 only between the end poses)
+  candidate clear 440, blocked for a zone 326, over the sample budget 0
+  UNSOUND (clear but reference clearance < track 0.005 m): 0
+  blocked with reference clearance in [track, step/2+track) (inside the stated margin): 5
+  blocked although reference clearance >= step/2+track (0.0100 m) (false rejections): 0
+  smallest reference clearance on a clear move: 0.01049 m
+    random_large: 150 moves, candidate blocked 72, reference touches 67
+    random_small: 600 moves, candidate blocked 250, reference touches 238
+    scenario_A: 14 moves, candidate blocked 3, reference touches 3
+    scenario_B: 1 moves, candidate blocked 1, reference touches 1
+    zero_move: 1 moves, candidate blocked 0, reference touches 0
+  edge moves (largest moves the candidate still calls clear): 200; UNSOUND 0; reference clearance min 0.01000 m, median 0.01000 m (track 0.005 m, margin 0.0100 m)
+tilted: 750 moves; reference: 476 touch a zone (31 only between the end poses)
+  candidate clear 268, blocked for a zone 482, over the sample budget 0
+  UNSOUND (clear but reference clearance < track 0.002 m): 0
+  blocked with reference clearance in [track, step/2+track) (inside the stated margin): 4
+  blocked although reference clearance >= step/2+track (0.0045 m) (false rejections): 0
+  smallest reference clearance on a clear move: 0.00483 m
+    random_large: 150 moves, candidate blocked 116, reference touches 114
+    random_small: 600 moves, candidate blocked 366, reference touches 362
+  edge moves (largest moves the candidate still calls clear): 200; UNSOUND 0; reference clearance min 0.00449 m, median 0.00450 m (track 0.002 m, margin 0.0045 m)
+urlike: 750 moves; reference: 549 touch a zone (62 only between the end poses)
+  candidate clear 191, blocked for a zone 559, over the sample budget 0
+  UNSOUND (clear but reference clearance < track 0.005 m): 0
+  blocked with reference clearance in [track, step/2+track) (inside the stated margin): 4
+  blocked although reference clearance >= step/2+track (0.0100 m) (false rejections): 0
+  smallest reference clearance on a clear move: 0.01120 m
+    random_large: 150 moves, candidate blocked 124, reference touches 121
+    random_small: 600 moves, candidate blocked 435, reference touches 428
+  edge moves (largest moves the candidate still calls clear): 200; UNSOUND 0; reference clearance min 0.01000 m, median 0.01000 m (track 0.005 m, margin 0.0100 m)

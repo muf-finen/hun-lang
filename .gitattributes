@@ -1,0 +1,3 @@
+# D102: a policy pins its robot description by sha256, so the bytes must
+# not change on checkout (no CRLF conversion on Windows).
+*.urdf -text

@@ -119,6 +119,8 @@ pub struct HProgram {
     pub limits: Vec<(String, f64, f64, String)>,
     pub ratelimits: Vec<(String, f64, String)>,
     pub hold_zero: bool,
+    /// D102: the robot declares keep-out zones.
+    pub keepout: bool,
     pub fns: Vec<HFunc>,
     pub reflexes: Vec<HFunc>,
     pub think: Option<HFunc>,
@@ -2344,6 +2346,7 @@ pub fn lower(r: &Robot) -> HProgram {
         limits: r.limits.clone(),
         ratelimits: r.ratelimits.clone(),
         hold_zero: r.hold_zero,
+        keepout: r.zones.is_some(),
         fns: r.fns.iter().map(|f| lower_func(f, Effect::Fn, r)).collect(),
         reflexes: r.reflexes.iter().map(|f| lower_func(f, Effect::Reflex, r)).collect(),
         think: r.thinks.first().map(|f| lower_func(f, Effect::Think, r)),

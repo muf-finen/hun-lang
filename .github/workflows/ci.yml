@@ -245,6 +245,11 @@ jobs:
         run: bash scripts/gate.sh
       - name: Docs never claim more tests than exist (scripts/check_docs.py)
         run: python3 scripts/check_docs.py --count-tests
+      # D102: the keep-out reference evaluator reproduces its committed
+      # results (the first 25 moves of each file); tests/keepout_reference.rs
+      # checks HUN against all of them in the gate above.
+      - name: Keep-out reference evaluator reproduces its results (D102)
+        run: python3 -I measure/keepout/check_reference.py --quick
       # The byte-mutation smoke on Windows almost never gets past the
       # lexer (300 cases: 171 not UTF-8, 129 compile errors, 0 run). The
       # grammar cases build valid-looking programs, so some run. --min-ran 1

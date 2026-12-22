@@ -1,0 +1,766 @@
+clear # random_small
+blocked keep-out: the link ending at joint 'j3' would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepin # random_small
+blocked keep-out: the link ending at joint 'j5' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'shield' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+blocked keep-out: the link ending at joint 'j5' would touch keepout 'shield' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepin # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'shield' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepout 'person' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'person' # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'person' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepout 'person' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'post' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepout 'shield' # random_small
+clear # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepin # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepin # random_small
+blocked keep-out: the link ending at joint 'j5' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'j5' would touch keepout 'person' # random_small
+blocked keep-out: the link ending at joint 'j5' would touch keepout 'person' # random_small
+clear # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'person' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'person' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepin # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j5' would touch keepin # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepout 'shield' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepout 'shield' # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepin # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepin # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'shield' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepin # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepin # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j5' would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j5' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'j5' would touch keepout 'shield' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'shield' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'shield' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepin # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+blocked keep-out: the link ending at joint 'j5' would touch keepout 'shield' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j5' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'shield' # random_small
+clear # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'shield' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'shield' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepout 'person' # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepin # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+blocked keep-out: the link ending at joint 'j3' would touch keepout 'person' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'shield' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepin # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'person' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j5' would touch keepin # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'shield' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'j3' would touch keepout 'person' # random_small
+clear # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'table' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepin # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'shield' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'shield' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepin # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'shield' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepout 'person' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepout 'person' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'shield' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'shield' # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'person' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'shield' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepin # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'shield' # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepout 'shield' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepin # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'j5' would touch keepout 'person' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepin # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'j3' would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j5' would touch keepout 'person' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepout 'person' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'person' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'person' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'j5' would touch keepout 'shield' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j5' would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'shield' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'shield' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepout 'shield' # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepin # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepout 'shield' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'j3' would touch keepout 'person' # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepin # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepin # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepout 'person' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepout 'table' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepin # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepin # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'table' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j5' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepin # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'person' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepout 'shield' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepin # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'person' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'shield' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j5' would touch keepin # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'person' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepin # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'shield' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j5' would touch keepout 'person' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'shield' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepin # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j5' would touch keepout 'person' # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'shield' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepin # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j5' would touch keepout 'person' # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepin # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepout 'person' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepin # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepin # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepout 'table' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'person' # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j6' would touch keepout 'shield' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_small
+clear # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_large
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'person' # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'j3' would touch keepout 'person' # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepin # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'table' # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'j6' would touch keepin # random_large
+clear # random_large
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'shield' # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_large
+blocked keep-out: the link ending at joint 'j6' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'j3' would touch keepout 'person' # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_large
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'table' # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'j5' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'j5' would touch keepout 'shield' # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the link ending at fixed frame 7 would touch keepin # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'j6' would touch keepin # random_large
+blocked keep-out: the link ending at fixed frame 7 would touch keepin # random_large
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'shield' # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepin # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_large
+blocked keep-out: the link ending at joint 'j6' would touch keepout 'person' # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'shield' # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'j6' would touch keepout 'person' # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'shield' # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'person' # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'table' # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_large
+clear # random_large
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'shield' # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_large
+blocked keep-out: the link ending at joint 'j6' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'table' # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'j6' would touch keepout 'shield' # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'j6' would touch keepout 'shield' # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'j5' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'j5' would touch keepout 'person' # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'j6' would touch keepout 'person' # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'person' # random_large
+clear # random_large
+clear # random_large
+clear # scenario_A_round1
+clear # scenario_A_round2
+clear # scenario_A_round3
+clear # scenario_A_round4
+clear # scenario_A_round5
+clear # scenario_A_round6
+clear # scenario_A_round7
+clear # scenario_A_round8
+clear # scenario_A_round9
+clear # scenario_A_round10
+clear # scenario_A_round11
+blocked keep-out: the link ending at joint 'j6' would touch keepout 'table' # scenario_A_round12
+blocked keep-out: the link ending at joint 'j6' would touch keepout 'table' # scenario_A_round13
+blocked keep-out: the link ending at joint 'j5' would touch keepout 'table' # scenario_A_round14
+blocked keep-out: the link ending at joint 'j4' would touch keepout 'shield' # scenario_B
+clear # zero_move

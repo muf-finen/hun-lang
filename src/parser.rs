@@ -39,6 +39,7 @@ pub struct Robot {
     pub ratelimits: Vec<(String, f64, String)>,         // joint, max |delta| per guard call, cap unit; absent = no cap
     pub hold_zero: bool,                               // SPEC §11, default keep=false
     pub min_period_s: Option<f64>,                     // D67: shortest time between session steps, seconds; absent = not checked
+    pub zones: Option<crate::keepout::Zones>,          // D102: chain/body/keepout/keepin; absent = no zone check
     pub reflexes: Vec<Func>,
     pub thinks: Vec<Func>,
     pub main_body: Vec<Stmt>,
@@ -565,7 +566,7 @@ pub fn parse(src: &str) -> Result<Program, String> {
                 if !p.eat_sym(",") { break; }
             }
         } else if p.is_id("ratelimits") {
-            if stage != 3 || robot.min_period_s.is_some() { return Err(format!("line {}: `ratelimits` out of order (SPEC §2)", p.lc())); }
+            if stage != 3 || robot.min_period_s.is_some() || robot.zones.is_some() { return Err(format!("line {}: `ratelimits` out of order (SPEC §2)", p.lc())); }
             p.bump(); p.expect_sym(":")?;
             loop {
                 let (n, _) = p.ident()?;
@@ -580,7 +581,7 @@ pub fn parse(src: &str) -> Result<Program, String> {
             }
         } else if p.is_id("min_period") {
             // D67: optional, after limits/ratelimits and before hold.
-            if stage != 3 { return Err(format!("line {}: `min_period` out of order (SPEC §2)", p.lc())); }
+            if stage != 3 || robot.zones.is_some() { return Err(format!("line {}: `min_period` out of order (SPEC §2)", p.lc())); }
             if robot.min_period_s.is_some() { return Err(format!("line {}: `min_period` declared twice", p.lc())); }
             p.bump(); p.expect_sym(":")?;
             let secs = match p.cur().clone() {
@@ -596,6 +597,11 @@ pub fn parse(src: &str) -> Result<Program, String> {
                 return Err(format!("line {}: min_period must be at most 3600s (one hour)", p.lc()));
             }
             robot.min_period_s = Some(secs);
+        } else if p.is_id("chain") || p.is_id("body") || p.is_id("keepout") || p.is_id("keepin") {
+            // D102: keep-out zones, after limits/ratelimits/min_period and
+            // before hold, in the order chain, body, keepout, keepin.
+            if stage != 3 { return Err(format!("line {}: keep-out lines (`chain`, `body`, `keepout`, `keepin`) go after `limits` and before `hold` (SPEC §2, D102)", p.lc())); }
+            parse_zone_line(&mut p, robot.zones.get_or_insert_with(Default::default))?;
         } else if p.is_id("hold") {
             if stage > 3 { return Err(format!("line {}: `hold` out of order (SPEC §2)", p.lc())); }
             stage = 4; p.bump(); p.expect_sym(":")?;
@@ -662,7 +668,109 @@ pub fn parse(src: &str) -> Result<Program, String> {
     if !matches!(p.cur(), Tok::Eof) {
         return Err(format!("line {}: trailing tokens after robot: {:?}", p.lc(), p.cur()));
     }
+    // D102: every path (run_source, Session, the typed API, the C ABI, the
+    // CLI) parses, so zones that cannot be checked never reach a run.
+    if let Some(msg) = crate::keepout::declaration_violation(&robot) {
+        return Err(msg);
+    }
     Ok(Program { robot })
+}
+
+/// D102: one of the `chain:`, `body:`, `keepout:` and `keepin:` lines.
+fn parse_zone_line(p: &mut P, z: &mut crate::keepout::Zones) -> Result<(), String> {
+    use crate::keepout::{Body, ChainLink, LinkKind, Zone};
+    let order = |w: &str| ["chain", "body", "keepout", "keepin"].iter().position(|x| *x == w).unwrap_or(0);
+    let (word, _) = p.ident()?;
+    let last = if z.keepin.is_some() { 3 } else if !z.keepout.is_empty() { 2 } else if z.body.is_some() { 1 } else if !z.chain.is_empty() { 0 } else { usize::MAX };
+    if last != usize::MAX && order(&word) <= last {
+        return Err(format!("line {}: `{word}` out of order or declared twice: the order is chain, body, keepout, keepin, one line each (D102)", p.lc()));
+    }
+    p.expect_sym(":")?;
+    let num = |p: &mut P, unit: &str, what: &str| -> Result<f64, String> {
+        let neg = p.eat_sym("-");
+        match p.cur().clone() {
+            Tok::Num(v, u, _) if u == unit => { p.bump(); Ok(if neg { -v } else { v }) }
+            t => {
+                let want = if unit.is_empty() { "a plain number".to_string() } else { format!("a number in {unit}") };
+                Err(format!("line {}: {what} needs {want}, found {:?} (D102)", p.lc(), t))
+            }
+        }
+    };
+    match word.as_str() {
+        "chain" => loop {
+            let line = p.line();
+            let (first, _) = p.ident()?;
+            let (joint, kind) = if first == "fixed" && !matches!(p.cur(), Tok::Ident(_)) {
+                (None, LinkKind::Fixed)
+            } else {
+                let (k, _) = p.ident()?;
+                let kind = match k.as_str() {
+                    "revolute" => LinkKind::Revolute,
+                    "prismatic" => LinkKind::Prismatic,
+                    _ => return Err(format!("line {}: chain link '{first}' must be revolute or prismatic, found '{k}' (D102)", p.lc())),
+                };
+                (Some(first), kind)
+            };
+            let mut xyz = [0.0; 3];
+            for v in xyz.iter_mut() { *v = num(p, "m", "chain offset")?; }
+            let mut rpy = [0.0; 3];
+            for v in rpy.iter_mut() { *v = num(p, "rad", "chain rotation")?; }
+            let mut axis = [0.0; 3];
+            if kind != LinkKind::Fixed {
+                for v in axis.iter_mut() { *v = num(p, "", "chain axis")?; }
+            }
+            z.chain.push(ChainLink { joint, kind, xyz, rpy, axis, line });
+            if !p.eat_sym(",") { break Ok(()); }
+        },
+        "body" => {
+            let (mut radius, mut calibration, mut track, mut step, mut urdf) = (None, None, None, None, None);
+            loop {
+                let (key, _) = p.ident()?;
+                let slot = match key.as_str() {
+                    "radius" => &mut radius,
+                    "calibration" => &mut calibration,
+                    "track" => &mut track,
+                    "step" => &mut step,
+                    "urdf" => {
+                        if urdf.is_some() { return Err(format!("line {}: body: urdf given twice (D102)", p.lc())); }
+                        match p.cur().clone() {
+                            Tok::Str(s) => { p.bump(); urdf = Some(s); }
+                            t => return Err(format!("line {}: body: urdf needs \"sha256:<hex>\" in quotes, found {:?} (D102)", p.lc(), t)),
+                        }
+                        if !p.eat_sym(",") { break; }
+                        continue;
+                    }
+                    _ => return Err(format!("line {}: body: unknown key '{key}': body has radius, calibration, track, step and urdf (D102)", p.lc())),
+                };
+                if slot.is_some() { return Err(format!("line {}: body: {key} given twice (D102)", p.lc())); }
+                *slot = Some(num(p, "m", &format!("body: {key}"))?);
+                if !p.eat_sym(",") { break; }
+            }
+            let need = |v: Option<f64>, k: &str| v.ok_or_else(|| format!("line {}: body: {k} is required (D102)", p.lc()));
+            z.body = Some(Body { radius: need(radius, "radius")?, calibration: need(calibration, "calibration")?, track: need(track, "track")?, step: need(step, "step")?, urdf });
+            Ok(())
+        }
+        _ => {
+            let read_box = |p: &mut P, name: String| -> Result<Zone, String> {
+                let (mut lo, mut hi) = ([0.0; 3], [0.0; 3]);
+                for k in 0..3 {
+                    lo[k] = num(p, "m", "a box bound")?;
+                    p.expect_sym("..")?;
+                    hi[k] = num(p, "m", "a box bound")?;
+                }
+                Ok(Zone { name, lo, hi })
+            };
+            if word == "keepin" {
+                z.keepin = Some(read_box(p, "keepin".into())?);
+                return Ok(());
+            }
+            loop {
+                let (name, _) = p.ident()?;
+                z.keepout.push(read_box(p, name)?);
+                if !p.eat_sym(",") { break Ok(()); }
+            }
+        }
+    }
 }
 
 /// B84 (Phase D): canonical reprint of a parsed program. Lossy by design
@@ -686,6 +794,35 @@ pub fn format_program(p: &Program) -> String {
             format!("{v:.1}{unit}")
         } else {
             format!("{v}{unit}")
+        }
+    }
+    /// D102: the zone lines, in the order the parser takes them.
+    fn zone_lines(z: &crate::keepout::Zones, out: &mut String) {
+        use crate::keepout::LinkKind;
+        let n3 = |v: &[f64; 3], u: &str| v.iter().map(|x| num(*x, u, false)).collect::<Vec<_>>().join(" ");
+        if !z.chain.is_empty() {
+            let links: Vec<String> = z.chain.iter().map(|l| {
+                let head = match (&l.joint, l.kind) {
+                    (Some(j), LinkKind::Revolute) => format!("{j} revolute "),
+                    (Some(j), LinkKind::Prismatic) => format!("{j} prismatic "),
+                    _ => "fixed ".to_string(),
+                };
+                let axis = if l.kind == LinkKind::Fixed { String::new() } else { format!(" {}", n3(&l.axis, "")) };
+                format!("{head}{} {}{axis}", n3(&l.xyz, "m"), n3(&l.rpy, "rad"))
+            }).collect();
+            out.push_str(&format!("  chain: {}\n", links.join(", ")));
+        }
+        if let Some(b) = &z.body {
+            let urdf = b.urdf.as_ref().map(|h| format!(", urdf {h:?}")).unwrap_or_default();
+            out.push_str(&format!("  body: radius {}, calibration {}, track {}, step {}{urdf}\n", num(b.radius, "m", false), num(b.calibration, "m", false), num(b.track, "m", false), num(b.step, "m", false)));
+        }
+        let bx = |b: &crate::keepout::Zone| (0..3).map(|k| format!("{}..{}", num(b.lo[k], "m", false), num(b.hi[k], "m", false))).collect::<Vec<_>>().join(" ");
+        if !z.keepout.is_empty() {
+            let zs: Vec<String> = z.keepout.iter().map(|b| format!("{} {}", b.name, bx(b))).collect();
+            out.push_str(&format!("  keepout: {}\n", zs.join(", ")));
+        }
+        if let Some(k) = &z.keepin {
+            out.push_str(&format!("  keepin: {}\n", bx(k)));
         }
     }
     /// Binding strength of an operator, as the parser climbs it:
@@ -854,6 +991,9 @@ pub fn format_program(p: &Program) -> String {
     }
     if let Some(mp) = r.min_period_s {
         out.push_str(&format!("  min_period: {}\n", num(mp, "s", false)));
+    }
+    if let Some(z) = &r.zones {
+        zone_lines(z, &mut out);
     }
     out.push_str(if r.hold_zero { "  hold: zero\n" } else { "  hold: keep\n" });
     for f in &r.fns { func("fn", f, &mut out); }

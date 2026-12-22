@@ -208,6 +208,13 @@ impl FastPolicy {
 
     /// The fast path for a program that already passed the compile gate.
     pub(crate) fn from_program(src: &str, r: &Robot) -> Option<FastPolicy> {
+        // D102: the fast path has no keep-out check, so a robot with zones
+        // always runs on the engine. The byte check below refuses such a
+        // program too (the policy writer here writes no zone lines); this
+        // says it outright, so the two cannot drift apart.
+        if r.zones.is_some() {
+            return None;
+        }
         if r.min_period_s.is_some() || !r.fns.is_empty() || r.reflexes.len() != 1 || r.thinks.len() != 1 {
             return None;
         }
@@ -1193,5 +1200,29 @@ mod tests {
             c.step(&[Some(x), Some(x), Some(x)], &[if k % 2 == 0 { None } else { Some(1.0) }]).unwrap();
         }
         assert_eq!((c.s.report.rejects.capacity(), c.s.report.holds.capacity()), caps);
+    }
+}
+
+#[cfg(test)]
+mod keepout_guard {
+    /// D102: a robot with zones is refused even when the program text is
+    /// one the fast path would take. `from_program` is given the zone-free
+    /// text with the zone robot, as a byte check that ignored zone lines
+    /// would see it: the zone guard alone refuses it.
+    #[test]
+    fn a_robot_with_zones_is_refused_whatever_the_text() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let zones = std::fs::read_to_string(dir.join("tests/keepout_fixtures/example_arm6_policy.hun")).unwrap();
+        let plain: String = zones
+            .lines()
+            .filter(|l| !["  chain:", "  body:", "  keepout:", "  keepin:"].iter().any(|k| l.starts_with(k)))
+            .map(|l| format!("{l}\n"))
+            .collect();
+        let robot_plain = crate::compile_gate(&plain).unwrap().robot;
+        let robot_zones = crate::compile_gate(&zones).unwrap().robot;
+        assert!(robot_zones.zones.is_some() && robot_plain.zones.is_none());
+        assert!(super::FastPolicy::from_program(&plain, &robot_plain).is_some(), "control: the zone-free program is a policy program");
+        assert!(super::FastPolicy::from_program(&plain, &robot_zones).is_none(), "the zone robot must be refused");
+        assert!(super::FastPolicy::from_program(&zones, &robot_zones).is_none());
     }
 }

@@ -1092,6 +1092,11 @@ pub struct Interp<'a> {
     /// User-function call depth guard (C-HUN-01): recursion past this limit
     /// is a controlled trap+HOLD, never a host stack overflow.
     call_depth: usize,
+    /// D102: the keep-out checker, when the robot declares zones.
+    keepout: Option<crate::keepout::Kin>,
+    /// D102: the reason when `main`'s own move was refused for keep-out, so
+    /// a `Session` can report it with its first step.
+    pub(crate) keepout_refused_main: Option<String>,
     /// Deterministic execution budget (H-HUN-01): counts executed
     /// statements + evaluated expressions. Exhaustion is a controlled
     /// trap+HOLD, independent of wall-clock timing.
@@ -1254,7 +1259,7 @@ impl<'a> Interp<'a> {
 
     pub fn new(robot: &'a Robot) -> Self {
         Interp { robot, out: Vec::new(), out_bytes: 0, rejects: 0, overruns: 0, think_overruns: 0, reflex_overruns: 0, deadline_miss: Vec::new(), drop_late_reflex: false, reflex_overrun_streak: 0, proposals: HashMap::new(),
-                 motors: HashMap::new(), rate_anchor: HashMap::new(), rate_travel: HashMap::new(), motor_origin: HashMap::new(), released: None, spent_fj: std::collections::HashSet::new(), consumed_untrusted: std::collections::HashSet::new(), fj_seq: 0, fj_round_base: 0, guard_last_ok: HashMap::new(), reject_reasons: Vec::new(), commanded_this_round: std::collections::HashMap::new(), sensors: HashMap::new(), ai_provider: None, alive: true, trap_msg: None, hold_log: Vec::new(), rounds: 0, call_depth: 0, ret_val: None, fuel: MAX_FUEL, sensor_missing_this_round: false, joint_events: HashMap::new(), jsyms: robot.joints.iter().map(|(n, _)| Name::from(n.as_str())).collect(), ai_keys: robot.joints.iter().map(|(n, _)| format!("ai:{n}")).collect() }
+                 motors: HashMap::new(), rate_anchor: HashMap::new(), rate_travel: HashMap::new(), motor_origin: HashMap::new(), released: None, spent_fj: std::collections::HashSet::new(), consumed_untrusted: std::collections::HashSet::new(), fj_seq: 0, fj_round_base: 0, guard_last_ok: HashMap::new(), reject_reasons: Vec::new(), commanded_this_round: std::collections::HashMap::new(), sensors: HashMap::new(), ai_provider: None, alive: true, trap_msg: None, hold_log: Vec::new(), rounds: 0, call_depth: 0, ret_val: None, fuel: MAX_FUEL, keepout: crate::keepout::Kin::new(robot), keepout_refused_main: None, sensor_missing_this_round: false, joint_events: HashMap::new(), jsyms: robot.joints.iter().map(|(n, _)| Name::from(n.as_str())).collect(), ai_keys: robot.joints.iter().map(|(n, _)| format!("ai:{n}")).collect() }
     }
 
     /// The shared name of a joint (a new copy only for a name that is no joint).
@@ -1360,6 +1365,7 @@ impl<'a> Interp<'a> {
         if let Err(e) = self.exec_block(&self.robot.main_body, &mut env, Mode::Main) {
             self.trap(format!("runtime error in main: {e}"));
         }
+        self.keepout_refused_main = self.check_keepout();
     }
 
     /// One control round: think (consume proposals already queued) then reflex.
@@ -1441,6 +1447,46 @@ impl<'a> Interp<'a> {
                 }
             }
         }
+        self.check_keepout();
+    }
+
+    /// D102: the round's move, from the pose released before it to the
+    /// pose it leaves, must keep the arm out of every keep-out zone. If it
+    /// does not, or the start pose is unknown, the round releases none of
+    /// its new commands (as D86 and D99 do): every joint goes back to its
+    /// value from before the round, with its AI origin. It is a reject,
+    /// not a trap: the next round starts from the same pose.
+    /// Returns the reason when it refused the round.
+    fn check_keepout(&mut self) -> Option<String> {
+        if !self.alive { return None; }
+        let kin = self.keepout.as_mut()?;
+        let (before, before_origin) = self.released.as_ref()?;
+        let changed = self.motors.iter().any(|(j, v)| before.get(j) != Some(v));
+        if !changed { return None; }
+        let pose = |m: &HashMap<String, f64>| -> Option<Vec<f64>> { kin.joints().iter().map(|j| m.get(j).copied()).collect() };
+        let verdict = match (pose(before), pose(&self.motors)) {
+            (Some(a), Some(b)) => kin.move_violation(&a, &b),
+            _ => Some("keep-out: the start pose is unknown (a chain joint has no value from before this round), so the move cannot be checked".into()),
+        };
+        let why = verdict?;
+        let reason = format!("{why}; no joint was commanded this round (D102)");
+        let changed: Vec<String> = self.robot.joints.iter().map(|(n, _)| n.clone()).filter(|n| self.motors.get(n) != before.get(n)).collect();
+        self.motors = before.clone();
+        self.motor_origin = before_origin.clone();
+        self.rejects += 1;
+        for (n, _) in &self.robot.joints {
+            let commanded = matches!(self.joint_events.get(n), Some(JointEvent::Commanded { .. }));
+            if commanded || changed.contains(n) {
+                self.joint_events.insert(n.clone(), JointEvent::Rejected(reason.clone()));
+                // `guarded_ok(j)` must not say the last command passed: it
+                // was never released.
+                let k = self.jsym(n);
+                self.guard_last_ok.insert(k, false);
+            }
+        }
+        self.reject_reasons.push(reason.clone());
+        self.hold_log.push("HOLD(keep) (keep-out)".into());
+        Some(reason)
     }
 
     fn exec_block(&mut self, body: &'a [Stmt], env: &mut HashMap<&'a str, Val>, mode: Mode) -> Result<Flow, String> {

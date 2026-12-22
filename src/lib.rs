@@ -39,6 +39,7 @@ pub(crate) mod test_late_rounds {
 pub mod ffi;
 pub mod hir;
 pub mod inputs;
+pub mod keepout;
 pub mod lexer;
 pub mod parser;
 pub mod safety;
@@ -313,6 +314,21 @@ fn check_session_seeds(robot: &parser::Robot, seeds: &HashMap<String, f64>) -> O
     for (n, _, _) in &robot.ratelimits {
         if !seeds.contains_key(n) {
             return Some(format!("ratelimited joint '{n}' needs an initial value at session open (seed from real state); refusing to invent 0"));
+        }
+    }
+    // D102: every move is checked from the pose before it, so the first
+    // pose must be known and clear, with the same margin a move keeps.
+    if let Some(mut kin) = keepout::Kin::new(robot) {
+        let mut q = Vec::new();
+        for j in kin.joints() {
+            match seeds.get(j) {
+                Some(v) => q.push(*v),
+                None => return Some(format!("keep-out: joint '{j}' is in the chain, so it needs a seed at session open (seed from real state); without it the first move cannot be checked (D102)")),
+            }
+        }
+        let margin = kin.move_margin();
+        if let Some(why) = kin.pose_violation(&q, margin) {
+            return Some(format!("{why} at the seed pose (with the {margin} m margin every move keeps); refusing to open (D102)"));
         }
     }
     None
@@ -863,7 +879,14 @@ impl<'p> SessionCore<'p> {
         // now. Its HOLD events stay and are reported by the first step.
         interp.clear_output();
         interp.reject_reasons.clear();
-        let rejects_seen = interp.rejects;
+        let mut rejects_seen = interp.rejects;
+        // D102: a `main` whose own move was refused for keep-out left the
+        // arm at the seeds. Report that with the first step instead of
+        // hiding it with `main`'s other reject reasons.
+        if let Some(reason) = interp.keepout_refused_main.take() {
+            interp.reject_reasons.push(reason);
+            rejects_seen -= 1;
+        }
         SessionCore {
             prog,
             interp,
@@ -2834,6 +2857,7 @@ robot r {{
             limits: vec![("shoulder".into(), -3.0, 3.0, "rad".into()), ("grip".into(), 0.0, 1.0, "m".into())],
             ratelimits: vec![],
             hold_zero: false,
+            keepout: false,
             fns: vec![],
             reflexes: vec![body(e)],
             think: Some(HFunc { name: "p".into(), effect: crate::hir::Effect::Think, deadline_s: 0.1, params: vec![], ret: crate::checker::Ty::F64(String::new()), body: vec![] }),

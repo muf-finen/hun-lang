@@ -31,6 +31,18 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
   every report of every path must equal the engine's, late rounds (D86) and
   their traps included. The hook that makes a round late exists only in the
   crate's own test build.
+- Keep-out zones (D102). A policy file can name the robot's URDF (pinned by
+  its sha256), the size of the arm's body and boxes the arm must not enter
+  or leave (`[workspace]`, `[keep_out.<name>]`, `[keep_in]`). After every
+  round HUN checks the whole move between the last released pose and the
+  new one, and releases none of the round's commands if the body would come
+  within the tracking margin of a zone. The guarantee is about the model;
+  SPEC section 13 says what must hold for a real robot. See
+  `examples/keepout/` and `measure/keepout/` (an independent reference
+  evaluator and its results). The check has a work budget of 40,000 units
+  (kinematics and collision tests, not a time); `hun-interp policy check`
+  prints each joint's reach and the longest allowed move in work units.
+  A policy with zones never runs on the policy fast path.
 - `docs/README.md`, an index of every document, and section links at the top
   of the longer ones.
 - `assets/README.md`, which describes the visual system, and

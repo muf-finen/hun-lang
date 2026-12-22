@@ -1,0 +1,72 @@
+# Keep-out zones for a made-up six-joint arm (D102).
+#
+# Every joint has its own limits and rate cap, as in any policy. The zones
+# add what per-joint checks cannot see: where the arm's body is. HUN reads
+# the arm from arm6.urdf, checks its hash, and after every control round
+# refuses a move that would bring the arm into a keep-out box or out of
+# the keep-in box. Such a round releases none of its commands.
+
+[robot]
+name = "arm6"
+hold = "keep"              # zones need keep: setting joints to 0 is a move too
+
+[joints.j1]
+unit = "rad"
+lo = -3.0
+hi = 3.0
+ratelimit = 1.0            # largest travel per control round
+
+[joints.j2]
+unit = "rad"
+lo = -2.0
+hi = 2.0
+ratelimit = 0.2
+
+[joints.j3]
+unit = "rad"
+lo = -2.5
+hi = 2.5
+ratelimit = 0.2
+
+[joints.j4]
+unit = "rad"
+lo = -3.0
+hi = 3.0
+ratelimit = 0.2
+
+[joints.j5]
+unit = "rad"
+lo = -2.0
+hi = 2.0
+ratelimit = 0.2
+
+[joints.j6]
+unit = "rad"
+lo = -3.0
+hi = 3.0
+ratelimit = 0.2
+
+[workspace]
+urdf = "arm6.urdf"         # read from this folder
+urdf_sha256 = "12a0aa80671446016301f65a4b77edf9ef5bff07b4ec41f75e6acae33a9063ea"
+unit = "m"                 # for radius, calibration, track, step and every zone below
+radius = 0.05              # the body: this far around the line through the joints
+calibration = 0.0          # how far the URDF may be from the real arm (0: assumed exact)
+track = 0.005              # how far the real arm may lag behind the command
+step = 0.01                # the move is checked so finely that nothing moves more than this between checks
+
+[keep_out.table]           # boxes in the robot's base frame: min and max corner
+min = [0.3, -1.0, -0.5]
+max = [1.2, 1.0, 0.1]
+
+[keep_out.person]
+min = [-1.0, 0.45, -0.5]
+max = [1.5, 2.0, 2.5]
+
+[keep_out.post]
+min = [0.8, -0.06, 0.1]
+max = [0.95, 0.06, 0.6]
+
+[keep_in]                  # the body must stay inside this box
+min = [-1.5, -1.5, -0.1]
+max = [1.5, 1.5, 2.0]
