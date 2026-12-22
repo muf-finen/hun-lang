@@ -1,0 +1,766 @@
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j3' within 0.0600 m of keepout 'person' (sample 0 of 50) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepin (sample 0 of 33) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j5' within 0.0600 m of keepin (sample 0 of 25) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 38) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 36) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepin (sample 0 of 37) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 36) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'shield' (sample 0 of 24) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 32) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 20) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j5' within 0.0600 m of keepout 'shield' (sample 0 of 14) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 34) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 40) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepin (sample 0 of 26) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 30) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'shield' (sample 0 of 23) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepout 'person' (sample 0 of 19) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 42) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'person' (sample 14 of 25) # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'person' (sample 0 of 33) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepout 'person' (sample 0 of 18) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j5' within 0.0600 m of keepout 'person' (sample 24 of 24) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'post' (sample 0 of 47) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepout 'shield' (sample 0 of 38) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepin (sample 0 of 23) # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepin (sample 7 of 31) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j5' within 0.0600 m of keepout 'table' (sample 0 of 19) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j5' within 0.0600 m of keepout 'person' (sample 0 of 22) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j5' within 0.0600 m of keepout 'person' (sample 0 of 31) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'person' (sample 0 of 47) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j3' within 0.0600 m of keepout 'person' (sample 12 of 33) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j5' within 0.0600 m of keepout 'person' (sample 0 of 27) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 46) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepin (sample 0 of 16) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 31) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j5' within 0.0600 m of keepin (sample 15 of 29) # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'person' (sample 0 of 17) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'person' (sample 0 of 40) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 26) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 31) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepout 'shield' (sample 0 of 35) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 28) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepin (sample 0 of 40) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 25) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j3' within 0.0600 m of keepout 'person' (sample 0 of 20) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j5' within 0.0600 m of keepout 'shield' (sample 0 of 27) # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'person' (sample 22 of 31) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'person' (sample 4 of 23) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 30) # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'person' (sample 0 of 39) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepin (sample 0 of 29) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 37) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 20) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepin (sample 0 of 39) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 42) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 39) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 39) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 25) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j5' within 0.0600 m of keepout 'table' (sample 0 of 20) # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepin (sample 0 of 30) # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepin (sample 0 of 38) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 23) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 41) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'shield' (sample 0 of 26) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepin (sample 0 of 43) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j3' within 0.0600 m of keepout 'person' (sample 1 of 27) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 40) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j3' within 0.0600 m of keepout 'person' (sample 0 of 21) # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepin (sample 0 of 36) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j5' within 0.0600 m of keepout 'person' (sample 0 of 35) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j5' within 0.0600 m of keepin (sample 0 of 26) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j5' within 0.0600 m of keepout 'shield' (sample 0 of 43) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 12) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'shield' (sample 10 of 24) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'shield' (sample 3 of 25) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 38) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepin (sample 0 of 15) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepin (sample 0 of 29) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 15) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 38) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepin (sample 0 of 25) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 34) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j5' within 0.0600 m of keepout 'shield' (sample 6 of 20) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j5' within 0.0600 m of keepin (sample 0 of 6) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 30) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 47) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepout 'person' (sample 0 of 26) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'shield' (sample 0 of 23) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'table' (sample 0 of 36) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 27) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 23) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepin (sample 11 of 31) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'person' (sample 0 of 39) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 41) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'shield' (sample 0 of 37) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'shield' (sample 0 of 15) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepout 'person' (sample 0 of 28) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepin (sample 0 of 11) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 37) # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepin (sample 26 of 38) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 37) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 48) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j3' within 0.0600 m of keepout 'person' (sample 0 of 40) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'shield' (sample 0 of 28) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepin (sample 0 of 30) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 35) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'table' (sample 0 of 21) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepin (sample 0 of 26) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 23) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 38) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepin (sample 0 of 39) # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'person' (sample 0 of 22) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 12) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 35) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 49) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 24) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepout 'person' (sample 0 of 41) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepin (sample 0 of 36) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'shield' (sample 0 of 30) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 24) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 22) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 42) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 31) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j3' within 0.0600 m of keepout 'person' (sample 0 of 14) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'table' (sample 0 of 19) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 48) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepin (sample 0 of 37) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 43) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepout 'shield' (sample 0 of 24) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 39) # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepin (sample 17 of 20) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'shield' (sample 0 of 28) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepin (sample 0 of 29) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'shield' (sample 0 of 49) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 35) # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'person' (sample 16 of 41) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 30) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepout 'person' (sample 0 of 32) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 42) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j5' within 0.0600 m of keepout 'person' (sample 0 of 31) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'shield' (sample 0 of 30) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'shield' (sample 0 of 35) # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'person' (sample 0 of 27) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'shield' (sample 0 of 29) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepin (sample 0 of 21) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 29) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 22) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 43) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 35) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'shield' (sample 0 of 52) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepout 'shield' (sample 0 of 35) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepin (sample 0 of 19) # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'table' (sample 0 of 27) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j5' within 0.0600 m of keepout 'person' (sample 0 of 30) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepout 'person' (sample 0 of 15) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepout 'person' (sample 0 of 43) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepin (sample 0 of 31) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepin (sample 0 of 10) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j3' within 0.0600 m of keepout 'person' (sample 0 of 35) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepin (sample 0 of 25) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'shield' (sample 0 of 33) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 24) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepout 'person' (sample 0 of 35) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 28) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 18) # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'person' (sample 0 of 31) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 19) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'person' (sample 0 of 40) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepin (sample 0 of 15) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j5' within 0.0600 m of keepout 'shield' (sample 0 of 16) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 29) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j3' within 0.0600 m of keepout 'person' (sample 0 of 35) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 38) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 36) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'shield' (sample 0 of 23) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 35) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepin (sample 0 of 23) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'shield' (sample 0 of 23) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 42) # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'shield' (sample 9 of 36) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepin (sample 0 of 49) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepout 'shield' (sample 0 of 34) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 26) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'table' (sample 0 of 39) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j3' within 0.0600 m of keepout 'person' (sample 0 of 33) # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepin (sample 0 of 26) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 17) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepin (sample 0 of 22) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 24) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepout 'person' (sample 0 of 18) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 24) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 35) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 16) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 41) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepout 'table' (sample 10 of 47) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepin (sample 0 of 26) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepout 'table' (sample 0 of 25) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 10) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepin (sample 0 of 26) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepin (sample 0 of 39) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepout 'table' (sample 0 of 43) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'person' (sample 0 of 35) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 44) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 34) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j5' within 0.0600 m of keepout 'table' (sample 0 of 15) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 41) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 27) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepin (sample 0 of 30) # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'person' (sample 0 of 30) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 25) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 28) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 29) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 20) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepin (sample 0 of 39) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepout 'shield' (sample 24 of 32) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 28) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepin (sample 0 of 36) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepin (sample 0 of 21) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'person' (sample 0 of 36) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 23) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 20) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 19) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 39) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'shield' (sample 0 of 37) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 36) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j5' within 0.0600 m of keepin (sample 0 of 28) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'person' (sample 0 of 24) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepin (sample 0 of 18) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'shield' (sample 0 of 46) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j5' within 0.0600 m of keepout 'person' (sample 0 of 38) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'shield' (sample 0 of 36) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepin (sample 0 of 46) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 27) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 37) # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'table' (sample 0 of 43) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 35) # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'shield' (sample 0 of 40) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepin (sample 0 of 45) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j5' within 0.0600 m of keepout 'person' (sample 10 of 23) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepin (sample 0 of 22) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 39) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepout 'person' (sample 0 of 45) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepin (sample 0 of 38) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepin (sample 0 of 25) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepout 'table' (sample 0 of 29) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'person' (sample 0 of 33) # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 37) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 33) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepout 'shield' (sample 19 of 24) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 35) # random_small
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 239) # random_large
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 117) # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 96) # random_large
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'person' (sample 27 of 39) # random_large
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 214) # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 110) # random_large
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 80) # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'j3' within 0.0600 m of keepout 'person' (sample 0 of 213) # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'j5' within 0.0600 m of keepout 'person' (sample 5 of 87) # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 120) # random_large
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepin (sample 0 of 177) # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 112) # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepin (sample 65 of 151) # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'table' (sample 36 of 119) # random_large
+blocked keep-out: the move would bring the link ending at joint 'j5' within 0.0600 m of keepout 'person' (sample 118 of 156) # random_large
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'person' (sample 51 of 199) # random_large
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepin (sample 0 of 41) # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'shield' (sample 70 of 75) # random_large
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'person' (sample 38 of 124) # random_large
+blocked keep-out: the move would bring the link ending at joint 'j3' within 0.0600 m of keepout 'person' (sample 0 of 166) # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 162) # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'j5' within 0.0600 m of keepout 'person' (sample 47 of 233) # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 169) # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 63) # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 79) # random_large
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepin (sample 102 of 186) # random_large
+blocked keep-out: the move would bring the link ending at joint 'j3' within 0.0600 m of keepout 'person' (sample 0 of 97) # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'person' (sample 60 of 164) # random_large
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'table' (sample 0 of 104) # random_large
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 223) # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'j5' within 0.0600 m of keepin (sample 0 of 191) # random_large
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepin (sample 64 of 110) # random_large
+blocked keep-out: the move would bring the link ending at joint 'j5' within 0.0600 m of keepout 'shield' (sample 0 of 165) # random_large
+blocked keep-out: the move would bring the link ending at joint 'j5' within 0.0600 m of keepout 'person' (sample 153 of 221) # random_large
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 175) # random_large
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 125) # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepin (sample 0 of 109) # random_large
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'shield' (sample 99 of 210) # random_large
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepin (sample 40 of 180) # random_large
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepin (sample 0 of 155) # random_large
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepin (sample 0 of 152) # random_large
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'shield' (sample 0 of 95) # random_large
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepin (sample 0 of 75) # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'j5' within 0.0600 m of keepout 'person' (sample 13 of 224) # random_large
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'person' (sample 88 of 163) # random_large
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 145) # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'shield' (sample 0 of 165) # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepout 'person' (sample 0 of 118) # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 91) # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepout 'shield' (sample 98 of 165) # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 197) # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'person' (sample 0 of 245) # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'table' (sample 114 of 158) # random_large
+blocked keep-out: the move would bring the link ending at joint 'j3' within 0.0600 m of keepout 'person' (sample 52 of 174) # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 75) # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'shield' (sample 124 of 188) # random_large
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 189) # random_large
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 120) # random_large
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepin (sample 25 of 123) # random_large
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 203) # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'shield' (sample 105 of 112) # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepout 'shield' (sample 0 of 111) # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 179) # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 81) # random_large
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'person' (sample 36 of 147) # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 118) # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 152) # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 118) # random_large
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 149) # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'j5' within 0.0600 m of keepout 'person' (sample 0 of 191) # random_large
+blocked keep-out: the move would bring the link ending at joint 'j3' within 0.0600 m of keepout 'person' (sample 34 of 120) # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'person' (sample 0 of 154) # random_large
+clear # random_large
+clear # random_large
+clear # scenario_A_round1
+clear # scenario_A_round2
+clear # scenario_A_round3
+clear # scenario_A_round4
+clear # scenario_A_round5
+clear # scenario_A_round6
+clear # scenario_A_round7
+clear # scenario_A_round8
+clear # scenario_A_round9
+clear # scenario_A_round10
+clear # scenario_A_round11
+blocked keep-out: the move would bring the link ending at fixed frame 7 within 0.0600 m of keepout 'table' (sample 4 of 16) # scenario_A_round12
+blocked keep-out: the move would bring the link ending at joint 'j6' within 0.0600 m of keepout 'table' (sample 0 of 16) # scenario_A_round13
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'table' (sample 0 of 16) # scenario_A_round14
+blocked keep-out: the move would bring the link ending at joint 'j4' within 0.0600 m of keepout 'shield' (sample 0 of 93) # scenario_B
+clear # zero_move

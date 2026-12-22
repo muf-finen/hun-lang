@@ -1,0 +1,3 @@
+# Byte-exact `hun-interp policy compile` output of examples/keepout/arm6.toml
+# (D102). Keep LF on every checkout, Windows included.
+* text eol=lf

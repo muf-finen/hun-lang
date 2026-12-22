@@ -1,0 +1,206 @@
+cargo bench --bench hun_bench -- --quick, three alternating runs on one machine (Linux x86_64, 4-core Xeon VM).
+base = main 86e44b4 merged locally with the fast path at 2c0fb00 (before its D101 follow-up; measured 2026-12-22); keep-out = the same tree with D102. No program here has zones.
+== run 1 base
+case                                          samples        min        p50        p99      p99.9        max       mean
+timer/empty                                     20000      22 ns      24 ns      25 ns      35 ns    7.95 us      25 ns
+thread/spawn_join_64mib                           200   55.98 us   61.92 us  177.80 us  211.74 us  211.74 us   68.78 us
+thread/spawn_join_default                         200   35.94 us   40.33 us  114.36 us  157.61 us  157.61 us   45.28 us
+gate/pick                                         500   37.08 us   39.96 us   66.29 us   83.70 us   83.70 us   42.16 us
+round/pick                                      20000     950 ns    1.01 us    1.57 us   13.16 us  279.42 us    1.08 us
+session_step/pick                               10000   20.07 us   30.77 us   49.47 us   66.28 us    1.06 ms   31.82 us
+c_abi_step/pick                                  5000   28.98 us   39.47 us   61.45 us  114.37 us  326.06 us   40.62 us
+session_open_close/pick                           200  192.26 us  229.00 us  595.61 us  783.25 us  783.25 us  274.35 us
+run_source_1round/pick                            200  135.81 us  170.20 us  400.24 us  717.53 us  717.53 us  204.25 us
+gate/mujoco_pick3                                 500   91.25 us   98.61 us  131.78 us  143.47 us  143.47 us  101.99 us
+round/mujoco_pick3                              20000    2.77 us    3.02 us    6.99 us   23.37 us  226.70 us    3.20 us
+session_step/mujoco_pick3                       10000   28.83 us   41.08 us   67.16 us  119.57 us  443.41 us   42.65 us
+c_abi_step/mujoco_pick3                          5000   46.55 us   51.37 us   77.09 us  114.23 us  158.24 us   52.83 us
+session_open_close/mujoco_pick3                   200  230.26 us  302.48 us  712.20 us    1.10 ms    1.10 ms  355.04 us
+run_source_1round/mujoco_pick3                    200  192.44 us  278.91 us  567.35 us    1.10 ms    1.10 ms  307.45 us
+gate/arm3_sensor                                  500   95.27 us  102.70 us  133.66 us  140.99 us  140.99 us  105.81 us
+round/arm3_sensor                               20000    2.88 us    3.08 us    6.90 us   21.18 us   80.44 us    3.31 us
+session_step/arm3_sensor                        10000    8.36 us   42.10 us  115.62 us  364.32 us    2.37 ms   46.15 us
+c_abi_step/arm3_sensor                           5000   40.15 us   50.34 us  191.60 us  511.03 us  832.31 us   56.47 us
+session_open_close/arm3_sensor                    200  257.92 us  332.06 us  979.38 us    1.30 ms    1.30 ms  392.37 us
+run_source_1round/arm3_sensor                     200  202.55 us  386.22 us  993.00 us    1.92 ms    1.92 ms  409.55 us
+session_dropout/pick/steps_0..2000               2000   24.55 us   34.86 us  191.00 us  414.86 us  463.29 us   41.78 us
+session_dropout/pick/steps_2000..4000            2000   23.81 us   33.75 us  145.51 us  310.04 us  528.20 us   38.52 us
+session_dropout/pick/steps_4000..6000            2000   23.06 us   34.15 us  113.34 us  293.12 us  413.20 us   38.06 us
+session_dropout/pick/steps_6000..8000            2000   23.56 us   34.30 us  133.15 us  206.85 us  347.19 us   37.67 us
+session_dropout/pick/steps_8000..10000           2000   24.23 us   34.91 us  119.62 us  536.28 us    1.55 ms   39.71 us
+round/pick/overruns = 0.0
+round/pick/rounds_per_s_at_p50 = 994035.8
+round/mujoco_pick3/overruns = 0.0
+round/mujoco_pick3/rounds_per_s_at_p50 = 331235.5
+round/arm3_sensor/overruns = 0.0
+round/arm3_sensor/rounds_per_s_at_p50 = 324886.3
+== run 1 keep-out D102
+case                                          samples        min        p50        p99      p99.9        max       mean
+timer/empty                                     20000      23 ns      26 ns      33 ns      40 ns   45.46 us      29 ns
+thread/spawn_join_64mib                           200   56.49 us   65.46 us  192.52 us  267.52 us  267.52 us   73.63 us
+thread/spawn_join_default                         200   38.00 us   42.87 us  140.56 us  178.40 us  178.40 us   49.96 us
+gate/pick                                         500   40.30 us   43.11 us   79.68 us  114.86 us  114.86 us   45.85 us
+round/pick                                      20000     939 ns     987 ns    1.38 us   11.93 us   52.96 us    1.03 us
+session_step/pick                               10000   20.54 us   31.30 us   53.40 us  177.99 us  766.97 us   32.62 us
+c_abi_step/pick                                  5000   29.96 us   41.30 us   73.77 us  250.22 us    1.51 ms   43.53 us
+session_open_close/pick                           200  196.99 us  241.67 us  575.60 us  638.94 us  638.94 us  281.88 us
+run_source_1round/pick                            200  137.28 us  163.77 us  384.63 us  449.20 us  449.20 us  189.38 us
+gate/mujoco_pick3                                 500   93.93 us  101.16 us  141.32 us  298.91 us  298.91 us  105.10 us
+round/mujoco_pick3                              20000    2.90 us    3.19 us    7.09 us   22.63 us  114.08 us    3.37 us
+session_step/mujoco_pick3                       10000    8.47 us   41.99 us   65.46 us  163.45 us  721.65 us   43.14 us
+c_abi_step/mujoco_pick3                          5000   48.62 us   55.13 us   89.13 us  275.74 us  793.24 us   57.13 us
+session_open_close/mujoco_pick3                   200  252.66 us  330.20 us  641.17 us  728.71 us  728.71 us  371.96 us
+run_source_1round/mujoco_pick3                    200  194.17 us  345.81 us  638.61 us  755.64 us  755.64 us  355.93 us
+gate/arm3_sensor                                  500   97.01 us  106.71 us  153.11 us  233.43 us  233.43 us  111.21 us
+round/arm3_sensor                               20000    3.50 us    3.71 us    8.25 us   24.30 us   82.01 us    3.94 us
+session_step/arm3_sensor                        10000   29.29 us   40.47 us   64.70 us  148.10 us    1.20 ms   42.05 us
+c_abi_step/arm3_sensor                           5000   40.69 us   52.98 us   82.02 us  195.98 us  449.34 us   54.82 us
+session_open_close/arm3_sensor                    200  246.15 us  373.90 us  764.70 us  961.80 us  961.80 us  404.85 us
+run_source_1round/arm3_sensor                     200  197.81 us  318.92 us  626.44 us    1.16 ms    1.16 ms  340.56 us
+session_dropout/pick/steps_0..2000               2000   25.32 us   34.00 us  102.42 us  196.40 us  221.79 us   37.06 us
+session_dropout/pick/steps_2000..4000            2000   22.11 us   33.25 us   55.40 us   79.74 us   85.42 us   34.35 us
+session_dropout/pick/steps_4000..6000            2000   22.93 us   33.66 us   61.43 us  158.96 us  227.87 us   35.06 us
+session_dropout/pick/steps_6000..8000            2000   26.15 us   35.57 us   61.47 us  195.97 us  292.92 us   37.22 us
+session_dropout/pick/steps_8000..10000           2000   21.76 us   34.94 us   68.66 us  236.47 us    2.54 ms   37.65 us
+round/pick/overruns = 0.0
+round/pick/rounds_per_s_at_p50 = 1013171.2
+round/mujoco_pick3/overruns = 0.0
+round/mujoco_pick3/rounds_per_s_at_p50 = 313971.7
+round/arm3_sensor/overruns = 0.0
+round/arm3_sensor/rounds_per_s_at_p50 = 269759.9
+== run 2 base
+case                                          samples        min        p50        p99      p99.9        max       mean
+timer/empty                                     20000      22 ns      24 ns      25 ns      26 ns    4.09 us      24 ns
+thread/spawn_join_64mib                           200   56.16 us   61.94 us  123.60 us  142.74 us  142.74 us   64.71 us
+thread/spawn_join_default                         200   37.30 us   39.73 us   89.41 us  135.68 us  135.68 us   42.72 us
+gate/pick                                         500   37.21 us   40.08 us   71.84 us   95.58 us   95.58 us   42.54 us
+round/pick                                      20000     838 ns     933 ns    1.21 us   11.37 us   61.16 us     960 ns
+session_step/pick                               10000   20.11 us   32.32 us   63.90 us  198.81 us  540.69 us   34.33 us
+c_abi_step/pick                                  5000   31.77 us   42.59 us   70.68 us  214.25 us  991.05 us   44.51 us
+session_open_close/pick                           200  193.18 us  261.33 us    1.11 ms    1.14 ms    1.14 ms  328.85 us
+run_source_1round/pick                            200  138.46 us  171.90 us  592.62 us  712.07 us  712.07 us  210.25 us
+gate/mujoco_pick3                                 500   93.55 us  102.21 us  129.82 us  142.71 us  142.71 us  105.75 us
+round/mujoco_pick3                              20000    2.95 us    3.19 us    7.26 us   22.14 us  141.34 us    3.36 us
+session_step/mujoco_pick3                       10000   29.70 us   40.72 us   71.11 us  222.98 us  862.68 us   42.76 us
+c_abi_step/mujoco_pick3                          5000   46.36 us   51.28 us   79.34 us  178.50 us  263.66 us   52.98 us
+session_open_close/mujoco_pick3                   200  251.01 us  342.73 us  793.63 us    1.71 ms    1.71 ms  381.57 us
+run_source_1round/mujoco_pick3                    200  194.52 us  287.37 us  575.20 us  759.85 us  759.85 us  317.89 us
+gate/arm3_sensor                                  500  100.59 us  105.98 us  157.73 us  187.59 us  187.59 us  111.32 us
+round/arm3_sensor                               20000    3.32 us    3.63 us    9.05 us   38.40 us  139.49 us    3.92 us
+session_step/arm3_sensor                        10000   29.33 us   40.59 us   67.43 us  158.57 us  669.66 us   42.14 us
+c_abi_step/arm3_sensor                           5000   43.84 us   49.54 us   84.83 us  426.43 us    1.11 ms   52.68 us
+session_open_close/arm3_sensor                    200  251.72 us  313.66 us  680.24 us    1.02 ms    1.02 ms  357.31 us
+run_source_1round/arm3_sensor                     200  201.64 us  349.33 us  870.52 us    1.84 ms    1.84 ms  372.63 us
+session_dropout/pick/steps_0..2000               2000   22.89 us   36.64 us   60.91 us   88.62 us  104.80 us   37.79 us
+session_dropout/pick/steps_2000..4000            2000   26.26 us   36.40 us   61.38 us   75.52 us  314.99 us   37.78 us
+session_dropout/pick/steps_4000..6000            2000   25.01 us   36.95 us   66.33 us  142.06 us  237.25 us   38.65 us
+session_dropout/pick/steps_6000..8000            2000   21.87 us   35.80 us   73.09 us  279.76 us  563.76 us   37.99 us
+session_dropout/pick/steps_8000..10000           2000   24.65 us   34.98 us   60.13 us  101.68 us  204.79 us   36.26 us
+round/pick/overruns = 0.0
+round/pick/rounds_per_s_at_p50 = 1071811.4
+round/mujoco_pick3/overruns = 0.0
+round/mujoco_pick3/rounds_per_s_at_p50 = 313283.2
+round/arm3_sensor/overruns = 0.0
+round/arm3_sensor/rounds_per_s_at_p50 = 275103.2
+== run 2 keep-out D102
+case                                          samples        min        p50        p99      p99.9        max       mean
+timer/empty                                     20000      23 ns      26 ns      27 ns      34 ns   16.52 us      26 ns
+thread/spawn_join_64mib                           200   58.54 us   64.12 us  279.62 us  512.33 us  512.33 us   76.40 us
+thread/spawn_join_default                         200   38.99 us   41.85 us  102.72 us  271.40 us  271.40 us   46.87 us
+gate/pick                                         500   41.00 us   44.03 us   79.22 us  509.96 us  509.96 us   48.83 us
+round/pick                                      20000     995 ns    1.05 us    2.11 us   14.15 us  142.82 us    1.13 us
+session_step/pick                               10000   22.86 us   34.05 us   64.26 us  164.55 us  642.37 us   35.89 us
+c_abi_step/pick                                  5000   26.31 us   40.44 us   90.24 us  312.17 us  780.62 us   43.41 us
+session_open_close/pick                           200  187.34 us  225.03 us  505.77 us    1.21 ms    1.21 ms  262.15 us
+run_source_1round/pick                            200  135.22 us  166.22 us  410.06 us  565.64 us  565.64 us  202.66 us
+gate/mujoco_pick3                                 500   96.96 us  103.62 us  157.07 us  245.44 us  245.44 us  109.80 us
+round/mujoco_pick3                              20000    2.93 us    3.18 us    7.27 us   31.18 us  660.73 us    3.48 us
+session_step/mujoco_pick3                       10000   30.54 us   44.35 us   73.90 us  180.22 us    1.26 ms   46.09 us
+c_abi_step/mujoco_pick3                          5000   47.50 us   54.22 us   87.65 us  223.93 us    1.02 ms   56.76 us
+session_open_close/mujoco_pick3                   200  262.30 us  328.55 us  671.83 us  694.94 us  694.94 us  372.04 us
+run_source_1round/mujoco_pick3                    200  200.68 us  262.81 us  609.32 us  739.50 us  739.50 us  296.82 us
+gate/arm3_sensor                                  500   83.92 us   95.29 us  128.44 us  144.64 us  144.64 us   98.32 us
+round/arm3_sensor                               20000    3.29 us    3.54 us    8.04 us   23.02 us    1.25 ms    3.83 us
+session_step/arm3_sensor                        10000   28.27 us   40.91 us   66.58 us  170.98 us  483.40 us   42.62 us
+c_abi_step/arm3_sensor                           5000   40.38 us   51.97 us   82.45 us  264.20 us  650.05 us   53.85 us
+session_open_close/arm3_sensor                    200  249.44 us  333.06 us  890.10 us    1.79 ms    1.79 ms  374.14 us
+run_source_1round/arm3_sensor                     200  197.23 us  325.12 us  548.89 us  606.50 us  606.50 us  336.36 us
+session_dropout/pick/steps_0..2000               2000   21.68 us   33.95 us   68.22 us  163.87 us  234.70 us   35.75 us
+session_dropout/pick/steps_2000..4000            2000   22.70 us   33.13 us   57.91 us  114.68 us  213.98 us   34.43 us
+session_dropout/pick/steps_4000..6000            2000   22.16 us   32.61 us   54.92 us  150.86 us  285.33 us   33.88 us
+session_dropout/pick/steps_6000..8000            2000   23.73 us   33.30 us   72.26 us  189.03 us  321.70 us   35.48 us
+session_dropout/pick/steps_8000..10000           2000   22.19 us   32.61 us   57.52 us  112.52 us  155.94 us   33.69 us
+round/pick/overruns = 0.0
+round/pick/rounds_per_s_at_p50 = 954198.5
+round/mujoco_pick3/overruns = 0.0
+round/mujoco_pick3/rounds_per_s_at_p50 = 314267.8
+round/arm3_sensor/overruns = 0.0
+round/arm3_sensor/rounds_per_s_at_p50 = 282485.9
+== run 3 base
+case                                          samples        min        p50        p99      p99.9        max       mean
+timer/empty                                     20000      21 ns      31 ns      40 ns      76 ns  315.57 us      47 ns
+thread/spawn_join_64mib                           200   56.36 us   62.15 us  144.57 us  259.96 us  259.96 us   67.36 us
+thread/spawn_join_default                         200   39.11 us   41.16 us  200.67 us  481.85 us  481.85 us   48.61 us
+gate/pick                                         500   35.43 us   37.85 us   61.14 us  102.70 us  102.70 us   39.77 us
+round/pick                                      20000     958 ns    1.02 us    1.58 us   13.72 us  124.99 us    1.09 us
+session_step/pick                               10000   19.94 us   31.97 us   55.07 us  117.95 us  446.88 us   33.02 us
+c_abi_step/pick                                  5000   29.26 us   39.27 us   64.65 us  120.01 us    1.30 ms   40.95 us
+session_open_close/pick                           200  193.84 us  223.17 us  471.56 us  569.13 us  569.13 us  250.07 us
+run_source_1round/pick                            200  138.08 us  166.61 us  379.88 us  396.79 us  396.79 us  195.98 us
+gate/mujoco_pick3                                 500   90.83 us   98.82 us  137.93 us  246.16 us  246.16 us  102.80 us
+round/mujoco_pick3                              20000    2.83 us    3.06 us    6.69 us   20.21 us   83.45 us    3.19 us
+session_step/mujoco_pick3                       10000   26.21 us   40.50 us   63.39 us   94.58 us  298.54 us   41.55 us
+c_abi_step/mujoco_pick3                          5000   49.60 us   54.64 us   81.67 us  109.09 us    1.81 ms   56.31 us
+session_open_close/mujoco_pick3                   200  248.52 us  304.29 us  630.42 us  900.97 us  900.97 us  349.30 us
+run_source_1round/mujoco_pick3                    200  189.12 us  299.09 us  632.47 us    2.54 ms    2.54 ms  326.43 us
+gate/arm3_sensor                                  500   87.73 us   95.08 us  125.90 us  202.09 us  202.09 us   98.22 us
+round/arm3_sensor                               20000    3.27 us    3.61 us    8.10 us   22.01 us  107.35 us    3.75 us
+session_step/arm3_sensor                        10000   27.75 us   42.52 us   67.54 us  107.65 us  349.81 us   43.81 us
+c_abi_step/arm3_sensor                           5000   46.05 us   51.71 us   82.05 us  164.42 us  567.13 us   53.55 us
+session_open_close/arm3_sensor                    200  230.38 us  308.31 us  685.34 us  857.20 us  857.20 us  356.59 us
+run_source_1round/arm3_sensor                     200  210.50 us  332.00 us  575.15 us  715.40 us  715.40 us  341.70 us
+session_dropout/pick/steps_0..2000               2000   21.69 us   32.41 us   60.99 us  139.69 us  156.36 us   33.81 us
+session_dropout/pick/steps_2000..4000            2000   24.00 us   32.12 us   53.62 us   80.57 us  158.72 us   33.18 us
+session_dropout/pick/steps_4000..6000            2000   22.91 us   31.57 us   54.36 us  144.48 us  166.56 us   32.69 us
+session_dropout/pick/steps_6000..8000            2000   22.86 us   32.27 us   49.16 us   69.73 us  100.73 us   33.13 us
+session_dropout/pick/steps_8000..10000           2000   21.47 us   32.05 us   54.70 us   75.51 us  178.25 us   32.98 us
+round/pick/overruns = 0.0
+round/pick/rounds_per_s_at_p50 = 976562.5
+round/mujoco_pick3/overruns = 0.0
+round/mujoco_pick3/rounds_per_s_at_p50 = 326264.3
+round/arm3_sensor/overruns = 0.0
+round/arm3_sensor/rounds_per_s_at_p50 = 277161.9
+== run 3 keep-out D102
+case                                          samples        min        p50        p99      p99.9        max       mean
+timer/empty                                     20000      22 ns      25 ns      26 ns      39 ns   18.92 us      26 ns
+thread/spawn_join_64mib                           200   58.59 us   62.81 us  144.12 us  209.24 us  209.24 us   67.02 us
+thread/spawn_join_default                         200   37.84 us   40.55 us   98.93 us  136.13 us  136.13 us   43.83 us
+gate/pick                                         500   38.74 us   41.25 us   73.43 us  101.99 us  101.99 us   43.87 us
+round/pick                                      20000     996 ns    1.07 us    1.73 us   12.87 us   54.05 us    1.13 us
+session_step/pick                               10000   20.98 us   32.12 us   54.49 us   86.04 us  221.15 us   33.42 us
+c_abi_step/pick                                  5000   32.59 us   40.38 us   65.14 us   83.85 us  170.59 us   41.69 us
+session_open_close/pick                           200  191.69 us  227.73 us  525.34 us  586.40 us  586.40 us  264.91 us
+run_source_1round/pick                            200  137.18 us  164.31 us  372.72 us  402.61 us  402.61 us  186.68 us
+gate/mujoco_pick3                                 500   92.14 us  102.13 us  134.26 us  143.71 us  143.71 us  104.86 us
+round/mujoco_pick3                              20000    2.63 us    2.85 us    5.26 us   18.68 us   96.56 us    2.95 us
+session_step/mujoco_pick3                       10000   27.81 us   42.29 us   75.70 us  239.27 us  896.27 us   44.42 us
+c_abi_step/mujoco_pick3                          5000   47.85 us   54.17 us   89.15 us  300.08 us  772.80 us   56.83 us
+session_open_close/mujoco_pick3                   200  245.80 us  353.96 us  873.79 us    1.40 ms    1.40 ms  403.26 us
+run_source_1round/mujoco_pick3                    200  196.74 us  317.13 us  580.52 us  606.16 us  606.16 us  326.26 us
+gate/arm3_sensor                                  500   97.16 us  104.78 us  152.60 us  488.07 us  488.07 us  110.19 us
+round/arm3_sensor                               20000    3.38 us    3.64 us    8.21 us   22.75 us  130.90 us    3.81 us
+session_step/arm3_sensor                        10000   28.07 us   39.64 us   67.80 us  141.75 us  371.23 us   41.31 us
+c_abi_step/arm3_sensor                           5000   46.58 us   51.53 us   89.54 us  265.86 us  879.70 us   54.18 us
+session_open_close/arm3_sensor                    200  254.00 us  322.37 us  635.13 us  694.87 us  694.87 us  360.63 us
+run_source_1round/arm3_sensor                     200  207.28 us  341.30 us  596.77 us  683.92 us  683.92 us  354.07 us
+session_dropout/pick/steps_0..2000               2000   23.93 us   32.32 us   66.60 us  175.34 us  199.63 us   34.31 us
+session_dropout/pick/steps_2000..4000            2000   22.29 us   31.32 us   56.53 us  141.74 us  181.87 us   32.86 us
+session_dropout/pick/steps_4000..6000            2000   23.18 us   32.62 us   54.39 us  117.86 us  405.47 us   33.89 us
+session_dropout/pick/steps_6000..8000            2000   22.67 us   32.50 us   57.38 us  187.94 us  540.95 us   34.39 us
+session_dropout/pick/steps_8000..10000           2000   24.39 us   34.06 us   62.13 us  214.02 us  383.41 us   35.57 us
+round/pick/overruns = 0.0
+round/pick/rounds_per_s_at_p50 = 931098.7
+round/mujoco_pick3/overruns = 0.0
+round/mujoco_pick3/rounds_per_s_at_p50 = 350754.1
+round/arm3_sensor/overruns = 0.0
+round/arm3_sensor/rounds_per_s_at_p50 = 274951.9

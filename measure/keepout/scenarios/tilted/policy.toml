@@ -1,0 +1,59 @@
+[robot]
+name = "tilted"
+hold = "keep"
+
+[joints.yaw]
+unit = "deg"
+lo = -140.0
+hi = 140.0
+ratelimit = 10.0
+
+[joints.pitch]
+unit = "rad"
+lo = -1.6
+hi = 1.6
+ratelimit = 0.2
+
+[joints.slide]
+unit = "mm"
+lo = 0.0
+hi = 250.0
+ratelimit = 50.0
+
+[joints.elbow]
+unit = "rad"
+lo = -2.0
+hi = 2.0
+ratelimit = 0.2
+
+[joints.wrist]
+unit = "rad"
+lo = -3.0
+hi = 3.0
+ratelimit = 0.2
+
+[workspace]
+urdf = "../../arms/tilted.urdf"
+urdf_sha256 = "f4f3c6742a27b230dbdb4ca0a6846520f49b22aff56aeddaa7f0fb56a9924820"
+tip = "tool"
+unit = "mm"
+radius = 30.0
+calibration = 0.0
+track = 2.0
+step = 5.0
+
+[keep_out.floor]
+min = [-2000, -2000, -500]
+max = [2000, 2000, -50]
+
+[keep_out.wall]
+min = [350, -400, 0]
+max = [354, 400, 900]
+
+[keep_out.box]
+min = [-300, 200, 0]
+max = [-100, 500, 400]
+
+[keep_in]
+min = [-1200, -1200, -100]
+max = [1200, 1200, 1500]

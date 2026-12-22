@@ -1,0 +1,750 @@
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 41) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 64) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 45) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 54) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 53) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 53) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 27) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 43) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 52) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 33 of 70) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 45) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 77) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 0 of 48) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 53) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 63) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 42) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 8) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 88 of 94) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 58) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 66) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 58) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 58) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 53) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 65) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 27) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 56) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 60) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 4 of 39) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 70) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 30) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 79) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 47) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 27 of 31) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 89) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 57) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 43) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 57) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 44) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 32) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 40) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 74) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 0 of 68) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'box' (sample 0 of 64) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 66) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 51) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 53) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 34) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 69) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 57) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 61) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 52) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 53) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 25) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 27) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 62) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 69) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 91) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 0 of 18) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 51) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 54) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 52) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 71) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 75) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 81) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 58) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 88) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 73) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 44) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 77) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'box' (sample 0 of 35) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'box' (sample 0 of 30) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 32) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 45) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 66) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 9 of 83) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'box' (sample 0 of 52) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 0 of 47) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 30) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 14 of 43) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 68) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 29) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 0 of 77) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 66) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 65) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 0 of 39) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 57) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 71) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 0 of 57) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 44 of 84) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 47) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 70 of 79) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 71) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 25) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 50) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 72) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 59) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 50) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 63) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 51) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 84) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 64) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 58) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 55) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 44) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 31) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 6 within 0.0345 m of keepout 'wall' (sample 0 of 56) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 83) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 34) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 44) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 37) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 0 of 59) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 0 of 47) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 35) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 45) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 49) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'box' (sample 0 of 74) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'box' (sample 0 of 52) # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 6 within 0.0345 m of keepout 'wall' (sample 0 of 68) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 69) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 57) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 43) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 66) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'box' (sample 0 of 61) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 58) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'box' (sample 0 of 35) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 80) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 44) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 68) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 24) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 80) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 59) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 62 of 78) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 51) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 81) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 25) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 70) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 50) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 28) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 64) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 65) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 46) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 58) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 64) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 0 of 59) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 0 of 73) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 13 of 33) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 79) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 6 within 0.0345 m of keepout 'wall' (sample 0 of 59) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 80) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 65) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 74) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 67) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 54) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 51) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 36) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 33) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 56) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 29) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 60) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 34) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 65) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 76) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 49) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 59) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 44) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 61) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 82) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 78) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 0 of 73) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 31) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 48) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 58) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 62) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 33) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 45) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 73) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 32) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 40) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 38) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 51) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 84) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 31) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 90) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 61) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 32) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 0 of 82) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 76) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 50) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 0 of 81) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 63) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 61) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 71) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 77) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 0 of 75) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 55) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 41) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 0 of 52) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 52) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 72) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 50) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 58) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 65) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 38) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 35) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 0 of 51) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 52) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 55) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 0 of 50) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 42) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 61) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 58) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 60) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 73) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 44) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 79) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 59) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 41) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 29) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 64) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 41) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 53) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 60) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 58) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 20) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 44) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 0 of 33) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 37) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 38) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 0 of 47) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 0 of 51) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 54) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 50) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 58) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 41) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 61) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 27) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 22 of 70) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 42) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 35) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 58) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 20) # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 6 within 0.0345 m of keepout 'floor' (sample 0 of 33) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 36) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 67) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 45) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 78) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 20) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'box' (sample 0 of 60) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 39) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 59) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 3 of 78) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 64) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 26) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 49) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 76) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 22) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 38) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 69) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 86) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 55) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 6 within 0.0345 m of keepout 'floor' (sample 25 of 56) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 45) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 65) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 62) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 47) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 56) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 33) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 53) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 3 of 52) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 53) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 39) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 70) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 42) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 45) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 44) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 71) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 64) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 6 within 0.0345 m of keepout 'wall' (sample 0 of 66) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 53) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 48) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 0 of 68) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 43) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 52) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 54) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 67) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 26) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 47) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 55) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 49) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 41) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 60) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 27 of 51) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 90) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 63) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 52) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 48) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 7) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 63) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 6 within 0.0345 m of keepout 'floor' (sample 0 of 94) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 77) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 43) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 69) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 0 of 63) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 49) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 39) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 22 of 54) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 84) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 66) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 62) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 24) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 35) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 42) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 42) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 50) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 70) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 83) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 76) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 42) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 68) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 49) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 59) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 37) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 40) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'box' (sample 0 of 73) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 19 of 70) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 52) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 0 of 72) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 48 of 67) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 82) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 36) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 38) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 57) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 61) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 0 of 64) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 0 of 75) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 70) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 66) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 41) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 0 of 44) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'box' (sample 0 of 71) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 6 within 0.0345 m of keepout 'floor' (sample 0 of 44) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 37) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 26 of 85) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 92) # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 6 within 0.0345 m of keepout 'floor' (sample 50 of 63) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 48) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 34) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 49) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 40) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 36) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 35) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 41) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 54) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at fixed frame 6 within 0.0345 m of keepout 'wall' (sample 0 of 31) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 38) # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 67) # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 75) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 49) # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 57) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 43) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 54) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 49) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 83) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'box' (sample 0 of 24) # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 0 of 58) # random_small
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 42) # random_small
+clear # random_small
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 268) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 196) # random_large
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 161) # random_large
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 314) # random_large
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 41 of 297) # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 149 of 361) # random_large
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 239 of 271) # random_large
+blocked keep-out: the move would bring the link ending at fixed frame 6 within 0.0345 m of keepout 'floor' (sample 14 of 403) # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 265) # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 0 of 194) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 280) # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 81 of 287) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 280) # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 189) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 0 of 325) # random_large
+blocked keep-out: the move would bring the link ending at fixed frame 6 within 0.0345 m of keepout 'wall' (sample 101 of 166) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 333) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 241 of 300) # random_large
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 214) # random_large
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 212 of 228) # random_large
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'box' (sample 0 of 233) # random_large
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 89) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 146) # random_large
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'box' (sample 15 of 126) # random_large
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 48 of 372) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 117) # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 366) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 430) # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 150) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 344) # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 319) # random_large
+blocked keep-out: the move would bring the link ending at fixed frame 6 within 0.0345 m of keepout 'wall' (sample 131 of 166) # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 284) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 96) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 389) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 311) # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 294) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 132) # random_large
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 319) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 123) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 369) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 404) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 233) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 287) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 151) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 38 of 317) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 248) # random_large
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 356) # random_large
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 142) # random_large
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 274) # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 196 of 233) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 159) # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 91) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 378) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 322) # random_large
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 381) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 410) # random_large
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'box' (sample 305 of 316) # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 283) # random_large
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 353) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 398) # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 223) # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 178) # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 358) # random_large
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 125) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 187) # random_large
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'box' (sample 0 of 183) # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 324) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 88) # random_large
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 286) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 271) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 17 of 161) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 257) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 260) # random_large
+clear # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 273) # random_large
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 85 of 215) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 326) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 195) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 279) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 211) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 186) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 394) # random_large
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 62 of 271) # random_large
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 223 of 368) # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 293) # random_large
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 380) # random_large
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 67) # random_large
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 304) # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 164) # random_large
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 326) # random_large
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 251) # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 327 of 383) # random_large
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 147 of 255) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 293) # random_large
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 134) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 115) # random_large
+blocked keep-out: the move would bring the link ending at fixed frame 6 within 0.0345 m of keepout 'wall' (sample 171 of 304) # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 160) # random_large
+blocked keep-out: the move would bring the link ending at fixed frame 6 within 0.0345 m of keepout 'floor' (sample 109 of 303) # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 158) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'box' (sample 0 of 400) # random_large
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'floor' (sample 0 of 246) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 272) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 215) # random_large
+blocked keep-out: the move would bring the link ending at fixed frame 6 within 0.0345 m of keepout 'floor' (sample 0 of 228) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 346) # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 359) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 249) # random_large
+clear # random_large
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 116) # random_large
+blocked keep-out: the move would bring the link ending at joint 'elbow' within 0.0345 m of keepout 'wall' (sample 0 of 376) # random_large
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'floor' (sample 0 of 434) # random_large
+blocked keep-out: the move would bring the link ending at fixed frame 6 within 0.0345 m of keepout 'floor' (sample 77 of 370) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 243) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'floor' (sample 0 of 158) # random_large
+blocked keep-out: the move would bring the link ending at joint 'slide' within 0.0345 m of keepout 'wall' (sample 0 of 300) # random_large
+blocked keep-out: the move would bring the link ending at joint 'wrist' within 0.0345 m of keepout 'wall' (sample 0 of 216) # random_large
+clear # random_large

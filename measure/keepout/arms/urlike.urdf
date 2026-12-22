@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<!-- Made-up six-joint arm with UR-like proportions and frame conventions,
+     for the keep-out reference. Not a real robot description. -->
+<robot name="urlike">
+  <link name="base_link"/><link name="shoulder"/><link name="upper"/><link name="fore"/>
+  <link name="w1"/><link name="w2"/><link name="w3"/><link name="tool0"/>
+  <joint name="shoulder_pan" type="revolute"><parent link="base_link"/><child link="shoulder"/>
+    <origin xyz="0 0 0.089159" rpy="0 0 0"/><axis xyz="0 0 1"/><limit lower="-6.283" upper="6.283"/></joint>
+  <joint name="shoulder_lift" type="revolute"><parent link="shoulder"/><child link="upper"/>
+    <origin xyz="0 0.13585 0" rpy="0 1.5707963267948966 0"/><axis xyz="0 1 0"/><limit lower="-6.283" upper="6.283"/></joint>
+  <joint name="elbow" type="revolute"><parent link="upper"/><child link="fore"/>
+    <origin xyz="0 -0.1197 0.425" rpy="0 0 0"/><axis xyz="0 1 0"/><limit lower="-3.1416" upper="3.1416"/></joint>
+  <joint name="wrist_1" type="revolute"><parent link="fore"/><child link="w1"/>
+    <origin xyz="0 0 0.39225" rpy="0 1.5707963267948966 0"/><axis xyz="0 1 0"/><limit lower="-6.283" upper="6.283"/></joint>
+  <joint name="wrist_2" type="revolute"><parent link="w1"/><child link="w2"/>
+    <origin xyz="0 0.093 0" rpy="0 0 0"/><axis xyz="0 0 1"/><limit lower="-6.283" upper="6.283"/></joint>
+  <joint name="wrist_3" type="revolute"><parent link="w2"/><child link="w3"/>
+    <origin xyz="0 0 0.09465" rpy="0 0 0"/><axis xyz="0 1 0"/><limit lower="-6.283" upper="6.283"/></joint>
+  <joint name="ee" type="fixed"><parent link="w3"/><child link="tool0"/>
+    <origin xyz="0 0.0823 0" rpy="-1.5707963267948966 0 0"/></joint>
+</robot>

@@ -1,0 +1,200 @@
+{"min_clearance": 0.010000001000078293, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 1025, "i": 0, "tag": "edge"}
+{"min_clearance": 0.010000001000008737, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 513, "i": 1, "tag": "edge"}
+{"min_clearance": 0.010000001000047817, "where": "segment 4 vs keep_out person", "t": 0.0, "samples": 33, "i": 2, "tag": "edge"}
+{"min_clearance": 0.010000001000057566, "where": "segment 4 vs keep_out table", "t": 0.0, "samples": 513, "i": 3, "tag": "edge"}
+{"min_clearance": 0.010000001000069356, "where": "segment 4 vs keep_out person", "t": 0.0, "samples": 1025, "i": 4, "tag": "edge"}
+{"min_clearance": 0.01000000100012935, "where": "segment 3 vs keep_out shield", "t": 0.0, "samples": 2049, "i": 5, "tag": "edge"}
+{"min_clearance": 0.010000001000004907, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 257, "i": 6, "tag": "edge"}
+{"min_clearance": 0.010000001000001355, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 257, "i": 7, "tag": "edge"}
+{"min_clearance": 0.010000001000065914, "where": "segment 6 vs keep_out shield", "t": 0.0, "samples": 513, "i": 8, "tag": "edge"}
+{"min_clearance": 0.01000000100016922, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 1025, "i": 9, "tag": "edge"}
+{"min_clearance": 0.010000001000004782, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 10, "tag": "edge"}
+{"min_clearance": 0.010000001000009792, "where": "segment 6 vs keep_out shield", "t": 0.0, "samples": 513, "i": 11, "tag": "edge"}
+{"min_clearance": 0.010000001000039213, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 129, "i": 12, "tag": "edge"}
+{"min_clearance": 0.010000001000018972, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 13, "tag": "edge"}
+{"min_clearance": 0.010000001000057393, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 33, "i": 14, "tag": "edge"}
+{"min_clearance": 0.010000001000049982, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 1025, "i": 15, "tag": "edge"}
+{"min_clearance": 0.010000001000003741, "where": "segment 2 vs keep_out person", "t": 0.0, "samples": 513, "i": 16, "tag": "edge"}
+{"min_clearance": 0.01000000100011432, "where": "segment 4 vs keep_out person", "t": 0.0, "samples": 129, "i": 17, "tag": "edge"}
+{"min_clearance": 0.010000001000023948, "where": "segment 4 vs keep_out person", "t": 0.0, "samples": 1025, "i": 18, "tag": "edge"}
+{"min_clearance": 0.01000000100015351, "where": "segment 4 vs keep_out person", "t": 0.0, "samples": 513, "i": 19, "tag": "edge"}
+{"min_clearance": 0.010000001000082678, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 1025, "i": 20, "tag": "edge"}
+{"min_clearance": 0.010000001000082179, "where": "segment 4 vs keep_out shield", "t": 0.0, "samples": 2049, "i": 21, "tag": "edge"}
+{"min_clearance": 0.010000001000020728, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 65, "i": 22, "tag": "edge"}
+{"min_clearance": 0.010000001000006004, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 722, "i": 23, "tag": "edge"}
+{"min_clearance": 0.010000001000085398, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 1025, "i": 24, "tag": "edge"}
+{"min_clearance": 0.010000001000014358, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 25, "tag": "edge"}
+{"min_clearance": 0.010000001000069016, "where": "segment 5 vs keep_out shield", "t": 0.0, "samples": 2049, "i": 26, "tag": "edge"}
+{"min_clearance": 0.01000000100001621, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 1025, "i": 27, "tag": "edge"}
+{"min_clearance": 0.010000001000102135, "where": "segment 6 vs keep_out table", "t": 0.0, "samples": 513, "i": 28, "tag": "edge"}
+{"min_clearance": 0.010000001000035855, "where": "segment 4 vs keep_out table", "t": 0.0, "samples": 257, "i": 29, "tag": "edge"}
+{"min_clearance": 0.010000001000105549, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 513, "i": 30, "tag": "edge"}
+{"min_clearance": 0.010000001000238692, "where": "segment 6 vs keep_out table", "t": 0.0, "samples": 1025, "i": 31, "tag": "edge"}
+{"min_clearance": 0.010000001000006024, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 32, "tag": "edge"}
+{"min_clearance": 0.010000001000051155, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 33, "tag": "edge"}
+{"min_clearance": 0.010000001000001181, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 257, "i": 34, "tag": "edge"}
+{"min_clearance": 0.010000001000067996, "where": "segment 4 vs keep_out table", "t": 0.0, "samples": 1025, "i": 35, "tag": "edge"}
+{"min_clearance": 0.010000001000010174, "where": "segment 6 vs keep_out table", "t": 0.0, "samples": 1025, "i": 36, "tag": "edge"}
+{"min_clearance": 0.010000001000077127, "where": "segment 3 vs keep_out shield", "t": 0.0, "samples": 65, "i": 37, "tag": "edge"}
+{"min_clearance": 0.010000001000047484, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 257, "i": 38, "tag": "edge"}
+{"min_clearance": 0.010000001000132083, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 513, "i": 39, "tag": "edge"}
+{"min_clearance": 0.010000001000025335, "where": "segment 6 vs keep_out shield", "t": 0.0, "samples": 129, "i": 40, "tag": "edge"}
+{"min_clearance": 0.01000000100014907, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 513, "i": 41, "tag": "edge"}
+{"min_clearance": 0.010000001000082234, "where": "segment 4 vs keep_out person", "t": 0.0, "samples": 513, "i": 42, "tag": "edge"}
+{"min_clearance": 0.01000000100023446, "where": "segment 6 vs keep_out shield", "t": 0.0, "samples": 2049, "i": 43, "tag": "edge"}
+{"min_clearance": 0.010000001000023503, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 513, "i": 44, "tag": "edge"}
+{"min_clearance": 0.009996161498666806, "where": "frame 7 vs keep_in", "t": 0.8017578125, "samples": 1025, "i": 45, "tag": "edge"}
+{"min_clearance": 0.010000001000008626, "where": "segment 4 vs keep_out person", "t": 0.0, "samples": 129, "i": 46, "tag": "edge"}
+{"min_clearance": 0.010000001000020062, "where": "segment 6 vs keep_out shield", "t": 0.0, "samples": 1982, "i": 47, "tag": "edge"}
+{"min_clearance": 0.01000000100001601, "where": "segment 5 vs keep_out shield", "t": 0.0, "samples": 1477, "i": 48, "tag": "edge"}
+{"min_clearance": 0.010000001000047151, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 2049, "i": 49, "tag": "edge"}
+{"min_clearance": 0.010000001000042155, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 129, "i": 50, "tag": "edge"}
+{"min_clearance": 0.010000001000200029, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 513, "i": 51, "tag": "edge"}
+{"min_clearance": 0.010000001000296604, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 257, "i": 52, "tag": "edge"}
+{"min_clearance": 0.01000000100021324, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 2049, "i": 53, "tag": "edge"}
+{"min_clearance": 0.010000001000090061, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 257, "i": 54, "tag": "edge"}
+{"min_clearance": 0.010000001000032385, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 1025, "i": 55, "tag": "edge"}
+{"min_clearance": 0.010000001000016842, "where": "segment 4 vs keep_out person", "t": 0.0, "samples": 2039, "i": 56, "tag": "edge"}
+{"min_clearance": 0.010000001000064908, "where": "segment 6 vs keep_out shield", "t": 0.0, "samples": 257, "i": 57, "tag": "edge"}
+{"min_clearance": 0.010000001000001743, "where": "segment 2 vs keep_out person", "t": 0.0, "samples": 513, "i": 58, "tag": "edge"}
+{"min_clearance": 0.010000001000048095, "where": "segment 4 vs keep_out person", "t": 0.0, "samples": 1025, "i": 59, "tag": "edge"}
+{"min_clearance": 0.01000000100024355, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 2049, "i": 60, "tag": "edge"}
+{"min_clearance": 0.01000000100007492, "where": "segment 4 vs keep_out table", "t": 0.0, "samples": 513, "i": 61, "tag": "edge"}
+{"min_clearance": 0.010000001000106382, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 1025, "i": 62, "tag": "edge"}
+{"min_clearance": 0.010000001000039713, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 513, "i": 63, "tag": "edge"}
+{"min_clearance": 0.010000001000020207, "where": "segment 5 vs keep_out shield", "t": 0.0, "samples": 2049, "i": 64, "tag": "edge"}
+{"min_clearance": 0.010000001000044542, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 257, "i": 65, "tag": "edge"}
+{"min_clearance": 0.010000001000178609, "where": "segment 5 vs keep_out shield", "t": 0.0, "samples": 2049, "i": 66, "tag": "edge"}
+{"min_clearance": 0.01000000100010822, "where": "segment 3 vs keep_out shield", "t": 0.0, "samples": 9, "i": 67, "tag": "edge"}
+{"min_clearance": 0.010000001000042544, "where": "segment 4 vs keep_out person", "t": 0.0, "samples": 513, "i": 68, "tag": "edge"}
+{"min_clearance": 0.010000001000102343, "where": "frame 5 vs keep_in", "t": 0.0, "samples": 2049, "i": 69, "tag": "edge"}
+{"min_clearance": 0.010000001000027778, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 513, "i": 70, "tag": "edge"}
+{"min_clearance": 0.01000000100008093, "where": "frame 5 vs keep_in", "t": 0.0, "samples": 513, "i": 71, "tag": "edge"}
+{"min_clearance": 0.010000001000062084, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 513, "i": 72, "tag": "edge"}
+{"min_clearance": 0.010000001000085065, "where": "frame 5 vs keep_in", "t": 0.0, "samples": 1025, "i": 73, "tag": "edge"}
+{"min_clearance": 0.010000001000038033, "where": "segment 4 vs keep_out shield", "t": 0.0, "samples": 513, "i": 74, "tag": "edge"}
+{"min_clearance": 0.010000001000026668, "where": "segment 4 vs keep_out person", "t": 0.0, "samples": 17, "i": 75, "tag": "edge"}
+{"min_clearance": 0.01000000100003215, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 257, "i": 76, "tag": "edge"}
+{"min_clearance": 0.010000001000022005, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 513, "i": 77, "tag": "edge"}
+{"min_clearance": 0.010000001000145461, "where": "segment 6 vs keep_out shield", "t": 0.0, "samples": 1025, "i": 78, "tag": "edge"}
+{"min_clearance": 0.010000001000074019, "where": "segment 6 vs keep_out table", "t": 0.0, "samples": 1386, "i": 79, "tag": "edge"}
+{"min_clearance": 0.010000001000034404, "where": "segment 4 vs keep_out shield", "t": 0.0, "samples": 2049, "i": 80, "tag": "edge"}
+{"min_clearance": 0.01000000100001093, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 1544, "i": 81, "tag": "edge"}
+{"min_clearance": 0.010000001000109435, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 82, "tag": "edge"}
+{"min_clearance": 0.010000001000084233, "where": "segment 4 vs keep_out person", "t": 0.0, "samples": 1025, "i": 83, "tag": "edge"}
+{"min_clearance": 0.010000001000021394, "where": "segment 6 vs keep_out table", "t": 0.0, "samples": 257, "i": 84, "tag": "edge"}
+{"min_clearance": 0.010000001000154843, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 2049, "i": 85, "tag": "edge"}
+{"min_clearance": 0.010000001000002909, "where": "segment 4 vs keep_out shield", "t": 0.0, "samples": 1025, "i": 86, "tag": "edge"}
+{"min_clearance": 0.010000001000000855, "where": "segment 2 vs keep_out person", "t": 0.0, "samples": 513, "i": 87, "tag": "edge"}
+{"min_clearance": 0.010000001000046138, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 88, "tag": "edge"}
+{"min_clearance": 0.010000001000144795, "where": "segment 6 vs keep_out shield", "t": 0.0, "samples": 65, "i": 89, "tag": "edge"}
+{"min_clearance": 0.010000001000205719, "where": "segment 6 vs keep_out table", "t": 0.0, "samples": 958, "i": 90, "tag": "edge"}
+{"min_clearance": 0.010000001000001021, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 129, "i": 91, "tag": "edge"}
+{"min_clearance": 0.010000001000005629, "where": "segment 5 vs keep_out shield", "t": 0.0, "samples": 1025, "i": 92, "tag": "edge"}
+{"min_clearance": 0.010000001000074407, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 513, "i": 93, "tag": "edge"}
+{"min_clearance": 0.01000000100007846, "where": "segment 6 vs keep_out table", "t": 0.0, "samples": 129, "i": 94, "tag": "edge"}
+{"min_clearance": 0.010000001000005657, "where": "segment 6 vs keep_out table", "t": 0.0, "samples": 1025, "i": 95, "tag": "edge"}
+{"min_clearance": 0.01000000100001007, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 257, "i": 96, "tag": "edge"}
+{"min_clearance": 0.010000001000106083, "where": "segment 5 vs keep_out post", "t": 0.0, "samples": 513, "i": 97, "tag": "edge"}
+{"min_clearance": 0.010000001000047151, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 257, "i": 98, "tag": "edge"}
+{"min_clearance": 0.010000001000009737, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 513, "i": 99, "tag": "edge"}
+{"min_clearance": 0.009998380521544968, "where": "segment 6 vs keep_out table", "t": 0.541015625, "samples": 513, "i": 100, "tag": "edge"}
+{"min_clearance": 0.010000001000259537, "where": "segment 3 vs keep_out shield", "t": 0.0, "samples": 2049, "i": 101, "tag": "edge"}
+{"min_clearance": 0.010000001000005074, "where": "segment 2 vs keep_out person", "t": 0.0, "samples": 1025, "i": 102, "tag": "edge"}
+{"min_clearance": 0.01000000100011049, "where": "segment 4 vs keep_out person", "t": 0.0, "samples": 2049, "i": 103, "tag": "edge"}
+{"min_clearance": 0.0100000010000302, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 65, "i": 104, "tag": "edge"}
+{"min_clearance": 0.01000000100004634, "where": "segment 6 vs keep_out table", "t": 0.0, "samples": 513, "i": 105, "tag": "edge"}
+{"min_clearance": 0.010000001000040767, "where": "segment 4 vs keep_out person", "t": 0.0, "samples": 257, "i": 106, "tag": "edge"}
+{"min_clearance": 0.010000001000048428, "where": "segment 6 vs keep_out shield", "t": 0.0, "samples": 257, "i": 107, "tag": "edge"}
+{"min_clearance": 0.010000001000218792, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 1025, "i": 108, "tag": "edge"}
+{"min_clearance": 0.010000001000145683, "where": "segment 4 vs keep_out shield", "t": 0.0, "samples": 513, "i": 109, "tag": "edge"}
+{"min_clearance": 0.010000001000170886, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 129, "i": 110, "tag": "edge"}
+{"min_clearance": 0.010000001000008127, "where": "segment 4 vs keep_out person", "t": 0.0, "samples": 129, "i": 111, "tag": "edge"}
+{"min_clearance": 0.010000001000003145, "where": "frame 5 vs keep_in", "t": 0.0, "samples": 1025, "i": 112, "tag": "edge"}
+{"min_clearance": 0.010000001000004068, "where": "segment 5 vs keep_out shield", "t": 0.0, "samples": 2049, "i": 113, "tag": "edge"}
+{"min_clearance": 0.010000001000012512, "where": "segment 4 vs keep_out person", "t": 0.0, "samples": 513, "i": 114, "tag": "edge"}
+{"min_clearance": 0.010000001000059086, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 115, "tag": "edge"}
+{"min_clearance": 0.010000001000126026, "where": "segment 4 vs keep_out shield", "t": 0.0, "samples": 513, "i": 116, "tag": "edge"}
+{"min_clearance": 0.010000001000085953, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 2049, "i": 117, "tag": "edge"}
+{"min_clearance": 0.01000000100007143, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 118, "tag": "edge"}
+{"min_clearance": 0.010000001000058378, "where": "segment 5 vs keep_out shield", "t": 0.0, "samples": 513, "i": 119, "tag": "edge"}
+{"min_clearance": 0.01000000100012774, "where": "segment 6 vs keep_out table", "t": 0.0, "samples": 513, "i": 120, "tag": "edge"}
+{"min_clearance": 0.010000001000016821, "where": "segment 6 vs keep_out shield", "t": 0.0, "samples": 2049, "i": 121, "tag": "edge"}
+{"min_clearance": 0.010000001000055922, "where": "segment 4 vs keep_out table", "t": 0.0, "samples": 1025, "i": 122, "tag": "edge"}
+{"min_clearance": 0.010000001000014233, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 5, "i": 123, "tag": "edge"}
+{"min_clearance": 0.010000001000066025, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 257, "i": 124, "tag": "edge"}
+{"min_clearance": 0.010000001000147182, "where": "segment 4 vs keep_out person", "t": 0.0, "samples": 2049, "i": 125, "tag": "edge"}
+{"min_clearance": 0.010000001000169949, "where": "segment 3 vs keep_out shield", "t": 0.0, "samples": 65, "i": 126, "tag": "edge"}
+{"min_clearance": 0.010000001000057976, "where": "segment 4 vs keep_out person", "t": 0.0, "samples": 1025, "i": 127, "tag": "edge"}
+{"min_clearance": 0.010000001000019729, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 1025, "i": 128, "tag": "edge"}
+{"min_clearance": 0.010000001000009043, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 129, "tag": "edge"}
+{"min_clearance": 0.010000001000091283, "where": "segment 4 vs keep_out person", "t": 0.0, "samples": 2049, "i": 130, "tag": "edge"}
+{"min_clearance": 0.010000001000000855, "where": "segment 2 vs keep_out person", "t": 0.0, "samples": 1025, "i": 131, "tag": "edge"}
+{"min_clearance": 0.010000001000098444, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 513, "i": 132, "tag": "edge"}
+{"min_clearance": 0.010000001000016953, "where": "segment 2 vs keep_out person", "t": 0.0, "samples": 2049, "i": 133, "tag": "edge"}
+{"min_clearance": 0.010000001000254895, "where": "segment 3 vs keep_out shield", "t": 0.0, "samples": 2049, "i": 134, "tag": "edge"}
+{"min_clearance": 0.010000001000000772, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 772, "i": 135, "tag": "edge"}
+{"min_clearance": 0.010000001000080985, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 136, "tag": "edge"}
+{"min_clearance": 0.010000001000081013, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 2049, "i": 137, "tag": "edge"}
+{"min_clearance": 0.010000001000142852, "where": "segment 4 vs keep_out person", "t": 0.0, "samples": 513, "i": 138, "tag": "edge"}
+{"min_clearance": 0.010000001000181974, "where": "segment 6 vs keep_out shield", "t": 0.0, "samples": 513, "i": 139, "tag": "edge"}
+{"min_clearance": 0.01000000100004278, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 129, "i": 140, "tag": "edge"}
+{"min_clearance": 0.010000001000045153, "where": "segment 6 vs keep_out table", "t": 0.0, "samples": 1025, "i": 141, "tag": "edge"}
+{"min_clearance": 0.010000001000157285, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 1025, "i": 142, "tag": "edge"}
+{"min_clearance": 0.010000001000170476, "where": "segment 5 vs keep_out shield", "t": 0.0, "samples": 2049, "i": 143, "tag": "edge"}
+{"min_clearance": 0.010000001000005518, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 1025, "i": 144, "tag": "edge"}
+{"min_clearance": 0.010000001000011846, "where": "segment 4 vs keep_out person", "t": 0.0, "samples": 513, "i": 145, "tag": "edge"}
+{"min_clearance": 0.010000001000017397, "where": "segment 2 vs keep_out person", "t": 0.0, "samples": 3, "i": 146, "tag": "edge"}
+{"min_clearance": 0.010000001000017897, "where": "segment 6 vs keep_out shield", "t": 0.0, "samples": 938, "i": 147, "tag": "edge"}
+{"min_clearance": 0.010000001000021227, "where": "segment 6 vs keep_out shield", "t": 0.0, "samples": 1025, "i": 148, "tag": "edge"}
+{"min_clearance": 0.010000001000079459, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 1025, "i": 149, "tag": "edge"}
+{"min_clearance": 0.01000000100094426, "where": "segment 6 vs keep_out shield", "t": 0.0, "samples": 8193, "i": 150, "tag": "edge"}
+{"min_clearance": 0.010000001000544365, "where": "segment 4 vs keep_out shield", "t": 0.0, "samples": 8193, "i": 151, "tag": "edge"}
+{"min_clearance": 0.010000001000580794, "where": "segment 5 vs keep_out shield", "t": 0.0, "samples": 2448, "i": 152, "tag": "edge"}
+{"min_clearance": 0.01000000100062249, "where": "segment 6 vs keep_out shield", "t": 0.0, "samples": 513, "i": 153, "tag": "edge"}
+{"min_clearance": 0.010000001000216072, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 513, "i": 154, "tag": "edge"}
+{"min_clearance": 0.010000001000034828, "where": "segment 2 vs keep_out person", "t": 0.0, "samples": 2049, "i": 155, "tag": "edge"}
+{"min_clearance": 0.010000001000247935, "where": "segment 6 vs keep_out shield", "t": 0.0, "samples": 513, "i": 156, "tag": "edge"}
+{"min_clearance": 0.01000000100032232, "where": "segment 6 vs keep_out shield", "t": 0.0, "samples": 6047, "i": 157, "tag": "edge"}
+{"min_clearance": 0.010000001000302058, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 2049, "i": 158, "tag": "edge"}
+{"min_clearance": 0.010000001001197675, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 8193, "i": 159, "tag": "edge"}
+{"min_clearance": 0.010000001000818735, "where": "frame 5 vs keep_in", "t": 0.0, "samples": 4097, "i": 160, "tag": "edge"}
+{"min_clearance": 0.010000001000128836, "where": "segment 4 vs keep_out table", "t": 0.0, "samples": 129, "i": 161, "tag": "edge"}
+{"min_clearance": 0.010000001000159152, "where": "segment 6 vs keep_out shield", "t": 0.0, "samples": 4097, "i": 162, "tag": "edge"}
+{"min_clearance": 0.010000001000020395, "where": "segment 4 vs keep_out person", "t": 0.0, "samples": 8193, "i": 163, "tag": "edge"}
+{"min_clearance": 0.010000001000108102, "where": "segment 4 vs keep_out person", "t": 0.0, "samples": 2049, "i": 164, "tag": "edge"}
+{"min_clearance": 0.010000001000275913, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 8193, "i": 165, "tag": "edge"}
+{"min_clearance": 0.01000000100025654, "where": "segment 4 vs keep_out person", "t": 0.0, "samples": 4097, "i": 166, "tag": "edge"}
+{"min_clearance": 0.010000001000183209, "where": "segment 4 vs keep_out person", "t": 0.0, "samples": 33, "i": 167, "tag": "edge"}
+{"min_clearance": 0.010000001000006267, "where": "segment 6 vs keep_out table", "t": 0.0, "samples": 4097, "i": 168, "tag": "edge"}
+{"min_clearance": 0.010000001001016237, "where": "segment 6 vs keep_out table", "t": 0.0, "samples": 13406, "i": 169, "tag": "edge"}
+{"min_clearance": 0.010000001000465275, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 1025, "i": 170, "tag": "edge"}
+{"min_clearance": 0.010000001000433953, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 4097, "i": 171, "tag": "edge"}
+{"min_clearance": 0.010000001000123347, "where": "segment 6 vs keep_out shield", "t": 0.0, "samples": 4097, "i": 172, "tag": "edge"}
+{"min_clearance": 0.010000001000903418, "where": "segment 5 vs keep_out shield", "t": 0.0, "samples": 8193, "i": 173, "tag": "edge"}
+{"min_clearance": 0.010000001000709233, "where": "segment 4 vs keep_out shield", "t": 0.0, "samples": 129, "i": 174, "tag": "edge"}
+{"min_clearance": 0.010000001000435396, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 4097, "i": 175, "tag": "edge"}
+{"min_clearance": 0.010000001000105105, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 4700, "i": 176, "tag": "edge"}
+{"min_clearance": 0.010000001000749145, "where": "segment 5 vs keep_out shield", "t": 0.0, "samples": 2049, "i": 177, "tag": "edge"}
+{"min_clearance": 0.010000001000380329, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 4097, "i": 178, "tag": "edge"}
+{"min_clearance": 0.01000000100029795, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 8193, "i": 179, "tag": "edge"}
+{"min_clearance": 0.010000001000907137, "where": "segment 6 vs keep_out shield", "t": 0.0, "samples": 129, "i": 180, "tag": "edge"}
+{"min_clearance": 0.010000001000389322, "where": "segment 4 vs keep_out person", "t": 0.0, "samples": 1025, "i": 181, "tag": "edge"}
+{"min_clearance": 0.010000001000610506, "where": "segment 6 vs keep_out table", "t": 0.0, "samples": 8193, "i": 182, "tag": "edge"}
+{"min_clearance": 0.010000001000248747, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 183, "tag": "edge"}
+{"min_clearance": 0.010000001000400369, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 8193, "i": 184, "tag": "edge"}
+{"min_clearance": 0.010000001000094336, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 1025, "i": 185, "tag": "edge"}
+{"min_clearance": 0.010000001000563072, "where": "segment 6 vs keep_out table", "t": 0.0, "samples": 4097, "i": 186, "tag": "edge"}
+{"min_clearance": 0.010000001000695966, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 2049, "i": 187, "tag": "edge"}
+{"min_clearance": 0.010000001000206968, "where": "segment 6 vs keep_out shield", "t": 0.0, "samples": 1025, "i": 188, "tag": "edge"}
+{"min_clearance": 0.010000001000002742, "where": "segment 2 vs keep_out person", "t": 0.0, "samples": 2049, "i": 189, "tag": "edge"}
+{"min_clearance": 0.010000001000955536, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 257, "i": 190, "tag": "edge"}
+{"min_clearance": 0.010000001000577921, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 8193, "i": 191, "tag": "edge"}
+{"min_clearance": 0.010000001000099942, "where": "segment 4 vs keep_out person", "t": 0.0, "samples": 1025, "i": 192, "tag": "edge"}
+{"min_clearance": 0.010000001000095009, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 1025, "i": 193, "tag": "edge"}
+{"min_clearance": 0.009999151517731994, "where": "segment 6 vs keep_out person", "t": 0.5728759765625, "samples": 6219, "i": 194, "tag": "edge"}
+{"min_clearance": 0.010000001001615508, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 15427, "i": 195, "tag": "edge"}
+{"min_clearance": 0.010000001000772897, "where": "segment 6 vs keep_out shield", "t": 0.0, "samples": 8193, "i": 196, "tag": "edge"}
+{"min_clearance": 0.010000001000132652, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 197, "tag": "edge"}
+{"min_clearance": 0.010000001002125967, "where": "segment 6 vs keep_out shield", "t": 0.0, "samples": 4097, "i": 198, "tag": "edge"}
+{"min_clearance": 0.010000001000390599, "where": "segment 6 vs keep_out person", "t": 0.0, "samples": 2049, "i": 199, "tag": "edge"}

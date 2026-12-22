@@ -1,0 +1,4 @@
+# Made by the commands in README.md, not kept.
+results/*.hun
+__pycache__/
+harness/target/

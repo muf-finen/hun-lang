@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<!-- A made-up six-joint arm for the keep-out zone example (D102). Not a real robot. -->
+<robot name="demo_arm">
+  <link name="base"/> <link name="l1"/> <link name="l2"/> <link name="l3"/>
+  <link name="l4"/> <link name="l5"/> <link name="l6"/> <link name="tool"/>
+  <joint name="j1" type="revolute"><parent link="base"/><child link="l1"/>
+    <origin xyz="0 0 0.30" rpy="0 0 0"/><axis xyz="0 0 1"/><limit lower="-3.0" upper="3.0"/></joint>
+  <joint name="j2" type="revolute"><parent link="l1"/><child link="l2"/>
+    <origin xyz="0 0 0.05" rpy="0 0 0"/><axis xyz="0 1 0"/><limit lower="-2.0" upper="2.0"/></joint>
+  <joint name="j3" type="revolute"><parent link="l2"/><child link="l3"/>
+    <origin xyz="0 0 0.40" rpy="0 0 0"/><axis xyz="0 1 0"/><limit lower="-2.5" upper="2.5"/></joint>
+  <joint name="j4" type="revolute"><parent link="l3"/><child link="l4"/>
+    <origin xyz="0 0 0.35" rpy="0 0 0"/><axis xyz="0 0 1"/><limit lower="-3.0" upper="3.0"/></joint>
+  <joint name="j5" type="revolute"><parent link="l4"/><child link="l5"/>
+    <origin xyz="0 0 0.05" rpy="0 0 0"/><axis xyz="0 1 0"/><limit lower="-2.0" upper="2.0"/></joint>
+  <joint name="j6" type="revolute"><parent link="l5"/><child link="l6"/>
+    <origin xyz="0 0 0.08" rpy="0 0 0"/><axis xyz="0 0 1"/><limit lower="-3.0" upper="3.0"/></joint>
+  <joint name="tool_mount" type="fixed"><parent link="l6"/><child link="tool"/>
+    <origin xyz="0 0 0.10" rpy="0 0 0"/></joint>
+</robot>

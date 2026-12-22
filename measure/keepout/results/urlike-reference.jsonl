@@ -1,0 +1,750 @@
+{"min_clearance": -0.038210338528627985, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 1025, "i": 0, "tag": "random_small"}
+{"min_clearance": -0.3494138437574465, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 1, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 1025, "i": 2, "tag": "random_small"}
+{"min_clearance": -0.46504457972512975, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 3, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 513, "i": 4, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 513, "i": 5, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 1025, "i": 6, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 513, "i": 7, "tag": "random_small"}
+{"min_clearance": -0.11285711011426267, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 8, "tag": "random_small"}
+{"min_clearance": -0.6503499177967518, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 1025, "i": 9, "tag": "random_small"}
+{"min_clearance": -0.21251595876717874, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 696, "i": 10, "tag": "random_small"}
+{"min_clearance": 0.03497626993883193, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 2049, "i": 11, "tag": "random_small"}
+{"min_clearance": -0.10011698299392738, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 1025, "i": 12, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 513, "i": 13, "tag": "random_small"}
+{"min_clearance": 0.031168287694406493, "where": "segment 6 vs keep_out glass", "t": 0.0, "samples": 513, "i": 14, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 257, "i": 15, "tag": "random_small"}
+{"min_clearance": -0.1198098789397786, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 1025, "i": 16, "tag": "random_small"}
+{"min_clearance": -0.2426449329737617, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 1025, "i": 17, "tag": "random_small"}
+{"min_clearance": 0.049462884721247866, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 513, "i": 18, "tag": "random_small"}
+{"min_clearance": -0.13917856564052164, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 513, "i": 19, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 5 vs keep_out glass", "t": 0.0, "samples": 1025, "i": 20, "tag": "random_small"}
+{"min_clearance": 0.07750862748579415, "where": "segment 3 vs keep_out table", "t": 0.0, "samples": 257, "i": 21, "tag": "random_small"}
+{"min_clearance": -0.15856890523437225, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 22, "tag": "random_small"}
+{"min_clearance": 0.05424851864535342, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 257, "i": 23, "tag": "random_small"}
+{"min_clearance": 0.05413630718903424, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 513, "i": 24, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out table", "t": 0.0, "samples": 513, "i": 25, "tag": "random_small"}
+{"min_clearance": -0.2458409999364589, "where": "frame 3 vs keep_in", "t": 0.79296875, "samples": 257, "i": 26, "tag": "random_small"}
+{"min_clearance": -0.2020127768801959, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 27, "tag": "random_small"}
+{"min_clearance": 0.03450959834814085, "where": "segment 3 vs keep_out table", "t": 0.0, "samples": 257, "i": 28, "tag": "random_small"}
+{"min_clearance": -0.3001002969117922, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 1025, "i": 29, "tag": "random_small"}
+{"min_clearance": -0.10893385916427015, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 1025, "i": 30, "tag": "random_small"}
+{"min_clearance": -0.5576937520542746, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 1025, "i": 31, "tag": "random_small"}
+{"min_clearance": -0.14490271190065698, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 32, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 1025, "i": 33, "tag": "random_small"}
+{"min_clearance": -0.23473735435804519, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 34, "tag": "random_small"}
+{"min_clearance": 0.058111240140448855, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 257, "i": 35, "tag": "random_small"}
+{"min_clearance": 0.05700277059351905, "where": "segment 5 vs keep_out glass", "t": 0.0, "samples": 1025, "i": 36, "tag": "random_small"}
+{"min_clearance": -0.16609301563624415, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 1025, "i": 37, "tag": "random_small"}
+{"min_clearance": -0.14286522166758556, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 38, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 513, "i": 39, "tag": "random_small"}
+{"min_clearance": -0.29086133197029795, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 40, "tag": "random_small"}
+{"min_clearance": -0.1674364460907862, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 41, "tag": "random_small"}
+{"min_clearance": -0.27308684114309834, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 1025, "i": 42, "tag": "random_small"}
+{"min_clearance": -0.1532238274445318, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 43, "tag": "random_small"}
+{"min_clearance": -0.2367386287376089, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 1025, "i": 44, "tag": "random_small"}
+{"min_clearance": -0.24449613743368934, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 45, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 1025, "i": 46, "tag": "random_small"}
+{"min_clearance": -0.0003010095804076435, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 47, "tag": "random_small"}
+{"min_clearance": -0.013712679188852744, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 48, "tag": "random_small"}
+{"min_clearance": -0.09056400938027756, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 257, "i": 49, "tag": "random_small"}
+{"min_clearance": 0.03654572974248686, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 513, "i": 50, "tag": "random_small"}
+{"min_clearance": -0.183177910762882, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 257, "i": 51, "tag": "random_small"}
+{"min_clearance": -0.24530965435160698, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 1025, "i": 52, "tag": "random_small"}
+{"min_clearance": 0.0053535085927945425, "where": "segment 2 vs keep_out glass", "t": 0.0, "samples": 513, "i": 53, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 513, "i": 54, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 513, "i": 55, "tag": "random_small"}
+{"min_clearance": -0.1693234511502625, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 56, "tag": "random_small"}
+{"min_clearance": -0.26235275267193336, "where": "frame 4 vs keep_in", "t": 0.18359375, "samples": 513, "i": 57, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 513, "i": 58, "tag": "random_small"}
+{"min_clearance": -0.21976242882572758, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 257, "i": 59, "tag": "random_small"}
+{"min_clearance": -0.2069285821770235, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 1025, "i": 60, "tag": "random_small"}
+{"min_clearance": 0.03363683057281375, "where": "segment 2 vs keep_out table", "t": 0.0, "samples": 513, "i": 61, "tag": "random_small"}
+{"min_clearance": -0.3380087004456857, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 1025, "i": 62, "tag": "random_small"}
+{"min_clearance": 0.04628662712342141, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 513, "i": 63, "tag": "random_small"}
+{"min_clearance": 0.01764187667054168, "where": "segment 4 vs keep_out column", "t": 0.0, "samples": 257, "i": 64, "tag": "random_small"}
+{"min_clearance": -0.2829957720909668, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 1025, "i": 65, "tag": "random_small"}
+{"min_clearance": 0.04666539537351089, "where": "segment 2 vs keep_out glass", "t": 0.0, "samples": 513, "i": 66, "tag": "random_small"}
+{"min_clearance": -0.22172541876501842, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 67, "tag": "random_small"}
+{"min_clearance": -0.29963168787987204, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 260, "i": 68, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 2049, "i": 69, "tag": "random_small"}
+{"min_clearance": -0.5258407700337637, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 1025, "i": 70, "tag": "random_small"}
+{"min_clearance": -0.33636963192507535, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 513, "i": 71, "tag": "random_small"}
+{"min_clearance": -0.6424060238885609, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 257, "i": 72, "tag": "random_small"}
+{"min_clearance": -0.4443814239603893, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 1025, "i": 73, "tag": "random_small"}
+{"min_clearance": -0.5754598573675718, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 1025, "i": 74, "tag": "random_small"}
+{"min_clearance": -0.08058284330302504, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 1025, "i": 75, "tag": "random_small"}
+{"min_clearance": -0.6689923942568297, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 257, "i": 76, "tag": "random_small"}
+{"min_clearance": -0.49021094633032064, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 77, "tag": "random_small"}
+{"min_clearance": -0.18044015020791557, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 78, "tag": "random_small"}
+{"min_clearance": 0.004010557530171904, "where": "segment 6 vs keep_out table", "t": 0.0, "samples": 513, "i": 79, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 1025, "i": 80, "tag": "random_small"}
+{"min_clearance": 0.04614357130095223, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 1025, "i": 81, "tag": "random_small"}
+{"min_clearance": 0.07327101623972784, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 513, "i": 82, "tag": "random_small"}
+{"min_clearance": -0.03127225294190228, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 1025, "i": 83, "tag": "random_small"}
+{"min_clearance": 0.036363943718629554, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 1025, "i": 84, "tag": "random_small"}
+{"min_clearance": -0.4135863713640919, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 513, "i": 85, "tag": "random_small"}
+{"min_clearance": -0.43130525962647476, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 1025, "i": 86, "tag": "random_small"}
+{"min_clearance": 0.06583750033557495, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 1025, "i": 87, "tag": "random_small"}
+{"min_clearance": -0.5641094619185709, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 88, "tag": "random_small"}
+{"min_clearance": -0.4828748995748929, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 89, "tag": "random_small"}
+{"min_clearance": -0.6983167316933538, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 257, "i": 90, "tag": "random_small"}
+{"min_clearance": -0.6029258003877229, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 563, "i": 91, "tag": "random_small"}
+{"min_clearance": 0.06382186668668395, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 1025, "i": 92, "tag": "random_small"}
+{"min_clearance": -0.30234798921893247, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 1025, "i": 93, "tag": "random_small"}
+{"min_clearance": -0.008712864502129325, "where": "segment 2 vs keep_out glass", "t": 0.0, "samples": 513, "i": 94, "tag": "random_small"}
+{"min_clearance": -0.22326955586222716, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 95, "tag": "random_small"}
+{"min_clearance": -0.11369189540068034, "where": "frame 4 vs keep_in", "t": 0.46875, "samples": 513, "i": 96, "tag": "random_small"}
+{"min_clearance": -0.22962245946616314, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 1025, "i": 97, "tag": "random_small"}
+{"min_clearance": 0.0383467456489866, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 513, "i": 98, "tag": "random_small"}
+{"min_clearance": -0.2246115905167351, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 1025, "i": 99, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out table", "t": 0.0, "samples": 1025, "i": 100, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 513, "i": 101, "tag": "random_small"}
+{"min_clearance": 0.061563665088298566, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 1025, "i": 102, "tag": "random_small"}
+{"min_clearance": -0.5453323841170401, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 2049, "i": 103, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 1025, "i": 104, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 257, "i": 105, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 6 vs keep_out glass", "t": 0.0, "samples": 1025, "i": 106, "tag": "random_small"}
+{"min_clearance": -0.018079212691228683, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 107, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 1025, "i": 108, "tag": "random_small"}
+{"min_clearance": -0.44536099232619436, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 1025, "i": 109, "tag": "random_small"}
+{"min_clearance": -0.13512510931795443, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 110, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 513, "i": 111, "tag": "random_small"}
+{"min_clearance": -0.3011136417812751, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 112, "tag": "random_small"}
+{"min_clearance": 0.005450531919691387, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 113, "tag": "random_small"}
+{"min_clearance": -0.3798404657135525, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 257, "i": 114, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 513, "i": 115, "tag": "random_small"}
+{"min_clearance": -0.030534157930464267, "where": "segment 2 vs keep_out glass", "t": 0.0, "samples": 513, "i": 116, "tag": "random_small"}
+{"min_clearance": -0.3447753116747683, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 117, "tag": "random_small"}
+{"min_clearance": -0.5969473362788411, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 1025, "i": 118, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 1025, "i": 119, "tag": "random_small"}
+{"min_clearance": 0.008910062359009346, "where": "segment 5 vs keep_out column", "t": 0.0, "samples": 513, "i": 120, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 1025, "i": 121, "tag": "random_small"}
+{"min_clearance": -0.009013600928307892, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 513, "i": 122, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 1025, "i": 123, "tag": "random_small"}
+{"min_clearance": -0.02631612634040844, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 513, "i": 124, "tag": "random_small"}
+{"min_clearance": -0.5715763441006678, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 1025, "i": 125, "tag": "random_small"}
+{"min_clearance": -0.05176288800548917, "where": "segment 3 vs keep_out table", "t": 0.0, "samples": 513, "i": 126, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 4 vs keep_out glass", "t": 0.0, "samples": 513, "i": 127, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out table", "t": 0.0, "samples": 513, "i": 128, "tag": "random_small"}
+{"min_clearance": -0.6790643742447173, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 129, "tag": "random_small"}
+{"min_clearance": -0.13755952133355168, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 257, "i": 130, "tag": "random_small"}
+{"min_clearance": -0.21633929113667513, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 962, "i": 131, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 4 vs keep_out glass", "t": 0.0, "samples": 1025, "i": 132, "tag": "random_small"}
+{"min_clearance": 0.06545442367839904, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 1025, "i": 133, "tag": "random_small"}
+{"min_clearance": -0.1747979605484605, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 1025, "i": 134, "tag": "random_small"}
+{"min_clearance": -0.14074102256860996, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 257, "i": 135, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 1025, "i": 136, "tag": "random_small"}
+{"min_clearance": -0.029529638962515425, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 513, "i": 137, "tag": "random_small"}
+{"min_clearance": -0.039688480510925606, "where": "segment 5 vs keep_out column", "t": 0.0, "samples": 513, "i": 138, "tag": "random_small"}
+{"min_clearance": -0.24205308539337225, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 139, "tag": "random_small"}
+{"min_clearance": -0.4531353654770261, "where": "frame 4 vs keep_in", "t": 0.8544921875, "samples": 1025, "i": 140, "tag": "random_small"}
+{"min_clearance": -0.19132264718517164, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 1025, "i": 141, "tag": "random_small"}
+{"min_clearance": -0.2181176596287406, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 142, "tag": "random_small"}
+{"min_clearance": -0.0838691651383994, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 1025, "i": 143, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out column", "t": 0.5, "samples": 1025, "i": 144, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 1025, "i": 145, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 1025, "i": 146, "tag": "random_small"}
+{"min_clearance": -0.043237115121863484, "where": "segment 2 vs keep_out table", "t": 0.0, "samples": 257, "i": 147, "tag": "random_small"}
+{"min_clearance": -0.1981613729515834, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 148, "tag": "random_small"}
+{"min_clearance": -0.4545358878203109, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 1025, "i": 149, "tag": "random_small"}
+{"min_clearance": -0.2203122964825074, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 1025, "i": 150, "tag": "random_small"}
+{"min_clearance": -0.24524317756428618, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 151, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 513, "i": 152, "tag": "random_small"}
+{"min_clearance": -0.1677323395512714, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 129, "i": 153, "tag": "random_small"}
+{"min_clearance": -0.013143367348692842, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 513, "i": 154, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 1025, "i": 155, "tag": "random_small"}
+{"min_clearance": -0.2889227974535795, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 156, "tag": "random_small"}
+{"min_clearance": 0.0202333997791022, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 513, "i": 157, "tag": "random_small"}
+{"min_clearance": 0.035057299008752874, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 1025, "i": 158, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 1025, "i": 159, "tag": "random_small"}
+{"min_clearance": 0.05101010291595494, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 513, "i": 160, "tag": "random_small"}
+{"min_clearance": -0.23654343483292636, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 257, "i": 161, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 513, "i": 162, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 1025, "i": 163, "tag": "random_small"}
+{"min_clearance": -0.36243341885921215, "where": "frame 4 vs keep_in", "t": 0.9375, "samples": 1025, "i": 164, "tag": "random_small"}
+{"min_clearance": -0.45832981354490215, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 1025, "i": 165, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 1025, "i": 166, "tag": "random_small"}
+{"min_clearance": -0.017644508968878814, "where": "segment 5 vs keep_out column", "t": 0.0, "samples": 513, "i": 167, "tag": "random_small"}
+{"min_clearance": -0.3064659056602762, "where": "frame 7 vs keep_in", "t": 0.419921875, "samples": 814, "i": 168, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 770, "i": 169, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 1025, "i": 170, "tag": "random_small"}
+{"min_clearance": -0.024061055508507942, "where": "segment 3 vs keep_out table", "t": 0.0, "samples": 513, "i": 171, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out table", "t": 0.0, "samples": 1025, "i": 172, "tag": "random_small"}
+{"min_clearance": -0.24108795844857586, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 173, "tag": "random_small"}
+{"min_clearance": -0.4360991359673801, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 174, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 784, "i": 175, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 2049, "i": 176, "tag": "random_small"}
+{"min_clearance": 0.03635091990211273, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 513, "i": 177, "tag": "random_small"}
+{"min_clearance": -0.040844925553985265, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 1025, "i": 178, "tag": "random_small"}
+{"min_clearance": -0.6307944151533649, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 1083, "i": 179, "tag": "random_small"}
+{"min_clearance": -0.09616058762504434, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 180, "tag": "random_small"}
+{"min_clearance": -0.6040440081019938, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 513, "i": 181, "tag": "random_small"}
+{"min_clearance": -0.08578240974687582, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 182, "tag": "random_small"}
+{"min_clearance": -0.10832896321035071, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 513, "i": 183, "tag": "random_small"}
+{"min_clearance": -0.7421770194200921, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 184, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out table", "t": 0.0, "samples": 513, "i": 185, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 289, "i": 186, "tag": "random_small"}
+{"min_clearance": -0.3625076867152744, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 1025, "i": 187, "tag": "random_small"}
+{"min_clearance": -0.25603992546902843, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 1025, "i": 188, "tag": "random_small"}
+{"min_clearance": -0.025718420290446298, "where": "segment 5 vs keep_out glass", "t": 0.0, "samples": 513, "i": 189, "tag": "random_small"}
+{"min_clearance": -0.2524766483075215, "where": "frame 4 vs keep_in", "t": 0.39453125, "samples": 257, "i": 190, "tag": "random_small"}
+{"min_clearance": -0.48565647303780407, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 513, "i": 191, "tag": "random_small"}
+{"min_clearance": -0.10730797968329173, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 192, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 5 vs keep_out table", "t": 0.0, "samples": 1025, "i": 193, "tag": "random_small"}
+{"min_clearance": -0.16172686113964732, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 194, "tag": "random_small"}
+{"min_clearance": 0.01698562922532454, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 513, "i": 195, "tag": "random_small"}
+{"min_clearance": -0.24584099897696213, "where": "frame 3 vs keep_in", "t": 0.07421875, "samples": 513, "i": 196, "tag": "random_small"}
+{"min_clearance": 0.02845060957709268, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 197, "tag": "random_small"}
+{"min_clearance": -0.27144729846014803, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 198, "tag": "random_small"}
+{"min_clearance": -0.3377174290242931, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 199, "tag": "random_small"}
+{"min_clearance": -0.06700538344887208, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 1025, "i": 200, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 129, "i": 201, "tag": "random_small"}
+{"min_clearance": -0.06362125641523378, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 202, "tag": "random_small"}
+{"min_clearance": 0.03433021685432913, "where": "segment 1 vs keep_out table", "t": 0.5419921875, "samples": 1025, "i": 203, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 257, "i": 204, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out table", "t": 0.0, "samples": 513, "i": 205, "tag": "random_small"}
+{"min_clearance": 0.060339224896376054, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 513, "i": 206, "tag": "random_small"}
+{"min_clearance": -0.13162352713503359, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 1025, "i": 207, "tag": "random_small"}
+{"min_clearance": 0.04737860267429997, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 257, "i": 208, "tag": "random_small"}
+{"min_clearance": -0.3593532570605043, "where": "frame 7 vs keep_in", "t": 0.384765625, "samples": 513, "i": 209, "tag": "random_small"}
+{"min_clearance": -0.04794171759460991, "where": "segment 4 vs keep_out glass", "t": 0.0, "samples": 1025, "i": 210, "tag": "random_small"}
+{"min_clearance": -0.3520578501659551, "where": "frame 7 vs keep_in", "t": 0.9990234375, "samples": 1025, "i": 211, "tag": "random_small"}
+{"min_clearance": -0.6942873568628452, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 212, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 1025, "i": 213, "tag": "random_small"}
+{"min_clearance": -0.009080644952867895, "where": "segment 4 vs keep_out column", "t": 0.0, "samples": 513, "i": 214, "tag": "random_small"}
+{"min_clearance": -0.47899062799966047, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 1025, "i": 215, "tag": "random_small"}
+{"min_clearance": 0.03706413865857358, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 257, "i": 216, "tag": "random_small"}
+{"min_clearance": -0.3416536977375529, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 1025, "i": 217, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 513, "i": 218, "tag": "random_small"}
+{"min_clearance": -0.053203710652635405, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 353, "i": 219, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 1025, "i": 220, "tag": "random_small"}
+{"min_clearance": -0.4274958897696362, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 221, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 513, "i": 222, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 1025, "i": 223, "tag": "random_small"}
+{"min_clearance": -0.12241437512078715, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 1025, "i": 224, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 1025, "i": 225, "tag": "random_small"}
+{"min_clearance": -0.11513878125874269, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 226, "tag": "random_small"}
+{"min_clearance": -0.08986741157510644, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 1025, "i": 227, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out table", "t": 0.0, "samples": 1025, "i": 228, "tag": "random_small"}
+{"min_clearance": -0.4140273615813856, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 1025, "i": 229, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out table", "t": 0.0, "samples": 257, "i": 230, "tag": "random_small"}
+{"min_clearance": -0.16689672891705468, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 231, "tag": "random_small"}
+{"min_clearance": 0.04307923599444306, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 1025, "i": 232, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 1025, "i": 233, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 513, "i": 234, "tag": "random_small"}
+{"min_clearance": -0.44758005486377467, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 235, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 438, "i": 236, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 1025, "i": 237, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 513, "i": 238, "tag": "random_small"}
+{"min_clearance": -0.10725326409249078, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 1025, "i": 239, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 257, "i": 240, "tag": "random_small"}
+{"min_clearance": -0.6349378395302894, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 1025, "i": 241, "tag": "random_small"}
+{"min_clearance": 0.048542113146938806, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 513, "i": 242, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out table", "t": 0.0, "samples": 1025, "i": 243, "tag": "random_small"}
+{"min_clearance": -0.18807821454172793, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 244, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 1025, "i": 245, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 513, "i": 246, "tag": "random_small"}
+{"min_clearance": -0.160086094993283, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 513, "i": 247, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 1025, "i": 248, "tag": "random_small"}
+{"min_clearance": -0.051736663269331414, "where": "segment 5 vs keep_out table", "t": 0.08203125, "samples": 513, "i": 249, "tag": "random_small"}
+{"min_clearance": 0.03183583548064571, "where": "segment 2 vs keep_out table", "t": 0.0, "samples": 513, "i": 250, "tag": "random_small"}
+{"min_clearance": 0.08167447430395047, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 270, "i": 251, "tag": "random_small"}
+{"min_clearance": -0.4237756479752159, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 307, "i": 252, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 1025, "i": 253, "tag": "random_small"}
+{"min_clearance": -0.11632567789010287, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 513, "i": 254, "tag": "random_small"}
+{"min_clearance": -0.36905096533656784, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 255, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 513, "i": 256, "tag": "random_small"}
+{"min_clearance": 0.03889822500681456, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 257, "i": 257, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 257, "i": 258, "tag": "random_small"}
+{"min_clearance": -0.3676213485521616, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 1025, "i": 259, "tag": "random_small"}
+{"min_clearance": -0.5540573022297899, "where": "frame 4 vs keep_in", "t": 0.8046875, "samples": 513, "i": 260, "tag": "random_small"}
+{"min_clearance": -0.2959773367620723, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 261, "tag": "random_small"}
+{"min_clearance": 0.06351372620643336, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 513, "i": 262, "tag": "random_small"}
+{"min_clearance": -0.1517492883867271, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 1025, "i": 263, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 1025, "i": 264, "tag": "random_small"}
+{"min_clearance": 0.07209186088083838, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 1025, "i": 265, "tag": "random_small"}
+{"min_clearance": -0.23044308052552107, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 266, "tag": "random_small"}
+{"min_clearance": -0.6861074686423794, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 1517, "i": 267, "tag": "random_small"}
+{"min_clearance": -0.3089474221476839, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 268, "tag": "random_small"}
+{"min_clearance": -0.2015133255259016, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 257, "i": 269, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 513, "i": 270, "tag": "random_small"}
+{"min_clearance": -0.04117489689414544, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 513, "i": 271, "tag": "random_small"}
+{"min_clearance": -0.6748569714393267, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 1025, "i": 272, "tag": "random_small"}
+{"min_clearance": 0.034487714860297, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 273, "tag": "random_small"}
+{"min_clearance": -0.05276500061865566, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 1025, "i": 274, "tag": "random_small"}
+{"min_clearance": -0.04285364498756958, "where": "segment 3 vs keep_out column", "t": 0.8203125, "samples": 482, "i": 275, "tag": "random_small"}
+{"min_clearance": 0.02889816162410841, "where": "segment 6 vs keep_out column", "t": 0.2060546875, "samples": 1025, "i": 276, "tag": "random_small"}
+{"min_clearance": -0.37386052495264094, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 1025, "i": 277, "tag": "random_small"}
+{"min_clearance": -0.38818251129142495, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 278, "tag": "random_small"}
+{"min_clearance": -0.020081054453395697, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 257, "i": 279, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 257, "i": 280, "tag": "random_small"}
+{"min_clearance": -0.6513094822685037, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 281, "tag": "random_small"}
+{"min_clearance": -0.004359117234967472, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 1025, "i": 282, "tag": "random_small"}
+{"min_clearance": 0.03073432648480806, "where": "segment 2 vs keep_out glass", "t": 0.0, "samples": 513, "i": 283, "tag": "random_small"}
+{"min_clearance": -0.2695130881604547, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 1025, "i": 284, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out table", "t": 0.0, "samples": 1025, "i": 285, "tag": "random_small"}
+{"min_clearance": -0.23460402423204138, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 184, "i": 286, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 5 vs keep_out glass", "t": 0.0, "samples": 1025, "i": 287, "tag": "random_small"}
+{"min_clearance": -0.13608925581490014, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 288, "tag": "random_small"}
+{"min_clearance": -0.11433414858580629, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 289, "tag": "random_small"}
+{"min_clearance": -0.08536808147867359, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 290, "tag": "random_small"}
+{"min_clearance": -0.6787025316778752, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 291, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 513, "i": 292, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 1025, "i": 293, "tag": "random_small"}
+{"min_clearance": 0.04287761096536258, "where": "segment 6 vs keep_out table", "t": 0.0, "samples": 513, "i": 294, "tag": "random_small"}
+{"min_clearance": -0.2497692965856286, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 295, "tag": "random_small"}
+{"min_clearance": -0.005354533238328629, "where": "segment 2 vs keep_out glass", "t": 0.0, "samples": 501, "i": 296, "tag": "random_small"}
+{"min_clearance": -0.36485951197656946, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 297, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 513, "i": 298, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 513, "i": 299, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 513, "i": 300, "tag": "random_small"}
+{"min_clearance": -0.0798128713771396, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 257, "i": 301, "tag": "random_small"}
+{"min_clearance": -0.41078402712843937, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 257, "i": 302, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 513, "i": 303, "tag": "random_small"}
+{"min_clearance": 0.04936809534566332, "where": "segment 6 vs keep_out table", "t": 0.0, "samples": 513, "i": 304, "tag": "random_small"}
+{"min_clearance": -0.003123324889361956, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 513, "i": 305, "tag": "random_small"}
+{"min_clearance": -0.07821716304636009, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 2049, "i": 306, "tag": "random_small"}
+{"min_clearance": -0.2128308676733708, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 307, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 513, "i": 308, "tag": "random_small"}
+{"min_clearance": 0.023462209860023203, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 257, "i": 309, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 513, "i": 310, "tag": "random_small"}
+{"min_clearance": 0.03842582555415448, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 1025, "i": 311, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 513, "i": 312, "tag": "random_small"}
+{"min_clearance": -0.005998862669566125, "where": "segment 6 vs keep_out table", "t": 0.45703125, "samples": 513, "i": 313, "tag": "random_small"}
+{"min_clearance": -0.16595707842050508, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 1025, "i": 314, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 1025, "i": 315, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 1025, "i": 316, "tag": "random_small"}
+{"min_clearance": -0.4230727216550189, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 257, "i": 317, "tag": "random_small"}
+{"min_clearance": -0.23503195671000823, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 318, "tag": "random_small"}
+{"min_clearance": 0.06954127776056312, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 513, "i": 319, "tag": "random_small"}
+{"min_clearance": 0.04550296911102163, "where": "segment 4 vs keep_out column", "t": 0.0, "samples": 1877, "i": 320, "tag": "random_small"}
+{"min_clearance": -0.24045626308316273, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 321, "tag": "random_small"}
+{"min_clearance": -0.627176894164422, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 322, "tag": "random_small"}
+{"min_clearance": -0.235716003083254, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 323, "tag": "random_small"}
+{"min_clearance": -0.49469226903877656, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 324, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out table", "t": 0.0, "samples": 1025, "i": 325, "tag": "random_small"}
+{"min_clearance": -0.48310787750132894, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 1025, "i": 326, "tag": "random_small"}
+{"min_clearance": -0.6696849493321411, "where": "frame 6 vs keep_in", "t": 0.076171875, "samples": 1025, "i": 327, "tag": "random_small"}
+{"min_clearance": 0.03742210673587794, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 513, "i": 328, "tag": "random_small"}
+{"min_clearance": -0.0959814880111409, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 1025, "i": 329, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 257, "i": 330, "tag": "random_small"}
+{"min_clearance": -0.05173696799566607, "where": "segment 4 vs keep_out glass", "t": 0.0, "samples": 513, "i": 331, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 1025, "i": 332, "tag": "random_small"}
+{"min_clearance": -0.2810607149144879, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 1025, "i": 333, "tag": "random_small"}
+{"min_clearance": -0.14507126195087908, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 334, "tag": "random_small"}
+{"min_clearance": -0.4389137906522608, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 335, "tag": "random_small"}
+{"min_clearance": -0.6235966388808383, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 336, "tag": "random_small"}
+{"min_clearance": 0.01715346180876387, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 513, "i": 337, "tag": "random_small"}
+{"min_clearance": -0.21673943816881777, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 338, "tag": "random_small"}
+{"min_clearance": -0.24214307175370345, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 339, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 1025, "i": 340, "tag": "random_small"}
+{"min_clearance": -0.38300614343640577, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 257, "i": 341, "tag": "random_small"}
+{"min_clearance": -0.2993819246829057, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 342, "tag": "random_small"}
+{"min_clearance": -0.07379325146159818, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 257, "i": 343, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 257, "i": 344, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out table", "t": 0.0, "samples": 513, "i": 345, "tag": "random_small"}
+{"min_clearance": -0.039703359828381496, "where": "segment 5 vs keep_out table", "t": 0.0, "samples": 257, "i": 346, "tag": "random_small"}
+{"min_clearance": 0.007320461283811794, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 257, "i": 347, "tag": "random_small"}
+{"min_clearance": -0.1078887189971032, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 348, "tag": "random_small"}
+{"min_clearance": -0.2398823431434747, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 349, "tag": "random_small"}
+{"min_clearance": -0.22042876492027233, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 350, "tag": "random_small"}
+{"min_clearance": -0.5311028458934934, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 351, "tag": "random_small"}
+{"min_clearance": -0.2262031296633513, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 352, "tag": "random_small"}
+{"min_clearance": -0.24570304143304042, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 257, "i": 353, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 2049, "i": 354, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out table", "t": 0.0, "samples": 513, "i": 355, "tag": "random_small"}
+{"min_clearance": -0.4910787695897996, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 2049, "i": 356, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 4 vs keep_out glass", "t": 0.0, "samples": 1463, "i": 357, "tag": "random_small"}
+{"min_clearance": -0.031008942809568674, "where": "segment 6 vs keep_out glass", "t": 0.0, "samples": 513, "i": 358, "tag": "random_small"}
+{"min_clearance": -0.12718278724174145, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 1025, "i": 359, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 1025, "i": 360, "tag": "random_small"}
+{"min_clearance": -0.16305363705164785, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 361, "tag": "random_small"}
+{"min_clearance": 0.06606571132187064, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 1025, "i": 362, "tag": "random_small"}
+{"min_clearance": -0.6055032328064358, "where": "frame 4 vs keep_in", "t": 0.689453125, "samples": 513, "i": 363, "tag": "random_small"}
+{"min_clearance": -0.613722005155283, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 1025, "i": 364, "tag": "random_small"}
+{"min_clearance": -0.06708017447034414, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 365, "tag": "random_small"}
+{"min_clearance": -0.04899238764990264, "where": "segment 6 vs keep_out column", "t": 0.6015625, "samples": 257, "i": 366, "tag": "random_small"}
+{"min_clearance": -0.2047773826009366, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 1025, "i": 367, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 4 vs keep_out column", "t": 0.0, "samples": 1025, "i": 368, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 1025, "i": 369, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 4 vs keep_out column", "t": 0.0, "samples": 513, "i": 370, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 513, "i": 371, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 513, "i": 372, "tag": "random_small"}
+{"min_clearance": -0.1669960407497786, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 373, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 1025, "i": 374, "tag": "random_small"}
+{"min_clearance": -0.5969910842137702, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 257, "i": 375, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 513, "i": 376, "tag": "random_small"}
+{"min_clearance": 0.061931190277751125, "where": "segment 5 vs keep_out glass", "t": 0.0, "samples": 513, "i": 377, "tag": "random_small"}
+{"min_clearance": -0.33186349577669333, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 378, "tag": "random_small"}
+{"min_clearance": -0.2905448182431326, "where": "frame 6 vs keep_in", "t": 0.09375, "samples": 257, "i": 379, "tag": "random_small"}
+{"min_clearance": -0.30165184052964766, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 513, "i": 380, "tag": "random_small"}
+{"min_clearance": -0.2611615520541182, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 430, "i": 381, "tag": "random_small"}
+{"min_clearance": -0.03860048895028774, "where": "segment 6 vs keep_out glass", "t": 0.1396484375, "samples": 1025, "i": 382, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 257, "i": 383, "tag": "random_small"}
+{"min_clearance": -0.23340451501832202, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 1025, "i": 384, "tag": "random_small"}
+{"min_clearance": -0.04434534035229548, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 513, "i": 385, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 513, "i": 386, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 513, "i": 387, "tag": "random_small"}
+{"min_clearance": -0.6392838889659711, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 1025, "i": 388, "tag": "random_small"}
+{"min_clearance": -0.23721691396555725, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 389, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 513, "i": 390, "tag": "random_small"}
+{"min_clearance": 0.053458036289580346, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 1025, "i": 391, "tag": "random_small"}
+{"min_clearance": -0.21257627451613323, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 513, "i": 392, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 513, "i": 393, "tag": "random_small"}
+{"min_clearance": -0.23272869492378498, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 394, "tag": "random_small"}
+{"min_clearance": -0.42455438162258413, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 1025, "i": 395, "tag": "random_small"}
+{"min_clearance": -0.23894914789881808, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 396, "tag": "random_small"}
+{"min_clearance": 0.06547738231332706, "where": "segment 2 vs keep_out glass", "t": 0.0, "samples": 513, "i": 397, "tag": "random_small"}
+{"min_clearance": 0.08218453606004122, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 1025, "i": 398, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 5 vs keep_out column", "t": 0.0, "samples": 1025, "i": 399, "tag": "random_small"}
+{"min_clearance": -0.34995945891417585, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 400, "tag": "random_small"}
+{"min_clearance": 0.03433409173625915, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 2049, "i": 401, "tag": "random_small"}
+{"min_clearance": 0.03433021670871958, "where": "segment 1 vs keep_out table", "t": 0.75, "samples": 513, "i": 402, "tag": "random_small"}
+{"min_clearance": 0.05324237503137308, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 513, "i": 403, "tag": "random_small"}
+{"min_clearance": -0.18659274577552679, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 257, "i": 404, "tag": "random_small"}
+{"min_clearance": 0.0047418842913880405, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 1025, "i": 405, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 1025, "i": 406, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 257, "i": 407, "tag": "random_small"}
+{"min_clearance": -0.312862877653918, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 257, "i": 408, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 1025, "i": 409, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 1025, "i": 410, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 1025, "i": 411, "tag": "random_small"}
+{"min_clearance": -0.37009211535589764, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 1025, "i": 412, "tag": "random_small"}
+{"min_clearance": -0.05348841690720071, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 1025, "i": 413, "tag": "random_small"}
+{"min_clearance": -0.2235998282655847, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 414, "tag": "random_small"}
+{"min_clearance": -0.24316195097300983, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 415, "tag": "random_small"}
+{"min_clearance": -0.24384719444597172, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 416, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 1025, "i": 417, "tag": "random_small"}
+{"min_clearance": -0.24582289368018953, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 1025, "i": 418, "tag": "random_small"}
+{"min_clearance": -0.22826251327721656, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 419, "tag": "random_small"}
+{"min_clearance": 0.011203974988187593, "where": "segment 2 vs keep_out glass", "t": 0.0, "samples": 513, "i": 420, "tag": "random_small"}
+{"min_clearance": -0.24487525496194887, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 129, "i": 421, "tag": "random_small"}
+{"min_clearance": 0.06489054602228331, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 513, "i": 422, "tag": "random_small"}
+{"min_clearance": 0.06386879257853115, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 513, "i": 423, "tag": "random_small"}
+{"min_clearance": -0.4052998795853993, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 1025, "i": 424, "tag": "random_small"}
+{"min_clearance": -0.6315395902923615, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 992, "i": 425, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 1025, "i": 426, "tag": "random_small"}
+{"min_clearance": -0.21140317077628704, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 1025, "i": 427, "tag": "random_small"}
+{"min_clearance": -0.40551017900243275, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 1025, "i": 428, "tag": "random_small"}
+{"min_clearance": -0.22952276930712853, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 257, "i": 429, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 1025, "i": 430, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 1025, "i": 431, "tag": "random_small"}
+{"min_clearance": -0.6943251015280243, "where": "frame 7 vs keep_in", "t": 0.2314453125, "samples": 1025, "i": 432, "tag": "random_small"}
+{"min_clearance": -0.22666696330898609, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 1025, "i": 433, "tag": "random_small"}
+{"min_clearance": -0.23883971823083536, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 434, "tag": "random_small"}
+{"min_clearance": 0.03460166190419417, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 513, "i": 435, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 6 vs keep_out glass", "t": 0.0, "samples": 513, "i": 436, "tag": "random_small"}
+{"min_clearance": -0.37167168786444366, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 437, "tag": "random_small"}
+{"min_clearance": -0.22918413504212168, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 438, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 257, "i": 439, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 513, "i": 440, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 1025, "i": 441, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 257, "i": 442, "tag": "random_small"}
+{"min_clearance": -0.6611753701306657, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 257, "i": 443, "tag": "random_small"}
+{"min_clearance": -0.15249780742786165, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 444, "tag": "random_small"}
+{"min_clearance": -0.5061601482483156, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 1025, "i": 445, "tag": "random_small"}
+{"min_clearance": -0.5432343004765912, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 1025, "i": 446, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 1025, "i": 447, "tag": "random_small"}
+{"min_clearance": -0.5172935863070633, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 448, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 257, "i": 449, "tag": "random_small"}
+{"min_clearance": -0.455870107199898, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 450, "tag": "random_small"}
+{"min_clearance": -0.5225020397075173, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 700, "i": 451, "tag": "random_small"}
+{"min_clearance": 0.0012700218217006065, "where": "segment 4 vs keep_out glass", "t": 0.0, "samples": 513, "i": 452, "tag": "random_small"}
+{"min_clearance": -0.15529761036549944, "where": "frame 7 vs keep_in", "t": 0.095703125, "samples": 513, "i": 453, "tag": "random_small"}
+{"min_clearance": 0.03275649368616369, "where": "segment 4 vs keep_out column", "t": 0.46875, "samples": 513, "i": 454, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 5 vs keep_out column", "t": 0.0, "samples": 1025, "i": 455, "tag": "random_small"}
+{"min_clearance": 0.019174792208287855, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 513, "i": 456, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 513, "i": 457, "tag": "random_small"}
+{"min_clearance": -0.009699461526689157, "where": "segment 5 vs keep_out column", "t": 0.0, "samples": 1025, "i": 458, "tag": "random_small"}
+{"min_clearance": -0.28490977986000254, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 1025, "i": 459, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 513, "i": 460, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 1025, "i": 461, "tag": "random_small"}
+{"min_clearance": -0.357395189980427, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 1025, "i": 462, "tag": "random_small"}
+{"min_clearance": -0.007151726582344142, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 513, "i": 463, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 257, "i": 464, "tag": "random_small"}
+{"min_clearance": -0.24584099831361503, "where": "frame 3 vs keep_in", "t": 0.55078125, "samples": 513, "i": 465, "tag": "random_small"}
+{"min_clearance": -0.4356303604228606, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 466, "tag": "random_small"}
+{"min_clearance": -0.21308530932650024, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 467, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 513, "i": 468, "tag": "random_small"}
+{"min_clearance": -0.06990074799995086, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 2049, "i": 469, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 513, "i": 470, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 257, "i": 471, "tag": "random_small"}
+{"min_clearance": 0.036530244994816954, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 513, "i": 472, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out table", "t": 0.0, "samples": 513, "i": 473, "tag": "random_small"}
+{"min_clearance": -0.1700183387340857, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 1025, "i": 474, "tag": "random_small"}
+{"min_clearance": -0.24264441695531078, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 475, "tag": "random_small"}
+{"min_clearance": -0.5683895223166693, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 476, "tag": "random_small"}
+{"min_clearance": 0.03314483818960322, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 1025, "i": 477, "tag": "random_small"}
+{"min_clearance": -0.5274614175762578, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 1025, "i": 478, "tag": "random_small"}
+{"min_clearance": -0.47150149292864035, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 479, "tag": "random_small"}
+{"min_clearance": 0.07428450837523479, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 1025, "i": 480, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 4 vs keep_out column", "t": 0.0, "samples": 513, "i": 481, "tag": "random_small"}
+{"min_clearance": -0.03648723771814019, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 513, "i": 482, "tag": "random_small"}
+{"min_clearance": 0.02644145601074928, "where": "segment 4 vs keep_out column", "t": 0.0, "samples": 513, "i": 483, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 513, "i": 484, "tag": "random_small"}
+{"min_clearance": -0.5336467158249185, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 485, "tag": "random_small"}
+{"min_clearance": -0.12881980618772407, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 486, "tag": "random_small"}
+{"min_clearance": 0.08983858396623826, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 513, "i": 487, "tag": "random_small"}
+{"min_clearance": -0.24584099999755157, "where": "frame 3 vs keep_in", "t": 0.11328125, "samples": 513, "i": 488, "tag": "random_small"}
+{"min_clearance": -0.5015806650637677, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 1025, "i": 489, "tag": "random_small"}
+{"min_clearance": 0.05161744561510086, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 257, "i": 490, "tag": "random_small"}
+{"min_clearance": 0.08756239494701296, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 1025, "i": 491, "tag": "random_small"}
+{"min_clearance": -0.6061397346152262, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 65, "i": 492, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 1025, "i": 493, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 1025, "i": 494, "tag": "random_small"}
+{"min_clearance": -0.20907899799453386, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 495, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 4 vs keep_out column", "t": 0.0, "samples": 1025, "i": 496, "tag": "random_small"}
+{"min_clearance": -0.07146428187368445, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 513, "i": 497, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 257, "i": 498, "tag": "random_small"}
+{"min_clearance": -0.15424017525282605, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 1025, "i": 499, "tag": "random_small"}
+{"min_clearance": -0.4758866247044152, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 500, "tag": "random_small"}
+{"min_clearance": -0.23221609956798192, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 257, "i": 501, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 1025, "i": 502, "tag": "random_small"}
+{"min_clearance": -0.19696332035851524, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 257, "i": 503, "tag": "random_small"}
+{"min_clearance": 0.03446609718859801, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 1025, "i": 504, "tag": "random_small"}
+{"min_clearance": -0.2456060195111812, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 505, "tag": "random_small"}
+{"min_clearance": -0.6016133086796733, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 1025, "i": 506, "tag": "random_small"}
+{"min_clearance": -0.3765615887973616, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 1025, "i": 507, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 1025, "i": 508, "tag": "random_small"}
+{"min_clearance": -0.20148647941795048, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 513, "i": 509, "tag": "random_small"}
+{"min_clearance": 0.05879404453425033, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 1025, "i": 510, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out table", "t": 0.0, "samples": 257, "i": 511, "tag": "random_small"}
+{"min_clearance": -0.39783410423231264, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 512, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 1025, "i": 513, "tag": "random_small"}
+{"min_clearance": -0.16186817242995719, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 514, "tag": "random_small"}
+{"min_clearance": 0.0350018041640963, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 1025, "i": 515, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 513, "i": 516, "tag": "random_small"}
+{"min_clearance": -0.08236853121604235, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 517, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 2049, "i": 518, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 513, "i": 519, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 513, "i": 520, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 513, "i": 521, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 1025, "i": 522, "tag": "random_small"}
+{"min_clearance": 0.034337537463967824, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 1025, "i": 523, "tag": "random_small"}
+{"min_clearance": -0.2217834801731203, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 257, "i": 524, "tag": "random_small"}
+{"min_clearance": -0.24045950381743916, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 525, "tag": "random_small"}
+{"min_clearance": -0.33104879498824463, "where": "frame 7 vs keep_in", "t": 0.9697265625, "samples": 1025, "i": 526, "tag": "random_small"}
+{"min_clearance": 0.06699564812279604, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 527, "tag": "random_small"}
+{"min_clearance": -0.6286588270251838, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 1025, "i": 528, "tag": "random_small"}
+{"min_clearance": -0.2458409985747462, "where": "frame 3 vs keep_in", "t": 0.873046875, "samples": 513, "i": 529, "tag": "random_small"}
+{"min_clearance": -0.3453971611767909, "where": "frame 4 vs keep_in", "t": 0.48046875, "samples": 513, "i": 530, "tag": "random_small"}
+{"min_clearance": -0.1682995151471662, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 1025, "i": 531, "tag": "random_small"}
+{"min_clearance": -0.21571482766491815, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 532, "tag": "random_small"}
+{"min_clearance": -0.1929100317314643, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 1025, "i": 533, "tag": "random_small"}
+{"min_clearance": -0.37095989903413046, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 1025, "i": 534, "tag": "random_small"}
+{"min_clearance": -0.19496957914020743, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 535, "tag": "random_small"}
+{"min_clearance": 0.06420254125275376, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 2049, "i": 536, "tag": "random_small"}
+{"min_clearance": 0.03883695943270274, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 513, "i": 537, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 1025, "i": 538, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 2049, "i": 539, "tag": "random_small"}
+{"min_clearance": -0.30524349624082214, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 2049, "i": 540, "tag": "random_small"}
+{"min_clearance": 0.03503235149294266, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 513, "i": 541, "tag": "random_small"}
+{"min_clearance": -0.02738797185469566, "where": "segment 4 vs keep_out table", "t": 0.0, "samples": 257, "i": 542, "tag": "random_small"}
+{"min_clearance": -0.5910361266036761, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 1025, "i": 543, "tag": "random_small"}
+{"min_clearance": 0.03894172049825256, "where": "segment 2 vs keep_out glass", "t": 0.0, "samples": 513, "i": 544, "tag": "random_small"}
+{"min_clearance": -0.005760013913791405, "where": "segment 6 vs keep_out column", "t": 0.8515625, "samples": 513, "i": 545, "tag": "random_small"}
+{"min_clearance": -0.21227974282083847, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 868, "i": 546, "tag": "random_small"}
+{"min_clearance": 0.02431256158465306, "where": "segment 3 vs keep_out table", "t": 0.7578125, "samples": 513, "i": 547, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 513, "i": 548, "tag": "random_small"}
+{"min_clearance": -0.47362477877724835, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 549, "tag": "random_small"}
+{"min_clearance": -0.23389840133518078, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 257, "i": 550, "tag": "random_small"}
+{"min_clearance": -0.6586639718541194, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 513, "i": 551, "tag": "random_small"}
+{"min_clearance": 0.05893104581479991, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 513, "i": 552, "tag": "random_small"}
+{"min_clearance": -0.33253015346562637, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 513, "i": 553, "tag": "random_small"}
+{"min_clearance": -0.15130516564932617, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 513, "i": 554, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 257, "i": 555, "tag": "random_small"}
+{"min_clearance": 0.04652300845137784, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 1025, "i": 556, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 1025, "i": 557, "tag": "random_small"}
+{"min_clearance": -0.4728362564509147, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 1025, "i": 558, "tag": "random_small"}
+{"min_clearance": 0.04470682839307856, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 513, "i": 559, "tag": "random_small"}
+{"min_clearance": 0.03118683951026613, "where": "segment 4 vs keep_out column", "t": 0.0, "samples": 513, "i": 560, "tag": "random_small"}
+{"min_clearance": -0.56948854160656, "where": "frame 6 vs keep_in", "t": 0.244140625, "samples": 1025, "i": 561, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 513, "i": 562, "tag": "random_small"}
+{"min_clearance": -0.10257330091709096, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 257, "i": 563, "tag": "random_small"}
+{"min_clearance": -0.7186096118449976, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 257, "i": 564, "tag": "random_small"}
+{"min_clearance": -0.07743504610473809, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 257, "i": 565, "tag": "random_small"}
+{"min_clearance": -0.02667377349149911, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 513, "i": 566, "tag": "random_small"}
+{"min_clearance": 0.05189261365598111, "where": "segment 6 vs keep_out column", "t": 0.3203125, "samples": 513, "i": 567, "tag": "random_small"}
+{"min_clearance": -0.6367829972175014, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 568, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 257, "i": 569, "tag": "random_small"}
+{"min_clearance": -0.17086628264268247, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 570, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 513, "i": 571, "tag": "random_small"}
+{"min_clearance": 0.0785652520691427, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 1025, "i": 572, "tag": "random_small"}
+{"min_clearance": -0.2096694423577116, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 573, "tag": "random_small"}
+{"min_clearance": -0.09805189529544983, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 574, "tag": "random_small"}
+{"min_clearance": -0.17132432365747677, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 513, "i": 575, "tag": "random_small"}
+{"min_clearance": -0.24516135762545047, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 1025, "i": 576, "tag": "random_small"}
+{"min_clearance": -0.11636951338601814, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 545, "i": 577, "tag": "random_small"}
+{"min_clearance": 0.06860137590442833, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 513, "i": 578, "tag": "random_small"}
+{"min_clearance": 0.05199287030017796, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 513, "i": 579, "tag": "random_small"}
+{"min_clearance": -0.3058202187805318, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 257, "i": 580, "tag": "random_small"}
+{"min_clearance": -0.3488536219614428, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 581, "tag": "random_small"}
+{"min_clearance": 0.014616123908184245, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 513, "i": 582, "tag": "random_small"}
+{"min_clearance": 0.06978960497013253, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 670, "i": 583, "tag": "random_small"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 513, "i": 584, "tag": "random_small"}
+{"min_clearance": 0.02225326512273669, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 1025, "i": 585, "tag": "random_small"}
+{"min_clearance": -0.3443958762695895, "where": "frame 4 vs keep_in", "t": 0.044921875, "samples": 1025, "i": 586, "tag": "random_small"}
+{"min_clearance": -0.0535899102545738, "where": "segment 6 vs keep_out glass", "t": 0.7890625, "samples": 513, "i": 587, "tag": "random_small"}
+{"min_clearance": -0.033546198716925865, "where": "segment 6 vs keep_out column", "t": 0.9619140625, "samples": 1025, "i": 588, "tag": "random_small"}
+{"min_clearance": 0.02329249388548256, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 1025, "i": 589, "tag": "random_small"}
+{"min_clearance": -0.4244894163662079, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 129, "i": 590, "tag": "random_small"}
+{"min_clearance": 0.048370652442116496, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 1025, "i": 591, "tag": "random_small"}
+{"min_clearance": 0.045656677501349274, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 513, "i": 592, "tag": "random_small"}
+{"min_clearance": -0.5338314318978328, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 593, "tag": "random_small"}
+{"min_clearance": -0.23585746484491546, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 1025, "i": 594, "tag": "random_small"}
+{"min_clearance": -0.32268103893721195, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 513, "i": 595, "tag": "random_small"}
+{"min_clearance": -0.39997023970222106, "where": "frame 7 vs keep_in", "t": 0.12890625, "samples": 701, "i": 596, "tag": "random_small"}
+{"min_clearance": 0.08031012554851358, "where": "segment 2 vs keep_out table", "t": 0.0, "samples": 513, "i": 597, "tag": "random_small"}
+{"min_clearance": -0.03253700907189305, "where": "segment 2 vs keep_out glass", "t": 0.0, "samples": 257, "i": 598, "tag": "random_small"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out table", "t": 0.0, "samples": 526, "i": 599, "tag": "random_small"}
+{"min_clearance": 0.08540862013428319, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 8193, "i": 600, "tag": "random_large"}
+{"min_clearance": -0.5010895033308123, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 4097, "i": 601, "tag": "random_large"}
+{"min_clearance": -0.6357625872754458, "where": "frame 4 vs keep_in", "t": 0.312744140625, "samples": 4097, "i": 602, "tag": "random_large"}
+{"min_clearance": -0.1569543446733862, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 2049, "i": 603, "tag": "random_large"}
+{"min_clearance": -0.2350641811529902, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 2049, "i": 604, "tag": "random_large"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 4097, "i": 605, "tag": "random_large"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 2049, "i": 606, "tag": "random_large"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 4097, "i": 607, "tag": "random_large"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 2049, "i": 608, "tag": "random_large"}
+{"min_clearance": -0.378537158486763, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 2539, "i": 609, "tag": "random_large"}
+{"min_clearance": -0.6667091609340661, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 4097, "i": 610, "tag": "random_large"}
+{"min_clearance": 0.07358735734779276, "where": "segment 2 vs keep_out glass", "t": 0.0, "samples": 513, "i": 611, "tag": "random_large"}
+{"min_clearance": -0.24267808669761096, "where": "frame 6 vs keep_in", "t": 0.1318359375, "samples": 4167, "i": 612, "tag": "random_large"}
+{"min_clearance": -0.16601809521168145, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 2049, "i": 613, "tag": "random_large"}
+{"min_clearance": -0.20005859468686613, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 2049, "i": 614, "tag": "random_large"}
+{"min_clearance": -0.4964647959859408, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 4097, "i": 615, "tag": "random_large"}
+{"min_clearance": -0.02840908484532828, "where": "segment 6 vs keep_out glass", "t": 0.0, "samples": 4097, "i": 616, "tag": "random_large"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 2049, "i": 617, "tag": "random_large"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out table", "t": 0.0, "samples": 4097, "i": 618, "tag": "random_large"}
+{"min_clearance": -0.29228238649433147, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 1025, "i": 619, "tag": "random_large"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 4097, "i": 620, "tag": "random_large"}
+{"min_clearance": -0.5389202376422504, "where": "frame 7 vs keep_in", "t": 0.7646484375, "samples": 6922, "i": 621, "tag": "random_large"}
+{"min_clearance": -0.23531658809043063, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 2049, "i": 622, "tag": "random_large"}
+{"min_clearance": -0.6317703458216337, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 8193, "i": 623, "tag": "random_large"}
+{"min_clearance": 0.07826400062941419, "where": "segment 6 vs keep_out glass", "t": 0.0, "samples": 3474, "i": 624, "tag": "random_large"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out table", "t": 0.0, "samples": 2049, "i": 625, "tag": "random_large"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 3049, "i": 626, "tag": "random_large"}
+{"min_clearance": -0.4586501977739083, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 2049, "i": 627, "tag": "random_large"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 2049, "i": 628, "tag": "random_large"}
+{"min_clearance": 0.02368283537193322, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 2452, "i": 629, "tag": "random_large"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 1025, "i": 630, "tag": "random_large"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 4097, "i": 631, "tag": "random_large"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 2814, "i": 632, "tag": "random_large"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 4097, "i": 633, "tag": "random_large"}
+{"min_clearance": -0.034676929384070465, "where": "segment 6 vs keep_out column", "t": 0.42626953125, "samples": 2049, "i": 634, "tag": "random_large"}
+{"min_clearance": 0.06855359613272127, "where": "segment 5 vs keep_out column", "t": 0.3291015625, "samples": 1025, "i": 635, "tag": "random_large"}
+{"min_clearance": -0.24316306286161302, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 2049, "i": 636, "tag": "random_large"}
+{"min_clearance": 0.0010417294086765283, "where": "segment 2 vs keep_out glass", "t": 0.0, "samples": 4097, "i": 637, "tag": "random_large"}
+{"min_clearance": -0.13569919600629796, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 6775, "i": 638, "tag": "random_large"}
+{"min_clearance": -0.071122047807151, "where": "frame 6 vs keep_in", "t": 0.6689453125, "samples": 2049, "i": 639, "tag": "random_large"}
+{"min_clearance": 0.011355440876489986, "where": "segment 6 vs keep_out column", "t": 0.0, "samples": 4097, "i": 640, "tag": "random_large"}
+{"min_clearance": -0.2181870327825894, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 4097, "i": 641, "tag": "random_large"}
+{"min_clearance": -0.6467616080061269, "where": "frame 7 vs keep_in", "t": 0.1663818359375, "samples": 8193, "i": 642, "tag": "random_large"}
+{"min_clearance": 0.04011469057764208, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 3726, "i": 643, "tag": "random_large"}
+{"min_clearance": -0.24584099984750332, "where": "frame 3 vs keep_in", "t": 0.1513671875, "samples": 2305, "i": 644, "tag": "random_large"}
+{"min_clearance": 0.05604259625222356, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 2049, "i": 645, "tag": "random_large"}
+{"min_clearance": 0.042671894696757584, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 1025, "i": 646, "tag": "random_large"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 3753, "i": 647, "tag": "random_large"}
+{"min_clearance": -0.13735496613172382, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 2049, "i": 648, "tag": "random_large"}
+{"min_clearance": -0.24584099999382877, "where": "frame 3 vs keep_in", "t": 0.4970703125, "samples": 1025, "i": 649, "tag": "random_large"}
+{"min_clearance": -0.24989007171273406, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 2049, "i": 650, "tag": "random_large"}
+{"min_clearance": 0.018600909726037937, "where": "segment 4 vs keep_out table", "t": 0.005859375, "samples": 1025, "i": 651, "tag": "random_large"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 2049, "i": 652, "tag": "random_large"}
+{"min_clearance": -0.16788994764549245, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 4097, "i": 653, "tag": "random_large"}
+{"min_clearance": -0.3925489217608356, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 2049, "i": 654, "tag": "random_large"}
+{"min_clearance": -0.15330653488410365, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 4097, "i": 655, "tag": "random_large"}
+{"min_clearance": -0.105293347119675, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 4097, "i": 656, "tag": "random_large"}
+{"min_clearance": -0.5001717945424069, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 4043, "i": 657, "tag": "random_large"}
+{"min_clearance": -0.6787199522806884, "where": "frame 7 vs keep_in", "t": 0.441162109375, "samples": 4097, "i": 658, "tag": "random_large"}
+{"min_clearance": -0.29672060018126245, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 2049, "i": 659, "tag": "random_large"}
+{"min_clearance": -0.39368765529999755, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 2049, "i": 660, "tag": "random_large"}
+{"min_clearance": -0.4317320034859427, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 5153, "i": 661, "tag": "random_large"}
+{"min_clearance": 0.054412847772258896, "where": "segment 3 vs keep_out column", "t": 0.4830322265625, "samples": 8193, "i": 662, "tag": "random_large"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 4097, "i": 663, "tag": "random_large"}
+{"min_clearance": -0.19409569606179913, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 4097, "i": 664, "tag": "random_large"}
+{"min_clearance": -0.06, "where": "segment 4 vs keep_out glass", "t": 0.0, "samples": 4097, "i": 665, "tag": "random_large"}
+{"min_clearance": -0.45799545930639224, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 1025, "i": 666, "tag": "random_large"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 2049, "i": 667, "tag": "random_large"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 4097, "i": 668, "tag": "random_large"}
+{"min_clearance": -0.6541046267901602, "where": "frame 6 vs keep_in", "t": 0.853515625, "samples": 6533, "i": 669, "tag": "random_large"}
+{"min_clearance": -0.18502628006410418, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 2049, "i": 670, "tag": "random_large"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 4097, "i": 671, "tag": "random_large"}
+{"min_clearance": -0.06, "where": "segment 5 vs keep_out glass", "t": 0.0, "samples": 4097, "i": 672, "tag": "random_large"}
+{"min_clearance": -0.24584099984282956, "where": "frame 3 vs keep_in", "t": 0.92578125, "samples": 2049, "i": 673, "tag": "random_large"}
+{"min_clearance": -0.126094816955282, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 4097, "i": 674, "tag": "random_large"}
+{"min_clearance": -0.14151516138924272, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 4097, "i": 675, "tag": "random_large"}
+{"min_clearance": -0.13729991117318505, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 4097, "i": 676, "tag": "random_large"}
+{"min_clearance": 0.044761325752457504, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 1062, "i": 677, "tag": "random_large"}
+{"min_clearance": -0.04134129803217346, "where": "segment 4 vs keep_out glass", "t": 0.0, "samples": 4097, "i": 678, "tag": "random_large"}
+{"min_clearance": -0.35537867674130824, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 2049, "i": 679, "tag": "random_large"}
+{"min_clearance": -0.014076637881943688, "where": "segment 5 vs keep_out glass", "t": 0.181884765625, "samples": 4097, "i": 680, "tag": "random_large"}
+{"min_clearance": -0.12116064251957101, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 2049, "i": 681, "tag": "random_large"}
+{"min_clearance": 0.030240132902995584, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 2049, "i": 682, "tag": "random_large"}
+{"min_clearance": -0.29330622700843867, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 2049, "i": 683, "tag": "random_large"}
+{"min_clearance": -0.48822283545015827, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 2103, "i": 684, "tag": "random_large"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out table", "t": 0.5, "samples": 1025, "i": 685, "tag": "random_large"}
+{"min_clearance": -0.2355980492847288, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 2049, "i": 686, "tag": "random_large"}
+{"min_clearance": -0.6904894472691989, "where": "frame 7 vs keep_in", "t": 0.67626953125, "samples": 8193, "i": 687, "tag": "random_large"}
+{"min_clearance": -0.03803284322764425, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 2049, "i": 688, "tag": "random_large"}
+{"min_clearance": -0.014055317366716447, "where": "segment 2 vs keep_out glass", "t": 0.0, "samples": 4014, "i": 689, "tag": "random_large"}
+{"min_clearance": -0.6298235285066058, "where": "frame 6 vs keep_in", "t": 0.2232666015625, "samples": 7286, "i": 690, "tag": "random_large"}
+{"min_clearance": -0.2066154238629966, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 2049, "i": 691, "tag": "random_large"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 1025, "i": 692, "tag": "random_large"}
+{"min_clearance": 0.03550550281734002, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 6130, "i": 693, "tag": "random_large"}
+{"min_clearance": -0.523700552825382, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 2049, "i": 694, "tag": "random_large"}
+{"min_clearance": -0.12214443209828404, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 2049, "i": 695, "tag": "random_large"}
+{"min_clearance": -0.2225912400581446, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 513, "i": 696, "tag": "random_large"}
+{"min_clearance": -0.529020930440433, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 8193, "i": 697, "tag": "random_large"}
+{"min_clearance": -0.3797270215265793, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 4097, "i": 698, "tag": "random_large"}
+{"min_clearance": -0.549023294008181, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 1567, "i": 699, "tag": "random_large"}
+{"min_clearance": -0.3797544027992061, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 2049, "i": 700, "tag": "random_large"}
+{"min_clearance": -0.6527775055752667, "where": "frame 7 vs keep_in", "t": 0.16259765625, "samples": 2049, "i": 701, "tag": "random_large"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 2049, "i": 702, "tag": "random_large"}
+{"min_clearance": -0.057030289775966886, "where": "segment 6 vs keep_out column", "t": 0.81787109375, "samples": 2049, "i": 703, "tag": "random_large"}
+{"min_clearance": -0.06, "where": "segment 6 vs keep_out table", "t": 0.0, "samples": 4097, "i": 704, "tag": "random_large"}
+{"min_clearance": -0.3180407296686633, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 4097, "i": 705, "tag": "random_large"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 2049, "i": 706, "tag": "random_large"}
+{"min_clearance": -0.5179991370758041, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 1025, "i": 707, "tag": "random_large"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 4097, "i": 708, "tag": "random_large"}
+{"min_clearance": -0.2458409997758437, "where": "frame 3 vs keep_in", "t": 0.39208984375, "samples": 2049, "i": 709, "tag": "random_large"}
+{"min_clearance": 0.002408114125665939, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 1426, "i": 710, "tag": "random_large"}
+{"min_clearance": 0.07749338135490064, "where": "segment 2 vs keep_out glass", "t": 0.0, "samples": 2049, "i": 711, "tag": "random_large"}
+{"min_clearance": -0.08356898172235905, "where": "frame 4 vs keep_in", "t": 0.685546875, "samples": 2049, "i": 712, "tag": "random_large"}
+{"min_clearance": -0.5558917982685305, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 4097, "i": 713, "tag": "random_large"}
+{"min_clearance": 0.0375515049705836, "where": "segment 2 vs keep_out column", "t": 0.359375, "samples": 4097, "i": 714, "tag": "random_large"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 4097, "i": 715, "tag": "random_large"}
+{"min_clearance": -0.16288780932205268, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 4097, "i": 716, "tag": "random_large"}
+{"min_clearance": -0.16328792433591702, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 2049, "i": 717, "tag": "random_large"}
+{"min_clearance": -0.6378249936699698, "where": "frame 7 vs keep_in", "t": 0.50537109375, "samples": 4097, "i": 718, "tag": "random_large"}
+{"min_clearance": -0.24567191746059655, "where": "frame 4 vs keep_in", "t": 0.8447265625, "samples": 2049, "i": 719, "tag": "random_large"}
+{"min_clearance": -0.5265776556309645, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 4097, "i": 720, "tag": "random_large"}
+{"min_clearance": -0.16158083114817992, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 2049, "i": 721, "tag": "random_large"}
+{"min_clearance": 0.09, "where": "frame 0 vs keep_in", "t": 0.0, "samples": 2796, "i": 722, "tag": "random_large"}
+{"min_clearance": -0.6446510332705253, "where": "frame 7 vs keep_in", "t": 0.2664794921875, "samples": 8193, "i": 723, "tag": "random_large"}
+{"min_clearance": -0.24555456035823311, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 2049, "i": 724, "tag": "random_large"}
+{"min_clearance": -0.7432449627776991, "where": "frame 7 vs keep_in", "t": 0.49365234375, "samples": 2049, "i": 725, "tag": "random_large"}
+{"min_clearance": -0.5419541201142519, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 2049, "i": 726, "tag": "random_large"}
+{"min_clearance": -0.24546286421197064, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 2550, "i": 727, "tag": "random_large"}
+{"min_clearance": -0.06, "where": "segment 4 vs keep_out glass", "t": 0.0, "samples": 4097, "i": 728, "tag": "random_large"}
+{"min_clearance": -0.5593039484332161, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 4097, "i": 729, "tag": "random_large"}
+{"min_clearance": -0.6046509938150013, "where": "frame 4 vs keep_in", "t": 0.802734375, "samples": 4097, "i": 730, "tag": "random_large"}
+{"min_clearance": -0.6473106178556671, "where": "frame 7 vs keep_in", "t": 0.843994140625, "samples": 6023, "i": 731, "tag": "random_large"}
+{"min_clearance": -0.06, "where": "segment 3 vs keep_out glass", "t": 0.0, "samples": 4097, "i": 732, "tag": "random_large"}
+{"min_clearance": -0.0024043744742916276, "where": "segment 6 vs keep_out column", "t": 0.853515625, "samples": 1025, "i": 733, "tag": "random_large"}
+{"min_clearance": -0.24878091618625306, "where": "frame 6 vs keep_in", "t": 0.0, "samples": 1846, "i": 734, "tag": "random_large"}
+{"min_clearance": -0.06668725815029214, "where": "frame 7 vs keep_in", "t": 0.09228515625, "samples": 2551, "i": 735, "tag": "random_large"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out table", "t": 0.0, "samples": 8193, "i": 736, "tag": "random_large"}
+{"min_clearance": -0.2458409999670398, "where": "frame 3 vs keep_in", "t": 0.2841796875, "samples": 2049, "i": 737, "tag": "random_large"}
+{"min_clearance": 0.00036699312032451026, "where": "segment 3 vs keep_out column", "t": 0.0, "samples": 6253, "i": 738, "tag": "random_large"}
+{"min_clearance": -0.23049592133966204, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 4097, "i": 739, "tag": "random_large"}
+{"min_clearance": 0.06955726453332411, "where": "segment 1 vs keep_out table", "t": 0.0, "samples": 2049, "i": 740, "tag": "random_large"}
+{"min_clearance": -0.18558049983628236, "where": "frame 7 vs keep_in", "t": 0.89306640625, "samples": 2242, "i": 741, "tag": "random_large"}
+{"min_clearance": -0.24193180462828381, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 2049, "i": 742, "tag": "random_large"}
+{"min_clearance": -0.06, "where": "segment 4 vs keep_out glass", "t": 0.0, "samples": 4097, "i": 743, "tag": "random_large"}
+{"min_clearance": -0.4082957754533882, "where": "frame 7 vs keep_in", "t": 0.0, "samples": 2049, "i": 744, "tag": "random_large"}
+{"min_clearance": -0.24505371359116354, "where": "frame 4 vs keep_in", "t": 0.0, "samples": 8193, "i": 745, "tag": "random_large"}
+{"min_clearance": -0.06, "where": "segment 4 vs keep_out column", "t": 0.0, "samples": 2049, "i": 746, "tag": "random_large"}
+{"min_clearance": -0.18742941178716546, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 2419, "i": 747, "tag": "random_large"}
+{"min_clearance": -0.08494201948723704, "where": "frame 3 vs keep_in", "t": 0.0, "samples": 2049, "i": 748, "tag": "random_large"}
+{"min_clearance": -0.06, "where": "segment 2 vs keep_out column", "t": 0.0, "samples": 2049, "i": 749, "tag": "random_large"}

@@ -1,0 +1,32 @@
+hun 0
+robot arm6 {
+  joints: j1: rad, j2: rad, j3: rad, j4: rad, j5: rad, j6: rad
+  limits: j1: -3.0rad..3.0rad, j2: -2.0rad..2.0rad, j3: -2.5rad..2.5rad, j4: -3.0rad..3.0rad, j5: -2.0rad..2.0rad, j6: -3.0rad..3.0rad
+  ratelimits: j1: 1.0rad, j2: 0.2rad, j3: 0.2rad, j4: 0.2rad, j5: 0.2rad, j6: 0.2rad
+  chain: j1 revolute 0.0m 0.0m 0.3m 0.0rad 0.0rad 0.0rad 0.0 0.0 1.0, j2 revolute 0.0m 0.0m 0.05m 0.0rad 0.0rad 0.0rad 0.0 1.0 0.0, j3 revolute 0.0m 0.0m 0.4m 0.0rad 0.0rad 0.0rad 0.0 1.0 0.0, j4 revolute 0.0m 0.0m 0.35m 0.0rad 0.0rad 0.0rad 0.0 0.0 1.0, j5 revolute 0.0m 0.0m 0.05m 0.0rad 0.0rad 0.0rad 0.0 1.0 0.0, j6 revolute 0.0m 0.0m 0.08m 0.0rad 0.0rad 0.0rad 0.0 0.0 1.0, fixed 0.0m 0.0m 0.1m 0.0rad 0.0rad 0.0rad
+  body: radius 0.05m, calibration 0.0m, track 0.005m, step 0.01m, urdf "sha256:12a0aa80671446016301f65a4b77edf9ef5bff07b4ec41f75e6acae33a9063ea"
+  keepout: table 0.3m..1.2m -1.0m..1.0m -0.5m..0.1m, person -1.0m..1.5m 0.45m..2.0m -0.5m..2.5m, post 0.8m..0.95m -0.06m..0.06m 0.1m..0.6m
+  keepin: -1.5m..1.5m -1.5m..1.5m -0.1m..2.0m
+  hold: keep
+  reflex enforce() -> dimensionless {
+    deadline 0.002s
+    if present(proposal_j1) { set j1 = guard(unwrap_untrusted(proposal_j1), j1) }
+    if present(proposal_j2) { set j2 = guard(unwrap_untrusted(proposal_j2), j2) }
+    if present(proposal_j3) { set j3 = guard(unwrap_untrusted(proposal_j3), j3) }
+    if present(proposal_j4) { set j4 = guard(unwrap_untrusted(proposal_j4), j4) }
+    if present(proposal_j5) { set j5 = guard(unwrap_untrusted(proposal_j5), j5) }
+    if present(proposal_j6) { set j6 = guard(unwrap_untrusted(proposal_j6), j6) }
+    return 0.0
+  }
+  think accept() -> dimensionless {
+    deadline 0.1s
+    propose j1 = ai("j1")
+    propose j2 = ai("j2")
+    propose j3 = ai("j3")
+    propose j4 = ai("j4")
+    propose j5 = ai("j5")
+    propose j6 = ai("j6")
+    return 0.0
+  }
+  main { print(0) }
+}

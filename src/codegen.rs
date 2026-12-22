@@ -898,6 +898,11 @@ fn main() {
 /// Transpile a HIR-checked program to self-contained Rust source.
 /// Returns Err (never partial source) for any shape outside the slice.
 pub fn transpile(p: &HProgram) -> Result<String, String> {
+    // D102: the compiled runtime does not check keep-out zones yet, so it
+    // must not build a binary that would silently skip them.
+    if p.keepout {
+        return Err("keep-out zones (`chain:`/`keepout:`) are not supported by --compile yet; run the program with the interpreter, the Session API or the C ABI, which check them (D102)".into());
+    }
     // D81: the HIR gate admits exactly one reflex with no parameters.
     // Refuse anything else here too, so a HIR that skipped the gate can
     // never produce a binary that silently runs only the first reflex.

@@ -1,0 +1,750 @@
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'wrist_2' would touch keepout 'glass' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'wrist_3' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'column' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'column' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'glass' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'wrist_2' would touch keepout 'glass' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'wrist_3' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'wrist_2' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'glass' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'wrist_2' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'wrist_2' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'table' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'wrist_2' would touch keepout 'column' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'wrist_3' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'wrist_2' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'column' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'glass' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'glass' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'wrist_3' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'column' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'glass' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'wrist_2' would touch keepout 'column' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'column' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'glass' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'wrist_2' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'glass' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'wrist_2' would touch keepout 'column' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'wrist_3' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'column' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'column' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'wrist_3' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'wrist_2' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'column' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'table' # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'column' # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_small
+clear # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'glass' # random_small
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_small
+clear # random_large
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'glass' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'table' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'glass' # random_large
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'column' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_large
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'column' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'glass' # random_large
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'column' # random_large
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'glass' # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'glass' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_large
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'glass' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_large
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_large
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'glass' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_large
+blocked keep-out: the link ending at joint 'wrist_3' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'wrist_2' would touch keepout 'glass' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_large
+blocked keep-out: the link ending at joint 'wrist_3' would touch keepout 'glass' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'glass' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_large
+clear # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+clear # random_large
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'column' # random_large
+blocked keep-out: the link ending at joint 'wrist_3' would touch keepout 'table' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'glass' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'wrist_3' would touch keepin # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_large
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'wrist_2' would touch keepout 'glass' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'glass' # random_large
+blocked keep-out: the link ending at fixed frame 7 would touch keepout 'column' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'column' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+clear # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'glass' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'glass' # random_large
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_large
+blocked keep-out: the link ending at joint 'wrist_1' would touch keepout 'column' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'table' # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepin # random_large
+blocked keep-out: the link ending at joint 'elbow' would touch keepout 'column' # random_large

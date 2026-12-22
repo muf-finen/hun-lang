@@ -154,7 +154,8 @@ fn policy_command(args: &[String]) {
             if a == b { usage("the program would replace the policy file; choose another name for -o"); }
         }
     }
-    let program = match policy::compile(&read_source(file, "policy files")) {
+    let dir = std::path::Path::new(file).parent().unwrap_or(std::path::Path::new("."));
+    let program = match policy::compile(&read_source(file, "policy files"), dir) {
         Ok(program) => program,
         Err(e) => {
             println!("COMPILE_ERROR");
@@ -162,7 +163,18 @@ fn policy_command(args: &[String]) {
             std::process::exit(2);
         }
     };
-    let Some(out) = out else { println!("CHECK OK"); return };
+    let Some(out) = out else {
+        println!("CHECK OK");
+        // D102: with keep-out zones, say what the check will do (reach per
+        // joint, intervals, work units). Diagnostics only: nothing here is
+        // read by the engine.
+        if let Ok(Some(kin)) = hun_interp::keepout::Kin::from_source(&program) {
+            for line in kin.diagnostics() {
+                println!("{line}");
+            }
+        }
+        return;
+    };
     if let Err(e) = std::fs::write(out, program) {
         eprintln!("cannot write {out}: {e}");
         std::process::exit(66);

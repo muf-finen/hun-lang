@@ -1,0 +1,12 @@
+run 1
+platform: Linux 6.18.44-fc-v4990 x86_64; cpu Intel(R) Xeon(R) Processor @ 2.10GHz; 4 logical cores; rustc 1.100.1 (20ddd0171 2026-11-25); load 0.52 0.15 0.05
+Times are for this machine only. The budget is a count of work units, not a time.
+1 keep-out box + keep-in: smallest step that fits the budget 0.00325 m (max_work=39984 pose_work=21 budget=40000); the 6 rad swing is clear; n=500 p50=748632ns p95=808140ns p99=920032ns max=1408888ns load=0.52 0.15 0.05
+3 keep-out boxes + keep-in: smallest step that fits the budget 0.00650 m (max_work=39984 pose_work=42 budget=40000); the 6 rad swing is clear; n=500 p50=1013427ns p95=1101068ns p99=1270099ns max=1525291ns load=0.52 0.15 0.05
+20 keep-out boxes + keep-in: smallest step that fits the budget 0.02396 m (max_work=39886 pose_work=154 budget=40000); the 6 rad swing is clear; n=500 p50=1174520ns p95=1236849ns p99=1274360ns max=1671231ns load=0.52 0.15 0.05
+run 2
+platform: Linux 6.18.44-fc-v4990 x86_64; cpu Intel(R) Xeon(R) Processor @ 2.10GHz; 4 logical cores; rustc 1.100.1 (20ddd0171 2026-11-25); load 0.52 0.15 0.05
+Times are for this machine only. The budget is a count of work units, not a time.
+1 keep-out box + keep-in: smallest step that fits the budget 0.00325 m (max_work=39984 pose_work=21 budget=40000); the 6 rad swing is clear; n=500 p50=756185ns p95=823691ns p99=860034ns max=995572ns load=0.52 0.15 0.05
+3 keep-out boxes + keep-in: smallest step that fits the budget 0.00650 m (max_work=39984 pose_work=42 budget=40000); the 6 rad swing is clear; n=500 p50=988786ns p95=1062439ns p99=1139590ns max=1373025ns load=0.56 0.17 0.06
+20 keep-out boxes + keep-in: smallest step that fits the budget 0.02396 m (max_work=39886 pose_work=154 budget=40000); the 6 rad swing is clear; n=500 p50=1250594ns p95=1403652ns p99=1977511ns max=5006374ns load=0.56 0.17 0.06

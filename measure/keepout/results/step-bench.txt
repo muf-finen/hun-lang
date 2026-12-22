@@ -1,0 +1,12 @@
+worker zones: n=20000 p50=50439ns p95=73763ns p99=89841ns max=1167098ns
+inline zones: n=20000 p50=11574ns p95=23253ns p99=29975ns max=757686ns
+worker no zones: n=20000 p50=2182ns p95=2708ns p99=3773ns max=108709ns
+inline no zones: n=20000 p50=1977ns p95=2107ns p99=2782ns max=53645ns
+load=0.60 0.18 0.06
+load=0.60 0.18 0.06
+worker zones: n=20000 p50=50679ns p95=65171ns p99=82740ns max=935292ns
+inline zones: n=20000 p50=11684ns p95=23456ns p99=30406ns max=783548ns
+worker no zones: n=20000 p50=2035ns p95=2187ns p99=3493ns max=53929ns
+inline no zones: n=20000 p50=2062ns p95=2613ns p99=5252ns max=489875ns
+load=0.60 0.18 0.06
+load=0.60 0.18 0.06

@@ -1,0 +1,64 @@
+[robot]
+name = "urlike"
+hold = "keep"
+
+[joints.shoulder_pan]
+unit = "rad"
+lo = -3.0
+hi = 3.0
+ratelimit = 0.2
+
+[joints.shoulder_lift]
+unit = "rad"
+lo = -3.0
+hi = 3.0
+ratelimit = 0.2
+
+[joints.elbow]
+unit = "rad"
+lo = -3.0
+hi = 3.0
+ratelimit = 0.2
+
+[joints.wrist_1]
+unit = "rad"
+lo = -3.0
+hi = 3.0
+ratelimit = 0.2
+
+[joints.wrist_2]
+unit = "rad"
+lo = -3.0
+hi = 3.0
+ratelimit = 0.2
+
+[joints.wrist_3]
+unit = "rad"
+lo = -3.0
+hi = 3.0
+ratelimit = 0.2
+
+[workspace]
+urdf = "../../arms/urlike.urdf"
+urdf_sha256 = "f531c4089480c4012d532a5afea427647a78b9f25bbedebe9b6524dc522ca5d0"
+unit = "m"
+radius = 0.06
+calibration = 0.0
+track = 0.005
+step = 0.01
+
+[keep_out.table]
+min = [0.2, -1.0, -0.5]
+max = [1.0, 1.0, 0.02]
+
+[keep_out.column]
+min = [-0.15, 0.3, 0.0]
+max = [0.15, 0.5, 1.2]
+
+[keep_out.glass]
+min = [0.45, -0.6, 0.1]
+max = [0.452, 0.6, 0.8]
+
+[keep_in]
+min = [-1.2, -1.2, -0.15]
+max = [1.2, 1.2, 1.4]

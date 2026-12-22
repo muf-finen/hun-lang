@@ -1,0 +1,68 @@
+[robot]
+name = "arm6"
+hold = "keep"
+
+[joints.j1]
+unit = "rad"
+lo = -3.0
+hi = 3.0
+ratelimit = 0.2
+
+[joints.j2]
+unit = "rad"
+lo = -2.0
+hi = 2.0
+ratelimit = 0.2
+
+[joints.j3]
+unit = "rad"
+lo = -2.5
+hi = 2.5
+ratelimit = 0.2
+
+[joints.j4]
+unit = "rad"
+lo = -3.0
+hi = 3.0
+ratelimit = 0.2
+
+[joints.j5]
+unit = "rad"
+lo = -2.0
+hi = 2.0
+ratelimit = 0.2
+
+[joints.j6]
+unit = "rad"
+lo = -3.0
+hi = 3.0
+ratelimit = 0.2
+
+[workspace]
+urdf = "../../arms/arm6.urdf"
+urdf_sha256 = "12a0aa80671446016301f65a4b77edf9ef5bff07b4ec41f75e6acae33a9063ea"
+unit = "m"
+radius = 0.05
+calibration = 0.0
+track = 0.005
+step = 0.01
+
+[keep_out.table]
+min = [0.3, -1.0, -0.5]
+max = [1.2, 1.0, 0.1]
+
+[keep_out.person]
+min = [-1.0, 0.45, -0.5]
+max = [1.5, 2.0, 2.5]
+
+[keep_out.post]
+min = [0.8, -0.06, 0.1]
+max = [0.95, 0.06, 0.6]
+
+[keep_out.shield]
+min = [0.6, -0.3, 0.3]
+max = [0.605, 0.3, 0.9]
+
+[keep_in]
+min = [-1.5, -1.5, -0.1]
+max = [1.5, 1.5, 2.0]

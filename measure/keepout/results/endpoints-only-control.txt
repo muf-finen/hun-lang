@@ -1,0 +1,3 @@
+arm6: end-poses-only checker (margin track) accepts 452; 7 break the track contract, 4 touch a zone (worst -50.0 mm)
+tilted: end-poses-only checker (margin track) accepts 275; 3 break the track contract, 3 touch a zone (worst -30.0 mm)
+urlike: end-poses-only checker (margin track) accepts 196; 1 break the track contract, 1 touch a zone (worst -34.7 mm)

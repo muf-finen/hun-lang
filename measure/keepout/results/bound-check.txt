@@ -1,0 +1,3 @@
+arm6: reach [1.03, 0.98, 0.58, 0.23, 0.18, 0.1]; max path/bound, 300 random moves: 0.84176295; single-joint moves: 0.99999998 (raw 0.9999999833800135; above 1 by 0.0e+00, the check adds 1e-9 m)
+tilted: reach [1.0873, 0.9853, 1.0, 0.3354, 0.0854]; max path/bound, 300 random moves: 0.75369091; single-joint moves: 1.00000000 (raw 1.000000000000035; above 1 by 3.5e-14, the check adds 1e-9 m)
+urlike: reach [1.2396, 1.1037, 0.6622, 0.2699, 0.1769, 0.0823]; max path/bound, 300 random moves: 0.62868726; single-joint moves: 0.84994409 (raw 0.8499440924707132; above 1 by 0.0e+00, the check adds 1e-9 m)
