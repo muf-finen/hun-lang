@@ -43,6 +43,7 @@ Yellow is a value nobody has checked. Blue is a value that passed `guard()`. Red
 |---|---|---|
 | **Units mixed up**: radians added to seconds, degrees read as radians | Units are types. `0.5rad + 2.0s` does not compile; `2.0N * 3.0m` is `6.00J`. Conversions go only through `to_rad`, `to_deg`, `to_m` and `to_mm` | Compile time |
 | **A bad value reaches a motor**: NaN, infinity, out of range, too far in one round | `guard()` checks finiteness, unit, limits and the per-round rate cap. A failure is a counted reject with a reason. Values are never clipped | Every command |
+| **A safe-looking move hits something**: every joint stays inside its limits, but the arm sweeps through a table | Optional keep-out zones: the policy names the robot's URDF and boxes the arm must not enter. HUN checks the whole move between rounds against a model of the arm and releases nothing if the model would enter a box. It is a check on the model; it holds for the real robot only under the five conditions in `SAFETY_CONTRACT.md` (N16) | Every round |
 | **Model output drives an actuator** | AI values follow `propose → present → unwrap_untrusted → guard → set`. They stay bound to the joint they were proposed for, through arithmetic, functions and control flow | Compile time |
 | **A planner blocks or moves motors** | `think`, the slow planner, may only propose. It can never set a motor, directly or through a `fn`. Motors are set by `reflex` (deadline-bound, no `ai()`, only bounded loops), by `main` and by the `fn`s they call | Compile time |
 | **A missing reading becomes `0.0`** | Sensors and proposals are `Value \| Missing` and can be used only inside `present(...)`. No answer means `Missing`, never an invented zero | Compile time |
@@ -68,7 +69,7 @@ A second command to the same joint in one round is recorded as `MULTI_SET` and t
   </picture>
 </p>
 
-The policy file is where the project is going, because of [a benchmark result that missed its target](#the-benchmark-that-changed-the-direction) (decisions D83 and D95). It adds deployment properties, such as one engine for every host language and errors that name the line in the policy file. It has not been measured to add safety beyond a guard library.
+The policy file is where the project is going, because of [a benchmark result that missed its target](#the-benchmark-that-changed-the-direction) (decisions D83 and D95). It adds deployment properties, such as one engine for every host language and errors that name the line in the policy file. It has not been measured to add safety beyond a guard library. A policy can also name the robot's URDF and boxes the arm must keep out of; see `examples/keepout/` and SPEC section 13.
 
 ## The idea in one example
 
@@ -136,7 +137,7 @@ HUN has its own lexer, parser, unit and provenance checker, effect gate and inte
 
 ## Safety model
 
-[`SAFETY_CONTRACT.md`](SAFETY_CONTRACT.md) lists every property HUN guarantees, S1 to S20, and names the test for each one. A property without a test is not in the list. It also lists what HUN does not guarantee, N1 to N15, and what you must handle yourself.
+[`SAFETY_CONTRACT.md`](SAFETY_CONTRACT.md) lists every property HUN guarantees, S1 to S21, and names the test for each one. A property without a test is not in the list. It also lists what HUN does not guarantee, N1 to N16, and what you must handle yourself.
 
 | HUN guarantees, with a named test | HUN does not guarantee |
 |---|---|
@@ -146,6 +147,7 @@ HUN has its own lexer, parser, unit and provenance checker, effect gate and inte
 | `think` cannot move a motor (S7) | A sandbox. Host code in the same process is trusted (N3) |
 | A missing reading is never treated as a value (S8) | Speed limits per second. `ratelimits` caps travel per round, so the host's loop rate matters unless the robot declares `min_period:` (N9) |
 | A reject or a trap holds the robot (S12) | A watchdog. If the host stops stepping, HUN does nothing, so keep a command timeout in the driver (N4) |
+| With keep-out zones, no released move brings the model of the arm within the tracking margin of a zone, along the whole move (S21) | That the real arm misses the obstacle: that needs the model to match the robot, the controller to follow the path, and the obstacles to stay put (N16) |
 
 Confirmed open gaps are in [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md).
 
