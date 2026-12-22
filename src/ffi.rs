@@ -853,55 +853,242 @@ mod fast_path_parity {
         rng.pick(&[lo, hi, (lo + hi) / 2.0, hi + span, lo.next_down(), hi.next_up(), f64::NAN, f64::INFINITY, -0.0, p, p + span * 0.01, p - span * 0.2, 5e-324])
     }
 
-    #[test]
-    fn c_abi_json_and_raw_session_match_the_engine() {
-        let mut rng = Rng(0x9e37_79b9_7f4a_7c15);
-        let mut compared = 0u64;
-        for (id, src, seeds) in fixtures() {
-            let (Some(mut fast), None) = crate::Session::open(&src, &seeds, &HashMap::new()) else { panic!("{id}: fast open") };
-            let (Some(mut reference), None) = crate::Session::open_reference(&src, &seeds, &HashMap::new()) else { panic!("{id}: open") };
-            let (Some(mut fast_raw), None) = crate::Session::open(&src, &seeds, &HashMap::new()) else { panic!("{id}: fast open") };
-            let (Some(mut ref_raw), None) = crate::Session::open_reference(&src, &seeds, &HashMap::new()) else { panic!("{id}: open") };
+    /// A comparison step's inputs: AI proposals and the sensor map.
+    type Inputs = (HashMap<String, f64>, HashMap<String, f64>);
+
+    /// How many times one fixture's trajectory may be run before a late
+    /// round on one side counts as a failure.
+    const MAX_ATTEMPTS: u32 = 5;
+
+    /// The sides that missed a deadline in one C ABI reply, as the reply
+    /// lists them (`"deadline_miss":[...]`).
+    fn deadline_miss_in_json(json: &str) -> &str {
+        let key = "\"deadline_miss\":[";
+        let at = json.find(key).expect("every step reply has deadline_miss") + key.len();
+        let len = json[at..].find(']').expect("deadline_miss is a closed list");
+        &json[at..at + len]
+    }
+
+    /// What the comparison of one fixture found.
+    #[derive(Debug, PartialEq)]
+    struct ParityRun {
+        steps: u64,
+        /// `(attempt, round)` of each attempt that was stopped because one
+        /// side's round was late and the other's was not.
+        retried: Vec<(u32, usize)>,
+    }
+
+    /// Runs one fixture's trajectory on the fast path and on the engine
+    /// reference, through the C ABI reply and the raw `Session`, and
+    /// compares every step byte for byte.
+    ///
+    /// A round's deadline is measured on the wall clock, so on a loaded
+    /// machine one side's reflex can be late when the other's is not: the
+    /// late side holds the round (D86) and the replies differ for a reason
+    /// that has nothing to do with the fast path. Only in that case, when
+    /// the two sides' `deadline_miss` lists differ in the very step whose
+    /// replies differ, the trajectory is run again from the start on fresh
+    /// sessions with the same inputs, at most `MAX_ATTEMPTS` times in all.
+    /// Every other difference fails at once, and so does a one-sided late
+    /// round in every attempt. Each retry is written to stderr outside the
+    /// test harness's capture, so it shows in CI logs even when the test
+    /// passes.
+    ///
+    /// `test` names the calling test in those lines.
+    /// `before_step(attempt, round, fast, reference, fast_raw, ref_raw)`
+    /// runs before each step; the comparison test passes a no-op, and the
+    /// tests of this function use it to force a late round or a real
+    /// difference.
+    fn compare_fixture(
+        test: &str,
+        id: &str,
+        src: &str,
+        seeds: &HashMap<String, f64>,
+        rng: &mut Rng,
+        mut before_step: impl FnMut(u32, usize, &mut crate::Session, &mut crate::Session, &mut crate::Session, &mut crate::Session),
+    ) -> ParityRun {
+        use std::io::Write;
+        let core = crate::safety::SafetyCore::load(src).unwrap();
+        let joints: Vec<(String, f64, f64)> = core.joints().iter().map(|j| (j.name.clone(), j.limits.0, j.limits.1)).collect();
+        let sensors: Vec<String> = core.sensors().iter().map(|s| s.name.clone()).collect();
+        // Inputs are drawn once, the first time a round is reached, and
+        // replayed unchanged by every later attempt.
+        let mut inputs: Vec<Inputs> = Vec::new();
+        let mut retried = Vec::new();
+        'attempt: for attempt in 1..=MAX_ATTEMPTS {
+            let (Some(mut fast), None) = crate::Session::open(src, seeds, &HashMap::new()) else { panic!("{id}: fast open") };
+            let (Some(mut reference), None) = crate::Session::open_reference(src, seeds, &HashMap::new()) else { panic!("{id}: open") };
+            let (Some(mut fast_raw), None) = crate::Session::open(src, seeds, &HashMap::new()) else { panic!("{id}: fast open") };
+            let (Some(mut ref_raw), None) = crate::Session::open_reference(src, seeds, &HashMap::new()) else { panic!("{id}: open") };
             assert!(fast.uses_fast_path() && !reference.uses_fast_path(), "{id}");
-            let core = crate::safety::SafetyCore::load(&src).unwrap();
-            let joints: Vec<(String, f64, f64)> = core.joints().iter().map(|j| (j.name.clone(), j.limits.0, j.limits.1)).collect();
-            let sensors: Vec<String> = core.sensors().iter().map(|s| s.name.clone()).collect();
+            let mut steps = 0;
             for round in 0..600 {
-                let pos = reference.motors();
-                let mut ai = HashMap::new();
-                let mut sens = HashMap::new();
-                for (j, lo, hi) in &joints {
-                    let r = rng.f();
-                    if r < 0.6 {
-                        ai.insert(j.clone(), value(&mut rng, *lo, *hi, pos.get(j).copied()));
-                    } else if r < 0.75 {
-                        // D17: the legacy proposal channel in the sensor string
-                        sens.insert(format!("ai:{j}"), value(&mut rng, *lo, *hi, pos.get(j).copied()));
+                if round == inputs.len() {
+                    let pos = reference.motors();
+                    let mut ai = HashMap::new();
+                    let mut sens = HashMap::new();
+                    for (j, lo, hi) in &joints {
+                        let r = rng.f();
+                        if r < 0.6 {
+                            ai.insert(j.clone(), value(rng, *lo, *hi, pos.get(j).copied()));
+                        } else if r < 0.75 {
+                            // D17: the legacy proposal channel in the sensor string
+                            sens.insert(format!("ai:{j}"), value(rng, *lo, *hi, pos.get(j).copied()));
+                        }
                     }
-                }
-                for s in &sensors {
-                    let r = rng.f();
-                    if r < 0.75 {
-                        sens.insert(s.clone(), rng.pick(&[0.0, 1.0, -1.0, 5.0, f64::NAN, f64::INFINITY]));
+                    for s in &sensors {
+                        let r = rng.f();
+                        if r < 0.75 {
+                            sens.insert(s.clone(), rng.pick(&[0.0, 1.0, -1.0, 5.0, f64::NAN, f64::INFINITY]));
+                        }
                     }
+                    if rng.f() < 0.05 {
+                        ai.insert("no_such_joint".into(), 1.0);
+                        sens.insert("no_such_sensor".into(), 1.0);
+                    }
+                    inputs.push((ai, sens));
                 }
-                if rng.f() < 0.05 {
-                    ai.insert("no_such_joint".into(), 1.0);
-                    sens.insert("no_such_sensor".into(), 1.0);
+                let (ai, sens) = &inputs[round];
+                before_step(attempt, round, &mut fast, &mut reference, &mut fast_raw, &mut ref_raw);
+                let want = session_step_json(&mut reference, ai, sens);
+                let got = session_step_json(&mut fast, ai, sens);
+                if got != want {
+                    let (fast_miss, ref_miss) = (deadline_miss_in_json(&got), deadline_miss_in_json(&want));
+                    if fast_miss != ref_miss && attempt < MAX_ATTEMPTS {
+                        retried.push((attempt, round));
+                        let _ = writeln!(
+                            std::io::stderr(),
+                            "{test}: {id} attempt {attempt} round {round}: C ABI replies differ with a late round on one side only (deadline_miss fast [{fast_miss}], engine [{ref_miss}]); running {id} again with the same inputs\n  fast:   {got}\n  engine: {want}"
+                        );
+                        continue 'attempt;
+                    }
+                    assert_eq!(got, want, "{id} attempt {attempt} round {round}: C ABI JSON differs\nai {ai:?}\nsensors {sens:?}");
                 }
-                let want = session_step_json(&mut reference, &ai, &sens);
-                let got = session_step_json(&mut fast, &ai, &sens);
-                assert_eq!(got, want, "{id} round {round}: C ABI JSON differs\nai {ai:?}\nsensors {sens:?}");
                 // The raw Rust API gets the map unfiltered; since D101 it applies
                 // the same rule inside (a NaN or infinite reading is Missing).
-                let want_raw = ref_raw.step_with_events(&ai, &sens);
-                let got_raw = fast_raw.step_with_events(&ai, &sens);
-                assert_eq!(got_raw, want_raw, "{id} round {round}: Session::step differs\nai {ai:?}\nsensors {sens:?}");
-                assert_eq!(fast_raw.motors(), ref_raw.motors(), "{id} round {round}: Session::motors differs");
-                compared += 1;
+                let want_raw = ref_raw.step_with_events(ai, sens);
+                let got_raw = fast_raw.step_with_events(ai, sens);
+                if got_raw != want_raw {
+                    if got_raw.0.deadline_miss != want_raw.0.deadline_miss && attempt < MAX_ATTEMPTS {
+                        retried.push((attempt, round));
+                        let _ = writeln!(
+                            std::io::stderr(),
+                            "{test}: {id} attempt {attempt} round {round}: Session::step differs with a late round on one side only (deadline_miss fast {:?}, engine {:?}); running {id} again with the same inputs",
+                            got_raw.0.deadline_miss,
+                            want_raw.0.deadline_miss
+                        );
+                        continue 'attempt;
+                    }
+                    assert_eq!(got_raw, want_raw, "{id} attempt {attempt} round {round}: Session::step differs\nai {ai:?}\nsensors {sens:?}");
+                }
+                assert_eq!(fast_raw.motors(), ref_raw.motors(), "{id} attempt {attempt} round {round}: Session::motors differs");
+                steps += 1;
             }
+            return ParityRun { steps, retried };
         }
-        eprintln!("c_abi_json_and_raw_session_match_the_engine: {compared} steps, 0 differ");
+        unreachable!("the last attempt either returns or fails an assertion")
+    }
+
+    #[test]
+    fn c_abi_json_and_raw_session_match_the_engine() {
+        use std::io::Write;
+        let mut rng = Rng(0x9e37_79b9_7f4a_7c15);
+        let (mut compared, mut retried) = (0u64, 0usize);
+        for (id, src, seeds) in fixtures() {
+            let run = compare_fixture("c_abi_json_and_raw_session_match_the_engine", &id, &src, &seeds, &mut rng, |_, _, _, _, _, _| {});
+            compared += run.steps;
+            retried += run.retried.len();
+        }
+        let _ = writeln!(std::io::stderr(), "c_abi_json_and_raw_session_match_the_engine: {compared} steps, 0 differ, {retried} attempt(s) run again after a late round on one side");
+    }
+
+    /// A late round on one side only is run again on fresh sessions with
+    /// the same inputs, and the run then matches.
+    #[test]
+    fn a_late_round_on_one_side_is_run_again_with_the_same_inputs() {
+        let (id, src, seeds) = fixtures().into_iter().next().unwrap();
+        let mut seen: Vec<(u32, HashMap<String, f64>)> = Vec::new();
+        let run = compare_fixture("a_late_round_on_one_side_is_run_again_with_the_same_inputs (forced)", &id, &src, &seeds, &mut Rng(0x9e37_79b9_7f4a_7c15), |attempt, round, _fast, reference, _, _| {
+            if round == 7 {
+                seen.push((attempt, reference.motors()));
+                if attempt == 1 {
+                    reference.force_late_for_test(false, true);
+                }
+            }
+        });
+        assert_eq!(run.steps, 600);
+        assert_eq!(run.retried.first(), Some(&(1, 7)), "the forced late round is run again");
+        // A real late round elsewhere may add an attempt; round 7 of the
+        // second attempt still starts from the same state.
+        assert_eq!((seen[0].0, seen[1].0), (1, 2));
+        assert_eq!(seen[0].1, seen[1].1, "the second attempt reaches round 7 in the same state");
+    }
+
+    /// The same, on the raw `Session` pair.
+    #[test]
+    fn a_late_round_on_one_side_of_the_raw_session_is_run_again() {
+        let (id, src, seeds) = fixtures().into_iter().next().unwrap();
+        let run = compare_fixture("a_late_round_on_one_side_of_the_raw_session_is_run_again (forced)", &id, &src, &seeds, &mut Rng(0x9e37_79b9_7f4a_7c15), |attempt, round, _, _, fast_raw, _| {
+            if attempt == 1 && round == 11 {
+                fast_raw.force_late_for_test(false, true);
+            }
+        });
+        assert_eq!(run.steps, 600);
+        assert!(run.retried.contains(&(1, 11)), "the forced late round is run again: {:?}", run.retried);
+    }
+
+    /// A late round on both sides is no difference, so nothing is run again.
+    #[test]
+    fn a_late_round_on_both_sides_is_compared_like_any_other() {
+        let (id, src, seeds) = fixtures().into_iter().next().unwrap();
+        let run = compare_fixture("a_late_round_on_both_sides_is_compared_like_any_other (forced)", &id, &src, &seeds, &mut Rng(0x9e37_79b9_7f4a_7c15), |attempt, round, fast, reference, _, _| {
+            if attempt == 1 && round == 7 {
+                fast.force_late_for_test(false, true);
+                reference.force_late_for_test(false, true);
+            }
+        });
+        assert_eq!(run.steps, 600);
+        assert!(!run.retried.contains(&(1, 7)), "a late round on both sides is not run again: {:?}", run.retried);
+    }
+
+    /// A difference that is not a one-sided late round fails where it is
+    /// found and is never run again: here the fast side gets one extra step
+    /// before round 7, so its motors differ with no deadline miss on either
+    /// side.
+    #[test]
+    fn a_difference_that_is_not_a_late_round_fails_at_once() {
+        let (id, src, seeds) = fixtures().into_iter().next().unwrap();
+        let mut visits_to_round_7 = 0;
+        let failed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            compare_fixture("a_difference_that_is_not_a_late_round_fails_at_once (forced)", &id, &src, &seeds, &mut Rng(0x9e37_79b9_7f4a_7c15), |_, round, fast, _, _, _| {
+                if round == 7 {
+                    visits_to_round_7 += 1;
+                    let mut ai = HashMap::new();
+                    for j in fast.motors().keys() {
+                        ai.insert(j.clone(), 0.0);
+                    }
+                    let mut sens = HashMap::new();
+                    sens.insert("finger_force".to_string(), 1.0);
+                    session_step_json(fast, &ai, &sens);
+                }
+            })
+        }))
+        .expect_err("a real difference must fail the comparison");
+        let why = failed.downcast_ref::<String>().cloned().unwrap_or_default();
+        assert!(why.contains("round 7: C ABI JSON differs"), "{why}");
+        assert_eq!(visits_to_round_7, 1, "the trajectory must not be run again after a real difference");
+    }
+
+    /// A late round on one side in every attempt fails after the last one.
+    #[test]
+    #[should_panic(expected = "attempt 5 round")]
+    fn a_late_round_on_one_side_in_every_attempt_fails() {
+        let (id, src, seeds) = fixtures().into_iter().next().unwrap();
+        compare_fixture("a_late_round_on_one_side_in_every_attempt_fails (forced)", &id, &src, &seeds, &mut Rng(0x9e37_79b9_7f4a_7c15), |_, round, _, reference, _, _| {
+            if round == 7 {
+                reference.force_late_for_test(false, true);
+            }
+        });
     }
 
     /// A panic inside a fast step fails closed like the engine's (D70): a
