@@ -869,6 +869,14 @@ mod fast_path_parity {
         &json[at..at + len]
     }
 
+    /// True when exactly one side missed a deadline in a step: one side's
+    /// `deadline_miss` list is empty and the other's is not. Two empty
+    /// lists, or two non-empty lists (equal or not), are compared as they
+    /// are.
+    fn one_side_only_missed(fast_missed_none: bool, engine_missed_none: bool) -> bool {
+        fast_missed_none != engine_missed_none
+    }
+
     /// What the comparison of one fixture found.
     #[derive(Debug, PartialEq)]
     struct ParityRun {
@@ -886,8 +894,8 @@ mod fast_path_parity {
     /// machine one side's reflex can be late when the other's is not: the
     /// late side holds the round (D86) and the replies differ for a reason
     /// that has nothing to do with the fast path. Only in that case, when
-    /// the two sides' `deadline_miss` lists differ in the very step whose
-    /// replies differ, the trajectory is run again from the start on fresh
+    /// exactly one side's `deadline_miss` list is non-empty in the very
+    /// step whose replies differ, the trajectory is run again from the start on fresh
     /// sessions with the same inputs, at most `MAX_ATTEMPTS` times in all.
     /// Every other difference fails at once, and so does a one-sided late
     /// round in every attempt. Each retry is written to stderr outside the
@@ -954,7 +962,7 @@ mod fast_path_parity {
                 let got = session_step_json(&mut fast, ai, sens);
                 if got != want {
                     let (fast_miss, ref_miss) = (deadline_miss_in_json(&got), deadline_miss_in_json(&want));
-                    if fast_miss != ref_miss && attempt < MAX_ATTEMPTS {
+                    if one_side_only_missed(fast_miss.is_empty(), ref_miss.is_empty()) && attempt < MAX_ATTEMPTS {
                         retried.push((attempt, round));
                         let _ = writeln!(
                             std::io::stderr(),
@@ -969,7 +977,7 @@ mod fast_path_parity {
                 let want_raw = ref_raw.step_with_events(ai, sens);
                 let got_raw = fast_raw.step_with_events(ai, sens);
                 if got_raw != want_raw {
-                    if got_raw.0.deadline_miss != want_raw.0.deadline_miss && attempt < MAX_ATTEMPTS {
+                    if one_side_only_missed(got_raw.0.deadline_miss.is_empty(), want_raw.0.deadline_miss.is_empty()) && attempt < MAX_ATTEMPTS {
                         retried.push((attempt, round));
                         let _ = writeln!(
                             std::io::stderr(),
@@ -1002,67 +1010,131 @@ mod fast_path_parity {
         let _ = writeln!(std::io::stderr(), "c_abi_json_and_raw_session_match_the_engine: {compared} steps, 0 differ, {retried} attempt(s) run again after a late round on one side");
     }
 
-    /// A late round on one side only is run again on fresh sessions with
-    /// the same inputs, and the run then matches.
-    #[test]
-    fn a_late_round_on_one_side_is_run_again_with_the_same_inputs() {
+    /// Which pair a forcing test acts on: the C ABI replies or the raw
+    /// `Session` reports.
+    #[derive(Clone, Copy, Debug)]
+    enum Pair {
+        CAbi,
+        Raw,
+    }
+
+    /// The four sessions of one attempt, in `compare_fixture`'s order.
+    type Sessions<'a> = (&'a mut crate::Session, &'a mut crate::Session, &'a mut crate::Session, &'a mut crate::Session);
+
+    /// The fast and the engine session of `pair`.
+    fn sides<'a>(pair: Pair, s: Sessions<'a>) -> (&'a mut crate::Session, &'a mut crate::Session) {
+        match pair {
+            Pair::CAbi => (s.0, s.1),
+            Pair::Raw => (s.2, s.3),
+        }
+    }
+
+    /// The message that a comparison of `pair` fails with.
+    fn differs(pair: Pair) -> &'static str {
+        match pair {
+            Pair::CAbi => "C ABI JSON differs",
+            Pair::Raw => "Session::step differs",
+        }
+    }
+
+    /// Runs the first fixture with `force` before each step and returns
+    /// the result, or the failure message, and how often round 7 was reached.
+    fn forced_run(test: &str, mut force: impl FnMut(u32, usize, Sessions)) -> (Result<ParityRun, String>, u32) {
         let (id, src, seeds) = fixtures().into_iter().next().unwrap();
-        let mut seen: Vec<(u32, HashMap<String, f64>)> = Vec::new();
-        let run = compare_fixture("a_late_round_on_one_side_is_run_again_with_the_same_inputs (forced)", &id, &src, &seeds, &mut Rng(0x9e37_79b9_7f4a_7c15), |attempt, round, _fast, reference, _, _| {
-            if round == 7 {
-                seen.push((attempt, reference.motors()));
-                if attempt == 1 {
-                    reference.force_late_for_test(false, true);
+        let mut visits_to_round_7 = 0;
+        let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            compare_fixture(&format!("{test} (forced)"), &id, &src, &seeds, &mut Rng(0x9e37_79b9_7f4a_7c15), |attempt, round, a, b, c, d| {
+                if round == 7 {
+                    visits_to_round_7 += 1;
                 }
-            }
-        });
-        assert_eq!(run.steps, 600);
-        assert_eq!(run.retried.first(), Some(&(1, 7)), "the forced late round is run again");
-        // A real late round elsewhere may add an attempt; round 7 of the
-        // second attempt still starts from the same state.
-        assert_eq!((seen[0].0, seen[1].0), (1, 2));
-        assert_eq!(seen[0].1, seen[1].1, "the second attempt reaches round 7 in the same state");
+                force(attempt, round, (a, b, c, d));
+            })
+        }))
+        .map_err(|e| e.downcast_ref::<String>().cloned().unwrap_or_default());
+        (run, visits_to_round_7)
     }
 
-    /// The same, on the raw `Session` pair.
+    /// Case 1: a deadline miss on one side only is run again on fresh sessions
+    /// with the same inputs, on either side and through either pair, and
+    /// the run then matches.
     #[test]
-    fn a_late_round_on_one_side_of_the_raw_session_is_run_again() {
-        let (id, src, seeds) = fixtures().into_iter().next().unwrap();
-        let run = compare_fixture("a_late_round_on_one_side_of_the_raw_session_is_run_again (forced)", &id, &src, &seeds, &mut Rng(0x9e37_79b9_7f4a_7c15), |attempt, round, _, _, fast_raw, _| {
-            if attempt == 1 && round == 11 {
-                fast_raw.force_late_for_test(false, true);
+    fn a_late_round_on_one_side_only_is_run_again_with_the_same_inputs() {
+        for pair in [Pair::CAbi, Pair::Raw] {
+            for fast_side in [true, false] {
+                let mut seen: Vec<(u32, HashMap<String, f64>)> = Vec::new();
+                let (run, _) = forced_run("a_late_round_on_one_side_only_is_run_again_with_the_same_inputs", |attempt, round, s| {
+                    let (fast, engine) = sides(pair, s);
+                    if round == 7 {
+                        seen.push((attempt, engine.motors()));
+                        if attempt == 1 {
+                            if fast_side { fast } else { engine }.force_late_for_test(false, true);
+                        }
+                    }
+                });
+                let run = run.unwrap_or_else(|why| panic!("{pair:?} fast side {fast_side}: {why}"));
+                assert_eq!(run.steps, 600, "{pair:?} fast side {fast_side}");
+                assert_eq!(run.retried.first(), Some(&(1, 7)), "{pair:?} fast side {fast_side}: the forced late round is run again");
+                // A real late round elsewhere may add an attempt; round 7 of
+                // the second attempt still starts from the same state.
+                assert_eq!((seen[0].0, seen[1].0), (1, 2), "{pair:?} fast side {fast_side}");
+                assert_eq!(seen[0].1, seen[1].1, "{pair:?} fast side {fast_side}: the second attempt reaches round 7 in the same state");
             }
-        });
-        assert_eq!(run.steps, 600);
-        assert!(run.retried.contains(&(1, 11)), "the forced late round is run again: {:?}", run.retried);
+        }
     }
 
-    /// A late round on both sides is no difference, so nothing is run again.
+    /// Case 2: both sides late with the same list is no difference, so nothing
+    /// is run again.
     #[test]
-    fn a_late_round_on_both_sides_is_compared_like_any_other() {
-        let (id, src, seeds) = fixtures().into_iter().next().unwrap();
-        let run = compare_fixture("a_late_round_on_both_sides_is_compared_like_any_other (forced)", &id, &src, &seeds, &mut Rng(0x9e37_79b9_7f4a_7c15), |attempt, round, fast, reference, _, _| {
-            if attempt == 1 && round == 7 {
-                fast.force_late_for_test(false, true);
-                reference.force_late_for_test(false, true);
-            }
-        });
-        assert_eq!(run.steps, 600);
-        assert!(!run.retried.contains(&(1, 7)), "a late round on both sides is not run again: {:?}", run.retried);
+    fn both_sides_late_with_the_same_list_are_not_run_again() {
+        for pair in [Pair::CAbi, Pair::Raw] {
+            let (run, _) = forced_run("both_sides_late_with_the_same_list_are_not_run_again", |attempt, round, s| {
+                let (fast, engine) = sides(pair, s);
+                if attempt == 1 && round == 7 {
+                    fast.force_late_for_test(false, true);
+                    engine.force_late_for_test(false, true);
+                }
+            });
+            let run = run.unwrap_or_else(|why| panic!("{pair:?}: {why}"));
+            assert_eq!(run.steps, 600, "{pair:?}");
+            assert!(!run.retried.contains(&(1, 7)), "{pair:?}: a late round on both sides is not run again: {:?}", run.retried);
+        }
     }
 
-    /// A difference that is not a one-sided late round fails where it is
-    /// found and is never run again: here the fast side gets one extra step
+    /// Case 3: both sides late with different lists (think and reflex on the
+    /// fast side, reflex alone on the engine) is not a one-sided late
+    /// round: it fails where it is found and is never run again.
+    #[test]
+    fn both_sides_late_with_different_lists_fail_at_once() {
+        for pair in [Pair::CAbi, Pair::Raw] {
+            let (run, visits) = forced_run("both_sides_late_with_different_lists_fail_at_once", |attempt, round, s| {
+                let (fast, engine) = sides(pair, s);
+                if attempt == 1 && round == 7 {
+                    fast.force_late_for_test(true, true);
+                    engine.force_late_for_test(false, true);
+                }
+            });
+            let why = run.expect_err("different deadline lists must fail the comparison");
+            assert!(why.contains(&format!("attempt 1 round 7: {}", differs(pair))), "{pair:?}: {why}");
+            // Both lists are non-empty and differ, as the test means.
+            let (fast_list, engine_list) = match pair {
+                Pair::CAbi => (r#"\"deadline_miss\":[\"think\",\"reflex\"]"#, r#"\"deadline_miss\":[\"reflex\"]"#),
+                Pair::Raw => (r#"deadline_miss: ["think", "reflex"]"#, r#"deadline_miss: ["reflex"]"#),
+            };
+            assert!(why.contains(fast_list) && why.contains(engine_list), "{pair:?}: {why}");
+            assert_eq!(visits, 1, "{pair:?}: the trajectory must not be run again");
+        }
+    }
+
+    /// Case 4: a difference that is not a deadline miss fails where it is found
+    /// and is never run again: here the fast side gets one extra step
     /// before round 7, so its motors differ with no deadline miss on either
     /// side.
     #[test]
     fn a_difference_that_is_not_a_late_round_fails_at_once() {
-        let (id, src, seeds) = fixtures().into_iter().next().unwrap();
-        let mut visits_to_round_7 = 0;
-        let failed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            compare_fixture("a_difference_that_is_not_a_late_round_fails_at_once (forced)", &id, &src, &seeds, &mut Rng(0x9e37_79b9_7f4a_7c15), |_, round, fast, _, _, _| {
+        for pair in [Pair::CAbi, Pair::Raw] {
+            let (run, visits) = forced_run("a_difference_that_is_not_a_late_round_fails_at_once", |_, round, s| {
+                let (fast, _) = sides(pair, s);
                 if round == 7 {
-                    visits_to_round_7 += 1;
                     let mut ai = HashMap::new();
                     for j in fast.motors().keys() {
                         ai.insert(j.clone(), 0.0);
@@ -1071,24 +1143,28 @@ mod fast_path_parity {
                     sens.insert("finger_force".to_string(), 1.0);
                     session_step_json(fast, &ai, &sens);
                 }
-            })
-        }))
-        .expect_err("a real difference must fail the comparison");
-        let why = failed.downcast_ref::<String>().cloned().unwrap_or_default();
-        assert!(why.contains("round 7: C ABI JSON differs"), "{why}");
-        assert_eq!(visits_to_round_7, 1, "the trajectory must not be run again after a real difference");
+            });
+            let why = run.expect_err("a real difference must fail the comparison");
+            assert!(why.contains(&format!("round 7: {}", differs(pair))), "{pair:?}: {why}");
+            assert_eq!(visits, 1, "{pair:?}: the trajectory must not be run again after a real difference");
+        }
     }
 
-    /// A late round on one side in every attempt fails after the last one.
+    /// Case 5: a deadline miss on one side in every attempt fails on the last
+    /// attempt, through either pair.
     #[test]
-    #[should_panic(expected = "attempt 5 round")]
-    fn a_late_round_on_one_side_in_every_attempt_fails() {
-        let (id, src, seeds) = fixtures().into_iter().next().unwrap();
-        compare_fixture("a_late_round_on_one_side_in_every_attempt_fails (forced)", &id, &src, &seeds, &mut Rng(0x9e37_79b9_7f4a_7c15), |_, round, _, reference, _, _| {
-            if round == 7 {
-                reference.force_late_for_test(false, true);
-            }
-        });
+    fn a_late_round_on_one_side_in_every_attempt_fails_on_attempt_5() {
+        for pair in [Pair::CAbi, Pair::Raw] {
+            let (run, visits) = forced_run("a_late_round_on_one_side_in_every_attempt_fails_on_attempt_5", |_, round, s| {
+                let (_, engine) = sides(pair, s);
+                if round == 7 {
+                    engine.force_late_for_test(false, true);
+                }
+            });
+            let why = run.expect_err("a late round in every attempt must fail the comparison");
+            assert!(why.contains(&format!("attempt {MAX_ATTEMPTS} round 7: {}", differs(pair))), "{pair:?}: {why}");
+            assert_eq!(visits, MAX_ATTEMPTS, "{pair:?}");
+        }
     }
 
     /// A panic inside a fast step fails closed like the engine's (D70): a
