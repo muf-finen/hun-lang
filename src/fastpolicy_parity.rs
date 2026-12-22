@@ -48,6 +48,16 @@ impl Rng {
     }
 }
 
+/// How many times a case that met a real (not forced) deadline miss is run
+/// again with the same inputs before it is counted as not compared:
+/// `FASTPOLICY_TRIES`, default 5. `FASTPOLICY_TRIES=1` stops at the first
+/// real miss, which shows how often each path misses (the misses are
+/// printed in the order engine inline, fast inline, slot API, fast worker,
+/// engine worker).
+fn tries() -> u64 {
+    std::env::var("FASTPOLICY_TRIES").ok().and_then(|v| v.parse().ok()).unwrap_or(5).max(1)
+}
+
 /// `default` in a release build, `default / 5` in a debug build (the
 /// gate runs `cargo test` unoptimized).
 fn env_num(name: &str, default: u64) -> u64 {
@@ -135,7 +145,7 @@ fn parity_with(src: &str, seeds: &[(String, f64)], cases: u64, max_rounds: usize
                 for case in 0..cases {
                     // A case whose inputs were cut short by a real (not
                     // forced) deadline miss runs again from the start with
-                    // the same inputs, up to 5 times, before it is counted
+                    // the same inputs, up to `tries()` times (5 by default), before it is counted
                     // as not compared: an unoptimized build under parallel
                     // tests can miss 2 ms now and then.
                     let case_seed = local.next() | 1;
@@ -220,11 +230,11 @@ fn parity_with(src: &str, seeds: &[(String, f64)], cases: u64, max_rounds: usize
                         }
                         if !was_held && misses.iter().any(|m| **m != forced) {
                             attempt += 1;
-                            if attempt < 5 {
+                            if attempt < tries() {
                                 continue 'attempt;
                             }
                             TIMING_SKIPS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                            eprintln!("{label}: case {case} round {round}: a real deadline miss ({misses:?}, forced {forced:?}) in 5 runs; case not compared further");
+                            eprintln!("{label}: case {case} round {round}: a real deadline miss ({misses:?}, forced {forced:?}) in {} runs; case not compared further", tries());
                             break;
                         }
                         assert_eq!(got_inline, want, "{label} case {case} round {round}: typed API (inline) fast path differs\ntrace: {trace:#?}");

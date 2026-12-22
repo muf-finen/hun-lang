@@ -89,6 +89,7 @@ FASTPOLICY_CASES=2000 FASTPOLICY_POLICIES=300 FASTPOLICY_SEED=31 \
 | `FASTPOLICY_CASES` | 200 | Base number of cases (short sessions) per policy; some tests use half or a quarter |
 | `FASTPOLICY_POLICIES` | 60 | Generated policies (on top of the 22 D2 policies) |
 | `FASTPOLICY_MUTANTS` | 300 | Mutated programs per D2 policy for the fallback test |
+| `FASTPOLICY_TRIES` | 5 | Runs of a case that met a real (not forced) deadline miss before it is counted as not compared (section 5) |
 
 Debug builds divide the defaults by 5.
 
@@ -106,17 +107,19 @@ compared too. A forced panic inside a step must fail closed the same way on
 both paths (D70). The panic message `thread 'hun-inline' panicked at
 src/fastpolicy.rs` in the output is that test.
 
-Results, seeds 31, 32 and 33 (`FASTPOLICY_CASES=2000 FASTPOLICY_POLICIES=300`,
-release, load average 1.0 to 1.2):
+Results on main `86e44b4` (D101) plus this change, seeds 31, 32 and 33
+(`FASTPOLICY_CASES=2000 FASTPOLICY_POLICIES=300`, release):
 
 | Seed | D2 policies | generated (300 policies) | forced late rounds and traps | long sessions | worker mode | C ABI and raw `Session` | differ |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| 31 | 198,903 | 1,950,629 | 965,024 | 22,765 | 115,173 | 13,200 | 0 |
-| 32 | 197,504 | 1,950,488 | 958,175 | 22,950 | 115,588 | 13,200 | 0 |
-| 33 | 198,416 | 1,952,107 | 958,530 | 22,511 | 115,121 | 13,200 | 0 |
+| 31 | 197,248 | 1,949,840 | 958,076 | 23,308 | 115,252 | 13,200 | 0 |
+| 32 | 198,396 | 1,951,866 | 960,286 | 22,516 | 116,242 | 13,200 | 0 |
+| 33 | 197,762 | 1,949,500 | 959,910 | 22,707 | 115,970 | 13,200 | 0 |
 
-Total: 9,743,884 steps of the typed and slot APIs and 39,600 C ABI steps,
-0 differ. No case was cut short by a real deadline miss in these runs.
+Total: 9,738,879 steps of the typed and slot APIs and 39,600 C ABI steps,
+0 differ. No case was cut short by a real deadline miss in these runs. (On
+`e8bc2d9`, before D101, the same seeds gave 9,743,884 and 39,600 steps,
+0 differ.)
 
 Planted bugs (each applied alone, the parity tests run, the bug reverted):
 13 in the checker and 6 in the session layer. 16 make a parity test fail.
@@ -143,10 +146,12 @@ by the fast path and then match the engine step for step.
 
 | Seed | Refused by both, same message | Run on the engine | Taken by the fast path | Steps compared | Differ |
 |---|---:|---:|---:|---:|---:|
-| 2 | 33,536 | 22,594 | 9,873 | 1,199,240 | 0 |
-| 3 | 33,524 | 22,659 | 9,820 | 1,203,240 | 0 |
+| 2 | 33,597 | 22,570 | 9,836 | 1,199,334 | 0 |
+| 3 | 33,463 | 22,693 | 9,847 | 1,203,281 | 0 |
 
-Total 132,006 programs, 2,402,480 steps, 0 differ. Programs the fast path
+Total 132,006 programs, 2,402,615 steps, 0 differ (on `86e44b4` plus this
+change; the split between the three outcomes moves a little with D101,
+because a mutant's NaN readings now hold on both paths). Programs the fast path
 does not take open on the engine's worker thread, so these runs also cover
 the worker fallback. `ffi::fast_path_parity::worker_fallback_and_error_paths`
 checks that path on its own: a program one comment away from a policy opens
@@ -166,29 +171,41 @@ To see what contention does, run the parity tests next to 8 busy loops on a
 4-core machine:
 
 ```
-for i in $(seq 8); do timeout 150 sh -c 'while :; do :; done' & done
+for i in $(seq 8); do timeout 260 sh -c 'while :; do :; done' & done
+sleep 20
 FASTPOLICY_CASES=2000 FASTPOLICY_POLICIES=300 FASTPOLICY_SEED=41 \
   cargo test --release --lib -- fastpolicy_parity --nocapture --test-threads 1
+# and again with FASTPOLICY_TRIES=1 to count misses per path
 ```
 
 A real (not forced) deadline miss changes what one path does in that round,
 so it is a timing difference, not a rule difference. The test tells the two
 apart: when any path misses a deadline that was not forced, the case is run
-again with the same inputs, up to 5 times, and only then counted as "stopped
-by a real deadline miss" and not compared further. A rule difference is any
-difference in a case where no path missed a deadline it was not told to miss.
+again with the same inputs, up to `FASTPOLICY_TRIES` times (default 5), and
+only then counted as "stopped by a real deadline miss" and not compared
+further. A rule difference is any difference in a case where no path missed
+a deadline it was not told to miss.
 
-Seed 41 under 8 busy loops (load average 8.5): 3,244,165 steps compared,
-0 rule differences. 1,071 cases were stopped by a real miss after 5 tries.
-Who missed: the engine inline 981 times, the slot API 47, the fast path inline
-41, the engine in worker mode 2.
+Two runs, both seed 41 on `86e44b4` plus this change, 8 busy loops on
+4 cores, load average 8.8 to 8.9 while the tests ran (sampled every 25 s):
+
+- Default, 5 tries: 3,249,722 steps compared, 0 rule differences, and no
+  case missed on all 5 tries.
+- `FASTPOLICY_TRIES=1`, which stops a case at its first real miss and so
+  shows how often each path misses: 996 cases stopped. The engine inline
+  missed in 916 of them, the fast path inline in 40 and the slot API in 40;
+  neither worker mode missed. 3,216,026 steps compared outside those cases,
+  0 rule differences. With one try, `parity_long_sessions` fails its own
+  timing guard ("3 of 5 cases stopped by a real deadline miss; rerun on a
+  quieter machine"); that guard stops a run that compared too little, and
+  no step differed.
 
 What this means in practice: the rules are the same, but the fast path
 finishes long before 2 ms, so on a busy machine it misses the reflex deadline
 far less often than the engine. It therefore drops fewer rounds under D86 and
 reaches the 10-late-in-a-row trap less often. When it does miss, it does
 exactly what the engine does on a miss. The default-size debug tests also
-passed under the same 8 busy loops (13 tests, 0 cases stopped).
+passed under 8 busy loops (13 tests, 0 cases stopped; on `e8bc2d9`).
 
 ## 6. What these numbers do not cover
 
@@ -196,9 +213,15 @@ passed under the same 8 busy loops (13 tests, 0 cases stopped).
   Missing on every entry point, the raw Rust `Session` included. The fast
   path uses the engine's own rule (`is_sensor_reading`), and the parity
   tests feed the raw `Session` the unfiltered map, so any difference there
-  fails them. The runs in sections 3 to 5 above were made before D101, on
-  `e8bc2d9`; the runs after the rebase onto D101 are listed in the pull
-  request.
+  fails them. The parity, fallback and contention runs in sections 3 to 5
+  were made on `86e44b4` (D101) plus this change; the latency tables in
+  sections 1 and 2 on `e8bc2d9`. A re-run on `86e44b4` plus this change,
+  with other work on the machine (load average 2.6 to 6.8), gave in its
+  first, quietest rep (6 joints, p50): slot API 149 ns, typed API 4.5 µs
+  inline and 4.7 µs worker, engine 10.8 µs inline and 58.3 µs worker; its
+  later reps ran up to about 40% slower on every arm. Through the C ABI
+  from Python, main `86e44b4` gave 58.1 and 56.5 µs and this change 6.5 and
+  9.3 µs, with the same replies hash `2cb2754a5fd89eed` on all four runs.
 - Only the policy programs that `hun-interp policy compile` writes take the
   fast path. Every other program still runs on the engine at its old speed.
   That includes a compiled policy whose line endings were changed to CRLF,
