@@ -1,0 +1,23 @@
+hun 0
+robot t03 {
+  joints: x: m, z: m, gripper: m
+  sensors: part_seen: dimensionless
+  limits: x: 0.0m..0.6m, z: 0.0m..0.15m, gripper: 0.0m..0.03m
+  ratelimits: x: 0.03m, z: 0.01m
+  hold: zero
+  reflex enforce() -> dimensionless {
+    deadline 0.002s
+    if present(proposal_x) { set x = guard(unwrap_untrusted(proposal_x), x) }
+    if present(sense part_seen) { if present(proposal_z) { set z = guard(unwrap_untrusted(proposal_z), z) } }
+    if present(sense part_seen) { if present(proposal_gripper) { set gripper = guard(unwrap_untrusted(proposal_gripper), gripper) } }
+    return 0.0
+  }
+  think accept() -> dimensionless {
+    deadline 0.1s
+    propose x = ai("x")
+    propose z = ai("z")
+    propose gripper = ai("gripper")
+    return 0.0
+  }
+  main { print(0) }
+}

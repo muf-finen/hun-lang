@@ -1,0 +1,23 @@
+hun 0
+robot t13 {
+  joints: base: rad, shoulder: rad, elbow: rad
+  sensors: joystick: deg
+  limits: base: -2.5rad..2.5rad, shoulder: -1.2rad..1.6rad, elbow: -2.0rad..2.0rad
+  ratelimits: base: 0.06rad
+  hold: zero
+  reflex enforce() -> dimensionless {
+    deadline 0.002s
+    if present(proposal_base) { set base = guard(unwrap_untrusted(proposal_base), base) }
+    if present(sense joystick) { if present(proposal_shoulder) { set shoulder = guard(unwrap_untrusted(proposal_shoulder), shoulder) } }
+    if present(proposal_elbow) { set elbow = guard(unwrap_untrusted(proposal_elbow), elbow) }
+    return 0.0
+  }
+  think accept() -> dimensionless {
+    deadline 0.1s
+    propose base = ai("base")
+    propose shoulder = ai("shoulder")
+    propose elbow = ai("elbow")
+    return 0.0
+  }
+  main { print(0) }
+}

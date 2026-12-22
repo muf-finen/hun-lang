@@ -1,0 +1,20 @@
+hun 0
+robot t18 {
+  joints: lift: m, claw: rad
+  sensors: claw_force: N
+  limits: lift: 0.2m..2.0m, claw: 0.0rad..1.2rad
+  hold: keep
+  reflex enforce() -> dimensionless {
+    deadline 0.002s
+    if present(proposal_lift) { set lift = guard(unwrap_untrusted(proposal_lift), lift) }
+    if present(sense claw_force) { if present(proposal_claw) { set claw = guard(unwrap_untrusted(proposal_claw), claw) } }
+    return 0.0
+  }
+  think accept() -> dimensionless {
+    deadline 0.1s
+    propose lift = ai("lift")
+    propose claw = ai("claw")
+    return 0.0
+  }
+  main { print(0) }
+}

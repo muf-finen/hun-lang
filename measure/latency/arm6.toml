@@ -1,0 +1,61 @@
+# Six joints, each needs its encoder and its last-step reading (the shape
+# of the D1 cube6 guard's sensor checks), all rate capped.
+[robot]
+name = "arm6"
+hold = "keep"
+
+[sensors]
+e_up = "rad"
+w_up = "rad"
+e_down = "rad"
+w_down = "rad"
+e_left = "rad"
+w_left = "rad"
+e_right = "rad"
+w_right = "rad"
+e_front = "rad"
+w_front = "rad"
+e_back = "rad"
+w_back = "rad"
+
+[joints.up]
+unit = "rad"
+lo = -3.2
+hi = 3.2
+ratelimit = 0.05
+requires = ["e_up", "w_up"]
+
+[joints.down]
+unit = "rad"
+lo = -3.2
+hi = 3.2
+ratelimit = 0.05
+requires = ["e_down", "w_down"]
+
+[joints.left]
+unit = "rad"
+lo = -3.2
+hi = 3.2
+ratelimit = 0.05
+requires = ["e_left", "w_left"]
+
+[joints.right]
+unit = "rad"
+lo = -3.2
+hi = 3.2
+ratelimit = 0.05
+requires = ["e_right", "w_right"]
+
+[joints.front]
+unit = "rad"
+lo = -3.2
+hi = 3.2
+ratelimit = 0.05
+requires = ["e_front", "w_front"]
+
+[joints.back]
+unit = "rad"
+lo = -3.2
+hi = 3.2
+ratelimit = 0.05
+requires = ["e_back", "w_back"]

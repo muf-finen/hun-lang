@@ -1,0 +1,21 @@
+hun 0
+robot t09 {
+  joints: left: rad, right: rad
+  sensors: front_range: m
+  limits: left: -1000.0rad..1000.0rad, right: -1000.0rad..1000.0rad
+  ratelimits: left: 0.5rad, right: 0.5rad
+  hold: zero
+  reflex enforce() -> dimensionless {
+    deadline 0.002s
+    if present(sense front_range) { if present(proposal_left) { set left = guard(unwrap_untrusted(proposal_left), left) } }
+    if present(sense front_range) { if present(proposal_right) { set right = guard(unwrap_untrusted(proposal_right), right) } }
+    return 0.0
+  }
+  think accept() -> dimensionless {
+    deadline 0.1s
+    propose left = ai("left")
+    propose right = ai("right")
+    return 0.0
+  }
+  main { print(0) }
+}

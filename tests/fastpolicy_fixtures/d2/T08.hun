@@ -1,0 +1,20 @@
+hun 0
+robot t08 {
+  joints: x: m, pen_z: m
+  sensors: paper_gap: mm, draw: dimensionless
+  limits: x: 0.0m..0.3m, pen_z: 0.0m..0.02m
+  hold: keep
+  reflex enforce() -> dimensionless {
+    deadline 0.002s
+    if present(proposal_x) { set x = guard(unwrap_untrusted(proposal_x), x) }
+    if present(sense paper_gap) { if present(sense draw) { if present(proposal_pen_z) { set pen_z = guard(unwrap_untrusted(proposal_pen_z), pen_z) } } }
+    return 0.0
+  }
+  think accept() -> dimensionless {
+    deadline 0.1s
+    propose x = ai("x")
+    propose pen_z = ai("pen_z")
+    return 0.0
+  }
+  main { print(0) }
+}

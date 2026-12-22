@@ -1,0 +1,21 @@
+hun 0
+robot p02 {
+  joints: slide: m, tilt: rad
+  sensors: base_tilt: rad
+  limits: slide: 0.0m..0.5m, tilt: -0.5rad..0.5rad
+  ratelimits: slide: 0.02m
+  hold: zero
+  reflex enforce() -> dimensionless {
+    deadline 0.002s
+    if present(proposal_slide) { set slide = guard(unwrap_untrusted(proposal_slide), slide) }
+    if present(sense base_tilt) { if present(proposal_tilt) { set tilt = guard(unwrap_untrusted(proposal_tilt), tilt) } }
+    return 0.0
+  }
+  think accept() -> dimensionless {
+    deadline 0.1s
+    propose slide = ai("slide")
+    propose tilt = ai("tilt")
+    return 0.0
+  }
+  main { print(0) }
+}

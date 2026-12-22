@@ -526,22 +526,27 @@ pub extern "C" fn hun_session_step(
             Ok(s) => s,
             Err(_) => return trap_json("session stopped after an internal panic"),
         };
-        // D85: a name the program does not declare is reported.
-        let (joints, sensor_names) = sess.input_names();
-        let unknown = unknown_inputs(&ai, &sensors, joints, sensor_names);
-        let (out, events) = sess.step_with_events(&ai, &sensor_view(&sensors));
-        // D71: the same per-joint report as `SafetyController::step`.
-        let verdict = crate::safety::verdict_of(&out.outcome);
-        let reports = crate::safety::joint_reports(out.joint_order.iter().map(String::as_str), &events, verdict, out.trap.as_deref());
-        let json = outcome_to_json(&out, Some(&reports), &unknown);
-        // D75: the release is when the reply goes back to the host.
-        sess.mark_delivered();
-        json
+        session_step_json(&mut sess, &ai, &sensors)
     }));
     match result {
         Ok(json) => to_cstring(json),
         Err(_) => to_cstring(trap_json("internal panic caught at session boundary")),
     }
+}
+
+/// One session step's JSON reply, from the kv maps as read.
+fn session_step_json(sess: &mut crate::Session, ai: &HashMap<String, f64>, sensors: &HashMap<String, f64>) -> String {
+    // D85: a name the program does not declare is reported.
+    let (joints, sensor_names) = sess.input_names();
+    let unknown = unknown_inputs(ai, sensors, joints, sensor_names);
+    let (out, events) = sess.step_with_events(ai, &sensor_view(sensors));
+    // D71: the same per-joint report as `SafetyController::step`.
+    let verdict = crate::safety::verdict_of(&out.outcome);
+    let reports = crate::safety::joint_reports(out.joint_order.iter().map(String::as_str), &events, verdict, out.trap.as_deref());
+    let json = outcome_to_json(&out, Some(&reports), &unknown);
+    // D75: the release is when the reply goes back to the host.
+    sess.mark_delivered();
+    json
 }
 
 /// Closes a session.
@@ -789,5 +794,223 @@ mod panic_outcome_tests {
             assert!(json.contains("\"motors_exact\":{}"), "no motor may be reported: {json}");
         }
         hun_session_close(h);
+    }
+}
+
+/// D100: the C ABI session reply is the same JSON, byte for byte, whether
+/// the session runs on the policy fast path or on the engine. Inputs go
+/// through the same kv reading as `hun_session_step`, so this covers what
+/// the C ABI adds: non-finite readings dropped (D76), the legacy
+/// `ai:<joint>` proposal channel in the sensor string (D17), and names the
+/// program does not declare (D85). The raw Rust `Session::step` is compared
+/// too, fed the unfiltered map: since D101 both paths drop a NaN or
+/// infinite reading themselves.
+#[cfg(test)]
+mod fast_path_parity {
+    use super::*;
+
+    struct Rng(u64);
+    impl Rng {
+        fn f(&mut self) -> f64 {
+            let mut x = self.0;
+            x ^= x >> 12;
+            x ^= x << 25;
+            x ^= x >> 27;
+            self.0 = x;
+            (x.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 11) as f64 / (1u64 << 53) as f64
+        }
+        fn pick<T: Copy>(&mut self, v: &[T]) -> T {
+            v[((self.f() * v.len() as f64) as usize).min(v.len() - 1)]
+        }
+    }
+
+    fn fixtures() -> Vec<(String, String, HashMap<String, f64>)> {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fastpolicy_fixtures/d2");
+        let mut ids: Vec<String> = std::fs::read_dir(&dir)
+            .unwrap()
+            .filter_map(|e| e.ok()?.file_name().into_string().ok()?.strip_suffix(".hun").map(str::to_string))
+            .collect();
+        ids.sort();
+        ids.into_iter()
+            .map(|id| {
+                let src = std::fs::read_to_string(dir.join(format!("{id}.hun"))).unwrap();
+                let seeds = std::fs::read_to_string(dir.join(format!("{id}.seeds")))
+                    .unwrap()
+                    .lines()
+                    .map(|l| {
+                        let (j, v) = l.split_once('=').unwrap();
+                        (j.to_string(), v.parse::<f64>().unwrap())
+                    })
+                    .collect();
+                (id, src, seeds)
+            })
+            .collect()
+    }
+
+    fn value(rng: &mut Rng, lo: f64, hi: f64, pos: Option<f64>) -> f64 {
+        let span = hi - lo;
+        let p = pos.unwrap_or((lo + hi) / 2.0);
+        rng.pick(&[lo, hi, (lo + hi) / 2.0, hi + span, lo.next_down(), hi.next_up(), f64::NAN, f64::INFINITY, -0.0, p, p + span * 0.01, p - span * 0.2, 5e-324])
+    }
+
+    #[test]
+    fn c_abi_json_and_raw_session_match_the_engine() {
+        let mut rng = Rng(0x9e37_79b9_7f4a_7c15);
+        let mut compared = 0u64;
+        for (id, src, seeds) in fixtures() {
+            let (Some(mut fast), None) = crate::Session::open(&src, &seeds, &HashMap::new()) else { panic!("{id}: fast open") };
+            let (Some(mut reference), None) = crate::Session::open_reference(&src, &seeds, &HashMap::new()) else { panic!("{id}: open") };
+            let (Some(mut fast_raw), None) = crate::Session::open(&src, &seeds, &HashMap::new()) else { panic!("{id}: fast open") };
+            let (Some(mut ref_raw), None) = crate::Session::open_reference(&src, &seeds, &HashMap::new()) else { panic!("{id}: open") };
+            assert!(fast.uses_fast_path() && !reference.uses_fast_path(), "{id}");
+            let core = crate::safety::SafetyCore::load(&src).unwrap();
+            let joints: Vec<(String, f64, f64)> = core.joints().iter().map(|j| (j.name.clone(), j.limits.0, j.limits.1)).collect();
+            let sensors: Vec<String> = core.sensors().iter().map(|s| s.name.clone()).collect();
+            for round in 0..600 {
+                let pos = reference.motors();
+                let mut ai = HashMap::new();
+                let mut sens = HashMap::new();
+                for (j, lo, hi) in &joints {
+                    let r = rng.f();
+                    if r < 0.6 {
+                        ai.insert(j.clone(), value(&mut rng, *lo, *hi, pos.get(j).copied()));
+                    } else if r < 0.75 {
+                        // D17: the legacy proposal channel in the sensor string
+                        sens.insert(format!("ai:{j}"), value(&mut rng, *lo, *hi, pos.get(j).copied()));
+                    }
+                }
+                for s in &sensors {
+                    let r = rng.f();
+                    if r < 0.75 {
+                        sens.insert(s.clone(), rng.pick(&[0.0, 1.0, -1.0, 5.0, f64::NAN, f64::INFINITY]));
+                    }
+                }
+                if rng.f() < 0.05 {
+                    ai.insert("no_such_joint".into(), 1.0);
+                    sens.insert("no_such_sensor".into(), 1.0);
+                }
+                let want = session_step_json(&mut reference, &ai, &sens);
+                let got = session_step_json(&mut fast, &ai, &sens);
+                assert_eq!(got, want, "{id} round {round}: C ABI JSON differs\nai {ai:?}\nsensors {sens:?}");
+                // The raw Rust API gets the map unfiltered; since D101 it applies
+                // the same rule inside (a NaN or infinite reading is Missing).
+                let want_raw = ref_raw.step_with_events(&ai, &sens);
+                let got_raw = fast_raw.step_with_events(&ai, &sens);
+                assert_eq!(got_raw, want_raw, "{id} round {round}: Session::step differs\nai {ai:?}\nsensors {sens:?}");
+                assert_eq!(fast_raw.motors(), ref_raw.motors(), "{id} round {round}: Session::motors differs");
+                compared += 1;
+            }
+        }
+        eprintln!("c_abi_json_and_raw_session_match_the_engine: {compared} steps, 0 differ");
+    }
+
+    /// A panic inside a fast step fails closed like the engine's (D70): a
+    /// trap, no motor, the same locked trap on every later step.
+    #[test]
+    fn fast_step_panic_fails_closed_like_the_engine() {
+        let (_, src, seeds) = fixtures().into_iter().next().unwrap();
+        crate::run_inline_session(&src, &seeds, true, |mut s| {
+            let crate::InlineSession::Fast(f) = &mut s else { panic!("not on the fast path") };
+            let mut sensors = HashMap::new();
+            sensors.insert("finger_force".to_string(), 1.0);
+            assert_eq!(f.step(&HashMap::new(), &sensors, false).0.outcome, "ok");
+            assert!(!f.motors().is_empty());
+            f.panic_next_step = true;
+            let (out, events) = f.step(&HashMap::new(), &sensors, false);
+            assert_eq!(out.outcome, "trap");
+            assert_eq!(out.trap.as_deref(), Some("internal panic in a session step"));
+            assert!(events.values().all(|e| matches!(e, crate::checker::JointEvent::Held(r) if r == "internal panic in a session step")));
+            assert!(f.motors().is_empty(), "no motor may be commanded after a panic");
+            let (again, _) = f.step(&HashMap::new(), &sensors, false);
+            assert_eq!(again, out);
+        })
+        .expect("opens");
+    }
+
+    /// The worker-thread layer. A program the fast path does not take
+    /// opens on the engine's worker thread, through `Session` and through
+    /// the typed API, and answers exactly as the reference engine does
+    /// through every method, then closes (and stops its thread when only
+    /// dropped). A panic inside a fast `Session` step fails closed through
+    /// the C ABI reply and `step_with_motors` as it does inline (D70).
+    #[test]
+    fn worker_fallback_and_error_paths() {
+        let (id, src, seeds) = fixtures().into_iter().next().unwrap();
+        let core = crate::safety::SafetyCore::load(&src).unwrap();
+        let joints: Vec<(String, f64, f64)> = core.joints().iter().map(|j| (j.name.clone(), j.limits.0, j.limits.1)).collect();
+        let sensors: Vec<String> = core.sensors().iter().map(|s| s.name.clone()).collect();
+        let mut rng = Rng(0x2545_f491_4f6c_dd1d);
+        let inputs = |rng: &mut Rng, pos: &HashMap<String, f64>| {
+            let mut ai = HashMap::new();
+            let mut sens = HashMap::new();
+            for (j, lo, hi) in &joints {
+                if rng.f() < 0.7 {
+                    ai.insert(j.clone(), value(rng, *lo, *hi, pos.get(j).copied()));
+                }
+            }
+            for s in &sensors {
+                if rng.f() < 0.8 {
+                    sens.insert(s.clone(), rng.pick(&[0.0, 1.0, f64::NAN]));
+                }
+            }
+            (ai, sens)
+        };
+
+        // 1. Fallback: one comment line and the fast path does not take it.
+        let fallback = src.replacen("main {", "// not the text policy compile writes\nmain {", 1);
+        assert_ne!(fallback, src, "{id}");
+        assert!(crate::fastpolicy::FastPolicy::recognize(&fallback).is_none());
+        let (Some(mut fb), None) = crate::Session::open(&fallback, &seeds, &HashMap::new()) else { panic!("{id}: fallback open") };
+        let (Some(mut rf), None) = crate::Session::open_reference(&fallback, &seeds, &HashMap::new()) else { panic!("{id}: reference open") };
+        assert!(!fb.uses_fast_path(), "{id}: a program the fast path does not take must run on the engine");
+        assert!(matches!(fb.backend, crate::SessionBackend::Worker { .. }), "{id}: the fallback runs on the worker thread");
+        for round in 0..300 {
+            let (ai, sens) = inputs(&mut rng, &rf.motors());
+            assert_eq!(session_step_json(&mut fb, &ai, &sens), session_step_json(&mut rf, &ai, &sens), "{id} round {round}: fallback C ABI reply");
+            assert_eq!(fb.step_with_motors(&ai, &sens), rf.step_with_motors(&ai, &sens), "{id} round {round}: fallback step_with_motors");
+            assert_eq!(fb.motors(), rf.motors(), "{id} round {round}: fallback motors");
+        }
+        fb.close();
+        rf.close();
+        let (Some(dropped), None) = crate::Session::open(&fallback, &seeds, &HashMap::new()) else { panic!("{id}: open") };
+        drop(dropped); // Drop stops and joins the worker thread
+
+        // The typed API falls back the same way.
+        let fb_core = crate::safety::SafetyCore::load(&fallback).unwrap();
+        assert!(!fb_core.uses_fast_path() && core.uses_fast_path(), "{id}");
+        let seed_pairs: Vec<(&str, f64)> = seeds.iter().map(|(k, v)| (k.as_str(), *v)).collect();
+        let mut typed = fb_core.open(&seed_pairs).unwrap();
+        let mut reference = fb_core.reference_engine().open(&seed_pairs).unwrap();
+        assert!(!typed.uses_fast_path());
+        for round in 0..100 {
+            let (ai, sens) = inputs(&mut rng, &HashMap::new());
+            let mut input = crate::safety::StepInput::new();
+            for (j, v) in &ai {
+                input = input.propose(j, *v);
+            }
+            for (s, v) in &sens {
+                input = input.sense(s, *v);
+            }
+            assert_eq!(typed.step(&input), reference.step(&input), "{id} round {round}: typed fallback");
+        }
+        typed.close();
+        reference.close();
+
+        // 2. A panic in a fast Session step (no thread) fails closed.
+        let (Some(mut fs), None) = crate::Session::open(&src, &seeds, &HashMap::new()) else { panic!("{id}: open") };
+        assert!(fs.uses_fast_path());
+        let (ai, sens) = inputs(&mut rng, &HashMap::new());
+        let _ = session_step_json(&mut fs, &ai, &sens);
+        match &mut fs.backend {
+            crate::SessionBackend::Fast(f) => f.panic_next_step = true,
+            crate::SessionBackend::Worker { .. } => panic!("{id}: not on the fast path"),
+        }
+        let reply = session_step_json(&mut fs, &ai, &sens);
+        assert!(reply.contains("\"outcome\":\"trap\"") && reply.contains("internal panic in a session step"), "{id}: {reply}");
+        assert!(fs.motors().is_empty(), "{id}: no motor may be commanded after a panic");
+        assert_eq!(session_step_json(&mut fs, &ai, &sens), reply, "{id}: the trap stays locked");
+        let (out, motors, _) = fs.step_with_motors(&ai, &sens);
+        assert_eq!(out.trap.as_deref(), Some("internal panic in a session step"));
+        assert!(motors.is_empty());
     }
 }

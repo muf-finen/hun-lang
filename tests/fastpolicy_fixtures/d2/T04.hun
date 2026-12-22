@@ -1,0 +1,21 @@
+hun 0
+robot t04 {
+  joints: mast: m, pan: rad
+  sensors: ceiling_range: mm
+  limits: mast: 0.3m..1.5m, pan: -3.0rad..3.0rad
+  ratelimits: mast: 0.05m
+  hold: keep
+  reflex enforce() -> dimensionless {
+    deadline 0.002s
+    if present(sense ceiling_range) { if present(proposal_mast) { set mast = guard(unwrap_untrusted(proposal_mast), mast) } }
+    if present(proposal_pan) { set pan = guard(unwrap_untrusted(proposal_pan), pan) }
+    return 0.0
+  }
+  think accept() -> dimensionless {
+    deadline 0.1s
+    propose mast = ai("mast")
+    propose pan = ai("pan")
+    return 0.0
+  }
+  main { print(0) }
+}

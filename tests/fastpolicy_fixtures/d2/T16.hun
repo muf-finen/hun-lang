@@ -1,0 +1,21 @@
+hun 0
+robot t16 {
+  joints: x: m, bed_z: m
+  sensors: nozzle_gap: mm
+  limits: x: 0.0m..0.25m, bed_z: 0.0m..0.2m
+  ratelimits: bed_z: 0.002m
+  hold: keep
+  reflex enforce() -> dimensionless {
+    deadline 0.002s
+    if present(proposal_x) { set x = guard(unwrap_untrusted(proposal_x), x) }
+    if present(sense nozzle_gap) { if present(proposal_bed_z) { set bed_z = guard(unwrap_untrusted(proposal_bed_z), bed_z) } }
+    return 0.0
+  }
+  think accept() -> dimensionless {
+    deadline 0.1s
+    propose x = ai("x")
+    propose bed_z = ai("bed_z")
+    return 0.0
+  }
+  main { print(0) }
+}

@@ -1,0 +1,20 @@
+hun 0
+robot t19 {
+  joints: hook: rad, slide: m
+  sensors: door_gap: m
+  limits: hook: -1.0rad..1.0rad, slide: -0.2m..0.2m
+  hold: zero
+  reflex enforce() -> dimensionless {
+    deadline 0.002s
+    if present(proposal_hook) { set hook = guard(unwrap_untrusted(proposal_hook), hook) }
+    if present(sense door_gap) { if present(proposal_slide) { set slide = guard(unwrap_untrusted(proposal_slide), slide) } }
+    return 0.0
+  }
+  think accept() -> dimensionless {
+    deadline 0.1s
+    propose hook = ai("hook")
+    propose slide = ai("slide")
+    return 0.0
+  }
+  main { print(0) }
+}

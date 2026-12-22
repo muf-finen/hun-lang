@@ -1,0 +1,20 @@
+hun 0
+robot t12 {
+  joints: pan: rad, tilt: rad
+  sensors: sonar_range: m
+  limits: pan: -1.0rad..1.0rad, tilt: -0.5rad..0.5rad
+  hold: keep
+  reflex enforce() -> dimensionless {
+    deadline 0.002s
+    if present(sense sonar_range) { if present(proposal_pan) { set pan = guard(unwrap_untrusted(proposal_pan), pan) } }
+    if present(proposal_tilt) { set tilt = guard(unwrap_untrusted(proposal_tilt), tilt) }
+    return 0.0
+  }
+  think accept() -> dimensionless {
+    deadline 0.1s
+    propose pan = ai("pan")
+    propose tilt = ai("tilt")
+    return 0.0
+  }
+  main { print(0) }
+}

@@ -1,0 +1,20 @@
+hun 0
+robot t02 {
+  joints: lift: m, deck_level: rad
+  sensors: deck_tilt: deg, load: N
+  limits: lift: 0.0m..1.2m, deck_level: -0.2rad..0.2rad
+  hold: keep
+  reflex enforce() -> dimensionless {
+    deadline 0.002s
+    if present(sense load) { if present(proposal_lift) { set lift = guard(unwrap_untrusted(proposal_lift), lift) } }
+    if present(sense deck_tilt) { if present(proposal_deck_level) { set deck_level = guard(unwrap_untrusted(proposal_deck_level), deck_level) } }
+    return 0.0
+  }
+  think accept() -> dimensionless {
+    deadline 0.1s
+    propose lift = ai("lift")
+    propose deck_level = ai("deck_level")
+    return 0.0
+  }
+  main { print(0) }
+}
