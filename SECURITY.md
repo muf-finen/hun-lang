@@ -21,7 +21,10 @@ than any crash.
 - AI/`Untrusted` values usable in arithmetic or motor commands directly.
 - Out-of-range or non-finite values accepted by `guard()` silently, or
   clipped without a counted reject.
-- `trap` that cuts motor output to zero instead of HOLD when `hold: keep`.
+- Under `hold: keep`, a `trap` that cuts a position joint's output to zero
+  instead of HOLD. In a `Session`, a speed joint (a unit with `/s`) that has a
+  value and is not set to 0 by a trap, or by a round that releases no command
+  for it (D103, from the next release).
 - Missing-sensor values usable outside `present(...)`.
 - A crash, memory error or undefined behaviour through the C ABI
   (`include/hun.h`), or a command that the ROS 2 bridge passes on without

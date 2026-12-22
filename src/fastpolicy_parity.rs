@@ -279,6 +279,10 @@ fn note_coverage(r: &crate::safety::StepReport) {
         add(format!("reject: {kind}"));
     }
     for h in &r.hold_evidence {
+        if h.starts_with("HOLD(speed)") {
+            add("speed joint set to 0".into());
+            continue;
+        }
         let policy = if h.starts_with("HOLD(zero)") { "zero" } else { "keep" };
         let kind = if h.contains("(reflex overrun; set to 0") { "reflex overrun, a speed joint set to 0" }
             else if h.contains("(reflex overrun)") { "reflex overrun" }
@@ -556,6 +560,38 @@ fn parity_late_rounds_and_traps() {
         used += 1;
     }
     eprintln!("parity_late_rounds_and_traps: {steps} steps, 0 differ");
+}
+
+/// D103: speed joints whose cap lets them reach 0 in one step from either
+/// limit, next to capped positions, with late rounds and traps.
+#[test]
+fn parity_capped_speed_joints() {
+    let cases = env_num("FASTPOLICY_CASES", 200);
+    let mut rng = Rng(env_num("FASTPOLICY_SEED", 1) * 49979687 + 7);
+    let mut steps = 0;
+    for n in 0..20 {
+        let hold = if n % 2 == 0 { "keep" } else { "zero" };
+        let sensors: Vec<(String, &str)> = (0..rng.below(3)).map(|i| (format!("s{i}"), "N")).collect();
+        let mut joints = Vec::new();
+        for i in 0..(2 + rng.below(4)) {
+            let (lo, hi) = (-2.0 * rng.f(), 0.1 + 2.0 * rng.f());
+            // Joint 0 is always a capped speed.
+            let unit = if i == 0 { "rad/s" } else { rng.pick(&["rad/s", "m/s", "rad", "m"]) };
+            let cap = if unit.ends_with("/s") { hi.max(-lo) * rng.pick(&[1.0, 1.2, 3.0]) } else { 0.25 };
+            let cap = (i == 0 || rng.f() < 0.7).then_some(cap);
+            let requires = sensors.iter().filter(|_| rng.f() < 0.4).map(|(s, _)| s.clone()).collect();
+            joints.push(GenJoint { name: format!("v{i}"), unit, lo, hi, cap, requires });
+        }
+        let src = write_policy(&format!("capped{n}"), hold, &sensors, &joints);
+        let seeds: Vec<(String, f64)> = joints.iter().filter(|j| j.cap.is_some() || rng.f() < 0.7).map(|j| (j.name.clone(), seed_end(j, n))).collect();
+        steps += parity_with(&src, &seeds, cases / 2, 30, &mut rng, &format!("capped speeds {n}\n{src}"), 0.2, false);
+    }
+    eprintln!("parity_capped_speed_joints: {steps} steps, 0 differ");
+}
+
+/// A seed at one end of the joint's limits.
+fn seed_end(j: &GenJoint, n: usize) -> f64 {
+    if n % 4 < 2 { j.lo } else { j.hi }
 }
 
 /// Worker mode: the fast path and the engine behind `SafetyCore::open`

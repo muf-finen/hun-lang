@@ -15,7 +15,7 @@ mod sha256;
 mod toml;
 mod urdf;
 
-use hun_interp::checker::hold_zero_violation;
+use hun_interp::checker::{hold_zero_violation, speed_stop_violation};
 use std::fmt;
 use std::path::Path;
 use toml::{Entry, Table, Value};
@@ -356,6 +356,10 @@ fn joint(e: &Entry, sensors: &[(String, String)], hold: &str) -> Result<Joint, P
         if let Some(message) = hold_zero_violation(name, lo, hi, &unit, ratelimit.is_some()) {
             return Err(error(e.line, message));
         }
+    }
+    // D103: whatever `hold` is, as the program runs in sessions.
+    if let Some(message) = speed_stop_violation(name, lo, hi, &unit, ratelimit.map(|(_, rate)| rate)) {
+        return Err(error(e.line, message));
     }
 
     let mut requires: Vec<String> = Vec::new();

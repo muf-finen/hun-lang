@@ -47,7 +47,7 @@ Yellow is a value nobody has checked. Blue is a value that passed `guard()`. Red
 | **Model output drives an actuator** | AI values follow `propose → present → unwrap_untrusted → guard → set`. They stay bound to the joint they were proposed for, through arithmetic, functions and control flow | Compile time |
 | **A planner blocks or moves motors** | `think`, the slow planner, may only propose. It can never set a motor, directly or through a `fn`. Motors are set by `reflex` (deadline-bound, no `ai()`, only bounded loops), by `main` and by the `fn`s they call | Compile time |
 | **A missing reading becomes `0.0`** | Sensors and proposals are `Value \| Missing` and can be used only inside `present(...)`. No answer means `Missing`, never an invented zero | Compile time |
-| **Stopping drops the load** | On a reject or a trap the robot holds. `hold: keep`, the default, keeps the last guarded pose. `hold: zero` is opt-in per robot | On failure |
+| **Stopping drops the load** | On a reject or a trap the robot holds. `hold: keep`, the default, keeps the last guarded position. `hold: zero` is opt-in per robot. A speed joint (`rad/s`, `m/s`) is not kept: in a session, once it has a value, it is commanded 0 in every round that releases no command for it (limits: SAFETY_CONTRACT N17), so the host must send its speed every round (D103, next release) | On failure |
 
 A second command to the same joint in one round is recorded as `MULTI_SET` and the last one wins. It is rejected when an AI value and a plain value cross.
 
@@ -146,7 +146,7 @@ HUN has its own lexer, parser, unit and provenance checker, effect gate and inte
 | An AI value drives only the joint it was proposed for, once (S4 to S6) | That a sensor reading is true. A frozen sensor passes (N5) |
 | `think` cannot move a motor (S7) | A sandbox. Host code in the same process is trusted (N3) |
 | A missing reading is never treated as a value (S8) | Speed limits per second. `ratelimits` caps travel per round, so the host's loop rate matters unless the robot declares `min_period:` (N9) |
-| A reject or a trap holds the robot (S12) | A watchdog. If the host stops stepping, HUN does nothing, so keep a command timeout in the driver (N4) |
+| A reject or a trap holds the robot; a speed joint with a value is commanded 0 instead (S12, D103; exceptions: N17) | A watchdog. If the host stops stepping, HUN does nothing, so keep a command timeout in the driver (N4) |
 | With keep-out zones, no released move brings the model of the arm within the tracking margin of a zone, along the whole move (S21) | That the real arm misses the obstacle: that needs the model to match the robot, the controller to follow the path, and the obstacles to stay put (N16) |
 
 Confirmed open gaps are in [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md).

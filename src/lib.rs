@@ -257,6 +257,22 @@ pub(crate) fn compile_gate(src: &str) -> Result<parser::Program, String> {
     Ok(prog)
 }
 
+/// The gate for a program that runs as a session: [`compile_gate`], then
+/// D103's refusal of a speed joint that could not be set to 0, for each
+/// joint in declaration order.
+pub(crate) fn session_gate(src: &str) -> Result<parser::Program, String> {
+    let prog = compile_gate(src)?;
+    let r = &prog.robot;
+    for (name, unit) in &r.joints {
+        let Some((_, lo, hi, _)) = r.limits.iter().find(|(j, ..)| j == name) else { continue };
+        let cap = r.ratelimits.iter().find(|(j, ..)| j == name).map(|(_, v, _)| *v);
+        if let Some(message) = checker::speed_stop_violation(name, *lo, *hi, unit, cap) {
+            return Err(message);
+        }
+    }
+    Ok(prog)
+}
+
 /// D85: the joint and sensor names of a program that passes the compile
 /// gate, read on the big-stack worker like the gate itself. `Err` is the
 /// compile error, which the caller reports on its usual path.
@@ -537,12 +553,18 @@ impl Session {
     ///
     /// D100: a policy program (the exact program `hun-interp policy
     /// compile` writes) runs on the fast path, with no worker thread.
+    ///
+    /// Speed joints (D103): a new session does not know that one is
+    /// moving, and with no value a silent round commands nothing for it.
+    /// Before opening, stop the drive, or seed every speed joint with its
+    /// actual speed (SPEC section 5).
     pub fn open(src: &str, seeds: &HashMap<String, f64>, sensors: &HashMap<String, f64>) -> (Option<Session>, Option<String>) {
         Session::open_with(src, seeds, sensors, true)
     }
 
     /// [`Session::open`] that always runs the engine, never the fast path:
-    /// the reference that the fast path is checked against (D100).
+    /// the reference that the fast path is checked against (D100). Seed
+    /// speed joints as for [`Session::open`] (D103).
     pub fn open_reference(src: &str, seeds: &HashMap<String, f64>, sensors: &HashMap<String, f64>) -> (Option<Session>, Option<String>) {
         Session::open_with(src, seeds, sensors, false)
     }
@@ -552,7 +574,7 @@ impl Session {
         // run_source, so opening is safe on a small host stack too.
         let src_owned = src.to_owned();
         let gated = on_big_stack(move || {
-            compile_gate(&src_owned).map(|prog| {
+            session_gate(&src_owned).map(|prog| {
                 let fast = if fast_path { fastpolicy::FastPolicy::from_program(&src_owned, &prog.robot) } else { None };
                 (prog, fast)
             })
@@ -864,7 +886,8 @@ impl<'p> SessionCore<'p> {
     /// Seed, run `main`, and start with empty per-step buffers.
     fn new(prog: &'p parser::Program, seeds: &HashMap<String, f64>, sensors0: HashMap<String, f64>) -> SessionCore<'p> {
         let mut interp = Interp::new(&prog.robot);
-        // D86: a session drops a late reflex round's commands.
+        // The session rules: a session drops a late reflex round's commands
+        // (D86) and sets a speed joint with no command to 0 (D103).
         interp.drop_late_reflex = true;
         // D101: the initial sensors follow the same rule.
         interp.sensors = finite_sensor_readings(&sensors0);
@@ -1106,7 +1129,7 @@ where
             .stack_size(64 * 1024 * 1024)
             .spawn_scoped(scope, move || {
                 ON_HUN_WORKER.with(|f| f.set(true));
-                let prog = compile_gate(src)?;
+                let prog = session_gate(src)?;
                 if let Some(e) = check_session_seeds(&prog.robot, seeds) {
                     return Err(e);
                 }
@@ -1364,6 +1387,22 @@ mod tests {
         let r = ctl.step(&StepInput::new());
         assert_eq!(outcome_of(&r, "shoulder"), JointOutcome::Unchanged);
         assert_eq!(outcome_of(&r, "elbow"), JointOutcome::Commanded { from_ai: false });
+    }
+
+    // D103: a speed `main` set lasts until the first round. When that round
+    // stops it, the first step reports the stop, not `main`'s command.
+    #[test]
+    fn a_speed_set_by_main_is_stopped_and_reported_held_by_the_first_round() {
+        use crate::safety::{JointOutcome, SafetyCore, StepInput};
+        let src = "hun 0\nrobot r {\n  joints: w: rad/s, p: rad\n  limits: w: -2.0rad/s..2.0rad/s, p: -1.0rad..1.0rad\n  hold: keep\n  reflex c() -> rad { deadline 10.0s\n    return 0.0rad }\n  think t() -> dimensionless { deadline 10.0s\n    return 0.0 }\n  main {\n    set w = guard(1.0rad/s, w)\n    set p = guard(0.3rad, p)\n  }\n}\n";
+        let mut ctl = SafetyCore::load(src).unwrap().open(&[]).unwrap();
+        let values = |c: Vec<crate::safety::MotorCommand>| c.iter().map(|c| c.value).collect::<Vec<_>>();
+        assert_eq!(values(ctl.commands()), [1.0, 0.3]);
+        let r = ctl.step(&StepInput::new());
+        assert_eq!(outcome_of(&r, "w"), JointOutcome::Held { reason: "no speed command released this round: set to 0".into() });
+        assert_eq!(outcome_of(&r, "p"), JointOutcome::Commanded { from_ai: false });
+        assert_eq!(r.hold_evidence, ["HOLD(speed) set to 0: w (no command released this round, D103)"]);
+        assert_eq!(values(r.commands), [0.0, 0.3]);
     }
 
     // D69 review: provenance belongs to the value, not to the last guard

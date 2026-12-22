@@ -34,6 +34,6 @@
   <text x="64" y="420" font-size="16" fill="{{ink-2}}">Any other route to a motor, such as <tspan class="m" fill="{{ink}}">set j = ai("...")</tspan>, or</text>
   <text x="64" y="442" font-size="16" fill="{{ink-2}}">guarding the value for another joint. The program never runs.</text>
   <rect x="690" y="352" width="510" height="104" fill="{{panel}}"/><g transform="translate(708 370) scale(1)"><path d="M9.4 0 H22.6 L32 9.4 V22.6 L22.6 32 H9.4 L0 22.6 V9.4 Z" fill="{{red}}"/><path d="M10 10 L22 22 M22 10 L10 22" stroke="{{on-red}}" stroke-width="3.6" fill="none"/></g><text x="754" y="393" font-size="19" font-weight="700" fill="{{red-ink}}">REJECT, exit 3</text>
-  <text x="754" y="420" font-size="16" fill="{{ink-2}}">The command is skipped and counted, and HOLD</text>
-  <text x="754" y="442" font-size="16" fill="{{ink-2}}">applies. By default a joint keeps its last guarded value.</text>
+  <text x="754" y="420" font-size="16" fill="{{ink-2}}">Skipped and counted; HOLD applies. By default a position</text>
+  <text x="754" y="442" font-size="16" fill="{{ink-2}}">is kept. In a session a speed joint is set to 0.</text>
 </svg>

@@ -23,7 +23,8 @@
 //!     // send c.value (in c.unit) to joint c.joint, and nothing else
 //! }
 //! if report.verdict == Verdict::Held {
-//!     // trapped: the controller is locked; keep sending report.commands
+//!     // trapped: the controller is locked; keep sending report.commands.
+//!     // After an internal panic there are none: stop the drive.
 //! }
 //! for o in &report.outcomes {
 //!     // log o.joint as Commanded, Held, Rejected or Unchanged (D69)
@@ -34,8 +35,13 @@
 //! - send exactly `commands` to the motors. A joint that is absent from
 //!   `commands` has never passed `guard` and must not be commanded;
 //!   the host never makes up a value of its own (invariant 7).
+//! - send a speed joint's (a unit with `/s`) target in every step: a round
+//!   that releases no command for it sets it to 0 (D103).
 //! - treat [`Verdict::Held`] as final: the program trapped, HOLD has
 //!   been applied, and every later step returns the same snapshot.
+//! - after an internal panic that report has no `commands`, so no 0 for a
+//!   speed joint: sending nothing leaves the drive on its last speed. Stop it
+//!   with the drive's own stop or command timeout.
 //! - log what happened to each joint from `outcomes`, not from the
 //!   verdict alone: a hold for a missing sensor leaves the verdict
 //!   `Accepted` (D69).
@@ -89,7 +95,7 @@
 //! the same program on the engine.
 
 use crate::checker::JointEvent;
-use crate::{compile_gate, on_big_stack, run_inline_session, InlineSession, Outcome, Session};
+use crate::{on_big_stack, session_gate, run_inline_session, InlineSession, Outcome, Session};
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 
@@ -117,7 +123,8 @@ pub struct SensorSpec {
 /// (SPEC section 11).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HoldPolicy {
-    /// Keep the last value that passed `guard` (the default).
+    /// Keep the last value that passed `guard` (the default). A speed joint
+    /// is not kept past its round: it is set to 0 (D103).
     Keep,
     /// Set joints without `ratelimits` to 0 (D39).
     Zero,
@@ -173,7 +180,7 @@ impl SafetyCore {
         // Pull the metadata out on the worker so the AST is also dropped
         // there (dropping a deep tree recurses).
         let meta = on_big_stack(move || {
-            compile_gate(&owned).map(|prog| {
+            session_gate(&owned).map(|prog| {
                 let r = &prog.robot;
                 let joints = r
                     .joints
@@ -268,6 +275,11 @@ impl SafetyCore {
     /// positions, in each joint's unit. Every ratelimited joint needs a
     /// seed; every seed must name a declared joint, be finite and lie
     /// inside that joint's limits. Nothing is ever assumed to be 0.
+    ///
+    /// Speed joints (D103): the seed is the actual speed, not a position. A
+    /// new controller does not know that such a joint is moving, and with
+    /// no value a silent round commands nothing for it. Before opening, stop
+    /// the drive, or seed every speed joint (SPEC section 5).
     pub fn open(&self, seeds: &[(&str, f64)]) -> Result<SafetyController, OpenError> {
         let map = seed_map(seeds)?;
         match Session::open_with(&self.src, &map, &HashMap::new(), self.fast_path) {
@@ -292,7 +304,8 @@ impl SafetyCore {
     /// here, and a panic in it is re-raised here. Opening refuses the same
     /// seeds as [`SafetyCore::open`], with the same message, and then
     /// `body` does not run. Decisions are the same as [`SafetyController`]'s
-    /// for the same inputs.
+    /// for the same inputs. Seed speed joints, or stop the drive first, as
+    /// for [`SafetyCore::open`] (D103).
     pub fn run_inline<R, F>(&self, seeds: &[(&str, f64)], body: F) -> Result<R, OpenError>
     where
         R: Send,
@@ -401,7 +414,8 @@ pub enum JointOutcome {
     Held { reason: String },
     /// The last attempt to command this joint this step was rejected
     /// (a guard reject, or the whole step came too early, D67). The hold
-    /// policy decided the motor.
+    /// policy decided the motor; a speed joint of a round that ran and
+    /// released no command for it is 0 (D103).
     Rejected { reason: String },
     /// Nothing touched this joint this step.
     Unchanged,
@@ -614,6 +628,11 @@ impl InlineController<'_> {
     /// the last release: `min_period` still applies to the next step (D75).
     /// Refuses the same seeds as `open`, with the same message, and then
     /// changes nothing.
+    ///
+    /// Speed joints (D103): the old speeds are forgotten, and with no value
+    /// a silent round commands nothing for a joint. Before reopening (mid
+    /// run or after an internal panic), stop the drive, or seed every speed
+    /// joint with its actual speed (SPEC section 5).
     pub fn reopen(&mut self, seeds: &[(&str, f64)]) -> Result<(), OpenError> {
         let map = seed_map(seeds)?;
         self.session.reopen(&map).map_err(|message| OpenError { message })?;

@@ -46,6 +46,10 @@ fn limits_of(r: &Robot, name: &str) -> Option<(f64, f64)> {
 /// over (by more than this relative epsilon) still rejects.
 fn rate_eps(cap: f64) -> f64 { cap.abs() * 1e-9 + 1e-12 }
 
+/// D38.1: whether `travel` in one round is past the rate cap. `guard` and
+/// D103's load check both ask here, so they turn at the same value.
+fn past_rate_cap(travel: f64, cap: f64) -> bool { travel > cap + rate_eps(cap) }
+
 /// D78: the AI origin of a value computed from values with two different
 /// AI origins. It lists every source joint, sorted, joined by `,`. A joint
 /// name is an identifier and never holds a `,`, so a mixed origin never
@@ -749,6 +753,53 @@ pub fn hold_zero_violation(joint: &str, lo: f64, hi: f64, unit: &str, ratelimite
     ))
 }
 
+/// Why a speed joint has a value from which HUN may not set it to 0.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum NoStop {
+    /// 0 is outside its limits.
+    Limits,
+    /// The step to 0 is past its rate cap (D39).
+    Ratelimit,
+}
+
+/// D86, D103: whether 0 is a legal command for a joint from every value it
+/// can have; `None` when it is. A joint's value is a seed, a command that
+/// passed guard, or 0, so it is always inside `lo..hi`, and the longest step
+/// to 0 starts at the end farther from 0. When both causes apply, the limits
+/// are reported. A cap or a limit that is not a number gives a cause too.
+pub(crate) fn no_stop(lo: f64, hi: f64, cap: Option<f64>) -> Option<NoStop> {
+    if !(lo <= 0.0 && 0.0 <= hi) {
+        return Some(NoStop::Limits);
+    }
+    let farthest = lo.abs().max(hi.abs());
+    cap.filter(|&cap| !cap.is_finite() || past_rate_cap(farthest, cap)).map(|_| NoStop::Ratelimit)
+}
+
+/// D103: a `Session` sets a speed joint (a unit with `/s`, as in D86) to 0
+/// when a round releases no command for it. A joint where that 0 could be
+/// outside its limits, or a step past its rate cap (`cap`, if it has one), is
+/// refused when a session program is loaded; one-shot paths do not set it and
+/// do not ask. Shared by `session_gate`, the fast path and `policy`, so all
+/// give the same verdict and message.
+pub fn speed_stop_violation(joint: &str, lo: f64, hi: f64, unit: &str, cap: Option<f64>) -> Option<String> {
+    if !unit.contains("/s") {
+        return None;
+    }
+    let (cause, advice) = match (no_stop(lo, hi, cap)?, cap) {
+        (NoStop::Ratelimit, Some(cap)) => {
+            let from = if -lo > hi { lo } else { hi };
+            (
+                format!("its ratelimit {cap}{unit} is too small for one step to 0 from {from}{unit}"),
+                format!("use a ratelimit of at least {}{unit}, or remove it and let the drive limit acceleration", from.abs()),
+            )
+        }
+        _ => ("0 is outside its limits".to_string(), "use limits that contain 0".to_string()),
+    };
+    Some(format!(
+        "joint '{joint}' is in {unit} and HUN could not set it to 0 when a round releases no command for it, because {cause} (D103); {advice}"
+    ))
+}
+
 /// D98: a `ratelimits` cap is written in the joint's own unit and is the
 /// most the joint may move in one control round (SPEC §6). Before D98 the
 /// joint's unit with `/s` after it was also accepted, so `a: 2.0rad/s`
@@ -1019,7 +1070,9 @@ pub struct Interp<'a> {
     pub think_overruns: u64,
     pub reflex_overruns: u64,
     pub deadline_miss: Vec<String>,
-    // D86: a Session drops a late reflex round's commands; the one-shot
+    // The session rules, set by `SessionCore`: a late reflex round's
+    // commands are dropped (D86), and a speed joint is set to 0 when a
+    // round releases no command for it or traps (D103). The one-shot
     // paths simulate rounds and only count (as they ignore min_period).
     pub(crate) drop_late_reflex: bool,
     reflex_overrun_streak: u32, // R-ORI-1: consecutive reflex overruns (SPEC §5)
@@ -1174,9 +1227,9 @@ impl<'a> Interp<'a> {
     /// had when the round started, which is the last value that passed
     /// guard (HOLD(keep), whatever the hold policy, SPEC section 11). A
     /// joint whose unit is a rate (`.../s`) would keep repeating a speed,
-    /// so it is set to 0 when 0 is within its limits and it has no
-    /// ratelimit; otherwise the program traps, because stopping it would
-    /// itself be a command past its limits or its rate cap (D39).
+    /// so it is set to 0 when 0 is within its limits and its rate cap, if
+    /// any, allows that step; otherwise the program traps, because stopping
+    /// it would itself be a command past its limits or its cap (D39).
     fn drop_late_reflex_round(&mut self, before_motors: HashMap<String, f64>, before_origin: HashMap<String, Name>) {
         self.motors = before_motors;
         self.motor_origin = before_origin;
@@ -1191,13 +1244,18 @@ impl<'a> Interp<'a> {
             if !u.contains("/s") { continue; }
             let v = match self.motors.get(n) { Some(v) => *v, None => continue };
             if v == 0.0 { continue; }
-            let zero_in_limits = limits_of(self.robot, n).is_some_and(|(lo, hi)| lo <= 0.0 && 0.0 <= hi);
-            if zero_in_limits && !has_ratelimit(self.robot, n) {
+            let no_stop = match limits_of(self.robot, n) {
+                Some((lo, hi)) => no_stop(lo, hi, ratelimit_of(self.robot, n)),
+                None => Some(NoStop::Limits),
+            };
+            let Some(cause) = no_stop else {
                 self.motors.insert(n.clone(), 0.0);
                 self.motor_origin.remove(n);
                 stopped.push(n.clone());
-            } else if cannot_stop.is_none() {
-                let why = if zero_in_limits { "its ratelimit" } else { "its limits" };
+                continue;
+            };
+            if cannot_stop.is_none() {
+                let why = if cause == NoStop::Ratelimit { "its ratelimit" } else { "its limits" };
                 cannot_stop = Some(format!("reflex overrun: joint '{n}' is in {u} and cannot be set to 0 within {why}, so its speed would be repeated (D86)"));
             }
         }
@@ -1218,6 +1276,41 @@ impl<'a> Interp<'a> {
         }
         if let Some(msg) = cannot_stop {
             self.trap(msg);
+        }
+    }
+
+    /// D103: set each speed joint (a unit with `/s`, as in D86) that has a
+    /// non-zero value to 0, and return the names in declaration order. With
+    /// `keep_commanded`, a joint this round commanded keeps its value. A
+    /// joint that never had a value stays unset. Session programs only:
+    /// `session_gate` refuses a joint this 0 would be illegal for.
+    fn stop_speeds(&mut self, keep_commanded: bool) -> Vec<String> {
+        let mut stopped = Vec::new();
+        for (n, u) in &self.robot.joints {
+            if !u.contains("/s") { continue; }
+            if keep_commanded && self.commanded_this_round.contains_key(n.as_str()) { continue; }
+            if self.motors.get(n).is_none_or(|v| *v == 0.0) { continue; }
+            self.motors.insert(n.clone(), 0.0);
+            self.motor_origin.remove(n);
+            stopped.push(n.clone());
+        }
+        stopped
+    }
+
+    /// D103: the end of a session round. A speed command lasts one round,
+    /// so a speed joint the round released no command for is set to 0.
+    /// `refused`: keep-out took back every command of this round (D102).
+    fn stop_uncommanded_speeds(&mut self, refused: bool) {
+        let stopped = self.stop_speeds(!refused);
+        if stopped.is_empty() { return; }
+        self.hold_log.push(format!("HOLD(speed) set to 0: {} (no command released this round, D103)", stopped.join(", ")));
+        for n in stopped {
+            // A joint held or rejected keeps that reason. `Commanded` here
+            // is from `main` (the first step also reports what `main` did),
+            // and that value is the one just replaced.
+            if matches!(self.joint_events.get(&n), None | Some(JointEvent::Commanded { .. })) {
+                self.joint_events.insert(n, JointEvent::Held("no speed command released this round: set to 0".into()));
+            }
         }
     }
 
@@ -1309,6 +1402,11 @@ impl<'a> Interp<'a> {
             // on trap; `keep` leaves the last guarded value in place.
             if self.robot.hold_zero {
                 apply_hold_zero(self.robot, &mut self.motors, None, &mut self.motor_origin);
+            }
+            // D103: in a Session, a trap never leaves a speed standing. The
+            // line below shows the 0, so it needs no line of its own.
+            if self.drop_late_reflex {
+                self.stop_speeds(false);
             }
             let held: Vec<String> = self.robot.joints.iter().map(|(n, u)| {
                 match self.motors.get(n) {
@@ -1447,7 +1545,10 @@ impl<'a> Interp<'a> {
                 }
             }
         }
-        self.check_keepout();
+        let refused = self.check_keepout().is_some();
+        if self.alive && self.drop_late_reflex {
+            self.stop_uncommanded_speeds(refused);
+        }
     }
 
     /// D102: the round's move, from the pose released before it to the
@@ -1822,14 +1923,13 @@ impl<'a> Interp<'a> {
                 let anchor = self.rate_anchor.get(&*jt).copied().or(prev_motor).or(Some(0.0));
                 let rate_bad = ratelimit_of(self.robot, &jt)
                     .map(|cap| {
-                        let eps = cap + rate_eps(cap);
-                        let endpoint_bad = anchor.is_some_and(|prev| (x - prev).abs() > eps);
+                        let endpoint_bad = anchor.is_some_and(|prev| past_rate_cap((x - prev).abs(), cap));
                         let step = match prev_motor {
                             Some(p) => (x - p).abs(),
                             None => 0.0,
                         };
                         let travelled = self.rate_travel.get(&*jt).copied().unwrap_or(0.0) + step;
-                        endpoint_bad || travelled > eps
+                        endpoint_bad || past_rate_cap(travelled, cap)
                     }).unwrap_or(false)
                     && !first_in_round;
                 // D41 refined: re-commanding the SAME value (idempotent

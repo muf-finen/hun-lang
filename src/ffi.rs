@@ -432,6 +432,11 @@ fn handle_validate(handle: *mut std::ffi::c_void) -> Option<std::sync::Arc<std::
 
 /// Opens a session and returns an opaque handle, or NULL.
 ///
+/// Speed joints (D103): a new session does not know that one is moving, and
+/// with no value a silent step commands nothing for it. Before opening, stop
+/// the drive, or seed every speed joint with its actual speed (SPEC
+/// section 5).
+///
 /// # Safety
 ///
 /// `source`, `seeds_kv` and `sensor_kv` must each be NULL or point to a

@@ -23,7 +23,7 @@
 //! other program, even one that means the same, is left to the engine.
 //!
 //! What a step does (from checker.rs `run_round`, `eval_call("guard")`,
-//! `exec_stmt(SetMotor)`, D38.1, D39, D69, D86, D99), for this program:
+//! `exec_stmt(SetMotor)`, D38.1, D39, D69, D86, D99, D103), for this program:
 //! 1. round start: the released state is the current motors (D99).
 //! 2. think: each joint's proposal is the host's value for it, if any.
 //!    Its time is checked against the think deadline: late counts only.
@@ -36,10 +36,12 @@
 //!    under `hold: zero` sets an uncapped joint to 0. A pass sets the joint.
 //! 4. after reflex, a sensor loss applies the hold policy to the robot.
 //! 5. a reflex past its deadline releases none of its commands (D86) and
-//!    ten in a row trap; a trap goes back to the released state and holds.
-//! 6. once trapped, every later step answers the trap's report.
+//!    ten in a row trap; a trap goes back to the released state, holds, and
+//!    sets every speed joint that has a value to 0 (D103).
+//! 6. a speed joint this round released no command for is set to 0 (D103).
+//! 7. once trapped, every later step answers the trap's report.
 
-use crate::checker::JointEvent;
+use crate::checker::{no_stop, JointEvent, NoStop};
 use crate::parser::{Expr, Robot, Stmt};
 use crate::safety::{JointOutcome, JointReport, MotorCommand, OpenError, StepReport, Verdict};
 use std::collections::HashMap;
@@ -66,7 +68,8 @@ pub struct FastJoint {
     cap_eps: f64,
     /// The unit is a rate (`.../s`, D86).
     rate_unit: bool,
-    zero_in_limits: bool,
+    /// Why it may not be set to 0 from every value it can have (D86).
+    no_stop: Option<NoStop>,
 }
 
 /// A policy program the fast path can run, with everything a step needs
@@ -240,6 +243,10 @@ impl FastPolicy {
                 .collect::<Option<Vec<usize>>>()?;
             let (_, lo, hi, _) = r.limits.iter().find(|(j, ..)| j == name)?;
             let cap = r.ratelimits.iter().find(|(j, ..)| j == name).map(|(_, v, _)| *v);
+            // D103: as `session_gate`; `recognize` reaches here without it.
+            if crate::checker::speed_stop_violation(name, *lo, *hi, unit, cap).is_some() {
+                return None;
+            }
             joints.push(FastJoint {
                 name: name.clone(),
                 unit: unit.clone(),
@@ -251,7 +258,7 @@ impl FastPolicy {
                 line: header + 2 + i + 1,
                 cap_eps: cap.map(|c| c + rate_eps(c)).unwrap_or(f64::INFINITY),
                 rate_unit: unit.contains("/s"),
-                zero_in_limits: *lo <= 0.0 && 0.0 <= *hi,
+                no_stop: no_stop(*lo, *hi, cap),
             });
         }
         // The whole program, byte for byte, is the policy shape. This also
@@ -312,7 +319,9 @@ impl FastPolicy {
     }
 
     /// Open a controller from the robot's real joint positions. Refuses the
-    /// same seeds as `SafetyCore::open`, with the same message.
+    /// same seeds as `SafetyCore::open`, with the same message. Seed speed
+    /// joints, or stop the drive first, as for `SafetyCore::open` (D103):
+    /// a new controller does not know that a joint is moving.
     pub fn open(self: &Arc<Self>, seeds: &[(&str, f64)]) -> Result<FastController, OpenError> {
         let map = crate::safety::seed_map(seeds)?;
         if let Some(message) = crate::check_session_seeds(&self.robot_for_seed_check(), &map) {
@@ -341,11 +350,12 @@ impl FastPolicy {
                 outcome: Outcome::Ok,
                 events: vec![Event::Unchanged; n],
                 rejects: Vec::with_capacity(n),
-                holds: Vec::with_capacity(n + 4),
+                holds: Vec::with_capacity(n + 5),
                 trap: None,
                 trap_motors: vec![0.0; n],
                 trap_has: 0,
                 overrun_stopped: 0,
+                speed_stopped: 0,
                 think_late: false,
                 reflex_late: false,
                 rejects_total: 0,
@@ -415,6 +425,8 @@ enum Event {
     HeldMissing,
     HeldOverrun,
     HeldOverrunZero,
+    /// D103: no speed command released this round.
+    HeldSpeed,
     HeldTrap,
     /// Index into the step's rejects.
     Rejected(u32),
@@ -440,14 +452,16 @@ enum Hold {
     MissingKeep,
     MissingZero,
     Overrun,
+    /// D103: the joints in `speed_stopped` were set to 0.
+    Speed,
     Trap,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Trap {
     Overrun10x,
-    /// joint, true when 0 is within its limits (then its ratelimit stops it)
-    CannotStop(u32, bool),
+    /// joint, and why it cannot be set to 0
+    CannotStop(u32, NoStop),
 }
 
 /// What one step decided, as codes. `FastController::render` turns it into
@@ -462,6 +476,7 @@ pub struct FastReport {
     trap_motors: Vec<f64>,
     trap_has: u64,
     overrun_stopped: u64,
+    speed_stopped: u64,
     think_late: bool,
     reflex_late: bool,
     rejects_total: u64,
@@ -483,7 +498,8 @@ impl FastReport {
 }
 
 /// `step` was given slices that do not have one slot per joint and one
-/// per sensor. Nothing ran.
+/// per sensor. Nothing ran, so the drive keeps its last speed (D103, see
+/// [`FastController::step`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InputShapeError {
     pub joints: usize,
@@ -533,7 +549,9 @@ impl FastController {
     /// missing, as at the typed API and the C ABI (D61, D76).
     ///
     /// Slices of the wrong length are refused with no change to any state
-    /// (no round runs), so a host bug cannot panic the safety layer.
+    /// (no round runs), so a host bug cannot panic the safety layer. No
+    /// speed joint is set to 0 by such a call (D103): treat the `Err` as "no
+    /// command was sent", and if it repeats, stop the drive.
     pub fn step(&mut self, proposals: &[Option<f64>], sensors: &[Option<f64>]) -> Result<&FastReport, InputShapeError> {
         let p = &*self.p;
         if proposals.len() != p.joints.len() || sensors.len() != p.sensors.len() {
@@ -578,9 +596,9 @@ impl FastController {
     fn trap_text(&self, t: Trap) -> String {
         match t {
             Trap::Overrun10x => format!("reflex overrun 10x (deadline {}s)", self.p.reflex_deadline_s),
-            Trap::CannotStop(i, zero_in_limits) => {
+            Trap::CannotStop(i, cause) => {
                 let j = &self.p.joints[i as usize];
-                let why = if zero_in_limits { "its ratelimit" } else { "its limits" };
+                let why = if cause == NoStop::Ratelimit { "its ratelimit" } else { "its limits" };
                 format!(
                     "reflex overrun: joint '{}' is in {} and cannot be set to 0 within {why}, so its speed would be repeated (D86)",
                     j.name, j.unit
@@ -594,6 +612,7 @@ impl FastController {
             Event::HeldMissing => "missing sensor".into(),
             Event::HeldOverrun => "reflex overrun".into(),
             Event::HeldOverrunZero => "reflex overrun: set to 0".into(),
+            Event::HeldSpeed => "no speed command released this round: set to 0".into(),
             _ => format!("trap: {}", trap.unwrap_or("")),
         }
     }
@@ -610,6 +629,12 @@ impl FastController {
         }
     }
 
+    /// The joints in `mask`, in declaration order, joined by `, `.
+    fn joint_list(&self, mask: u64) -> String {
+        let names: Vec<&str> = self.p.joints.iter().enumerate().filter(|(i, _)| mask & bit(*i) != 0).map(|(_, j)| j.name.as_str()).collect();
+        names.join(", ")
+    }
+
     fn hold_text(&self, h: &Hold) -> String {
         let p = &*self.p;
         match h {
@@ -620,19 +645,14 @@ impl FastController {
             Hold::MissingKeep => "HOLD(keep) (missing sensor)".to_string(),
             Hold::MissingZero => p.hold_zero_missing_line.clone(),
             Hold::Overrun => {
-                let stopped: Vec<&str> = p
-                    .joints
-                    .iter()
-                    .enumerate()
-                    .filter(|(i, _)| self.s.report.overrun_stopped & bit(*i) != 0)
-                    .map(|(_, j)| j.name.as_str())
-                    .collect();
-                if stopped.is_empty() {
+                let stopped = self.s.report.overrun_stopped;
+                if stopped == 0 {
                     "HOLD(keep) (reflex overrun)".to_string()
                 } else {
-                    format!("HOLD(keep) (reflex overrun; set to 0: {})", stopped.join(", "))
+                    format!("HOLD(keep) (reflex overrun; set to 0: {})", self.joint_list(stopped))
                 }
             }
+            Hold::Speed => format!("HOLD(speed) set to 0: {} (no command released this round, D103)", self.joint_list(self.s.report.speed_stopped)),
             Hold::Trap => {
                 let held: Vec<String> = p
                     .joints
@@ -665,7 +685,7 @@ impl FastController {
                 let outcome = match e {
                     Event::Unchanged => JointOutcome::Unchanged,
                     Event::Commanded => JointOutcome::Commanded { from_ai: true },
-                    held @ (Event::HeldMissing | Event::HeldOverrun | Event::HeldOverrunZero | Event::HeldTrap) => {
+                    held @ (Event::HeldMissing | Event::HeldOverrun | Event::HeldOverrunZero | Event::HeldSpeed | Event::HeldTrap) => {
                         JointOutcome::Held { reason: self.held_text(*held, trap.as_deref()) }
                     }
                     Event::Rejected(k) => JointOutcome::Rejected { reason: self.reject_text(&r.rejects[*k as usize]) },
@@ -725,6 +745,7 @@ impl Run {
             r.rejects.clear();
             r.holds.clear();
             r.overrun_stopped = 0;
+            r.speed_stopped = 0;
             r.think_late = false;
             r.reflex_late = false;
         }
@@ -748,6 +769,8 @@ impl Run {
 
         // reflex
         let mut missing = false;
+        // D103: the joints that got an accepted command this round.
+        let mut commanded = 0u64;
         for (i, j) in p.joints.iter().enumerate() {
             let mut sensors_ok = true;
             for &s in &j.requires {
@@ -793,6 +816,7 @@ impl Run {
                     self.motors[i] = x;
                     self.has |= bit(i);
                     self.report.events[i] = Event::Commanded;
+                    commanded |= bit(i);
                 }
             }
         }
@@ -824,6 +848,21 @@ impl Run {
         } else {
             self.streak = 0;
         }
+        // A late round has set its speed joints to 0 above, so the commands
+        // it took back leave nothing here to stop.
+        if self.alive {
+            let stopped = self.stop_speeds(p, commanded);
+            if stopped != 0 {
+                let r = &mut self.report;
+                r.speed_stopped = stopped;
+                r.holds.push(Hold::Speed);
+                for (i, e) in r.events.iter_mut().enumerate() {
+                    if stopped & bit(i) != 0 && *e == Event::Unchanged {
+                        *e = Event::HeldSpeed;
+                    }
+                }
+            }
+        }
 
         let r = &mut self.report;
         r.outcome = if !self.alive {
@@ -848,6 +887,19 @@ impl Run {
         }
     }
 
+    /// D103 (`stop_speeds`): set each speed joint outside `keep` that has a
+    /// non-zero value to 0. Returns the joints it stopped.
+    fn stop_speeds(&mut self, p: &FastPolicy, keep: u64) -> u64 {
+        let mut stopped = 0u64;
+        for (i, j) in p.joints.iter().enumerate() {
+            if j.rate_unit && self.has & !keep & bit(i) != 0 && self.motors[i] != 0.0 {
+                self.motors[i] = 0.0;
+                stopped |= bit(i);
+            }
+        }
+        stopped
+    }
+
     /// D86 (`drop_late_reflex_round`): a late reflex releases none of its
     /// commands.
     fn drop_late_round(&mut self, p: &FastPolicy, missing: bool) {
@@ -865,11 +917,14 @@ impl Run {
             if self.motors[i] == 0.0 {
                 continue;
             }
-            if j.zero_in_limits && j.cap.is_none() {
-                self.motors[i] = 0.0;
-                stopped |= bit(i);
-            } else if cannot_stop.is_none() {
-                cannot_stop = Some(Trap::CannotStop(i as u32, j.zero_in_limits));
+            match j.no_stop {
+                None => {
+                    self.motors[i] = 0.0;
+                    stopped |= bit(i);
+                }
+                Some(cause) => {
+                    cannot_stop.get_or_insert(Trap::CannotStop(i as u32, cause));
+                }
             }
         }
         self.released.copy_from_slice(&self.motors);
@@ -884,7 +939,7 @@ impl Run {
         }
     }
 
-    /// `Interp::trap` (D99, SPEC section 11).
+    /// `Interp::trap` (D99, D103, SPEC section 11).
     fn trap(&mut self, p: &FastPolicy, why: Trap) {
         if self.alive {
             self.motors.copy_from_slice(&self.released);
@@ -892,6 +947,9 @@ impl Run {
             if p.hold_zero {
                 self.zero_uncapped(p);
             }
+            // D103: for a trap added later; today's follow `drop_late_round`,
+            // which stopped every speed a loadable program can have.
+            self.stop_speeds(p, 0);
             self.report.trap_motors.copy_from_slice(&self.motors);
             self.report.trap_has = self.has;
             self.report.holds.push(Hold::Trap);
@@ -1094,7 +1152,7 @@ impl FastSession {
 mod tests {
     use super::*;
 
-    const P: &str = "hun 0\nrobot t {\n  joints: a: rad/s, b: rad, c: m/s\n  sensors: s: N\n  limits: a: -1.0rad/s..1.0rad/s, b: -1.0rad..1.0rad, c: 0.5m/s..2.0m/s\n  ratelimits: b: 0.1rad\n  hold: keep\n  reflex enforce() -> dimensionless {\n    deadline 0.002s\n    if present(proposal_a) { set a = guard(unwrap_untrusted(proposal_a), a) }\n    if present(sense s) { if present(proposal_b) { set b = guard(unwrap_untrusted(proposal_b), b) } }\n    if present(proposal_c) { set c = guard(unwrap_untrusted(proposal_c), c) }\n    return 0.0\n  }\n  think accept() -> dimensionless {\n    deadline 0.1s\n    propose a = ai(\"a\")\n    propose b = ai(\"b\")\n    propose c = ai(\"c\")\n    return 0.0\n  }\n  main { print(0) }\n}\n";
+    const P: &str = "hun 0\nrobot t {\n  joints: a: rad/s, b: rad, c: m/s\n  sensors: s: N\n  limits: a: -1.0rad/s..1.0rad/s, b: -1.0rad..1.0rad, c: -2.0m/s..2.0m/s\n  ratelimits: b: 0.1rad\n  hold: keep\n  reflex enforce() -> dimensionless {\n    deadline 0.002s\n    if present(proposal_a) { set a = guard(unwrap_untrusted(proposal_a), a) }\n    if present(sense s) { if present(proposal_b) { set b = guard(unwrap_untrusted(proposal_b), b) } }\n    if present(proposal_c) { set c = guard(unwrap_untrusted(proposal_c), c) }\n    return 0.0\n  }\n  think accept() -> dimensionless {\n    deadline 0.1s\n    propose a = ai(\"a\")\n    propose b = ai(\"b\")\n    propose c = ai(\"c\")\n    return 0.0\n  }\n  main { print(0) }\n}\n";
 
     fn scripted(c: &mut FastController, steps: &[(u64, u64)]) {
         // per step: three clock reads: t0, t1 = t0 + think_us, t2 = t1 + reflex_us
@@ -1117,7 +1175,7 @@ mod tests {
     }
 
     /// D86: a late reflex releases nothing; a rate joint with 0 in its
-    /// limits and no cap is set to 0; one that cannot be stopped traps.
+    /// limits and no cap is set to 0.
     #[test]
     fn late_reflex_drops_the_round_and_stops_speed_joints() {
         let fp = FastPolicy::recognize(P).unwrap();
@@ -1125,24 +1183,20 @@ mod tests {
         scripted(&mut c, &[(1, 2001)]);
         c.step(&[Some(0.2), Some(0.05), Some(1.5)], &[Some(1.0)]).unwrap();
         let r = c.render();
-        // c is m/s with 0 outside its limits: cannot be stopped -> trap
-        assert_eq!(r.verdict, Verdict::Held);
+        assert_eq!(r.verdict, Verdict::Accepted);
         assert_eq!(r.deadline_miss, vec!["reflex".to_string()]);
-        assert_eq!(
-            r.trap.as_deref(),
-            Some("reflex overrun: joint 'c' is in m/s and cannot be set to 0 within its limits, so its speed would be repeated (D86)")
-        );
-        // a was stopped (0 within limits, no cap); b back to its seed; c back to 1.0
-        assert_eq!(r.hold_evidence, vec!["HOLD(keep) (reflex overrun; set to 0: a)".to_string(), "HOLD(keep) a=0.00rad/s b=0.00rad c=1.00m/s".to_string()]);
+        assert_eq!(r.trap, None);
+        // a and c were stopped (0 within limits, no cap); b back to its seed
+        assert_eq!(r.hold_evidence, vec!["HOLD(keep) (reflex overrun; set to 0: a, c)".to_string()]);
         assert_eq!(c.command(0), Some(0.0));
         assert_eq!(c.command(1), Some(0.0));
-        assert_eq!(c.command(2), Some(1.0));
+        assert_eq!(c.command(2), Some(0.0));
     }
 
     #[test]
     fn ten_late_rounds_in_a_row_trap_and_an_on_time_round_resets() {
         let fp = FastPolicy::recognize(P).unwrap();
-        // c never commanded -> nothing that cannot be stopped
+        // a and c start with no value: a late round has no speed to stop
         let mut c = fp.open(&[("b", 0.0)]).unwrap();
         let mut steps = vec![(1, 3000); 9];
         steps.push((1, 10));
@@ -1164,6 +1218,85 @@ mod tests {
         let r = c.render();
         assert_eq!(r.trap.as_deref(), Some("reflex overrun 10x (deadline 0.002s)"));
         assert_eq!(r.reflex_overruns_total, 19);
+    }
+
+    /// D103: a cap that lets a speed joint reach 0 in one step from either
+    /// limit does not stop D86 from setting it to 0, and is no reason to trap.
+    #[test]
+    fn a_late_round_stops_a_capped_speed_joint() {
+        for hold in ["keep", "zero"] {
+            let src = P.replace("ratelimits: b: 0.1rad", "ratelimits: a: 1.0rad/s, b: 0.1rad, c: 2.5m/s").replace("hold: keep", &format!("hold: {hold}"));
+            let fp = FastPolicy::recognize(&src).expect("both caps cover the farther limit");
+            let mut c = fp.open(&[("a", -1.0), ("b", 0.05), ("c", 2.0)]).unwrap();
+            scripted(&mut c, &[(1, 2001)]);
+            c.step(&[Some(0.0), Some(0.0), Some(1.5)], &[Some(1.0)]).unwrap();
+            let r = c.render();
+            assert_eq!((r.verdict, r.trap.as_deref()), (Verdict::Accepted, None), "{hold}");
+            assert_eq!(r.hold_evidence, vec!["HOLD(keep) (reflex overrun; set to 0: a, c)".to_string()]);
+            assert_eq!((c.command(0), c.command(1), c.command(2)), (Some(0.0), Some(0.05), Some(0.0)));
+        }
+    }
+
+    /// D103: a round with no command for a speed joint sets it to 0 and says
+    /// so once; a position joint keeps its value.
+    #[test]
+    fn silence_stops_speed_joints_on_the_fast_path() {
+        let fp = FastPolicy::recognize(P).unwrap();
+        let mut c = fp.open(&[("b", 0.0)]).unwrap();
+        scripted(&mut c, &[(1, 10); 3]);
+        c.step(&[Some(0.5), Some(0.05), Some(1.0)], &[Some(1.0)]).unwrap();
+        assert_eq!((c.command(0), c.command(1), c.command(2)), (Some(0.5), Some(0.05), Some(1.0)));
+        assert!(c.render().hold_evidence.is_empty());
+
+        c.step(&[None, None, None], &[Some(1.0)]).unwrap();
+        let r = c.render();
+        assert_eq!((c.command(0), c.command(1), c.command(2)), (Some(0.0), Some(0.05), Some(0.0)));
+        assert_eq!(r.verdict, Verdict::Accepted);
+        assert_eq!(r.hold_evidence, vec!["HOLD(speed) set to 0: a, c (no command released this round, D103)".to_string()]);
+        let held = JointOutcome::Held { reason: "no speed command released this round: set to 0".into() };
+        let outcomes: Vec<JointOutcome> = r.outcomes.into_iter().map(|o| o.outcome).collect();
+        assert_eq!(outcomes, vec![held.clone(), JointOutcome::Unchanged, held]);
+
+        c.step(&[None, None, None], &[Some(1.0)]).unwrap();
+        let r = c.render();
+        assert_eq!((c.command(0), c.command(1), c.command(2)), (Some(0.0), Some(0.05), Some(0.0)));
+        assert!(r.hold_evidence.is_empty(), "{r:?}");
+        assert!(r.outcomes.iter().all(|o| o.outcome == JointOutcome::Unchanged), "{r:?}");
+    }
+
+    /// D103: the last bit of the masks. Joint 63 stops when it alone gets no
+    /// command, and is left alone when it alone gets one.
+    #[test]
+    fn the_64th_joint_stops_like_the_first() {
+        let each = |f: &dyn Fn(usize) -> String, sep: &str| (0..MAX_JOINTS).map(f).collect::<Vec<_>>().join(sep);
+        let src = format!(
+            "hun 0\nrobot t {{\n  joints: {}\n  limits: {}\n  hold: keep\n  reflex enforce() -> dimensionless {{\n    deadline 0.002s\n{}\n    return 0.0\n  }}\n  think accept() -> dimensionless {{\n    deadline 0.1s\n{}\n    return 0.0\n  }}\n  main {{ print(0) }}\n}}\n",
+            each(&|i| format!("j{i}: rad/s"), ", "),
+            each(&|i| format!("j{i}: -1.0rad/s..1.0rad/s"), ", "),
+            each(&|i| format!("    if present(proposal_j{i}) {{ set j{i} = guard(unwrap_untrusted(proposal_j{i}), j{i}) }}"), "\n"),
+            each(&|i| format!("    propose j{i} = ai(\"j{i}\")"), "\n"),
+        );
+        let fp = FastPolicy::recognize(&src).expect("a 64-joint policy program");
+        let mut c = fp.open(&[]).unwrap();
+        scripted(&mut c, &[(1, 10); 4]);
+        let all = [Some(0.5); MAX_JOINTS];
+        let mut all_but_last = all;
+        all_but_last[MAX_JOINTS - 1] = None;
+        let mut only_last = [None; MAX_JOINTS];
+        only_last[MAX_JOINTS - 1] = Some(0.5);
+
+        c.step(&all, &[]).unwrap();
+        assert!((0..MAX_JOINTS).all(|i| c.command(i) == Some(0.5)));
+        c.step(&all_but_last, &[]).unwrap();
+        for i in 0..MAX_JOINTS {
+            assert_eq!(c.command(i), Some(if i == MAX_JOINTS - 1 { 0.0 } else { 0.5 }), "joint {i}");
+        }
+        assert_eq!(c.render().hold_evidence, vec!["HOLD(speed) set to 0: j63 (no command released this round, D103)".to_string()]);
+        c.step(&all, &[]).unwrap();
+        c.step(&only_last, &[]).unwrap();
+        for i in 0..MAX_JOINTS {
+            assert_eq!(c.command(i), Some(if i == MAX_JOINTS - 1 { 0.5 } else { 0.0 }), "joint {i}");
+        }
     }
 
     #[test]

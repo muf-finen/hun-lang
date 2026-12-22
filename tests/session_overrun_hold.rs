@@ -2,10 +2,11 @@
 // session), a reflex round that misses its deadline releases none of its
 // new commands. Every joint keeps the last value that passed guard
 // (HOLD(keep), also under `hold: zero`), except that a joint whose unit is
-// a rate (`.../s`, such as rad/s) is set to 0 when 0 is within its limits
-// and it has no ratelimit, so a speed is not repeated; when that is not
-// possible the step traps. Think and reflex deadline misses are counted
-// apart and reported per step. 10 reflex misses in a row still trap.
+// a rate (`.../s`, such as rad/s) is set to 0, so a speed is not repeated.
+// A program with a speed joint that could not be set to 0 (0 outside its
+// limits, or a ratelimit too small for that step) is refused at open (D103).
+// Think and reflex deadline misses are counted apart and reported per step.
+// 10 reflex misses in a row still trap.
 //
 // The one-shot paths (CLI, `run_source`, `hun_run_json`, the `--compile`
 // binary) simulate rounds and keep counting only, as they ignore
@@ -98,19 +99,15 @@ fn a_speed_joint_is_stopped_on_a_late_round() {
 }
 
 #[test]
-fn a_speed_joint_that_cannot_be_stopped_traps() {
+fn a_speed_joint_that_cannot_be_stopped_is_refused_at_open() {
     // 0 is outside the limits.
     let (s, e) = Session::open(&speed_prog("0.1rad/s..2.0rad/s", ""), &m(&[("w", 0.5)]), &HashMap::new());
-    let mut s = s.unwrap_or_else(|| panic!("{e:?}"));
-    let o = s.step(&HashMap::new(), &m(&[("cmd", 0.7), ("heavy", 1.0)]));
-    assert_eq!(o.outcome, "trap", "{o:?}");
-    assert!(o.trap.as_deref().unwrap_or("").contains("D86"), "{:?}", o.trap);
+    assert!(s.is_none());
+    assert!(e.as_deref().unwrap_or("").contains("D103"), "{e:?}");
     // A ratelimit: setting 0 would be a command past the rate cap (D39).
     let (s, e) = Session::open(&speed_prog("-2.0rad/s..2.0rad/s", "  ratelimits: w: 0.1rad/s\n"), &m(&[("w", 0.5)]), &HashMap::new());
-    let mut s = s.unwrap_or_else(|| panic!("{e:?}"));
-    let o = s.step(&HashMap::new(), &m(&[("cmd", 0.55), ("heavy", 1.0)]));
-    assert_eq!(o.outcome, "trap", "{o:?}");
-    assert!(o.trap.as_deref().unwrap_or("").contains("D86"), "{:?}", o.trap);
+    assert!(s.is_none());
+    assert!(e.as_deref().unwrap_or("").contains("D103"), "{e:?}");
 }
 
 #[test]

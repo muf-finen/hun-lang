@@ -3,7 +3,7 @@
 
 [robot]
 name = "pick_arm"
-hold = "keep"          # a joint that is not allowed to move keeps its last position
+hold = "keep"          # a position joint keeps its last position; a speed joint gets 0
 
 [sensors]              # name = unit
 shoulder_angle = "rad"

@@ -92,7 +92,7 @@ Round 5: the sensor is back, the AI answers for one joint only
 | `PASS` | The target passed every check and is the new motor position |
 | `REJECT` | The target failed a check. The reason says which |
 | `HOLD` | The joint may not move this round, for example because a sensor it needs has no reading |
-| `NONE` | No target was sent for this joint, so it stays where it is |
+| `NONE` | No target was sent for this joint. A position joint stays where it is; a speed joint that has a value is commanded 0, and one that never had a value stays unset |
 
 There is no "clamp" result. HUN never cuts a bad target down to the nearest limit, because the caller would not see that its command was changed ([`DECISIONS.md`](../DECISIONS.md), D5). A bad target is always a `REJECT`.
 
@@ -132,9 +132,9 @@ The gripper target now passes. The code did not change, only the policy.
 | Setting | Meaning |
 |---|---|
 | `lo`, `hi` | The smallest and largest allowed target, in the joint's `unit` |
-| `ratelimit` | The largest travel in one control round, not per second. Leave it out for no cap |
+| `ratelimit` | The largest travel in one control round, not per second. Leave it out for no cap. The `lo`..`hi` of a speed joint (`rad/s`, `m/s`) must contain 0, and its `ratelimit`, if any, must be at least the larger of `-lo` and `hi`, so that HUN can set it to 0 in one round |
 | `requires` | The sensors that must have a reading before this joint may move |
-| `hold` | What a joint does when it is not allowed to move. `"keep"`: it keeps its last position. `"zero"`: a joint without a `ratelimit` goes to 0, and a joint with one keeps its position |
+| `hold` | What a joint does when it is not allowed to move. `"keep"`: it keeps its last position. `"zero"`: a joint without a `ratelimit` goes to 0, and a joint with one keeps its position. A speed joint under either: once it has a value, HUN commands 0 in every round that releases no command for it, so send its target every round. 0 does not stop a robot whose host has stopped stepping; the drive needs its own command timeout |
 
 A policy with a mistake in it does not compile. `policy check` looks for mistakes without writing a file. Here `ratelimit` is misspelt, which would otherwise leave the shoulder and the elbow without a cap:
 
