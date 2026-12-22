@@ -803,7 +803,8 @@ mod panic_outcome_tests {
 /// the C ABI adds: non-finite readings dropped (D76), the legacy
 /// `ai:<joint>` proposal channel in the sensor string (D17), and names the
 /// program does not declare (D85). The raw Rust `Session::step` is compared
-/// too: there a NaN reading is a reading, as in the engine.
+/// too, fed the unfiltered map: since D101 both paths drop a NaN or
+/// infinite reading themselves.
 #[cfg(test)]
 mod fast_path_parity {
     use super::*;
@@ -891,7 +892,8 @@ mod fast_path_parity {
                 let want = session_step_json(&mut reference, &ai, &sens);
                 let got = session_step_json(&mut fast, &ai, &sens);
                 assert_eq!(got, want, "{id} round {round}: C ABI JSON differs\nai {ai:?}\nsensors {sens:?}");
-                // The raw Rust API: no filtering, so a NaN reading is a reading.
+                // The raw Rust API gets the map unfiltered; since D101 it applies
+                // the same rule inside (a NaN or infinite reading is Missing).
                 let want_raw = ref_raw.step_with_events(&ai, &sens);
                 let got_raw = fast_raw.step_with_events(&ai, &sens);
                 assert_eq!(got_raw, want_raw, "{id} round {round}: Session::step differs\nai {ai:?}\nsensors {sens:?}");

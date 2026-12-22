@@ -939,9 +939,11 @@ impl FastSession {
 
     /// One round with the engine's inputs: `ai` (joint -> value) and the
     /// sensor map as the engine gets it. A sensor is present when its name
-    /// is a key, whatever its value, as in the engine (`present(sense s)`);
-    /// the C ABI and the typed API drop non-finite readings before this.
-    /// A proposal comes from `ai`, else from the legacy `ai:<joint>` key.
+    /// is a key with a reading, by the engine's own rule
+    /// ([`crate::is_sensor_reading`], D101): a NaN or infinite value is
+    /// Missing, on every entry point. A proposal comes from `ai`, else from
+    /// the legacy `ai:<joint>` key (D17), whatever its value, so a NaN
+    /// proposal still reaches the guard and is rejected there.
     pub(crate) fn step(&mut self, ai: &HashMap<String, f64>, sensors: &HashMap<String, f64>, motor_strings: bool) -> (crate::Outcome, crate::JointEvents) {
         if let Some(l) = &self.locked {
             return l.clone();
@@ -952,7 +954,7 @@ impl FastSession {
         }
         let mut present = 0u64;
         for (i, (name, _)) in p.sensors.iter().enumerate() {
-            if sensors.contains_key(name) {
+            if sensors.get(name).is_some_and(|v| crate::is_sensor_reading(name, *v)) {
                 present |= bit(i);
             }
         }

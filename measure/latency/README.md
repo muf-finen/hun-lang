@@ -192,11 +192,13 @@ passed under the same 8 busy loops (13 tests, 0 cases stopped).
 
 ## 6. What these numbers do not cover
 
-- NaN across entry points: the C ABI and typed API treat a non-finite sensor
-  reading as missing; the raw Rust `Session::step` and `run_source` treat a
-  NaN reading as present. The fast path copies each entry point's current
-  behavior and the parity tests pin it. Making the entry points agree is a
-  separate change (Phase 2, Priority 1), not this one.
+- NaN and ±inf readings: since D101 a NaN or infinite sensor reading is
+  Missing on every entry point, the raw Rust `Session` included. The fast
+  path uses the engine's own rule (`is_sensor_reading`), and the parity
+  tests feed the raw `Session` the unfiltered map, so any difference there
+  fails them. The runs in sections 3 to 5 above were made before D101, on
+  `e8bc2d9`; the runs after the rebase onto D101 are listed in the pull
+  request.
 - Only the policy programs that `hun-interp policy compile` writes take the
   fast path. Every other program still runs on the engine at its old speed.
   That includes a compiled policy whose line endings were changed to CRLF,
