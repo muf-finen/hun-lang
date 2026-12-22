@@ -33,7 +33,9 @@ fn example(name: &str, edit: impl Fn(&str) -> String, urdf_edit: impl Fn(&str) -
     let dir = tmp_dir(name);
     std::fs::write(dir.join("arm6.urdf"), urdf_edit(URDF)).unwrap();
     let policy = dir.join("arm6.toml");
-    std::fs::write(&policy, edit(POLICY)).unwrap();
+    // A Windows checkout can give the example CRLF line ends; the edits
+    // in these tests match LF text, so they work on the LF form.
+    std::fs::write(&policy, edit(&POLICY.replace("\r\n", "\n"))).unwrap();
     policy
 }
 
