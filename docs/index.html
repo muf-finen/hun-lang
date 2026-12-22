@@ -263,7 +263,7 @@ pre .k{font-weight:700} pre .g{color:var(--blue-ink);font-weight:700} pre .a{col
 }
 .demo{margin-top:56px}
 .demo ol{list-style:none;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;font-size:16px;color:var(--ink-2)}
-.demo li div{aspect-ratio:5/4;background:#262626 url(assets/pick2_sheet.png) 0 0/560%;margin-bottom:6px}
+.demo li div{aspect-ratio:5/4;background:#262626 url(assets/pick2_sheet.png) 0 0/255.26%;margin-bottom:6px}
 .demo figcaption{color:var(--ink-2);margin-top:18px;max-width:84ch}
 @media (max-width:760px){.demo ol{grid-template-columns:1fr 1fr;gap:16px 8px}}
 
@@ -632,12 +632,12 @@ in '+': "rad" vs "s"</pre>
     </div>
     <figure class="demo">
       <ol aria-label="Cropped frames from the MuJoCo pick demo, recorded with the weld grasp">
-        <li><div style="background-position:22.83% 20.72%"></div>Descend</li>
-        <li><div style="background-position:83.7% 20.72%"></div>Pinch, weld on</li>
-        <li><div style="background-position:22.83% 80.8%"></div>Lift, cube at 0.168 m</li>
-        <li><div style="background-position:83.7% 80.8%"></div>Lift, cube at 0.230 m</li>
+        <li><div style="background-position:14.41% 11.71%"></div>Descend</li>
+        <li><div style="background-position:95.76% 11.71%"></div>Pinch, weld on</li>
+        <li><div style="background-position:14.41% 82.74%"></div>Lift, cube at 0.184 m</li>
+        <li><div style="background-position:95.76% 82.74%"></div>Lift, cube at 0.240 m</li>
       </ol>
-      <figcaption><b>MuJoCo pick demo</b> (<code>demo/mujoco_pick2.py</code>). Every waypoint passes through the guard. These frames were recorded in <code>GRASP=weld</code> mode, which fixes the cube to the gripper. The demo now defaults to a friction grasp, which is sensitive to its parameters. Simulation results are not evidence of safety on hardware. <a href="assets/pick2_sheet.png">Full frames</a></figcaption>
+      <figcaption><b>MuJoCo pick demo</b> (<code>demo/mujoco_pick2.py</code>). Every waypoint passes through the guard. These frames were recorded in <code>GRASP=weld</code> mode, which fixes the cube to the gripper. The demo now defaults to a friction grasp, which is sensitive to its parameters. Drawn only, not in the physics and not checked by HUN for collisions: base plate, column, fork, joint covers, hubs, collars, bolts, gripper housing and finger carriers. The first version of this picture gave 0.168 m and 0.230 m: later changes to the demo&rsquo;s contacts, motor gains and motor-value precision moved the heights, not the new drawing. Simulation results are not evidence of safety on hardware. <a href="assets/pick2_sheet.png">Full frames</a></figcaption>
     </figure>
   </div>
 </section>

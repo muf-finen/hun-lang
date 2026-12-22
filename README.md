@@ -186,10 +186,10 @@ The project therefore stopped growing the language and turned to the policy file
 | MuJoCo pick demo | A planar arm picks a cube with a friction grasp; every waypoint goes through the guard | `demo/mujoco_pick2.py` |
 
 <p align="center">
-  <img src="demo/pick2_sheet.png" alt="MuJoCo pick demo storyboard: the arm descends under guard, pinches the cube and lifts it." width="100%">
+  <img src="demo/pick2_sheet.png" alt="MuJoCo pick demo storyboard in four panels: the arm descends under guard, pinches the 70 mm cube, then lifts it to 0.184 m and 0.240 m with the weld constraint on." width="100%">
 </p>
 
-The demo is a simulation. The friction grasp is sensitive to its parameters (see [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md)), and simulation results are not evidence of safety on physical hardware.
+The demo is a simulation. The picture (`demo/render_pick2.py`) is drawn from a finished run in `GRASP=weld` mode. Its base plate, column, fork, joint covers, hubs, collars, bolts, gripper housing and finger carriers are drawn only: they are not in the physics, and HUN does not check them for collisions. A second picture shows [a keep-out refusal and an accepted detour](demo/keepout_sheet.png) (`demo/render_keepout.py`). HUN checks that arm against the boxes in its policy only. The pedestal in the picture is not one of them, so HUN would accept a move into it: the picture does not show collision safety for a whole cell. [`demo/README.md`](demo/README.md) has the setup, what is and is not checked, and why the lift heights differ from the first version of the picture. The friction grasp is sensitive to its parameters (see [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md)), and simulation results are not evidence of safety on physical hardware.
 
 <details>
 <summary>Grasp modes in the demo: weld and friction</summary>

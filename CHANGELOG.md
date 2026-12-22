@@ -5,6 +5,37 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ## [Unreleased]
 
+### Changed (pictures only)
+- The MuJoCo pick storyboard (`demo/pick2_sheet.png`) is redrawn with MuJoCo's
+  own physically based renderer: machine parts, materials, shadows, a closer
+  camera, contact points and the tip path. No new dependency, and no change to
+  the demo's physics model, the guard or any motor value. The picture is drawn
+  after the run, on a separate model that only receives joint positions. Parts
+  that are drawn only (base plate, column, fork, joint covers, hubs, collars,
+  bolts, gripper housing, finger carriers) are labelled so: they are not in the
+  physics, and HUN does not check them for collisions.
+- The cube heights on that sheet are now 0.184 m and 0.240 m, before 0.168 m
+  and 0.230 m. This is not an effect of the new drawing. The old picture
+  predates three changes to the demo: stiffer contacts (`6065a01`), softer
+  motor gains (`a7107f6`) and motor values read exactly instead of to 2
+  decimals (`2f47604`). `demo/README.md` has the height after each.
+- `demo/render_pick2.py` runs again. It still called a helper that
+  `demo/mujoco_pick2.py` lost when it moved to one session (D40).
+
+### Added
+- `demo/render_keepout.py` and `demo/keepout_sheet.png`: the `examples/keepout`
+  arm, with a swing HUN refuses at the post and a detour it accepts. The arm
+  comes from the URDF, the zones from the policy file and each decision from a
+  HUN session. The pedestal under the arm is drawn only. It is not in the URDF
+  or the policy, so HUN does not check the arm against it and would accept a
+  move into it; the picture says so. It does not show collision safety for a
+  whole cell.
+- `demo/README.md`: how to set up and redraw the pictures, and what in them is
+  not checked. `demo/test_sim_visuals.py` and `demo/test_sim_pictures.py`
+  compare what the renderer is given with the simulation and with HUN's
+  answers; they need MuJoCo, no GPU, and CI does not run them yet.
+  `demo/tamper_check.py` breaks the drawing code on purpose to test the tests.
+
 ### Changed (breaking: a host must send a speed command every round)
 - A speed command lasts one round (D103). In a `Session` (the typed API,
   `Session`, the C ABI session, the slot API and hosts built on them), a joint
