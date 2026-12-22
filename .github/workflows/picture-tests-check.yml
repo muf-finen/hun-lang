@@ -1,0 +1,71 @@
+# TEMPORARY, not for main. Runs only on pushes to tmp/picture-tests-check.
+# Answers three questions CI has not answered yet: do the picture tests run
+# on the Windows and Linux runners, do both scripts find and run HUN there,
+# and can those machines, which have no GPU, draw the pictures at all.
+name: Picture tests check (temporary)
+
+on:
+  push:
+    branches: [tmp/picture-tests-check]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, python: python, venv: .venv-ci/Scripts/python }
+          - { os: ubuntu-latest, python: python3, venv: .venv-ci/bin/python }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install Rust (1.100.1)
+        uses: dtolnay/rust-toolchain@be52e43a62bf64eb2a436df752ae83cd2f34e88b # 1.100.1
+      - name: Build HUN (release)
+        run: cargo build --release
+      - name: Install Python deps, as mujoco-friction-demo does
+        run: |
+          ${{ matrix.python }} -m venv .venv-ci
+          ${{ matrix.venv }} -m pip install mujoco==4.2.0 pillow==13.0.0
+          ${{ matrix.venv }} -c "import sys, mujoco; print(sys.version, mujoco.__version__)"
+      - name: Picture tests, none skipped (no GPU)
+        run: |
+          mkdir -p out
+          log=out/picture-tests.log
+          ${{ matrix.venv }} -m unittest discover -v -s demo -p "test_*.py" 2>&1 | tee "$log"
+          if grep -q "skipped=" "$log"; then echo "a picture test was skipped"; exit 1; fi
+      # Drawing is a question here, not a requirement: a failure is recorded
+      # by the step's own result and does not hide the answers above.
+      - name: Draw both sheets (Windows, as the runner is)
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        continue-on-error: true
+        run: ${{ matrix.venv }} .github/picture_check.py . out/plain 2>&1 | tee out/plain.txt
+      - name: Software OpenGL (Linux)
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends libegl1 libgl1 libegl-mesa0 libglx-mesa0 libgl1-mesa-dri xvfb xauth
+      - name: Draw both sheets (Linux, no display)
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        continue-on-error: true
+        env: { LIBGL_ALWAYS_SOFTWARE: "1" }
+        run: ${{ matrix.venv }} .github/picture_check.py . out/plain 2>&1 | tee out/plain.txt
+      - name: Draw both sheets (Linux, virtual display)
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        continue-on-error: true
+        env: { LIBGL_ALWAYS_SOFTWARE: "1" }
+        run: xvfb-run -a -s "-screen 0 1280x1024x24" ${{ matrix.venv }} .github/picture_check.py . out/xvfb 2>&1 | tee out/xvfb.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ !cancelled() }}
+        with:
+          name: pictures-${{ matrix.os }}
+          path: out/
+          if-no-files-found: ignore
+          retention-days: 7
