@@ -194,6 +194,13 @@ close
 A malformed line gets `{"type":"error",...}` and runs no control round. The
 `commands` in a `step` reply are exactly HUN's guarded motor values.
 
+For a speed joint (D103, SPEC section 5): treat an `error` reply as "no
+command was sent". HUN sets nothing to 0 for it, so if it repeats, stop the
+drive. Before `open`, also after a restart, stop the drive or seed every
+speed joint with its actual speed. The supplied Python node is for position
+joints only: it seeds each joint from its measured position, so do not use
+it with a speed joint.
+
 Names are `A-Z a-z 0-9 _`. The protocol has no escaping and no request id,
 so a host must never write text it did not check into a request: a name
 holding a line ending becomes a second request, and every reply after it

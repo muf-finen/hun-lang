@@ -200,7 +200,8 @@ fn a_speed_joint_still_takes_a_cap_in_its_own_unit() {
     let out = run(&src);
     assert_eq!(out.outcome, "ok", "{out:?}");
     assert!(ast_checker_error(&src).is_none(), "AST checker must accept it");
-    assert!(SafetyCore::load(&src).is_ok(), "SafetyCore::load must accept it");
+    let err = SafetyCore::load(&src).expect_err("a session refuses a cap too small to stop the joint").message;
+    assert!(err.contains("D103"), "{err}");
 }
 
 // ---- temporary files --------------------------------------------------

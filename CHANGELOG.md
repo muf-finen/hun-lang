@@ -5,6 +5,42 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 
 ## [Unreleased]
 
+### Changed (breaking: a host must send a speed command every round)
+- A speed command lasts one round (D103). In a `Session` (the typed API,
+  `Session`, the C ABI session, the slot API and hosts built on them), a joint
+  in a rate unit (`rad/s`, `m/s` and the other `/s` units) whose round released
+  no command for it is set to 0 (a joint that never had a value is not given
+  one by this rule), whatever the cause: no proposal, a missing
+  sensor, a skipped `set`, a rejected command, a late round, a trap or a
+  keep-out refusal. **A host that sends a speed only when it changes now gets 0
+  after one round.** When this rule does the stopping, the report adds
+  `HOLD(speed) set to 0: ...` and shows a joint not already held or rejected as
+  `Held`; the verdict does not change.
+- A speed joint that could not be set to 0 no longer loads in a session, and
+  `policy check` and `policy compile` refuse it: 0 is outside its limits, or its
+  `ratelimits` cap is too small for one step to 0 from the limit farther from 0
+  (limits `-0.5..3.0` need a cap of at least 3.0). A large enough cap is
+  accepted. To fix a refused joint, use limits that contain 0, and raise the cap
+  to the value the message names, or remove it and limit acceleration in the drive.
+- What this does not do: HUN commands 0, it never stops the robot itself. If
+  the host stops calling `step`, nothing is sent, so the drive needs its own
+  command timeout. An internal panic in a session step reports a trap with no
+  motor values, and in the slot API it unwinds into the host; either way the
+  host must stop the drive itself. A call that runs no round leaves the speed:
+  a step refused as too early (`min_period`), a C ABI `input_error` or trap
+  reply to a bad handle, the slot API's `Err(InputShapeError)` and the ROS 2
+  bridge's `error` reply. Treat it as "no command was sent" and stop the drive
+  if it repeats. A new or reopened session does not know that a speed joint is
+  moving: stop the drive first, or seed every speed joint with its actual speed
+  (SAFETY_CONTRACT N17). A speed from `main` or a seed stands until the first round.
+  When `main`'s arm move is refused for keep-out, everything `main` commanded is
+  discarded, a speed or a stop alike, so only the seed stands. For an
+  acceleration joint, 0 means "stop accelerating". Stopping one wheel can turn a
+  two-wheeled base. One-shot runs (CLI, `run_source`, `hun_run_json`,
+  `--compile`) do not change.
+- Programs with no speed joint report as before. Four existing tests changed
+  with the owner's approval.
+
 ### Added
 - A fast path for policy programs (D100). A program that is exactly what
   `hun-interp policy compile` writes now runs on a table checker instead of

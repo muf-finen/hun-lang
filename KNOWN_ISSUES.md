@@ -5,7 +5,7 @@ Updated 2026-12-22 (v0.13.0). Open items only. For closed items see `CHANGELOG.m
 [Safety](#safety) · [Performance and memory](#performance-and-memory) · [Language limits](#language-limits) · [Demo](#demo) · [ROS 2 integration](#ros-2-integration) · [All documents](docs/README.md)
 
 ## Safety
-- (K-01 closed 2026-12-13, see `CHANGELOG.md`: `hold: zero` really sets the motor to 0 on a reject, and all motors on a trap; `keep` keeps the previous value.)
+- (K-01 closed 2026-12-13, see `CHANGELOG.md`: `hold: zero` really sets the motor to 0 on a reject, and all motors on a trap; `keep` keeps the previous value. In a `Session` a speed joint is set to 0 instead, D103.)
 
 - The channels that D53 and D89 leave open: an AI provider can still affect another joint through timing, because `overruns()` counts think overruns and the provider's response time moves them; and through `present(<joint>)`, which tells whether a joint has ever been commanded (it changes at most once per run). Comparing the AI value (D53), `present(proposal_<j>)` and `guarded_ok(<j>)` (D89) are closed. Closing `overruns()` would refuse every program that reacts to overruns on another joint, including a safety stop; separate think and reflex counters would be needed first.
 
@@ -27,9 +27,11 @@ Updated 2026-12-22 (v0.13.0). Open items only. For closed items see `CHANGELOG.m
 - Only a condition that is exactly `present(x)` narrows `x`, and only in its then-branch. `if !present(x) { ... } else { read x }` is a compile error (D79): narrowing the else-branch of `!present(x)` is not supported. Write `if present(x) { read x } else { ... }`.
 - Reading a joint's current value must be wrapped in `present(<joint>)`, even after a `set` in the same block (the gate is compile-time, D35.5). The correct pattern is in AUTHOR_GUIDE §4.
 - Deadlines are measured on the wall clock. They are not hard real-time.
-- D86 drops a late reflex round's commands only in a `Session`. The CLI, `run_source`, `hun_run_json` and the `--compile` binary simulate rounds and only count overruns.
+- D86 drops a late reflex round's commands only in a `Session`. The CLI, `run_source`, `hun_run_json` and the `--compile` binary simulate rounds and only count overruns. D103, which sets a speed joint with no command to 0, is also a `Session` rule only.
 - TODO (D86): a run of late rounds holds for up to 9 rounds before the 10th traps, and the 10 is fixed. Let a robot set its own limit of consecutive misses, derived from its fault-tolerant time interval (FTTI), so that it reaches a safe stop in time.
-- Under `hold: keep`, a joint declared in a rate unit (for example `rad/s`) keeps its last speed on a trap, a reject or a missing sensor, because `keep` keeps the last value that passed guard. D86 handles only a late round. Until this is decided, give such a joint `hold: zero` without `ratelimits` or a driver-side timeout.
+- A speed set by `main` or by a seed stands until the first round. When `main`'s arm move is refused by the keep-out check, everything `main` commanded is discarded, a speed or a stop alike: a stop `main` gave a seeded speed is lost, and the seed stands until round 1 (D102, D103).
+- Under `hold: zero`, a joint without `ratelimits` whose limits exclude 0 is a compile error whose message advises adding `ratelimits` (D72). For a speed joint a `Session` then refuses that too, whatever the cap (D103); use limits that contain 0.
+- A speed joint's cap written as a rate (`w: 2.0rad/s2` on a `rad/s` joint) gets the D98 message, which advises the per-round cap `w: 2rad/s`. A `Session` refuses that too when the cap is smaller than the joint's farther limit (D103); then use a cap of at least that limit, as the refusal says, or remove it and limit acceleration in the drive.
 - (Provider connected 2026-12-13, see `DECISIONS.md` D25: the `AiProvider` trait lets the host plug in the responder for `ai()` through the proposal channel only. There is no key or HTTP in the repo; a real external model is host code.)
 - A host in the same process is treated as trusted. HUN is not a sandbox.
 

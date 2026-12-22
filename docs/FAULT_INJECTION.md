@@ -21,6 +21,11 @@ failure and the docs get updated. They are not safety claims.
 
 ## Fault matrix
 
+Where a row says a value is kept, it is about position joints. A speed joint
+(`rad/s`, `m/s`) with a value is set to 0 instead (D103, `tests/speed_command_lifetime.rs`),
+except after a reply that ran no round, such as `input_error`, which leaves the
+speed (SAFETY_CONTRACT N17).
+
 | Fault | Channel | What HUN does | Test |
 |---|---|---|---|
 | Random mix of the faults below, 3,000 steps, `hold: keep` and `hold: zero` | sensor and AI | Never applies a non-finite or out-of-limits value; never moves a rate-limited joint more than its cap per step; every reject has a reason; never traps | `fault_campaign_{sensor,ai}_channel_hold_{keep,zero}` |

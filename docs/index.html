@@ -406,7 +406,7 @@ footer :focus-visible{outline-color:#74B8F2}
       <div class="rule"><div><h3>Model output drives an actuator</h3><p>raw, unchecked, or aimed at the wrong joint</p></div><div>AI values are <code>Untrusted</code>. They follow <code>propose → present → unwrap_untrusted → guard → set</code> and stay bound to the joint they were proposed for, through arithmetic, functions and control flow.</div><p>at compile time</p></div>
       <div class="rule"><div><h3>The planner moves the arm</h3><p>slow code in the fast loop, or the reverse</p></div><div><code>think</code> plans, may only propose and can never set a motor, even through a <code>fn</code>. Motors are set by the deadline-bound <code>reflex</code> (no <code>ai()</code>, only bounded loops), by <code>main</code> and by the <code>fn</code>s they call.</div><p>at compile time</p></div>
       <div class="rule"><div><h3>A missing reading becomes zero</h3><p>a sensor drops out, a model does not answer</p></div><div>Sensors and proposals are <code>Value | Missing</code>. A possibly-missing value can be used only inside <code>present(...)</code>. No answer means <code>Missing</code>, never an invented <code>0.0</code>.</div><p>at compile time</p></div>
-      <div class="rule"><div><h3>Stopping drops the load</h3><p>torque cut on the first error</p></div><div>On a reject or trap the robot holds. <code>hold: keep</code>, the default, keeps the last guarded pose. <code>hold: zero</code> is opt-in per robot.</div><p>on failure</p></div>
+      <div class="rule"><div><h3>Stopping drops the load</h3><p>torque cut on the first error</p></div><div>On a reject or trap the robot holds. <code>hold: keep</code>, the default, keeps the last guarded position. <code>hold: zero</code> is opt-in per robot. From the next release a session commands 0 for a speed joint that has a value in every round that releases no command for it.</div><p>on failure</p></div>
     </div>
   </div>
 </section>
@@ -441,7 +441,7 @@ footer :focus-visible{outline-color:#74B8F2}
     </div>
     <div class="stops">
       <div class="stop"><svg class="ic" aria-hidden="true"><use href="#i-reject"/></svg><h3>COMPILE_ERROR, exit 2</h3><p>Any other route to a motor, such as <code>set j = ai("...")</code> or guarding the value for another joint. The program never runs.</p></div>
-      <div class="stop"><svg class="ic" aria-hidden="true"><use href="#i-reject"/></svg><h3>REJECT, exit 3</h3><p>The guard refused a value. The command is skipped and counted, and HOLD applies: by default a joint keeps its last guarded value.</p></div>
+      <div class="stop"><svg class="ic" aria-hidden="true"><use href="#i-reject"/></svg><h3>REJECT, exit 3</h3><p>The guard refused a value. The command is skipped and counted, and HOLD applies: by default a position joint keeps its last guarded value.</p></div>
     </div>
     <p class="note">Specified in <a href="https://github.com/muf-finen/hun-lang/blob/main/SPEC.md">SPEC.md</a>, section 6. Each property is listed with its test in <a href="https://github.com/muf-finen/hun-lang/blob/main/SAFETY_CONTRACT.md">SAFETY_CONTRACT.md</a>.</p>
   </div>

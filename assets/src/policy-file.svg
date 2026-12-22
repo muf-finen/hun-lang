@@ -17,7 +17,7 @@
   <text x="20" y="304" font-size="16" fill="{{on-yellow}}">your own code, and the sensor readings</text>
   <path d="M380 218 H810 L762 280 L810 342 H380 L428 280 Z" fill="{{panel}}"/>
   <text x="595" y="254" font-size="19" font-weight="700" text-anchor="middle" fill="{{ink}}">HUN engine, C ABI</text><text x="595" y="283" font-size="16" text-anchor="middle" fill="{{ink-2}}">checks every target and answers</text><text x="595" y="312" font-size="16" class="m" text-anchor="middle" fill="{{ink}}">PASS REJECT HOLD NONE</text>
-  <path d="M1200 218 H810 L762 280 L810 342 H1200 Z" fill="{{blue}}"/><text x="830" y="252" font-size="19" font-weight="700" fill="{{on-blue}}">Positions for the motors</text><text x="830" y="282" font-size="16" fill="{{on-blue}}">A rejected or held joint keeps its last</text>
-  <text x="830" y="304" font-size="16" fill="{{on-blue}}">position (hold = "keep"). Never clipped.</text>
+  <path d="M1200 218 H810 L762 280 L810 342 H1200 Z" fill="{{blue}}"/><text x="830" y="252" font-size="19" font-weight="700" fill="{{on-blue}}">Positions for the motors</text><text x="830" y="282" font-size="16" fill="{{on-blue}}">A rejected or held position joint keeps</text>
+  <text x="830" y="304" font-size="16" fill="{{on-blue}}">its value (hold = "keep"). Never clipped.</text>
   <text x="0" y="380" font-size="16" fill="{{ink-2}}">In this mode HUN cannot tell an AI value from a value your code computed. It checks both the same way.</text>
 </svg>

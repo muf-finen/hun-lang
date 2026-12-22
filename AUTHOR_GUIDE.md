@@ -70,10 +70,11 @@ RUN: --ai shoulder=0.5
 Running with `--ai shoulder=0.5 --json` gives outcome `ok` and `motors.shoulder = "0.50rad"`; `--ai shoulder=2.0` gives `OUT_OF_RANGE` and the motor does not move (the program checks the range itself before guard; comparing a proposal with a plain value like this is allowed since D35.2).
 
 The rules people get wrong most often on this path:
-- `guard(999.0rad, shoulder)` does not clip: guard **rejects** (the motor does not move that round + rejects are counted + the run-level outcome is reject even if a correct fallback value is set later). A program that wants outcome `ok` must not cause any reject (SPEC §9)
+- `guard(999.0rad, shoulder)` does not clip: guard **rejects** (the motor does not move that round, except that a speed joint in a `Session` is set to 0 + rejects are counted + the run-level outcome is reject even if a correct fallback value is set later). A program that wants outcome `ok` must not cause any reject (SPEC §9)
 - A value unwrapped from joint A's proposal cannot be used with `set B`, **even with the same unit** (compile error). Provenance is bound to the source joint (SPEC §6/D21)
 - `unwrap_untrusted` outside `present(...)` is a compile error (not a trap), and it cannot be used inside a user fn at all
 - A possibly Missing value (sensor, proposal, or a joint's current value) can be used only inside a `present(...)` branch
+- Command a speed joint (a unit with `/s`, such as `rad/s`) in every round: once it has a value, a `Session` sets it to 0 in a round that releases no command for it (D103, SPEC §5). Give it limits that contain 0, and if it has a `ratelimits` cap, make that at least its farther limit (at least 3.0 for `-0.5..3.0`), or a `Session` refuses to load the program. The `RUN:` examples here are one-shot runs, which do not apply this
 
 ## 3. Sensors and possibly Missing values
 
@@ -107,7 +108,7 @@ Running with `--sensor force0=9.0 --json` gives outcome `ok`; without the sensor
 
 ## 4. Reading a joint's current value
 
-A joint name reads as the joint's latest guard-approved value, but before the first successful guard the joint has no value (Missing). Use it only under `present(<joint>)`. The gate is compile-time: even after a `set` in the same block, the read must still be wrapped in `present(<joint>)` (like a sensor).
+A joint name reads as the joint's latest guard-approved value (0 for a speed joint that a `Session` set to 0, D103), but before the first successful guard the joint has no value (Missing). Use it only under `present(<joint>)`. The gate is compile-time: even after a `set` in the same block, the read must still be wrapped in `present(<joint>)` (like a sensor).
 
 ```hun
 hun 0

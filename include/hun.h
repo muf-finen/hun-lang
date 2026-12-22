@@ -35,7 +35,8 @@ extern "C" {
  * an AI proposal that guard rejects, or a missing sensor reading (D76).
  * An internal panic never reaches the caller: one caught after the
  * program passed the compile gate gives outcome "trap" (no motor), one
- * caught before it gives "compile_error".
+ * caught before it gives "compile_error". A trap from a panic carries no
+ * motor values: the host must stop the drive itself.
  * Never returns NULL except on allocation failure inside CString::new
  * (invalid interior NUL in generated JSON, which cannot occur). */
 char *hun_run_json(const char *source, int rounds,
@@ -58,14 +59,25 @@ int hun_exit_code_for_outcome(const char *outcome);
  * cannot be read, or names an unknown joint or sensor, -> NULL (D85):
  * an open has no reply to list unknown names in. Returns opaque handle or NULL.
  * NULL also for a compile error or when the session's worker thread
- * cannot start; no C ABI function lets a panic reach the caller. */
+ * cannot start; no C ABI function lets a panic reach the caller.
+ * NULL also for a speed joint (unit with "/s") that could not be set to 0:
+ * 0 outside its limits, or a ratelimit smaller than its limit farther from
+ * 0 (D103). A step whose round releases no command for a speed joint sets
+ * it to 0, so send it every step. That
+ * rule gives no value to a joint that never had one (no seed, none from
+ * main): a silent step commands nothing for it (hold: zero still sets 0 on
+ * a reject, a missing sensor or a trap). A new session does not know that a
+ * speed joint is moving: before opening (again), stop the drive, or seed
+ * every speed joint with its actual speed. */
 void *hun_session_open(const char *source, const char *seeds_kv,
                        const char *sensor_kv);
 /* Step one control round. Returns schema-v1 JSON (free with
  * hun_free_string). Unknown/stale/closed handle -> trap JSON, no crash. After a trap the session locks: steps keep
  * returning the trapped snapshot and never move motors. An internal
  * panic during a step gives a trap too, and every later step on that
- * handle is a trap that does not run the program.
+ * handle is a trap that does not run the program. Those replies carry no
+ * motor values, so no 0 for a speed joint: sending nothing leaves the drive
+ * on its last speed. Stop it with the drive's own stop or command timeout.
  * "hold" and "reject_reasons" list only this step's events (D63);
  * "rejects" and "overruns" are cumulative counters. Each step gets its
  * own fuel budget (D65). Handle values are opaque (D64): never build one
@@ -78,7 +90,11 @@ void *hun_session_open(const char *source, const char *seeds_kv,
  *   {"joint":"j4","outcome":"unchanged"}
  * "unknown_inputs" (D85) lists the names in ai_kv and sensor_kv that the
  * program does not declare; a malformed or repeated entry is instead an
- * "input_error" reply, and the session is left as it was.
+ * "input_error" reply, and the session is left as it was. No round runs,
+ * so no speed joint is set to 0 (D103): even a stop in that call does not
+ * arrive. Treat the reply as "no command was sent"; if it repeats, stop
+ * the drive. The same holds for the trap reply to a NULL, unknown or
+ * closed handle, which has no motor values.
  * Read it, not "outcome" alone, before logging an AI target as applied:
  * a hold for a missing sensor leaves "outcome" at "ok". Later versions
  * may add outcome kinds and keys. Treat a kind you do not know, and a
