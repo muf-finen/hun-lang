@@ -24,14 +24,26 @@ Copy-Item demo\pick2_sheet.png docs\assets\pick2_sheet.png
 
 On Linux use `.venv/bin/python` and `cp`. The last line is the website's copy; the two files must be the same. `docs/index.html` crops that picture by percentages, so a new sheet size needs new percentages there.
 
-Drawing needs OpenGL, for MuJoCo's Filament renderer. The pictures were made on Windows; drawing on Linux has not been tried. Two runs on one machine differ by at most 1 of 255 in a few pixels. Another graphics card may differ more.
+Drawing needs OpenGL, for MuJoCo's Filament renderer. The committed pictures were made on a Windows PC with a graphics card; the table below says where else drawing works. Two runs on one machine differ by at most 1 of 255 in a few pixels. Another graphics card may differ more.
 
 ```powershell
 .venv\Scripts\python -m unittest discover -s demo -p "test_*.py"
 .venv\Scripts\python demo\tamper_check.py
 ```
 
-Without MuJoCo the picture tests are skipped, not failed. That is the case in the Linux CI job today, so CI does not run them.
+The picture tests and drawing a picture are two different things. The tests run the whole drawing code, but with the graphics backend replaced by a stand-in, and check what the renderer would be given. They need no GPU and no display, and say nothing about the finished image. Drawing uses the real renderer.
+
+| Where | Picture tests | Drawing both sheets |
+|---|---|---|
+| Windows PC with a graphics card | pass | works |
+| GitHub's Windows machine, no GPU | pass | crashes with an access violation (0xC0000005) and no message; the cause is not known |
+| GitHub's Linux machine, no GPU, virtual display | pass | works, with software OpenGL (Mesa llvmpipe) |
+| GitHub's Linux machine, no GPU, no display | pass | fails: "Failed to open X display" |
+| macOS | not tried | not tried |
+
+The GitHub rows come from [one trial run](https://github.com/muf-finen/hun-lang/actions/runs/51195376201) on 2026-12-23 with MuJoCo 4.2.0. On Linux, `xvfb-run -a` gives the virtual display. The sheets drawn there show the same robot, scene and numbers; the text is slightly narrower, so they are not pixel for pixel the same.
+
+In regular CI, the Windows job `mujoco-friction-demo` runs all picture tests and fails if one is skipped. The Linux job `gate-linux` has no MuJoCo and skips them. No regular CI job draws the pictures, so a person has to look at them after a change.
 
 ## What is drawn but not checked
 

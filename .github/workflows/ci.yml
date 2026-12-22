@@ -177,6 +177,15 @@ jobs:
           if ($out -notmatch "RESULT: PASS") { exit 1 }
           if ($out -notmatch "cube_lift=\+0\.0") { Write-Host "no positive lift measured"; exit 1 }
           exit 0
+      # The picture tests replace the graphics backend, so no GPU is needed
+      # and no picture is drawn here. unittest exits 0 when tests are
+      # skipped (no mujoco, HUN not built), so a skip fails this step.
+      - name: Picture tests, none skipped (no GPU)
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/picture-tests.log"
+          .venv-ci/Scripts/python -m unittest discover -s demo -p "test_*.py" 2>&1 | tee "$log"
+          if grep -q "skipped=" "$log"; then echo "a picture test was skipped"; exit 1; fi
 
   install-unix:
     runs-on: ubuntu-latest

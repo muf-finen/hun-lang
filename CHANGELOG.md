@@ -33,7 +33,9 @@ versioning before 1.0 is `0.x.y` (SPEC versions are tracked separately in `SPEC*
 - `demo/README.md`: how to set up and redraw the pictures, and what in them is
   not checked. `demo/test_sim_visuals.py` and `demo/test_sim_pictures.py`
   compare what the renderer is given with the simulation and with HUN's
-  answers; they need MuJoCo, no GPU, and CI does not run them yet.
+  answers. They need MuJoCo but no GPU, because the graphics backend is
+  replaced. CI runs them on Windows and fails if one is skipped. CI does not
+  draw the pictures; `demo/README.md` says where drawing works.
   `demo/tamper_check.py` breaks the drawing code on purpose to test the tests.
 
 ### Changed (breaking: a host must send a speed command every round)
