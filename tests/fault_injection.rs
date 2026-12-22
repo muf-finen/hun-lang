@@ -166,8 +166,16 @@ fn campaign(src: &str, channel: &str, hold_zero: bool, seed: u64, steps: usize) 
         }
         if let Some(x) = v {
             if !x.is_finite() || !(LO..=HI).contains(&x) {
-                // a non-finite or out-of-limits value must never be applied
-                assert_ne!(o.outcome, "ok", "step {i} {f:?}: bad value {x} accepted");
+                // a non-finite or out-of-limits value must never be applied.
+                // D101 (owner-approved 2026-12-22): a non-finite SENSOR
+                // reading is Missing, so the step holds instead of rejecting.
+                // The motor checks below are unchanged and still apply.
+                let nonfinite_sensor_held = channel == "cmd"
+                    && !x.is_finite()
+                    && o.hold.iter().any(|h| h.contains("missing sensor"));
+                if !nonfinite_sensor_held {
+                    assert_ne!(o.outcome, "ok", "step {i} {f:?}: bad value {x} accepted");
+                }
                 assert!(now != x || x == 0.0, "step {i}: bad value {x} reached the motor");
             }
             if matches!(f, Fault::Stale | Fault::Flipped) && o.outcome == "ok" {
@@ -295,8 +303,11 @@ fn session_step_reject_reasons_list_only_this_steps_events() {
 // 3. NaN / Inf on every input channel
 // ---------------------------------------------------------------------
 
+/// D101 renamed this test from `nonfinite_inputs_are_rejected_and_never_reach_a_motor`:
+/// a non-finite AI proposal is still rejected, a non-finite sensor reading is
+/// now held as Missing; in both cases the motor keeps its last guarded value.
 #[test]
-fn nonfinite_inputs_are_rejected_and_never_reach_a_motor() {
+fn nonfinite_inputs_never_reach_a_motor() {
     for (label, src, channel) in [("sensor", sensor_prog("keep"), "cmd"), ("ai", ai_prog("keep"), "a")] {
         for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
             let mut s = open(&src, 0.0);
@@ -305,18 +316,29 @@ fn nonfinite_inputs_are_rejected_and_never_reach_a_motor() {
             assert_eq!(o.outcome, "ok", "{label}: {o:?}");
             let badm = m(&[(channel, bad)]);
             let o = if label == "sensor" { s.step(&HashMap::new(), &badm) } else { s.step(&badm, &HashMap::new()) };
-            assert_eq!(o.outcome, "reject", "{label} {bad}: {o:?}");
-            assert!(!o.reject_reasons.is_empty(), "{label} {bad}: reject must carry a reason");
+            if label == "sensor" {
+                // D101 (owner-approved 2026-12-22): a non-finite sensor
+                // reading is Missing at every entry point (as in the typed
+                // API and the C ABI): HOLD for a missing sensor, no reject.
+                assert_eq!(o.outcome, "ok", "{label} {bad}: {o:?}");
+                assert!(o.hold.iter().any(|h| h.contains("missing sensor")), "{label} {bad}: {o:?}");
+            } else {
+                assert_eq!(o.outcome, "reject", "{label} {bad}: {o:?}");
+                assert!(!o.reject_reasons.is_empty(), "{label} {bad}: reject must carry a reason");
+            }
             assert_eq!(motor(&s), 0.05, "{label} {bad}: motor must keep its last guarded value");
         }
     }
 }
 
+/// D101 renamed this test from `nonfinite_through_the_stateless_entry_point_rejects`.
 #[test]
-fn nonfinite_through_the_stateless_entry_point_rejects() {
+fn nonfinite_sensor_through_the_stateless_entry_point_holds() {
     for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
         let o: Outcome = run_source(&sensor_prog("keep"), 1, &HashMap::new(), &m(&[("cmd", bad)]));
-        assert_eq!(o.outcome, "reject", "{bad}: {o:?}");
+        // D101 (owner-approved 2026-12-22): Missing, so HOLD, not reject.
+        assert_eq!(o.outcome, "ok", "{bad}: {o:?}");
+        assert!(o.hold.iter().any(|h| h.contains("missing sensor")), "{bad}: {o:?}");
         assert!(o.motors.is_empty(), "{bad}: no motor may be set: {o:?}");
     }
 }

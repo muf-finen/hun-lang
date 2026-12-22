@@ -145,18 +145,27 @@ fn run_source_on_big_stack(
     handle.join().expect("hun-run worker panicked")
 }
 
-/// D76: the sensor map a C ABI or CLI host passed, without its NaN or
-/// infinite readings. A non-finite reading is not a reading, so the
-/// program sees that sensor as Missing, as it does through the typed API
-/// (D61, SAFETY_CONTRACT S16). Keys spelled `ai:<joint>` are the legacy
+/// D101: whether a sensor-map entry reaches the program. A NaN or
+/// infinite reading is not a reading, so the program sees that sensor as
+/// Missing (SAFETY_CONTRACT S16). Keys spelled `ai:<joint>` are the legacy
 /// D17 proposal channel, not sensors: they pass through unchanged, so a
-/// NaN proposal still reaches `guard` and is rejected there. The
-/// transpiled binary carries the same filter (`codegen.rs`, the generated
-/// `main`); `tests/nan_sensor.rs` checks that the two agree.
+/// NaN proposal still reaches `guard` and is rejected there. A declared
+/// sensor name cannot contain `:`, so no real sensor uses that exception.
+/// This is the one place the rule is written: `run_source` and every
+/// `Session` round apply it at the boundary of the interpreter, so each
+/// entry point (CLI, C ABI, typed API, `run_source`, `Session`) gets it.
+pub fn is_sensor_reading(key: &str, value: f64) -> bool {
+    value.is_finite() || key.starts_with("ai:")
+}
+
+/// D76: the sensor map a C ABI or CLI host passed, without its NaN or
+/// infinite readings ([`is_sensor_reading`]). The transpiled binary
+/// carries the same filter (`codegen.rs`, the generated `main`);
+/// `tests/nan_sensor.rs` checks that the two agree.
 pub fn finite_sensor_readings(sensors: &HashMap<String, f64>) -> HashMap<String, f64> {
     sensors
         .iter()
-        .filter(|(k, v)| v.is_finite() || k.starts_with("ai:"))
+        .filter(|(k, v)| is_sensor_reading(k, **v))
         .map(|(k, v)| (k.clone(), *v))
         .collect()
 }
@@ -344,8 +353,12 @@ fn run_source_inner(
 
     let mut interp = Interp::new(&prog.robot);
     interp.ai_provider = provider;
+    // D101: a NaN or infinite sensor reading is Missing here too, as on
+    // every other entry point.
     for (k, v) in sensors {
-        interp.sensors.insert(k.clone(), *v);
+        if is_sensor_reading(k, *v) {
+            interp.sensors.insert(k.clone(), *v);
+        }
     }
     for (k, v) in ai {
         interp.sensors.insert(format!("ai:{k}"), *v);
@@ -749,7 +762,10 @@ fn session_round(
     // Fresh injection maps REPLACE the channel values for
     // this round (absent sensor = Missing, as in CLI runs).
     interp.sensors.clear();
-    for (k, v) in sensors { interp.sensors.insert(k.clone(), *v); }
+    // D101: a NaN or infinite sensor reading is Missing (S16).
+    for (k, v) in sensors {
+        if is_sensor_reading(k, *v) { interp.sensors.insert(k.clone(), *v); }
+    }
     for (k, v) in ai { interp.sensors.insert(format!("ai:{k}"), *v); }
     // D67/D75: HUN times the steps with its own monotonic clock, and only
     // when the robot declares `min_period:` (no clock read otherwise). The
@@ -834,7 +850,8 @@ impl<'p> SessionCore<'p> {
         let mut interp = Interp::new(&prog.robot);
         // D86: a session drops a late reflex round's commands.
         interp.drop_late_reflex = true;
-        interp.sensors = sensors0.clone();
+        // D101: the initial sensors follow the same rule.
+        interp.sensors = finite_sensor_readings(&sensors0);
         // Seed capped joints from real state; uncapped joints may also be
         // seeded when the host provides a value (initial pose).
         for (j, v) in seeds {
